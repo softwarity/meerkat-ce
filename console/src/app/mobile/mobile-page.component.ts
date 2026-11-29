@@ -88,12 +88,21 @@ export class MobilePageComponent {
 
   constructor() {
     this.load();
-    this.api.listRoutes().subscribe((rs) => this.uiRoutes.set(rs.filter((r) => r.isUi)));
+    this.loadRoutes();
     // Another administrator changed the menus, or a route moved: read again,
     // never on a timer.
     const live = inject(LiveChangesService);
     live.on('mobile', (change) => live.offer(change, () => this.load()));
-    live.on('route', () => this.api.listRoutes().subscribe((rs) => this.uiRoutes.set(rs.filter((r) => r.isUi))));
+    live.on('route', () => this.loadRoutes());
+  }
+
+  // The UI routes a menu entry may name. Refused to an application admin
+  // (only an infra admin lists the routes): none to place, as on Portal.
+  private loadRoutes(): void {
+    this.api.listRoutes().subscribe({
+      next: (rs) => this.uiRoutes.set(rs.filter((r) => r.isUi)),
+      error: () => this.uiRoutes.set([]),
+    });
   }
 
   private load(): void {
