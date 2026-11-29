@@ -312,6 +312,23 @@
       ]
     },
     {
+      "path": "/application/mobile",
+      "module": "./mobile/mobile-page.component",
+      "title": "Mobile",
+      "allowed": [
+        "root",
+        "app-admin"
+      ],
+      "refused": [
+        {
+          "profile": "app-admin",
+          "request": "GET /api/routes",
+          "why": "the Mobile menus place UI routes, which only an infra admin may list: an application admin builds a menu with nothing to place, as on the Portal screen (TEST-PLAN: to decide)"
+        }
+      ],
+      "edition": "ee"
+    },
+    {
       "path": "/application/security",
       "module": "./settings/security-page.component",
       "title": "Security",
