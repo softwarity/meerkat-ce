@@ -1,0 +1,122 @@
+@if (loading()) {
+  <loading-indicator withContainer />
+} @else {
+  <mat-drawer-container class="wrap" autosize>
+    <mat-drawer position="end" mode="over" [opened]="!!editing()" (closed)="onClosed()">
+      @if (editing(); as ed) {
+        <!-- One editor per entry opened: it reads its entry once, when made. -->
+        @for (k of [editorKey()]; track k) {
+          <app-module-editor [data]="ed" (saved)="onSaved($event)" (closed)="onClosed()"
+            (moved)="onMove($event)" (toggledDisabled)="onToggleDisabled($event)" (removed)="onDelete()" />
+        }
+      }
+    </mat-drawer>
+    <mat-drawer-content>
+      <div class="content">
+        <mat-card appearance="outlined">
+          <div class="row">
+            <mat-icon>smartphone</mat-icon>
+            <div class="grow">
+              <h2 class="title">
+                <ng-container i18n="@@Mobile_app">Mobile app</ng-container>
+                <app-ee-lock feature="mobile" i18n-why="@@Mobile_ee_why"
+                  why="Your applications on phones and tablets, in the Meerkat Companion app, with native notifications." />
+              </h2>
+              <p class="hint text-muted" i18n="@@Mobile_hint">
+                The menu of the Meerkat Companion app, once a phone or a tablet is paired. Each person sees
+                only the pages they can open.
+              </p>
+            </div>
+            @if (!unavailable()) {
+              <mat-button-toggle-group [value]="format()" (change)="setFormat($event.value)"
+                hideSingleSelectionIndicator aria-label="Format" i18n-aria-label="@@Mobile_format">
+                <mat-button-toggle value="phone">
+                  <mat-icon>smartphone</mat-icon><span i18n="@@Mobile_phone">Phone</span>
+                </mat-button-toggle>
+                <mat-button-toggle value="tablet">
+                  <mat-icon>tablet</mat-icon><span i18n="@@Mobile_tablet">Tablet</span>
+                </mat-button-toggle>
+              </mat-button-toggle-group>
+            }
+          </div>
+        </mat-card>
+
+        @if (unavailable()) {
+          <p class="empty text-muted">{{ unavailable() }}</p>
+        } @else {
+          <div class="relay">
+            <app-form-field class="grow" i18n-label="@@Mobile_relay" label="Push relay"
+              i18n-hint="@@Mobile_relay_hint" hint="Where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay.">
+              <input matInput [formField]="relayForm.address" placeholder="https://push.softwarity.io" spellcheck="false" autocomplete="off"
+                (keydown.enter)="saveRelay()" />
+            </app-form-field>
+            <button matButton (click)="saveRelay()" [disabled]="!relayChanged() || relayForm().invalid()" i18n="@@Save">Save</button>
+            <button matButton (click)="test()" [disabled]="relayChanged() || testing()">
+              <mat-icon>send_to_mobile</mat-icon><span i18n="@@Mobile_test">Test on my phones</span>
+            </button>
+          </div>
+          <div class="format-head">
+            <mat-slide-toggle [checked]="current().enabled" (change)="setEnabled($event.checked)">
+              @if (format() === 'phone') {
+                <span i18n="@@Mobile_phone_on">Offer the app on phones</span>
+              } @else {
+                <span i18n="@@Mobile_tablet_on">A menu of its own on tablets</span>
+              }
+            </mat-slide-toggle>
+            <span class="text-muted hint">
+              @if (format() === 'phone') {
+                @if (current().enabled) {
+                  <ng-container i18n="@@Mobile_phone_on_hint">Phones can be paired and get this menu.</ng-container>
+                } @else {
+                  <ng-container i18n="@@Mobile_phone_off_hint">Phones cannot be paired.</ng-container>
+                }
+              } @else {
+                @if (current().enabled) {
+                  <ng-container i18n="@@Mobile_tablet_on_hint">Tablets get this menu.</ng-container>
+                } @else {
+                  <ng-container i18n="@@Mobile_tablet_off_hint">Off: tablets get the phone's menu.</ng-container>
+                }
+              }
+            </span>
+            <span class="grow"></span>
+            <button matButton (click)="add()" [disabled]="!uiRoutes().length"
+              [matTooltip]="uiRoutes().length ? '' : noRoutes">
+              <mat-icon>add</mat-icon><span i18n="@@Mobile_add_entry">Add an entry</span>
+            </button>
+          </div>
+
+          @if (entries().length) {
+            <div class="entries" cdkDropList (cdkDropListDropped)="drop($event)">
+              @for (e of entries(); track $index; let i = $index) {
+                <div class="entry" cdkDrag [class.gone]="routeGone(e.routeId)" [class.off]="e.disabled || routeOff(e.routeId) || routeGone(e.routeId)"
+                  (click)="edit(i)" role="button" tabindex="0" (keydown.enter)="edit(i)">
+                  <mat-icon class="handle" cdkDragHandle (click)="$event.stopPropagation()">drag_indicator</mat-icon>
+                  <span class="icon">
+                    @if (e.icon) { <app-svg-icon [svg]="e.icon" /> } @else { <mat-icon>web</mat-icon> }
+                  </span>
+                  <span class="name">{{ label(e) }}</span>
+                  <span class="where text-muted">{{ routeName(e.routeId) || e.routeId }}</span>
+                  @if (e.path) {
+                    <span class="path text-muted">/{{ e.path }}</span>
+                  }
+                  <span class="grow"></span>
+                  @if (routeGone(e.routeId)) {
+                    <span class="flag" i18n="@@Mobile_route_gone">route removed</span>
+                  } @else if (routeOff(e.routeId)) {
+                    <span class="flag" i18n="@@Mobile_route_off">route turned off</span>
+                  } @else if (e.disabled) {
+                    <span class="flag" i18n="@@Mobile_entry_off">turned off</span>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="empty text-muted" i18n="@@Mobile_no_entries">
+              No entry yet. Add the pages this format offers, in the order of the menu.
+            </p>
+          }
+        }
+      </div>
+    </mat-drawer-content>
+  </mat-drawer-container>
+}

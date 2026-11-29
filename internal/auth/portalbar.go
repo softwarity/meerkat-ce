@@ -168,9 +168,8 @@ func (h *Handler) Notifications(r *http.Request) (NotifyBadge, bool) {
 	return h.NotifyBadge(r.Context(), sess)
 }
 
-// NotificationsPagePath is the built-in notifications page. It answers
-// whatever page the portal names: the address everything leads to may be
-// the integrator's, the built-in one stays reachable.
+// NotificationsPagePath is the notifications page, the one the gateway
+// serves: the address everything about the notifications leads to.
 const NotificationsPagePath = "/meerkat/notifications"
 
 // The notifications' desktop helper (Enterprise): a service worker, because a
@@ -185,44 +184,18 @@ const (
 
 // NotifyPlace is where one reader reads their notifications.
 type NotifyPlace struct {
-	// Page is the address: the integrator's page when the portal names one
-	// and the reader may open its route, the built-in page otherwise.
+	// Page is the address: the built-in page, the one place everything
+	// leads - the drawer's link, the mails, the snackbar and the desktop.
 	Page string
-	// Route is the integrator's route serving Page, "" for the built-in page.
-	Route store.Route
 	// InBar says the bar carries the notifications for this reader: in portal
 	// mode, its bell (beside the colour scheme) opens them in a drawer.
 	InBar bool
 }
 
-// NotifyPlace resolves it for a caller. A reader the integrator's route
-// refuses is led to the built-in page, and so is everybody when the route is
-// turned off, gone or no longer UI.
-func (h *Handler) NotifyPlace(ctx context.Context, caller store.Caller) NotifyPlace {
-	cfg := h.st.Portal(ctx)
-	place := NotifyPlace{Page: NotificationsPagePath}
-	if np := cfg.NotifyPage; np.RouteID != "" {
-		if rt, err := h.st.GetRoute(ctx, np.RouteID); err == nil && rt.IsUI {
-			entry := routeEntryPath(rt)
-			if rt.Access.Grants(caller) && rt.Enabled && entry != "" {
-				place.Page, place.Route = NotifyHref(entry, np.Path), rt
-			}
-		}
-	}
-	place.InBar = !h.adminPlane && cfg.Mode == store.PortalModePortal
-	return place
-}
-
-// NotifyHref is a path under a route's address: "/inbox" under "/app" is
-// "/app/inbox", and under "/" it is "/inbox".
-func NotifyHref(entry, path string) string {
-	if path == "" {
-		path = "/"
-	}
-	if entry == "/" || entry == "" {
-		return path
-	}
-	return strings.TrimSuffix(entry, "/") + path
+// NotifyPlace resolves it.
+func (h *Handler) NotifyPlace(ctx context.Context) NotifyPlace {
+	return NotifyPlace{Page: NotificationsPagePath,
+		InBar: !h.adminPlane && h.st.Portal(ctx).Mode == store.PortalModePortal}
 }
 
 // RouteEntryPath is where a link to a UI route leads: its first path pattern,

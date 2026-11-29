@@ -19,12 +19,16 @@ package auth
 // mkSnackbar(o) returns { el, show(it), attach(root) }:
 //
 //	o.label(key)  a string of the catalogue: notifOpen, notifClose, notifNew,
-//	              notifAck, notifFailed
+//	              notifAck, notifFailed, notifDesktop
 //	o.nonce       the nonce the host page gave its scripts, for the <style>
 //	o.still       a preview: no timer, no motion, the buttons do nothing
-//	it            { id, level, title, go, ack } - go() opens the notifications
-//	              page; ack(), when the notification asks the reader to
-//	              acknowledge it, does and resolves to whether it took
+//	it            { id, level, title, go, ack, desk } - go(), when the
+//	              notification leads somewhere, opens it (no Open without it);
+//	              ack(), when the notification asks the reader to acknowledge
+//	              it, does and resolves to whether it took; desk(), while the
+//	              browser was never asked, asks it to show them on the desktop
+//	              - from this button's click, the only way a browser lets a
+//	              page ask
 //
 // A plain function declaration, no backtick: it lives inside Go raw strings.
 const snackbarJS = `function mkSnackbar(o) {
@@ -115,10 +119,20 @@ const snackbarJS = `function mkSnackbar(o) {
       sr.className = 'mk-snack-sr';
       sr.textContent = label('notifNew') + ': ';
       t.append(sr, document.createTextNode(it.title));
-      const act = document.createElement('button');
-      act.type = 'button';
-      act.className = 'mk-snack-act';
-      act.textContent = label('notifOpen');
+      let act = null;
+      if (it.go) {
+        act = document.createElement('button');
+        act.type = 'button';
+        act.className = 'mk-snack-act';
+        act.textContent = label('notifOpen');
+      }
+      let desk = null;
+      if (it.desk && label('notifDesktop')) {
+        desk = document.createElement('button');
+        desk.type = 'button';
+        desk.className = 'mk-snack-act';
+        desk.textContent = label('notifDesktop');
+      }
       // Acknowledge, before Open, when it asks for one: done from here, the
       // snackbar goes; refused, it says so and stays.
       let ack = null;
@@ -135,8 +149,10 @@ const snackbarJS = `function mkSnackbar(o) {
       x.setAttribute('aria-label', label('notifClose'));
       x.appendChild(icon('close', ''));
       s.append(t);
+      if (desk) s.append(desk);
       if (ack) s.append(ack);
-      s.append(act, x);
+      if (act) s.append(act);
+      s.append(x);
       let timer = 0, left = STAY, since = 0, hover = false, focus = false;
       const close = () => {
         if (s.classList.contains('out')) return;
@@ -157,7 +173,8 @@ const snackbarJS = `function mkSnackbar(o) {
         if (!was && (hover || focus)) hold();
       };
       if (!o.still) {
-        act.addEventListener('click', () => { close(); if (it.go) it.go(); });
+        if (act) act.addEventListener('click', () => { close(); it.go(); });
+        if (desk) desk.addEventListener('click', () => { desk.remove(); it.desk(); });
         if (ack) {
           ack.addEventListener('click', () => {
             if (ack.disabled) return;

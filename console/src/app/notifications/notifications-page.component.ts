@@ -1,3 +1,4 @@
+import { EeLockComponent } from '../shared/ee-lock.component';
 import { Component, computed, inject, signal } from "@angular/core";
 import { HttpErrorResponse } from "@angular/common/http";
 import { FormField, form, min, readonly } from "@angular/forms/signals";
@@ -54,6 +55,7 @@ interface Box {
 @Component({
   selector: "app-notifications-page",
   imports: [
+    EeLockComponent,
     MatRippleModule,
     ZonedDatePipe,
     FormField,

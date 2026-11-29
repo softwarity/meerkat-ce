@@ -223,6 +223,8 @@ var auditTargets = map[string]AuditTarget{
 	"user":     {Domains: []string{AuditDomainApp}},
 	"role":     {Domains: []string{AuditDomainApp}},
 	"schedule": {Domains: []string{AuditDomainApp}},
+	// The companion app's menus (MOBILE-03), set where the web portal is.
+	"mobile": {Domains: []string{AuditDomainApp}},
 	// A notification published (console or internal plane), replaced,
 	// withdrawn, mailed, given after its publication, or acknowledged by one
 	// of its readers (NOTIF-05). A tenant admin sends and withdraws them

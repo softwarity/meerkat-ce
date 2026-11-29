@@ -273,6 +273,11 @@ type flowChrome struct {
 	// List widens the page: a sign-in form is two fields and deserves to be
 	// narrow, a list of browsers is not and does not.
 	List bool
+	// Wide is the account's own pages (/profile and what hangs off it): one
+	// width for all of them, wide enough to lay a page in two columns, so
+	// that moving from the profile to its security or its devices does not
+	// make the card jump from one width to another.
+	Wide bool
 	// BodyStart is written at the top of <body>, where a route page gets what
 	// the gateway injects: the portal bar on a page standing behind it
 	// (BehindPortal), nothing anywhere else.
@@ -343,6 +348,7 @@ func (h *Handler) flowData(r *http.Request, titleKey string) flowChrome {
 		chrome.Scheme = imposed
 		chrome.SchemeSwitch = false
 	}
+	chrome.Wide = r.URL.Path == "/profile" || strings.HasPrefix(r.URL.Path, "/profile/")
 	chrome.LangNames = langNames
 	chrome.SchemeIcon = schemeIconSVG(chrome.Scheme)
 	chrome.SchemeNext = map[string]string{"auto": "light", "light": "dark", "dark": "auto"}[chrome.Scheme]

@@ -48,9 +48,11 @@ func TestTheUserButtonCarriesTheSnackbar(t *testing.T) {
 	if strings.Contains(js, "__MK_") {
 		t.Error("a placeholder is left in the user button script")
 	}
-	// Asking is the notifications page's, from a click: never here.
-	if strings.Contains(js, "requestPermission") {
-		t.Error("the user button asks for the desktop permission: only a click on the notifications page may")
+	// Asking is from a click: the snackbar's offer, on the first news of a
+	// page while the browser was never asked - one place, never on arrival.
+	if strings.Count(js, "requestPermission") != 1 || !strings.Contains(js, "desk.addEventListener('click', () => { desk.remove(); it.desk(); });") ||
+		!strings.Contains(js, "offer = () => askDesktop()") {
+		t.Error("the user button asks for the desktop permission otherwise than from the snackbar's button")
 	}
 }
 

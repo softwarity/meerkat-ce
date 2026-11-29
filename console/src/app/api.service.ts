@@ -1782,7 +1782,16 @@ export interface SentNotification {
   ackCompleteAt?: number;
   acknowledged: number;
   ackBy?: { id: string; username: string; name?: string };
+  // Where it shows: web, mobile or both. Sent on the mobile channel, the
+  // phone's link and its pushes to the paired phones counted by state.
+  channels?: ('web' | 'mobile')[];
+  mobileUrl?: string;
+  pushes?: Partial<Record<PushState, number>>;
 }
+
+// The states of one push to a paired phone, in the order they are shown.
+export const PUSH_STATES = ['accepted', 'pending', 'sending', 'gone', 'failed', 'cancelled'] as const;
+export type PushState = (typeof PUSH_STATES)[number];
 
 export type NotificationAck = 'single' | 'all';
 
@@ -1809,6 +1818,9 @@ export interface NotifyCompose {
   members: { username: string; fullname?: string }[];
   routes: NotifyRoute[];
   mail: boolean;
+  // The notification can also go to the paired phones now; why not, when not.
+  mobile: boolean;
+  mobileOff?: string;
   maxActions: number;
   path: string;
 }
@@ -1817,6 +1829,8 @@ export interface NotifyCompose {
 export interface NotifyPublished {
   id: string;
   recipients: number;
+  // Paired phones it is pushed to.
+  devices?: number;
   existing?: boolean;
 }
 
@@ -2687,15 +2701,36 @@ export interface PortalConfig {
   // 0 (as drawn) to 50 (circle), in percent of the logo's box.
   logoRadius?: number;
   entries?: PortalEntry[];
-  // Where users read their notifications (NOTIF-05): the built-in page when
-  // absent or empty, or a UI route and a path under it.
-  notifyPage?: NotifyPage;
 }
 
-// The notifications page: both empty for the built-in one, never a path alone.
-export interface NotifyPage {
-  routeId?: string;
+// The mobile portal (MOBILE-03): the menu of the companion app, one list per
+// format. An entry is a PAGE: a UI route, whose access decides who sees it,
+// and a path inside it.
+export interface MobileEntry {
+  routeId: string;
   path?: string;
+  label?: string;
+  icon?: string;
+  disabled?: boolean;
+}
+
+export interface MobileFormat {
+  enabled: boolean;
+  entries?: MobileEntry[];
+}
+
+export interface MobilePortal {
+  phone: MobileFormat;
+  tablet: MobileFormat;
+  // The push relay's address: empty, nothing is pushed to the phones.
+  relay?: string;
+}
+
+// A test push to one's own paired devices: what the relay said of each.
+export interface MobilePushTest {
+  devices: number;
+  instance: string;
+  results: { device: string; name?: string; platform: string; status: 'accepted' | 'gone' | 'rejected' | 'retry'; code?: string }[];
 }
 
 // A top-level module: a full application (a route), which may gather children
@@ -3849,6 +3884,20 @@ export class ApiService {
 
   setInternalAccess(mode: InternalAccessMode, callers: string[]): Observable<InternalAccess> {
     return this.http.put<InternalAccess>('/api/settings/internal-access', { mode, callers });
+  }
+
+  // The mobile portal (MOBILE-03). 404 on the community image.
+  mobilePortal(): Observable<MobilePortal> {
+    return this.http.get<MobilePortal>('/api/mobile/portal');
+  }
+
+  setMobilePortal(portal: MobilePortal): Observable<MobilePortal> {
+    return this.http.put<MobilePortal>('/api/mobile/portal', portal);
+  }
+
+  // A test notification to the caller's own paired devices (MOBILE-04).
+  testMobilePush(): Observable<MobilePushTest> {
+    return this.http.post<MobilePushTest>('/api/mobile/test', {});
   }
 
   // The notifications (NOTIF-05). 404 on the community image.

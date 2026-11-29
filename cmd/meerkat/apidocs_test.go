@@ -11,6 +11,7 @@ import (
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/gateway"
+	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
 )
@@ -52,7 +53,7 @@ func ready(http.ResponseWriter, *http.Request) {}
 func dataSurface() []string {
 	rec := &recorder{}
 	mountData(rec, ready, auth.New(nil, nil), &gateway.Router{},
-		oidcprovider.New(oidcprovider.Deps{}), notifier.New(notifier.Deps{}))
+		oidcprovider.New(oidcprovider.Deps{}), notifier.New(notifier.Deps{}), mobile.New(mobile.Deps{}))
 	return rec.patterns
 }
 
@@ -99,7 +100,6 @@ var notAnAPI = map[string]map[string]string{
 		"POST /profile/disconnect/{}":   "the Disconnect button of the page GET /profile/authorities",
 		"POST /profile/email":           "the address form of the page GET /profile",
 		"POST /profile/email/code":      "the code form of the address change, on the profile",
-		"POST /profile/leave":           "the confirmation of the page GET /profile/leave",
 		"POST /profile/mfa":             "the forms of the page GET /profile/mfa (enrol, renew, disable, trusted browsers)",
 		"POST /profile/passkeys/delete": "the Remove button of the passkeys pages",
 		"POST /profile/password":        "the form of the page GET /profile/password",

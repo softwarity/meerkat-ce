@@ -111,6 +111,16 @@ const PLANES: Record<string, { title: string; links: SectionLink[] }> = {
       // The navigation portal (PORTAL-01): the header-or-rail bar the proxied
       // applications wear, in place of their per-route user buttons.
       { path: 'portal', label: $localize`:@@Portal:Portal`, icon: 'apps' },
+      // The companion app (MOBILE-03): its menus on phones and tablets.
+      {
+        path: 'mobile',
+        label: $localize`:@@Mobile:Mobile`,
+        icon: 'smartphone',
+        ee: {
+          feature: 'mobile',
+          why: $localize`:@@Mobile_ee_why:Your applications on phones and tablets, in the Meerkat Companion app, with native notifications.`,
+        },
+      },
       { path: 'security', label: $localize`:@@Security:Security`, icon: 'shield' },
       // Who uses the developer tunnel: only while it is open.
       { path: 'plug', label: $localize`:@@Plug:Plug`, icon: 'power', plugOnly: true },

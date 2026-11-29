@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { ApiService, NotificationReader, SentNotification } from '../../api.service';
+import { ApiService, NotificationReader, PUSH_STATES, PushState, SentNotification } from '../../api.service';
 import { MeService } from '../../me.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
@@ -185,6 +185,23 @@ import { mailText } from '../../notifications/notify-levels';
           }
         </section>
       }
+      @if (mobile()) {
+        <section>
+          <h3 i18n="@@Notify_phones">Paired phones</h3>
+          @if (pushes().length) {
+            <ul class="readers">
+              @for (p of pushes(); track p.state) {
+                <li>
+                  <span>{{ pushLabel(p.state) }}</span>
+                  <span class="muted">{{ p.count }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="line muted" i18n="@@Notify_no_phone">No recipient has a paired phone with notifications on.</p>
+          }
+        </section>
+      }
       <section>
         <h3>
           <ng-container i18n="@@Recipients">Recipients</ng-container>
@@ -230,6 +247,12 @@ export class TenantNotificationComponent {
       .sort((a, b) => (a.ackedAt ?? 0) - (b.ackedAt ?? 0)),
   );
   protected readonly missing = computed(() => this.readers().filter((r) => !r.ackedAt));
+  // Sent on the mobile channel: its pushes to the paired phones, by state.
+  protected readonly mobile = computed(() => !!this.notification().channels?.includes('mobile'));
+  protected readonly pushes = computed(() => {
+    const counts = this.notification().pushes ?? {};
+    return PUSH_STATES.filter((s) => (counts[s] ?? 0) > 0).map((state) => ({ state, count: counts[state] ?? 0 }));
+  });
   // Who closed a single one for everyone.
   protected readonly closer = computed(() => {
     const by = this.notification().ackBy;
@@ -249,6 +272,23 @@ export class TenantNotificationComponent {
   }
 
   protected readonly mailText = mailText;
+
+  protected pushLabel(state: PushState): string {
+    switch (state) {
+      case 'accepted':
+        return $localize`:@@Push_accepted:Accepted by the push relay`;
+      case 'pending':
+        return $localize`:@@Push_pending:To send`;
+      case 'sending':
+        return $localize`:@@Push_sending:Sending`;
+      case 'gone':
+        return $localize`:@@Push_gone:Device no longer has the app`;
+      case 'failed':
+        return $localize`:@@Push_failed:Failed`;
+      case 'cancelled':
+        return $localize`:@@Push_cancelled:Cancelled`;
+    }
+  }
 
   protected title(): string {
     const t = this.notification().title;

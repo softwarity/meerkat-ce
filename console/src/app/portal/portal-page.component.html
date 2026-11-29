@@ -59,46 +59,6 @@
       </div>
     </mat-card>
 
-    <!-- Where users read their notifications (NOTIF-05), once root turned
-         them on: everything that leads to them leads there. -->
-    @if (notifyOn()) {
-      <mat-card appearance="outlined">
-        <div class="row">
-          <mat-icon>notifications</mat-icon>
-          <div class="grow">
-            <h2 class="title" i18n="@@Portal_notify_page">Notifications page</h2>
-            <p class="hint text-muted" i18n="@@Portal_notify_page_hint2">Where the drawer, the pop-up and the mails lead.
-              The built-in page stays open to everyone.</p>
-          </div>
-          <mat-button-toggle-group [value]="notifyCustom()" (change)="setNotifyCustom($event.value)"
-            hideSingleSelectionIndicator aria-label="Notifications page" i18n-aria-label="@@Portal_notify_page">
-            <mat-button-toggle [value]="false" i18n="@@Portal_notify_builtin">Built-in</mat-button-toggle>
-            <mat-button-toggle [value]="true" i18n="@@Portal_notify_custom">Your page</mat-button-toggle>
-          </mat-button-toggle-group>
-        </div>
-        @if (notifyCustom()) {
-          <div class="row notify-custom">
-            <mat-form-field>
-              <mat-label i18n="@@Portal_notify_route">UI route</mat-label>
-              <mat-select [value]="notifyRoute()" (selectionChange)="setNotifyRoute($event.value)">
-                @for (r of uiRoutes(); track r.id) {
-                  <mat-option [value]="r.id">{{ r.name }}</mat-option>
-                }
-              </mat-select>
-              <mat-hint>{{ notifyRoute() ? '' : savedOnceChosen }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="grow">
-              <mat-label i18n="@@Portal_notify_path">Path</mat-label>
-              <span matTextPrefix>{{ notifyBase() }}</span>
-              <input matInput [value]="notifyPath()" placeholder="/#/notifications"
-                (change)="setNotifyPath($any($event.target).value)" />
-              <mat-hint i18n="@@Portal_notify_path_hint">Under the route, like /inbox or /#/inbox.</mat-hint>
-            </mat-form-field>
-          </div>
-        }
-      </mat-card>
-    }
-
     @if (isBar()) {
       <div class="arrange">
         <div class="opt">

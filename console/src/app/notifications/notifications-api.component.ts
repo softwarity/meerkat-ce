@@ -146,8 +146,8 @@ curl -X POST "${this.origin()}/api/notifications/fd-102/close?user=alice" -H "$A
 # Read for every reader, out of the counts but still listed.
 curl -X POST ${this.origin()}/api/notifications/fd-103/read -H "$AUTH"
 
-# Deleted for one reader; without ?user=, withdrawn for all.
-curl -X DELETE "${this.origin()}/api/notifications/fd-104?user=alice" -H "$AUTH"`,
+# No longer true for anybody: withdrawn for all.
+curl -X DELETE ${this.origin()}/api/notifications/fd-104 -H "$AUTH"`,
   );
 
   protected readonly replaceCmd = computed(

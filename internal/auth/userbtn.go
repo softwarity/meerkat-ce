@@ -306,6 +306,9 @@ func userButtonMenuLabels(t map[string]string) map[string]string {
 		"notifUnfold":    t["notifUnfold"],
 		"notifFold":      t["notifFold"],
 		"notifUnread":    t["notifUnread"],
+		// Its offer to show them on the desktop, from a click.
+		"notifDesktop":        t["notifDesktop"],
+		"notifDesktopBlocked": t["notifDesktopBlocked"],
 	}
 	return labels
 }
@@ -491,6 +494,10 @@ const userButtonJS = `(() => {
 
   class MeerkatUserButton extends HTMLElement {
     connectedCallback() {
+      // Inside the Meerkat app (its web view says MeerkatCompanion/ in its
+      // user agent): the app's header and menu are the account's way out
+      // and its way around, so the button stays out of the page.
+      if (/\bMeerkatCompanion\//.test(navigator.userAgent)) { this.style.display = 'none'; return; }
       // Framed means a portal: the chrome belongs to the host page, which has
       // its own avatar and its own way out. Two user menus on one screen is a
       // trap - signing out from inside the frame ends a session the portal
@@ -634,13 +641,30 @@ const userButtonJS = `(() => {
               it = Object.assign({}, it, { title: short + ': ' + it.title, detail: null, actions: [] });
             }
             if (desk) showOnDesktop(it, () => { location.href = where(); }, lang, (this.lastData && this.lastData.labels) || {}, where());
+            // Open leads where the notification does, read on the way, as the
+            // drawer's: none without a link - the bell lists it.
+            // Named apart from the event's d, which this block reads above.
+            const link = it.detail;
+            const go = link && link.url
+              ? () => fetch('/meerkat/notifications/' + encodeURIComponent(it.id) + '/read', { method: 'POST', credentials: 'same-origin' })
+                .catch(() => {})
+                .then(() => { if (link.external) window.open(link.url, '_blank', 'noopener'); else location.href = link.url; })
+              : null;
+            // The desktop, offered on the first news of this page while the
+            // browser was never asked: the reader's click on it is what lets
+            // the page ask.
+            let offer = null;
+            if (!this.deskOffered && deskAskable()) {
+              this.deskOffered = true;
+              offer = () => askDesktop().then(() => this.syncNotifyWorker(this.lastData));
+            }
             // One that asks to be acknowledged carries the button, from any
             // tenant: acknowledging opens nothing.
             const ack = it.ack && !it.acknowledged
               ? () => fetch('/meerkat/notifications/' + encodeURIComponent(it.id) + '/ack', { method: 'POST', credentials: 'same-origin' })
                 .then(r => r.ok, () => false)
               : null;
-            const snack = { id: key, level: it.level, title: it.title, go: () => { location.href = where(); }, ack };
+            const snack = { id: key, level: it.level, title: it.title, go, ack, desk: offer };
             if (document.hidden) this.unseen.push(snack);
             else if (this.shadowRoot) this.snackbar().show(snack);
           })
@@ -1323,6 +1347,24 @@ const userButtonJS = `(() => {
   // The desktop, when the browser lets this origin show on it: a secure
   // context and a permission the reader gave (asked on the notifications
   // page, from a click - never here, never on load).
+  // Never asked yet, where it can be: the snackbar offers it.
+  function deskAskable() {
+    try {
+      return window.isSecureContext && typeof Notification === 'function' && Notification.permission === 'default';
+    } catch (e) { return false; }
+  }
+
+  // Asks the browser, from the click that called it. The callback form too:
+  // an older Safari answers only through it.
+  function askDesktop() {
+    return new Promise((done) => {
+      try {
+        const asked = Notification.requestPermission(done);
+        if (asked && asked.then) asked.then(done, done);
+      } catch (e) { done(); }
+    });
+  }
+
   function desktopAllowed() {
     try {
       return window.isSecureContext && typeof Notification === 'function' && Notification.permission === 'granted';

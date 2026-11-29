@@ -353,6 +353,9 @@ type sentNotification struct {
 	Reads        int                       `json:"reads"`
 	Acknowledged int                       `json:"acknowledged"`
 	AckBy        *store.NotificationPerson `json:"ackBy,omitempty"`
+	// Pushes counts its pushes to the paired phones by state, when it was
+	// sent on the mobile channel.
+	Pushes map[string]int `json:"pushes,omitempty"`
 }
 
 // sentNotifications counts the reads and the acknowledgements of a list.
@@ -369,9 +372,25 @@ func (a *API) sentNotifications(ctx context.Context, list []store.Notification) 
 	if err != nil {
 		return nil, err
 	}
+	var pushed []string
+	for _, n := range list {
+		if n.OnMobile() {
+			pushed = append(pushed, n.ID)
+		}
+	}
+	pushes, err := a.st.PushCounts(ctx, pushed)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]sentNotification, len(list))
 	for i, n := range list {
 		out[i] = sentNotification{Notification: n, Reads: reads[n.ID], Acknowledged: acks[n.ID]}
+		if n.OnMobile() {
+			out[i].Pushes = pushes[n.ID]
+			if out[i].Pushes == nil {
+				out[i].Pushes = map[string]int{}
+			}
+		}
 		if n.AckBy != "" {
 			p := a.st.NotificationPersonOf(ctx, n.AckBy)
 			out[i].AckBy = &p
@@ -467,13 +486,17 @@ func (a *API) withdrawNotification(w http.ResponseWriter, r *http.Request, actor
 // roles and members an audience names, the routes a link leads to as a
 // service names them, and whether a mail can go with it.
 type composeView struct {
-	Tenant     string            `json:"tenant"`
-	Levels     []string          `json:"levels"`
-	Roles      []composeRole     `json:"roles"`
-	Members    []composeMember   `json:"members"`
-	Routes     []notifier.Target `json:"routes"`
-	Mail       bool              `json:"mail"`
-	MaxActions int               `json:"maxActions"`
+	Tenant  string            `json:"tenant"`
+	Levels  []string          `json:"levels"`
+	Roles   []composeRole     `json:"roles"`
+	Members []composeMember   `json:"members"`
+	Routes  []notifier.Target `json:"routes"`
+	Mail    bool              `json:"mail"`
+	// Mobile says a notification can also go to the paired phones now;
+	// MobileOff why it cannot when it cannot.
+	Mobile     bool   `json:"mobile"`
+	MobileOff  string `json:"mobileOff,omitempty"`
+	MaxActions int    `json:"maxActions"`
 	// Path is where a service publishes the same message, on the internal
 	// plane.
 	Path string `json:"path"`
@@ -503,6 +526,8 @@ func (a *API) composeOptions(w http.ResponseWriter, r *http.Request, _ store.Use
 	view := composeView{Tenant: t.Name, Levels: store.NotificationLevels, Roles: []composeRole{},
 		Members: []composeMember{}, Mail: a.st.GetSMTP(ctx).Configured(),
 		MaxActions: composeMaxActions, Path: notifier.InternalPath}
+	view.MobileOff = a.Notify.MobileOff(ctx)
+	view.Mobile = view.MobileOff == ""
 	roles, err := a.st.ListRoles(ctx)
 	if err != nil {
 		a.internal(w, err)

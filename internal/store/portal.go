@@ -2,11 +2,10 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/softwarity/meerkat/internal/icons"
 )
@@ -71,27 +70,17 @@ type PortalConfig struct {
 	// every mode but "none"; the icons and children below them are read only
 	// when a bar is drawn.
 	Entries []PortalEntry `json:"entries,omitempty"`
-	// NotifyPage is where the users read their notifications (NOTIF-05), in
-	// every mode: the bar's entry, the user button's, the toast and the mails
-	// all lead there. Kept here because it is a place in the catalogue's
-	// world - a route and a path under it - and the built-in page when empty.
-	NotifyPage NotifyPage `json:"notifyPage,omitzero"`
+	// RetiredNotifyPage is the notifications page of the integrator's an
+	// earlier version let the portal name (NOTIF-05). The built-in page is
+	// the only one now; a catalogue stored before, or an older configuration
+	// imported, may still carry the field: read so a strict decode takes it,
+	// and dropped where it is read and where it is saved (dropRetired).
+	RetiredNotifyPage json.RawMessage `json:"notifyPage,omitempty"`
 }
 
-// NotifyPage is the notifications page: the built-in one when RouteID is
-// empty, or a page of the integrator's - a UI route and a path under it,
-// built on the data plane's notifications API. One or the other, never both:
-// the built-in page stays reachable at its address whatever is chosen here.
-type NotifyPage struct {
-	RouteID string `json:"routeId,omitempty"`
-	// Path is under the route's address: "/inbox" on a route at /app is
-	// /app/inbox. It may carry a query and a fragment, for an application
-	// that routes in its fragment (/#/inbox).
-	Path string `json:"path,omitempty"`
-}
-
-// dropRetired removes the entries the catalogue no longer holds: the
-// notifications entry, which the bell of the bar replaced (NOTIF-05). A
+// dropRetired removes what the catalogue no longer holds: the
+// notifications entry, which the bell of the bar replaced, and the
+// integrator's notifications page, which the built-in one replaced (NOTIF-05). A
 // catalogue stored before, or an older configuration imported, may still
 // carry one; it is dropped where it is read and where it is saved, so it
 // never reaches a visitor nor stops a save.
@@ -111,6 +100,7 @@ func (c *PortalConfig) dropRetired() {
 		entries = append(entries, e)
 	}
 	c.Entries = entries
+	c.RetiredNotifyPage = nil
 }
 
 // PortalEntry is one entry of the catalogue, and it is one of two things.
@@ -344,10 +334,6 @@ func SanitizePortalConfig(cfg *PortalConfig, routes []Route, stored *PortalConfi
 		return nil
 	}
 
-	if err := sanitizeNotifyPage(&cfg.NotifyPage, known, stored); err != nil {
-		return err
-	}
-
 	cfg.dropRetired()
 	seenEntries := map[string]bool{}
 	entries := cfg.Entries[:0]
@@ -403,61 +389,5 @@ func SanitizePortalConfig(cfg *PortalConfig, routes []Route, stored *PortalConfi
 		entries = append(entries, p)
 	}
 	cfg.Entries = entries
-	return nil
-}
-
-// sanitizeNotifyPage checks the notifications page: the built-in one (both
-// fields empty), or a UI route and a path under it. A route the stored portal
-// already names passes even when it was deleted or stopped being a UI route
-// since, as for the entries: the built-in page takes over at read time.
-func sanitizeNotifyPage(n *NotifyPage, known map[string]Route, stored *PortalConfig) error {
-	n.RouteID, n.Path = strings.TrimSpace(n.RouteID), strings.TrimSpace(n.Path)
-	if n.RouteID == "" {
-		if n.Path != "" {
-			return fmt.Errorf("notifications page path %q: pick the UI route it is under, or leave both empty for the built-in page", n.Path)
-		}
-		return nil
-	}
-	rt, ok := known[n.RouteID]
-	held := stored != nil && stored.NotifyPage.RouteID == n.RouteID
-	switch {
-	case held && (!ok || !rt.IsUI):
-	case !ok:
-		return fmt.Errorf("notifications page route %q: no such route", n.RouteID)
-	case !rt.IsUI:
-		return fmt.Errorf("notifications page route %q (%s): not a UI route - turn UI on in the route, or pick another", n.RouteID, rt.Name)
-	}
-	if n.Path == "" {
-		n.Path = "/"
-	}
-	return checkNotifyPath(n.Path)
-}
-
-// checkNotifyPath refuses what is not a path under a route: another host, a
-// way out of the route (..), a backslash or a space a browser reads its own
-// way.
-func checkNotifyPath(p string) error {
-	bad := func(why string) error {
-		return fmt.Errorf("notifications page path %q: %s; give a path under the route, like /inbox or /#/inbox", p, why)
-	}
-	switch {
-	case len(p) > 512:
-		return bad("longer than 512 characters")
-	case !strings.HasPrefix(p, "/"):
-		return bad("it must start with /")
-	case strings.HasPrefix(p, "//"):
-		return bad("// names another host")
-	case strings.ContainsAny(p, "\\<>\"'"):
-		return bad("no backslash, quote or angle bracket")
-	case strings.IndexFunc(p, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0:
-		return bad("no space or control character")
-	}
-	u, err := url.Parse(p)
-	if err != nil || u.Scheme != "" || u.Host != "" {
-		return bad("not a path")
-	}
-	if slices.Contains(strings.Split(u.Path, "/"), "..") {
-		return bad(".. leaves the route")
-	}
 	return nil
 }

@@ -27,8 +27,8 @@
           </tr>
           <tr>
             <th><code>DELETE /&#123;id&#125;</code></th>
-            <td i18n="@@Notif_ep_delete_2">
-              Withdraw it: gone from every reader's list at once. With <code>?user=</code>, deleted for that reader only.
+            <td i18n="@@Notif_ep_delete_3">
+              Withdraw it: gone from every reader's list at once.
             </td>
           </tr>
           <tr>
@@ -191,6 +191,24 @@
             </td>
           </tr>
           <tr>
+            <th><code>channels</code></th>
+            <td i18n="@@Notif_field_channels">
+              Where it shows: <code>["web"]</code> by default, <code>["mobile"]</code> or
+              <code>["web", "mobile"]</code>. The mobile channel pushes it to the paired
+              phones of its readers, sealed for each device; it needs the mobile app on.
+              Sent to the phones alone, it stays off the web page.
+              Your list counts the pushes by state in <code>pushes</code>.
+            </td>
+          </tr>
+          <tr>
+            <th><code>mobile.detail</code></th>
+            <td i18n="@@Notif_field_mobile_detail">
+              The phone's own link, given like <code>detail</code>; without it the phone
+              opens the detail. It decides who receives it on the phone, as the detail
+              does on the web. Needs the mobile channel.
+            </td>
+          </tr>
+          <tr>
             <th><code>replaces</code></th>
             <td i18n="@@Notif_field_replaces">
               The id of an earlier notification of yours. It ends as replaced
@@ -211,7 +229,7 @@
               <code>none</code> by default. <code>single</code>: the first
               reader to acknowledge it closes it for everyone.
               <code>all</code>: every reader acknowledges their own. A reader
-              cannot delete it while they owe it.
+              cannot close it while they owe it.
             </td>
           </tr>
           <tr>
@@ -323,13 +341,14 @@
       <mat-panel-title i18n="@@Notif_api_done">The work is done</mat-panel-title>
     </mat-expansion-panel-header>
     <ng-template matExpansionPanelContent>
-      <p class="hint" i18n="@@Notif_api_done_1">
+      <p class="hint" i18n="@@Notif_api_done_2">
         Your service knows when what a notification asked for is done: it says
         so with the reader's own words. Read takes it out of the unread count,
         close out of the drawers (the notifications page keeps it under
-        Closed), delete out of everything. For every reader, or for the one
-        <code>?user=</code> names, by id or user name - the one your service
-        saw do the work. An acknowledgement still owed does not hold it back.
+        Closed). For every reader, or for the one <code>?user=</code> names,
+        by id or user name - the one your service saw do the work. An
+        acknowledgement still owed does not hold it back. When it is no longer
+        true for anybody, withdraw it.
       </p>
       <app-snippet filename="work-done.sh" [content]="doneCmd()" />
     </ng-template>
@@ -400,6 +419,63 @@
         Answer <code>2xx</code>. Anything else, or no answer, is tried twice
         more. <code>complete</code> is true on the acknowledgement that closes
         it: the first with <code>single</code>, the last with <code>all</code>.
+      </p>
+    </ng-template>
+  </mat-expansion-panel>
+
+  <!-- The reader's side: what an application's own screens may do with the
+       notifications of the person signed in, on the data plane. -->
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title i18n="@@Notif_api_reader"
+        >In your application's screens</mat-panel-title
+      >
+    </mat-expansion-panel-header>
+    <ng-template matExpansionPanelContent>
+      <p class="hint" i18n="@@Notif_api_reader_1">
+        The drawer and the notifications page are the gateway's, and everything
+        leads there: the drawer's link, the mails, the snackbar. Your
+        application may also show the reader's notifications in its own
+        screens: it calls the <b>application</b> port, on its own address, with
+        the reader's session, and the drawer and the page follow at once.
+      </p>
+      <p class="base"><code>/meerkat/notifications</code></p>
+      <table class="fields">
+        <tbody>
+          <tr>
+            <th><code>GET .json</code></th>
+            <td i18n="@@Notif_rd_list">The reader's notifications. <code>?unread=1</code>, <code>?closed=1</code> and <code>?q=</code> narrow them.</td>
+          </tr>
+          <tr>
+            <th><code>GET /counts</code></th>
+            <td i18n="@@Notif_rd_counts">The unread count.</td>
+          </tr>
+          <tr>
+            <th><code>POST /&#123;id&#125;/read</code></th>
+            <td i18n="@@Notif_rd_read">Mark one read; <code>POST /read</code> marks them all.</td>
+          </tr>
+          <tr>
+            <th><code>POST /&#123;id&#125;/ack</code></th>
+            <td i18n="@@Notif_rd_ack">Acknowledge one.</td>
+          </tr>
+          <tr>
+            <th><code>DELETE /&#123;id&#125;</code></th>
+            <td i18n="@@Notif_rd_close">Close one: it waits under Closed until it expires.</td>
+          </tr>
+          <tr>
+            <th><code>POST /&#123;id&#125;/reopen</code></th>
+            <td i18n="@@Notif_rd_reopen">Give back one that was closed.</td>
+          </tr>
+          <tr>
+            <th><code>DELETE</code></th>
+            <td i18n="@@Notif_rd_close_all">Close them all, except what waits for an acknowledgement.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="hint" i18n="@@Notif_api_reader_2">
+        Closing is the reader's one way to put a notification away, hence
+        <code>DELETE</code>: nothing is erased before it expires. The full
+        contract is in <b>Meerkat, API reference</b>, data plane.
       </p>
     </ng-template>
   </mat-expansion-panel>

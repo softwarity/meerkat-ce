@@ -57,6 +57,12 @@ func (fakeNotifier) Targets(context.Context) ([]notifier.Target, error) {
 	return []notifier.Target{{Route: "r1", Name: "stations", UI: true, Service: "station-ui", Public: "/stations/"}}, nil
 }
 
+func (fakeNotifier) MobileOff(context.Context) string { return "the mobile app is off on this gateway" }
+
+func (fakeNotifier) TestPush(_ context.Context, u store.User) (notifier.PushTest, error) {
+	return notifier.PushTest{Devices: 1, Results: []notifier.PushTestResult{{Device: "p-" + u.ID, Status: "accepted"}}}, nil
+}
+
 var linkFake sync.Once
 
 // notifyFixture is a multi-tenant gateway with notifications linked: two

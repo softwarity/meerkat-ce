@@ -87,6 +87,7 @@ func (a *API) registerSchedules(mux Mux) {
 	// Who may call the API on the internal plane, and how they are known.
 	a.registerInternalAccess(mux)
 	a.registerNotifications(mux)
+	a.registerMobile(mux)
 }
 
 // scheduleSettings is the housekeeping the scheduler has, and what may be

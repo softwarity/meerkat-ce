@@ -67,6 +67,8 @@ const profilePasskeysBody = `    <style>
         border: 0; border-radius: 999px; box-shadow: none; font-size: .82rem;
       }
       .pk-no { font-size: .82rem; color: var(--mk-primary); }
+      /* One action under the list, at its own width: the card is wide. */
+      .panel > .pk-add { justify-self: start; width: auto; padding-inline: 22px; }
     </style>
     <div class="panel">
       <h2>{{.T.passkeys}}</h2>
@@ -86,7 +88,7 @@ const profilePasskeysBody = `    <style>
       </form>{{end}}
       {{end}}
       </div>
-      <button type="button" class="choice" id="pk-add">{{.T.addPasskey}}</button>
+      <button type="button" class="choice pk-add" id="pk-add">{{.T.addPasskey}}</button>
       <p class="hint-line" id="pk-msg" hidden></p>
     </div>
     <script>

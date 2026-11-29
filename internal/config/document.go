@@ -163,6 +163,8 @@ var ExportedSettings = []string{
 	store.SettingPagesScheme,
 	store.SettingPageLayout,
 	store.SettingPortal,
+	// The companion app's menus (MOBILE-03): they name routes, which travel.
+	store.SettingMobile,
 	// Where traces go and how much of them (OBS-04). It travels because it
 	// describes an OBSERVABILITY POSTURE rather than one machine: an
 	// environment that exports its traces should export them wherever this

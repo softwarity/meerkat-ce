@@ -41,6 +41,7 @@ import (
 	"github.com/softwarity/meerkat/internal/logging"
 	"github.com/softwarity/meerkat/internal/mail"
 	"github.com/softwarity/meerkat/internal/metrics"
+	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
 	"github.com/softwarity/meerkat/internal/routing"
@@ -474,8 +475,12 @@ func run(o options) error {
 			notifyPlane.ServeHTTP(w, r)
 		}),
 		Audit: adminAPI.Record})
+	// The companion app (MOBILE-02): the profile's Mobile app page and the
+	// protocol the app speaks. Enterprise code; nothing in the community image.
+	mob := mobile.New(mobile.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(), Pages: authHandler,
+		Audit: adminAPI.Record})
 	// Everything of the data plane's own is known now: mount it.
-	mountData(mux, readyz(st, router), authHandler, router, oidc, notify)
+	mountData(mux, readyz(st, router), authHandler, router, oidc, notify, mob)
 	adminAPI.Notify = notify
 	authHandler.NotifyBadge = func(ctx context.Context, sess store.Session) (auth.NotifyBadge, bool) {
 		b, ok := notify.Badge(ctx, sess)

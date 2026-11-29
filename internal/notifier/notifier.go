@@ -110,13 +110,16 @@ type Badge struct {
 // replacement or a withdrawal named before it arrived. Replaced is the id a
 // publication carrying "replaces" ended.
 type Published struct {
-	ID         string          `json:"id,omitempty"`
-	Recipients int             `json:"recipients"`
-	Existing   bool            `json:"existing,omitempty"`
-	State      string          `json:"state,omitempty"`
-	Replaced   []string        `json:"replaced,omitempty"`
-	Tenants    []PublishedCopy `json:"tenants,omitempty"`
-	Skipped    []SkippedTenant `json:"skipped,omitempty"`
+	ID         string `json:"id,omitempty"`
+	Recipients int    `json:"recipients"`
+	// Devices is how many paired phones the mobile channel pushes it to: 0
+	// on the web channel alone.
+	Devices  int             `json:"devices"`
+	Existing bool            `json:"existing,omitempty"`
+	State    string          `json:"state,omitempty"`
+	Replaced []string        `json:"replaced,omitempty"`
+	Tenants  []PublishedCopy `json:"tenants,omitempty"`
+	Skipped  []SkippedTenant `json:"skipped,omitempty"`
 }
 
 // PublishedCopy is one tenant that received a notification sent to every
@@ -125,6 +128,7 @@ type PublishedCopy struct {
 	Tenant     string `json:"tenant"`
 	Name       string `json:"name"`
 	Recipients int    `json:"recipients"`
+	Devices    int    `json:"devices"`
 	Existing   bool   `json:"existing,omitempty"`
 	State      string `json:"state,omitempty"`
 }
@@ -196,6 +200,34 @@ type Notifier interface {
 	// Targets are the enabled routes a link may lead to, named as a sender
 	// names them.
 	Targets(ctx context.Context) ([]Target, error)
+	// MobileOff says why a notification cannot go to the paired phones now,
+	// "" when it can: what the console's builder reads before offering it.
+	MobileOff(ctx context.Context) string
+	// TestPush pushes a test notification to one account's own paired
+	// devices, at once, and answers what the relay said of each. A refusal
+	// is a *Refusal.
+	TestPush(ctx context.Context, user store.User) (PushTest, error)
+}
+
+// PushTest is what a test push answers: the devices it went to, what the
+// relay said of each, and the gateway's name at the relay.
+type PushTest struct {
+	Devices int              `json:"devices"`
+	Results []PushTestResult `json:"results"`
+	// Instance is the gateway's id at the relay: the first 16 hex digits of
+	// the SHA-256 of its instance key's public half.
+	Instance string `json:"instance"`
+}
+
+// PushTestResult is one device's outcome: accepted, gone (the device forgot
+// the app, its notifications are now off), rejected or retry, with the
+// relay's code when it gave one.
+type PushTestResult struct {
+	Device   string `json:"device"`
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	Status   string `json:"status"`
+	Code     string `json:"code,omitempty"`
 }
 
 // Factory builds a notifier over its dependencies.
@@ -239,3 +271,10 @@ func (absent) Publish(context.Context, []byte, Sender, string) (Published, error
 		Message: "notifications are part of the Enterprise edition, and this is the Community edition"}
 }
 func (absent) Targets(context.Context) ([]Target, error) { return nil, nil }
+func (absent) MobileOff(context.Context) string {
+	return "notifications are part of the Enterprise edition, and this is the Community edition"
+}
+func (absent) TestPush(context.Context, store.User) (PushTest, error) {
+	return PushTest{}, &Refusal{Status: http.StatusNotFound,
+		Message: "the mobile app is part of the Enterprise edition, and this is the Community edition"}
+}

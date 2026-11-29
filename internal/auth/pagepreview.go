@@ -454,9 +454,6 @@ var PreviewPages = []PreviewPage{
 			{ID: "b", Label: "Safari - iPhone", Meta: "198.51.100.7", Since: sample("2026-09-27T19:40")},
 		}}
 	}},
-	{"profile-leave", cAccount, "Leave a tenant", "titleLeave", func(c flowChrome) (*template.Template, any) {
-		return profileLeavePage, profileLeaveData{flowChrome: c, TenantName: "Acme Corp"}
-	}},
 	{"profile-history", cAccount, "Sign-in history", "titleHistory", func(c flowChrome) (*template.Template, any) {
 		// ONE LINE PER METHOD, and the names come from the catalogue rather
 		// than typed in English here. Eight ways in exist and this page is the

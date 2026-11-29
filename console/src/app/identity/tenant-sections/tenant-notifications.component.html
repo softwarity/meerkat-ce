@@ -9,6 +9,7 @@
         >Notifications on for this tenant</mat-slide-toggle
       >
     </span>
+    <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." />
     @if (reason()) {
       <span class="muted">{{ reason() }}</span>
     }

@@ -339,6 +339,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./portal/portal-page.component').then((m) => m.PortalPageComponent),
       },
+      {
+        // The companion app's menus (MOBILE-03), one per format.
+        path: 'mobile',
+        canActivate: [appOnly],
+        loadComponent: () => import('./mobile/mobile-page.component').then((m) => m.MobilePageComponent),
+      },
       // Moved to the rail: sessions are not configuration (see /sessions).
       { path: 'sessions', redirectTo: '/data-plane/sessions' },
       {

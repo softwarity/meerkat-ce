@@ -55,8 +55,12 @@ type durationOption struct {
 }
 
 const apiTokensBody = `    <style>
-      .tk-ctx { margin: 0 0 10px; font-size: .82rem; color: var(--mk-on-surface-variant); text-align: start; }
-      .tk-add { width: 100%; margin: 0 0 6px; }
+      .tk-ctx { margin: 0; font-size: .82rem; color: var(--mk-on-surface-variant); text-align: start; }
+      /* What a new token acts in, and the button that makes one, on one line
+         when the card has the room. */
+      .tk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+      .tk-head-text { flex: 1 1 260px; display: grid; gap: 4px; }
+      .tk-add { width: auto; margin: 0; padding-inline: 22px; }
       /* the list lives in a PANEL, title INSIDE (the trusted-browsers convention) */
       .tk-panel {
         width: 100%; padding: 2px 16px 6px; margin-top: 6px; position: relative;
@@ -112,7 +116,7 @@ const apiTokensBody = `    <style>
       .tk-btn:hover { border-color: var(--mk-outline); background: var(--mk-surface-container); filter: none; box-shadow: none; }
       .tk-btn.x:hover { color: var(--mk-error); }
       .tk-btn:active { transform: none; }
-      .hint-line { margin: 0 0 8px; font-size: .74rem; color: var(--mk-on-surface-variant); text-align: start; }
+      .hint-line { margin: 0; font-size: .74rem; color: var(--mk-on-surface-variant); text-align: start; }
       /* modal (native dialog), styled like the flow card */
       .tk-dlg {
         width: min(340px, 92vw); padding: 20px; border: 1px solid var(--mk-outline);
@@ -148,12 +152,17 @@ const apiTokensBody = `    <style>
       }
       .tk-warn { margin: 0 0 4px; font-size: .76rem; color: var(--mk-on-surface-variant); text-align: start; }
     </style>
-    <h2 class="lead">{{.T.apiTokens}}</h2>
+    <div class="panel">
+    <h2>{{.T.apiTokens}}</h2>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
-    <p class="tk-ctx">{{.T.tokenContext}} <strong>{{.Context}}</strong></p>
-    {{if .NoTenant}}<p class="hint-line">{{.T.tokenNoTenant}}</p>{{end}}
-    <button type="button" class="choice tk-add" id="tk-open">{{.T.tokenCreate}}</button>
+    <div class="tk-head">
+      <div class="tk-head-text">
+        <p class="tk-ctx">{{.T.tokenContext}} <strong>{{.Context}}</strong></p>
+        {{if .NoTenant}}<p class="hint-line">{{.T.tokenNoTenant}}</p>{{end}}
+      </div>
+      <button type="button" class="choice tk-add" id="tk-open">{{.T.tokenCreate}}</button>
+    </div>
 
     <dialog id="tk-create-dlg" class="tk-dlg">
       <h3>{{.T.tokenCreate}}</h3>
@@ -222,6 +231,7 @@ const apiTokensBody = `    <style>
       </form>
     </dialog>
     {{end}}
+    </div>
     <p class="back"><a href="/profile/security">{{.T.back}}</a></p>
     <script>
     (() => {

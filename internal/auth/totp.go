@@ -686,6 +686,9 @@ const totpEnrollBody = `    <style>
       }
       .back { margin-top: 2px; text-align: center; font-size: .8rem; color: var(--mk-on-surface-variant); }
       .back a { color: var(--mk-primary); text-decoration: none; }
+      .enroll { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 32px; }
+      .enroll .qr { flex: 0 0 auto; margin: 0; }
+      .enroll-side { flex: 1 1 260px; min-width: 0; display: grid; gap: 16px; }
     </style>
     {{if .Scratch}}
     <form method="post" action="{{.Action}}">
@@ -700,14 +703,20 @@ const totpEnrollBody = `    <style>
       <h2 class="lead">{{if .Mandatory}}{{.T.mfaRequiredLead}}{{else}}{{.T.setupLead}}{{end}}</h2>
       {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
       <p class="hint">{{.T.scanHint}}</p>
-      {{if .QR}}<img class="qr" src="{{.QR}}" alt="{{.T.qrAlt}}" width="200" height="200">{{end}}
-      <p class="secret" data-copy aria-label="{{.T.setupKey}}">{{.Secret}}</p>
-      <label class="field">
-        <span>{{.T.sixDigitCode}}</span>
-        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" autofocus required>
-      </label>
-      <input type="hidden" name="step" value="confirm">
-      <button type="submit">{{.T.confirm}}</button>
+      {{/* The code to scan beside what to do with it, when the card has the
+           room (the account's own page); one under the other otherwise. */}}
+      <div class="enroll">
+        {{if .QR}}<img class="qr" src="{{.QR}}" alt="{{.T.qrAlt}}" width="200" height="200">{{end}}
+        <div class="enroll-side">
+          <p class="secret" data-copy aria-label="{{.T.setupKey}}">{{.Secret}}</p>
+          <label class="field">
+            <span>{{.T.sixDigitCode}}</span>
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" autofocus required>
+          </label>
+          <input type="hidden" name="step" value="confirm">
+          <button type="submit">{{.T.confirm}}</button>
+        </div>
+      </div>
     </form>
     {{if .Cancel}}<p class="back"><a href="{{.Cancel}}">{{.T.cancel}}</a></p>
     {{else}}
@@ -727,6 +736,8 @@ const profileMFAManageBody = `    <style>
         border: 1px solid color-mix(in srgb, var(--mk-tertiary) 30%, transparent);
       }
       form.mfa-action { margin: 0; }
+      /* The second factor on the left, the browsers it trusts on the right. */
+      .mfa-cols > .trusted { margin: 0; }
       button.danger {
         background: color-mix(in srgb, var(--mk-error) 14%, transparent);
         color: var(--mk-error); border-color: color-mix(in srgb, var(--mk-error) 34%, transparent);
@@ -799,6 +810,7 @@ const profileMFAManageBody = `    <style>
       }
       .tb-ra::before { display: none; }
     </style>
+    <div class="cols mfa-cols">
     <form class="mfa-action" method="post" action="/profile/mfa">
       <h2 class="lead">{{.T.twoFactor}}</h2>
       {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
@@ -835,5 +847,6 @@ const profileMFAManageBody = `    <style>
       </div>
     </div>
     {{end}}
+    </div>
     <p class="back"><a href="/profile/security">{{.T.back}}</a></p>
 `

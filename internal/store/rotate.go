@@ -76,6 +76,7 @@ var sealedColumns = []sealedColumn{
 	{table: "acme_cache", id: "key", value: "value", where: "value != ''"},
 	{table: "users", id: "id", value: "totp_secret", where: "totp_secret LIKE 'sealed:%'", prefix: sealedTOTP},
 	{table: "users", id: "id", value: "totp_pending", where: "totp_pending LIKE 'sealed:%'", prefix: sealedTOTP},
+	{table: "mobile_pairings", id: "id", value: "notification_key", where: "notification_key != ''"},
 }
 
 // resealStale seals again, under the current key, every value the previous
@@ -107,6 +108,7 @@ var sealedSettings = []struct{ key, prefix string }{
 	{SettingPlugHostKey, ""},
 	{SettingSigningKeys, sealedSetting},
 	{SettingSimulationKey, sealedSetting},
+	{SettingPushInstanceKey, sealedSetting},
 }
 
 // resealSetting is resealColumn for one setting: rewritten only if it still

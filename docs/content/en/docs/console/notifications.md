@@ -95,17 +95,11 @@ administrator; the application admin reads it.
 
 ## Where users read them
 
-When root turned notifications on, **Application, Portal** shows a
-**Notifications page** card:
-
-- **Built-in** - `/meerkat/notifications`, served by the gateway in the theme
-  of the sign-in pages;
-- **Your page** - a page of one of your applications: a UI route, and a path
-  under it such as `/#/inbox`. It is saved once a route is chosen.
-
-The drawer, the snackbar and the mails lead to that page. A
-person who may not open its route gets the built-in page, which stays open to
-everyone.
+Users read their notifications in a drawer, and on the notifications page,
+`/meerkat/notifications`, served by the gateway in the theme of the sign-in
+pages. The drawer's link, the snackbar and the mails lead to that page. An
+application that wants them in its own screens too reads them with
+[the reader's API](/docs/operations/notifications#the-readers-api).
 
 **One bell, one badge.** In Portal mode the bar carries a **bell** at a fixed
 place, beside the colour scheme switch, with the one badge of unread
@@ -115,7 +109,7 @@ the same drawer, along the side of the page opposite the button. Nothing is
 added to the catalogue for it, and the entries of the applications carry no
 badge.
 
-![The Portal screen with the Notifications page card, and the bar carrying the bell with its badge](img/console/portal-notifications.webp)
+![The Portal screen, its preview's bar carrying the bell with its badge](img/console/portal-notifications.webp)
 
 The notifications page is also among the
 [built-in pages](/docs/console/built-in-pages) the theme editor previews, with

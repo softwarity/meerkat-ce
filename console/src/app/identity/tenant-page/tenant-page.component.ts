@@ -1,3 +1,4 @@
+import { EeLockComponent } from '../../shared/ee-lock.component';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -30,6 +31,7 @@ import { MeService } from '../../me.service';
   providers: [TenantScope, IdentityDrawer],
   host: { '(document:keydown.escape)': 'drawer.escape()' },
   imports: [
+    EeLockComponent,
     MatSidenavModule,
     IdentityDrawerPanelComponent,
     MatFormFieldModule,

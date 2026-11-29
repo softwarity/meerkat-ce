@@ -121,21 +121,26 @@
         <section>
           <h3 i18n="@@Message">Message</h3>
           <span class="label" i18n="@@Level">Level</span>
-          <mat-button-toggle-group
-            class="kind"
-            [value]="draft().level"
-            (change)="setLevel($event.value)"
-            i18n-aria-label="@@Level"
-            aria-label="Level"
-          >
-            <mat-button-toggle value="info"><span class="dot info"></span><ng-container i18n="@@Notify_level_info">Information</ng-container></mat-button-toggle>
-            <mat-button-toggle value="success"><span class="dot success"></span><ng-container i18n="@@Notify_level_success">Success</ng-container></mat-button-toggle>
-            <mat-button-toggle value="warning"><span class="dot warning"></span><ng-container i18n="@@Notify_level_warning">Warning</ng-container></mat-button-toggle>
-            <mat-button-toggle value="error"><span class="dot error"></span><ng-container i18n="@@Notify_level_error">Error</ng-container></mat-button-toggle>
-          </mat-button-toggle-group>
-          <p class="exercise">
-            <mat-slide-toggle [formField]="f.exercise" i18n="@@Notify_exercise_toggle">An exercise: labelled EXERCISE for its readers</mat-slide-toggle>
-          </p>
+          <!-- The level, and at its right whether it is an exercise: its
+               readers see it labelled EXERCISE. -->
+          <div class="level-row">
+            <mat-button-toggle-group
+              class="kind"
+              [value]="draft().level"
+              (change)="setLevel($event.value)"
+              i18n-aria-label="@@Level"
+              aria-label="Level"
+            >
+              <mat-button-toggle value="info"><span class="dot info"></span><ng-container i18n="@@Notify_level_info">Information</ng-container></mat-button-toggle>
+              <mat-button-toggle value="success"><span class="dot success"></span><ng-container i18n="@@Notify_level_success">Success</ng-container></mat-button-toggle>
+              <mat-button-toggle value="warning"><span class="dot warning"></span><ng-container i18n="@@Notify_level_warning">Warning</ng-container></mat-button-toggle>
+              <mat-button-toggle value="error"><span class="dot error"></span><ng-container i18n="@@Notify_level_error">Error</ng-container></mat-button-toggle>
+            </mat-button-toggle-group>
+            <label class="exercise">
+              <mat-slide-toggle [formField]="f.exercise" i18n-aria-label="@@Notify_exercise" aria-label="Exercise" />
+              <span i18n="@@Notify_exercise">Exercise</span>
+            </label>
+          </div>
           <app-form-field i18n-label="@@Title" label="Title" [error]="f.title().errors()[0]?.message ?? ''">
             <input matInput [formField]="f.title" />
           </app-form-field>
@@ -161,7 +166,11 @@
             <mat-button-toggle value="none" i18n="@@None">None</mat-button-toggle>
             <mat-button-toggle value="route" i18n="@@Route">Route</mat-button-toggle>
             <mat-button-toggle value="url" i18n="@@Address">Address</mat-button-toggle>
+            <mat-button-toggle value="board" i18n="@@Notify_board">Notifications page</mat-button-toggle>
           </mat-button-toggle-group>
+          @if (draft().detail.kind === 'board') {
+            <p class="muted" i18n="@@Notify_board_hint">Open leads to the gateway's notifications page.</p>
+          }
           <ng-container
             *ngTemplateOutlet="
               linkEditor;
@@ -351,6 +360,8 @@
   <footer>
     @if (loose(); as e) {
       <span class="problem">{{ e }}</span>
+    } @else if (o.mobile) {
+      <span class="muted" i18n="@@Notify_also_phones">Also pushed to the paired phones of the recipients</span>
     }
     <span class="grow"></span>
     <button matButton="filled" [disabled]="!ready() || sending()" (click)="send()">

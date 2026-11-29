@@ -2,6 +2,66 @@
 
 ## NEXT RELEASE
 
+- **The plug strip starts folded** to its orange tab, which says a service is plugged
+  without covering the bottom of the page; a tap opens it, and it stays open for the
+  tab's session.
+- **A person no longer leaves a tenant from their profile.** The *Leave this tenant*
+  link and its page (`/profile/leave`) are gone: who belongs to a tenant is its
+  administrators' decision, or the group rules', which put back at the next sign-in a
+  membership someone had left. An administrator removes a member as before. The
+  `member.leave` lines already in the audit trail stay readable.
+- **Closing is the one way to put a notification away.** Deleting is gone: a
+  notification lives as long as its sender said (30 days by default, 90 at most), and
+  what a reader closed waits under *Closed* on the notifications page, to reopen, until
+  then. The page no longer carries the trash; its *Delete all* is now *Close all*, and
+  asks nothing since it can be undone.
+- **API changes.** On the data plane, closing is `DELETE`: `DELETE
+  /meerkat/notifications/{id}` closes one (it no longer deletes it for good), `DELETE
+  /meerkat/notifications` closes them all and answers `closed` and `kept`, and `POST
+  /meerkat/notifications/{id}/close` is gone. On the internal plane, `DELETE
+  /api/notifications/{id}` withdraws for every reader only: with `?user=` it is now
+  refused (400), and the answer names `POST /api/notifications/{id}/close?user=`, which
+  puts it away for one reader. The audit trail no longer writes `notification.delete`. A
+  notification 1.27.0 deleted for a reader stays out of their lists.
+- **The notifications page is the gateway's, and only it.** The Portal screen no longer
+  offers a page of your own: the drawer's link, the mails, the snackbar and the desktop
+  all lead to `/meerkat/notifications`. A `notifyPage` stored before, or in an imported
+  configuration, is ignored and dropped at the next save. An application that wants the
+  notifications in its own screens reads them with the reader's API, now documented in
+  the console's *Publishing notifications* drawer as well as on the site.
+- **The console marks the notification screens as Enterprise**: the page, its drawers
+  and a tenant's Notifications section carry the EE badge, as the menu entry did.
+- **Notifications reach the paired phones** (Enterprise). A notification published with
+  `"channels": ["web", "mobile"]` (or `["mobile"]` alone) is also pushed to the paired
+  phones of its readers, sealed for each device: the push relay, Apple and Google only
+  see a neutral "New notification" in the reader's language. `mobile.detail` gives the
+  phone its own link (the detail's when absent), and decides who receives it on the
+  phone by the same rule as the web. The answer adds `devices`, and the sender's listing
+  counts the pushes by state in `pushes`. Withdrawn or replaced, it is taken off the
+  phones. Without `channels`, a notification is the web one it always was. Refused with
+  a 422 that says why: an unknown channel, the mobile channel while the mobile app is
+  off, `mobile.detail` without the mobile channel. Sent to the phones
+  alone, it stays off the web page.
+- **The pushes go through Softwarity's relay**, `https://push.softwarity.io`, unless
+  Application, Mobile names another one (for tests, mostly). The gateway needs an HTTPS
+  way out to it, nothing coming in. *Test on my phones*, on the same screen, sends a test
+  notification to your own paired devices and says what the relay answered for each
+  (`POST /api/mobile/test`). The gateway signs its calls to the relay with a key it makes once and
+  shares between its nodes; nothing is registered anywhere.
+- **A tenant's notification builder sends to the phones too** whenever the mobile app is
+  on, and says so under the message; the notification's drawer counts its pushes by
+  state.
+- **The snackbar of a new notification opens where it leads.** *Open* now goes to the
+  notification's link, marking it read on the way, as the drawer does; a notification
+  with no link shows no *Open* (the bell lists it). The first news of a page, while
+  the browser was never asked, offers *Show on my desktop*: browsers only let a page
+  ask from a click, so the offer rides the news. The notifications drawer offers the
+  same at its top, and says when the browser blocks it.
+- **A notification's detail may lead to the notifications page**: `"detail": {"board":
+  true}`, alone, besides `{service, path}` and `{url}`; the console's composer offers it
+  as *Notifications page*. Its *Open* then leads there, in the snackbar, the drawer, the
+  mail and on the phone. An action cannot.
+
 ---
 
 ## 1.27.0

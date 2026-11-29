@@ -39,12 +39,12 @@ The screens an administrator uses are on
   on a secure address (https, or localhost). Its buttons are **Open**, then your
   action, run in the background with the result shown on the notification,
   and **Acknowledge** when asked. A click on it opens the notifications page.
-- **The notifications page**, `/meerkat/notifications`, or the application's
-  own page when the administrator chose one. A list, newest first, each day
+- **The notifications page**, `/meerkat/notifications`, served by the
+  gateway in the theme of the sign-in pages. A list, newest first, each day
   on a card, unread notifications on a tone of their own, each row drawn like
   the drawer's: the icon of its level, its title (bold while unread), two
   lines of its text (a chevron unfolds the rest), who sent it and when; at
-  the end of the title **Delete** (the trash) and **Close** (the cross); under
+  the end of the title **Close** (the cross); under
   it, always shown, your action with its result, **Open** and
   **Acknowledge**. A press on the text marks it read. Only the list scrolls:
   the top bar, the search and the filters stay at the top of the window, the
@@ -57,8 +57,8 @@ The screens an administrator uses are on
 - **The search and the filters**, under the page's top bar, which stays in
   sight with them while the list scrolls: a search bar, then **Unread only**
   and the tenants when there are several. **Mark all as read**, **Show on my
-  desktop** and **Delete all** are icons in the top bar, named when the pointer
-  rests on them or the keyboard reaches them; on a phone, Delete all and the
+  desktop** and **Close all** are icons in the top bar, named when the pointer
+  rests on them or the keyboard reaches them; on a phone, Close all and the
   desktop move to the bar's menu (the three dots). **Closed** lists what the
   reader closed.
   They combine, and the address keeps them, so a reload or a link keeps the
@@ -75,33 +75,34 @@ The screens an administrator uses are on
 
 ![The drawer opened from the bell of the portal bar: each notification with its level, its title, two lines of text, who sent it and when, the cross that closes it, and under it the action, Open and Acknowledge](img/console/notifications-drawer.webp)
 
-![The notifications page: the top bar with its actions, the search bar, Unread only and Closed; each row with its level, title, text, sender and time, the trash and the cross at the end of the title, and under it the action, Open and Acknowledge](img/console/notifications-page.webp)
+![The notifications page: the top bar with its actions, the search bar, Unread only and Closed; each row with its level, title, text, sender and time, the cross at the end of the title, and under it the action, Open and Acknowledge](img/console/notifications-page.webp)
 
-**Read, closed, deleted.** A reader has three ways to be done with a
-notification, theirs alone - the sender and the other readers keep theirs:
+**Read, closed.** A reader has two ways to be done with a notification,
+theirs alone - the sender and the other readers keep theirs:
 
 | | How | Where it goes |
 |---|---|---|
 | **Read** | a press on its text, Open, or Mark all as read | out of the count, still listed |
-| **Closed** | the cross, in the drawer or on the page | out of the drawer and the list, read; listed under **Closed** on the page, where **Reopen** brings it back, until it expires |
-| **Deleted** | the trash on the page, open or closed | gone for good |
+| **Closed** | the cross, in the drawer or on the page, or Close all | out of the drawer and the list, read; listed under **Closed** on the page, where **Reopen** brings it back, until it expires |
 
-**Mark all as read** and **Delete all** act on what the list shows: narrowed
-by Unread only, Closed or a search, they take that and nothing else, and
-Delete all asks first, saying so. Everything follows live, in every tab and on
-every device of the reader. A notification that waits for the reader's
-acknowledgement can be neither closed nor deleted until they give it.
+There is no deleting: a notification lives as long as its sender said (30
+days by default, 90 at most), then the gateway erases it with every reader's
+state. **Mark all as read** and **Close all** act on what the list shows:
+narrowed by Unread only or a search, they take that and nothing else. Close
+all asks nothing, since what it closes can be reopened. Everything follows
+live, in every tab and on every device of the reader. A notification that
+waits for the reader's acknowledgement cannot be closed until they give it.
 
 A notification its sender **withdrew** or **replaced** leaves every reader's
 list and count, with nothing in its place: a replacement stands where the one
 it replaced was. Your service may also say, for every reader or for one,
-that a notification is read, closed or deleted: see
+that a notification is read or closed: see
 [When the work is done](#when-the-work-is-done).
 
 **Several tenants.** A reader sees the notifications of the tenant they are
 signed in to; those of their other tenants wait there, and show when they
 switch. A message sent to every tenant is **one** notification for them, read,
-closed, deleted and acknowledged once for all its copies.
+closed and acknowledged once for all its copies.
 
 ## Who receives it
 
@@ -162,7 +163,7 @@ the gateway's internal name, never from a browser.
 | `GET /api/notifications/{id}/acks` | who acknowledged one of yours, and who has not yet |
 | `POST /api/notifications/{id}/read` | mark one of yours read, for every reader or for `?user=` |
 | `POST /api/notifications/{id}/close` | close one of yours, for every reader or for `?user=` |
-| `DELETE /api/notifications/{id}` | withdraw one of yours by its id: every copy of one sent to every tenant; with `?user=`, delete it for that reader only |
+| `DELETE /api/notifications/{id}` | withdraw one of yours by its id, for every reader: every copy of one sent to every tenant |
 | `DELETE /api/notifications?meta.<key>=<value>` | withdraw every one of yours that matches |
 
 **Who may call it** is set in the console, **Data plane, Notifications,
@@ -192,6 +193,8 @@ means sent under that name.
 | `detail` | where it leads: a [link](#links-a-service-and-a-path), on a UI route |
 | `actions` | one button at most: a `label` (60 characters), a link, and [how to call it](#actions-a-method-and-a-body) |
 | `mail` | `true` to send it by mail too. Refused when no mail relay is configured. See [Mail](#mail) |
+| `channels` | where it shows: `["web"]` (the default), `["mobile"]` or `["web", "mobile"]`. `mobile` pushes it to the paired phones of its readers, sealed for each device, and needs the mobile app offered (Application, Mobile). The pushes go through Softwarity's relay, `https://push.softwarity.io`, unless another is set there. Sent to `mobile` alone, it stays off the web page |
+| `mobile.detail` | the phone's own link, given like `detail`; absent, the phone opens `detail`. It also decides who receives it on the phone. Needs `mobile` in `channels` |
 | `expires` | a duration (`P7D`, `PT12H`) or a date (`2026-11-01T08:00:00Z`): 30 days by default, 90 at most. Then it leaves every list |
 | `id` | required, a UUID of your choice: it lets you retry without duplicates, replace or withdraw the notification, and follow its acknowledgements and mails. 200 characters at most, letters, digits and `-_.:`. See [Its id](#its-id-replacing-and-withdrawing) |
 | `replaces` | the id of an earlier notification of yours, which ends as replaced. See [Replacing](#its-id-replacing-and-withdrawing) |
@@ -358,7 +361,6 @@ the work):
 |---|---|
 | `POST /api/notifications/{id}/read` | read: out of the count, still listed |
 | `POST /api/notifications/{id}/close` | closed: out of the drawers and the lists, kept under Closed on the notifications page |
-| `DELETE /api/notifications/{id}?user=<who>` | deleted for that reader; without `user`, the notification is withdrawn for everybody |
 
 ```bash
 # One validation is enough: closed for every reader.
@@ -373,7 +375,9 @@ The answer says how many readers changed (0 when nothing was left to change).
 An acknowledgement still owed does not hold it back: your service is the one
 who knows it no longer matters. A message sent to every tenant changes in all
 of them. The readers' pages follow at once. A user who reads none of it, or an
-id that is none of yours, answers `404`.
+id that is none of yours, answers `404`. When it is no longer true for
+anybody, [withdraw it](#its-id-replacing-and-withdrawing): a withdrawal is for every
+reader, and `DELETE` with `?user=` is refused (`400`) rather than taken as one.
 
 ### A full example
 
@@ -411,7 +415,7 @@ Content-Type: application/json
 
 | Status | Body | Meaning |
 |---|---|---|
-| `201` | `{"id", "recipients"}` | published under your `id`. With `replaces`, `replaced` says what it ended; `"state"` when the id was named by a withdrawal or a replacement before it arrived |
+| `201` | `{"id", "recipients", "devices"}` | published under your `id`, `devices` the paired phones it is pushed to. With `replaces`, `replaced` says what it ended; `"state"` when the id was named by a withdrawal or a replacement before it arrived |
 | `200` | the same, with `"existing": true` | the id is already known: nobody is notified again. `"state"` says `withdrawn` or `replaced` when it ended |
 | `400` | `{"error"}` | not JSON, an unknown field, or over 64 KiB |
 | `422` | `{"error"}` | refused: the sentence names the field and what is allowed |
@@ -457,7 +461,7 @@ When no tenant received it, the answer is a `422` naming each tenant and why.
   one did, as for a safety instruction.
 
 While a reader owes it, the row has a bar along its edge, carries **Acknowledge**, and cannot
-be closed or deleted by the reader; **Delete all** keeps it and says how many it kept, and **Mark all
+be closed by the reader; **Close all** keeps it and says how many it kept, and **Mark all
 as read** never acknowledges. The snackbar and the desktop notification carry
 **Acknowledge** too. Once done, the row says when, and in `single` the other
 readers see who did, live. A message sent to every tenant is acknowledged whole,
@@ -568,26 +572,23 @@ notification's tenant:
 | `notification.replace` | a notification is replaced, naming the one that replaced it |
 | `notification.withdraw` | a notification is withdrawn, by its sender or an administrator |
 | `notification.close` | its sender closes a notification, for every reader or for one, named in the line |
-| `notification.delete` | its sender deletes a notification for one reader, named in the line |
 | `notification.mail` | a notification's mailing is over: one line for the notification, never one per recipient, with how many mails the relay accepted, how many failed, how many readers had no address, and how many were cancelled |
+| `notification.push` | a notification's pushes to the paired phones are over: one line for the notification, with how many the push relay accepted, how many failed and why, how many went to devices that no longer have the app, and how many were cancelled |
 | `notification.given` | notifications were given to someone after their publication, having joined the tenant or been granted a role, or on opening their list: one line naming the person and the notifications, the gateway as the actor |
 | `notification.ack` | a reader acknowledges one: one line per acknowledgement, the reader as the actor, kept after the notification expired |
 
-Reading, closing and deleting are the reader's, kept on their line of the
+Reading and closing are the reader's, kept on their line of the
 notification, and are not on the trail; a read the sender marks is not either. The console's **Data plane,
 Notifications** screen and the tenant's **Notifications** section follow every
 publication live, the internal plane's as much as the console's.
 
-## A notifications page of your own
+## The reader's API
 
-The built-in page is one choice. An application may show the notifications in
-its own screens: the administrator then points the gateway at that page
-(**Application, Portal, Notifications page**: a UI route and a path under it),
-and the drawer, the snackbar and the mails lead there. Someone
-who may not open that route still gets the built-in page, which stays open to
-everyone.
-
-Your page reads the reader's notifications on the data plane, with the session:
+The drawer and the notifications page are the gateway's, and everything about
+the notifications leads there: the drawer's link, the mails, the snackbar and
+the desktop. An application may also show its reader's notifications in its
+own screens, beside them: it reads them on the data plane, with the reader's
+session, and what it does there shows at once in the drawer and on the page.
 
 | | |
 |---|---|
@@ -595,8 +596,11 @@ Your page reads the reader's notifications on the data plane, with the session:
 | `GET /meerkat/notifications/counts` | the unread count |
 | `POST /meerkat/notifications/{id}/read` | mark one read; `POST /meerkat/notifications/read` marks them all, or what `?tenant=`, `?unread=1` and `?q=` show |
 | `POST /meerkat/notifications/{id}/ack` | acknowledge one |
-| `POST /meerkat/notifications/{id}/close` | close one for this reader; `POST /meerkat/notifications/{id}/reopen` brings it back |
-| `DELETE /meerkat/notifications/{id}` | delete one for this reader, for good; `DELETE /meerkat/notifications` deletes them all, or what `?unread=1`, `?closed=1` and `?q=` show, except what waits for an acknowledgement |
+| `DELETE /meerkat/notifications/{id}` | close one for this reader: it waits under Closed until it expires; `POST /meerkat/notifications/{id}/reopen` brings it back |
+| `DELETE /meerkat/notifications` | close them all, or what `?tenant=`, `?unread=1` and `?q=` show, except what waits for an acknowledgement; answers how many it closed and kept |
+
+Closing is the reader's one way to put a notification away, hence `DELETE`:
+nothing is erased before the notification expires.
 
 Each action in the list comes with its method and body, ready to send. The
 full contract is in the data plane's API reference (**Meerkat, API reference**

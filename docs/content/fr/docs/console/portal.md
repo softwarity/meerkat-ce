@@ -54,16 +54,10 @@ transformer en barre, puis revenir en arrière : les entrées sont conservées.
 ## Notifications
 
 Une fois les [notifications](/docs/console/notifications) activées par root
-(Enterprise), deux choses de plus apparaissent :
-
-- une carte **Notifications page** : **Built-in**, la page que sert la gateway,
-  ou **Your page**, une route UI et un chemin dessous. Tout ce qui mène aux
-  notifications mène là ; qui ne peut pas ouvrir cette route reçoit la page
-  intégrée ;
-- en mode Portal, la **cloche** de la barre, à côté du sélecteur de
-  color-scheme, avec l'unique badge des non lues : elle fait partie de la
-  barre, ce n'est pas une entrée à ajouter. Sans la barre, le bouton de compte
-  porte le badge et l'entrée.
+(Enterprise), la barre du mode Portal porte une **cloche**, à côté du
+sélecteur de color-scheme, avec l'unique badge des non lues : elle fait partie
+de la barre, ce n'est pas une entrée à ajouter. Sans la barre, le bouton de
+compte porte le badge et l'entrée.
 
 ## Une entrée
 

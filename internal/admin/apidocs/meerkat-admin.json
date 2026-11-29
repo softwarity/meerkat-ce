@@ -4025,21 +4025,6 @@
           }
         }
       },
-      "NotifyPage": {
-        "type": "object",
-        "description": "Where users read their notifications (Enterprise edition): the bar entry, the account menu entry, the pop-up and the mails lead there. Empty: the built-in page, /meerkat/notifications, which stays reachable either way. A user who may not open the route gets the built-in page.",
-        "properties": {
-          "routeId": {
-            "type": "string",
-            "description": "A UI route serving the page; empty for the built-in page"
-          },
-          "path": {
-            "type": "string",
-            "example": "/#/inbox",
-            "description": "Path under the route's address, query and fragment allowed; default /. Only with routeId"
-          }
-        }
-      },
       "PortalConfig": {
         "type": "object",
         "required": [
@@ -4104,9 +4089,6 @@
               "$ref": "#/components/schemas/PortalEntry"
             },
             "description": "Applications in display order"
-          },
-          "notifyPage": {
-            "$ref": "#/components/schemas/NotifyPage"
           }
         }
       },
@@ -10289,6 +10271,28 @@
                   }
                 ],
                 "description": "Asked of one reader (single), once done: who closed it."
+              },
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "web",
+                    "mobile"
+                  ]
+                },
+                "description": "Where it shows: web, mobile or both."
+              },
+              "mobileUrl": {
+                "type": "string",
+                "description": "The phone's link, as the app opens it (the detail's when none was given)."
+              },
+              "pushes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Sent on the mobile channel: its pushes counted by state. pending (to send), sending, accepted (by the push relay, Apple or Google took it: never \"delivered\"), gone (the device forgot the app; its notifications are off until it opens again), failed (refused for good, or still refused past 24 hours or the expiry), cancelled (it ended first, or the device was removed)."
               }
             },
             "required": [
@@ -10706,7 +10710,7 @@
       },
       "NotificationTarget": {
         "type": "object",
-        "description": "`{service, path}` for a service behind Meerkat, or `{url}` outside it. Name the service as called in the cluster and the path as it sees it; Meerkat builds the public address from its route. An external url must be https.",
+        "description": "`{service, path}` for a service behind Meerkat, `{url}` outside it, or, for a detail, `{board: true}`: the gateway's notifications page. Name the service as called in the cluster and the path as it sees it; Meerkat builds the public address from its route. An external url must be https.",
         "properties": {
           "service": {
             "type": "string",
@@ -10719,6 +10723,10 @@
           "url": {
             "type": "string",
             "description": "External https address."
+          },
+          "board": {
+            "type": "boolean",
+            "description": "true alone: the gateway's notifications page, for a detail only (a notification with no screen of its own whose Open should lead somewhere)."
           }
         }
       },
@@ -10857,6 +10865,34 @@
           "exercise": {
             "type": "boolean",
             "description": "Sent to practise: labelled EXERCISE wherever it shows."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ]
+            },
+            "default": [
+              "web"
+            ],
+            "description": "Where it shows. `web` (the default, alone when absent): the notifications page, the badges and the drawer. `mobile`: pushed to the paired phones of its readers through the push relay, and listed on the app's notifications page; needs the mobile app offered on this gateway (Application, Mobile); the pushes go through Softwarity's relay, https://push.softwarity.io, unless another is set there. Both: both. Sent to `mobile` alone, it stays off the web page. A phone is pushed to when its account is in the audience worked out with the mobile link (the same rule as the web's) and it has notifications on."
+          },
+          "mobile": {
+            "type": "object",
+            "description": "What the mobile channel takes instead of the web's. Needs `mobile` in channels.",
+            "properties": {
+              "detail": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NotificationTarget"
+                  }
+                ],
+                "description": "The phone's link, `{service, path}` or `{url}`, resolved like `detail`: a screen made for a phone, often. Absent: the phone opens `detail`. It also decides who on the mobile channel receives it, like `detail` on the web."
+              }
+            }
           }
         },
         "required": [
@@ -10874,6 +10910,10 @@
           "recipients": {
             "type": "integer",
             "description": "Number of recipients."
+          },
+          "devices": {
+            "type": "integer",
+            "description": "Paired phones the mobile channel pushes it to; 0 without the mobile channel. Sent to every tenant, the sum of the copies."
           },
           "existing": {
             "type": "boolean",
@@ -11004,6 +11044,14 @@
             "type": "boolean",
             "description": "A mail relay is configured: a notification may also go by mail."
           },
+          "mobile": {
+            "type": "boolean",
+            "description": "A notification can also go to the paired phones now: the mobile app is offered. The console's builder then sends on both channels."
+          },
+          "mobileOff": {
+            "type": "string",
+            "description": "Why it cannot, when it cannot."
+          },
           "maxActions": {
             "type": "integer"
           },
@@ -11126,6 +11174,483 @@
     }
   ],
   "paths": {
+    "/api/mobile/portal": {
+      "get": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Read the mobile app's menus",
+        "operationId": "getMobilePortal",
+        "description": "The menus the Meerkat Companion app shows, on a phone and on a tablet (Enterprise). Root or app-admin.",
+        "responses": {
+          "200": {
+            "description": "The menus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "One menu per format. An entry is a page: a UI route, whose access decides who sees it, and a path inside it.",
+                  "properties": {
+                    "phone": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "routeId"
+                            ],
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "description": "A UI route."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "60 characters at most. Empty: the route's name."
+                              },
+                              "icon": {
+                                "type": "string",
+                                "description": "A Material Symbols name or an SVG; stored as the drawing."
+                              },
+                              "disabled": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "tablet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "routeId"
+                            ],
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "description": "A UI route."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "60 characters at most. Empty: the route's name."
+                              },
+                              "icon": {
+                                "type": "string",
+                                "description": "A Material Symbols name or an SVG; stored as the drawing."
+                              },
+                              "disabled": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "relay": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Write the mobile app's menus",
+        "operationId": "putMobilePortal",
+        "description": "Replaces both menus. An entry added must name a UI route; one already saved whose route went away is kept, greyed by the app. Root or app-admin. The push relay's address is written with them, empty for Softwarity's; refused unless it is an https address alone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "One menu per format. An entry is a page: a UI route, whose access decides who sees it, and a path inside it.",
+                "properties": {
+                  "phone": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "routeId"
+                          ],
+                          "properties": {
+                            "routeId": {
+                              "type": "string",
+                              "description": "A UI route."
+                            },
+                            "path": {
+                              "type": "string",
+                              "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "60 characters at most. Empty: the route's name."
+                            },
+                            "icon": {
+                              "type": "string",
+                              "description": "A Material Symbols name or an SVG; stored as the drawing."
+                            },
+                            "disabled": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "tablet": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "routeId"
+                          ],
+                          "properties": {
+                            "routeId": {
+                              "type": "string",
+                              "description": "A UI route."
+                            },
+                            "path": {
+                              "type": "string",
+                              "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "60 characters at most. Empty: the route's name."
+                            },
+                            "icon": {
+                              "type": "string",
+                              "description": "A Material Symbols name or an SVG; stored as the drawing."
+                            },
+                            "disabled": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "relay": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved, as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "One menu per format. An entry is a page: a UI route, whose access decides who sees it, and a path inside it.",
+                  "properties": {
+                    "phone": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "routeId"
+                            ],
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "description": "A UI route."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "60 characters at most. Empty: the route's name."
+                              },
+                              "icon": {
+                                "type": "string",
+                                "description": "A Material Symbols name or an SVG; stored as the drawing."
+                              },
+                              "disabled": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "tablet": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "phone: devices of this format may pair. tablet: tablets get this menu rather than the phone's."
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "routeId"
+                            ],
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "description": "A UI route."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "The page inside the route, relative (m/dashboard). Empty opens the route's own address."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "60 characters at most. Empty: the route's name."
+                              },
+                              "icon": {
+                                "type": "string",
+                                "description": "A Material Symbols name or an SVG; stored as the drawing."
+                              },
+                              "disabled": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "relay": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not the menus' JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An entry refused: the error names it and what is allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/test": {
+      "post": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Push a test notification to your own phones",
+        "operationId": "testMobilePush",
+        "description": "Pushes a test notification, at once and outside the queue, to the caller's own paired devices that have notifications on, in the caller's language, and answers what the push relay said of each: how to check the channel end to end, phone in hand (Enterprise). A device the relay says forgot the app has its notifications turned off. Root or app-admin.",
+        "responses": {
+          "200": {
+            "description": "Sent: one result per device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "devices",
+                    "results",
+                    "instance"
+                  ],
+                  "properties": {
+                    "devices": {
+                      "type": "integer",
+                      "description": "The devices it went to."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "description": "This gateway's id at the push relay: the first 16 hex digits of the SHA-256 of its instance key's public half."
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "device",
+                          "platform",
+                          "status"
+                        ],
+                        "properties": {
+                          "device": {
+                            "type": "string",
+                            "description": "The pairing's id."
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The device's name."
+                          },
+                          "platform": {
+                            "type": "string",
+                            "enum": [
+                              "ios",
+                              "android"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "accepted",
+                              "gone",
+                              "rejected",
+                              "retry"
+                            ],
+                            "description": "accepted: Apple or Google took it. gone: the device forgot the app. rejected: it will never go as it is (code says why). retry: nothing wrong with it, the relay or the platform is not ready."
+                          },
+                          "code": {
+                            "type": "string",
+                            "description": "The relay's word for it, when it gave one."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mobile app is off: the message says where to turn it on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You have no paired device with notifications on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/oauth-authorization-server": {
       "get": {
         "tags": [

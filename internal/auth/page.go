@@ -640,8 +640,11 @@ const pageJS = `(() => {
     // Follow whatever the page settled on: the agent writes the resolved
     // choice on <html>, and the strip is outside that inheritance.
     syncStripScheme();
-    let collapsed = false;
-    try { collapsed = sessionStorage.getItem('mk-plugbar-min') === '1'; } catch { /* opaque storage */ }
+    // Folded to its tab until somebody opens it: the orange tab says a
+    // service is plugged, on a phone as on a desktop, without covering the
+    // bottom of the page. Opened, it stays open for the tab's session.
+    let collapsed = true;
+    try { collapsed = sessionStorage.getItem('mk-plugbar-min') !== '0'; } catch { /* opaque storage */ }
     // Grouped by whoever is serving, and sorted on both levels: an unchanged
     // state must look unchanged between two renders, or the list appears to
     // shuffle on every event.

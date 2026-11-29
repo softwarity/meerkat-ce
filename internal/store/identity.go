@@ -281,6 +281,11 @@ func (s *Store) DeleteTenant(ctx context.Context, id string) (bool, error) {
 		return false, fmt.Errorf("store: delete tenant %q: %w", id, err)
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		if err := s.dropMobilePairings(ctx, "tenant "+id, "tenant_id = ?", id); err != nil {
+			return true, err
+		}
+	}
 	return n > 0, nil
 }
 
@@ -338,6 +343,10 @@ func (s *Store) DeleteMembership(ctx context.Context, userID, tenantID string) (
 	n, _ := res.RowsAffected()
 	if n > 0 {
 		s.rightsChanged(tenantID, userID)
+		// A device paired for this tenant has nothing left to open there.
+		if err := s.dropMobilePairings(ctx, "member "+userID+"@"+tenantID, "user_id = ? AND tenant_id = ?", userID, tenantID); err != nil {
+			return true, err
+		}
 	}
 	return n > 0, nil
 }

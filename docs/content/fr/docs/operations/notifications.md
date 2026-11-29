@@ -40,13 +40,13 @@ utilisateurs. Les écrans de l'administrateur sont décrits dans
   boutons sont **Ouvrir**, puis votre action, exécutée en arrière-plan avec son
   résultat affiché sur la notification, et **Acquitter** quand c'est demandé.
   Un clic sur elle ouvre la page des notifications.
-- **La page des notifications**, `/meerkat/notifications`, ou la page de
-  l'application quand l'administrateur en a choisi une. Une liste, les plus
+- **La page des notifications**, `/meerkat/notifications`, servie par la
+  gateway au thème des pages de connexion. Une liste, les plus
   récentes d'abord, chaque jour sur une carte, les non lues sur un ton à part,
   chaque rangée dessinée comme celles du tiroir : l'icône de son niveau, son
   titre (en gras tant qu'elle n'est pas lue), deux lignes de son texte (un
   chevron déplie la suite), qui l'a envoyée et quand ; au bout du titre
-  **Supprimer** (la corbeille) et **Fermer** (la croix) ; dessous, toujours
+  **Fermer** (la croix) ; dessous, toujours
   visibles, votre action avec son résultat, **Ouvrir** et **Acquitter**. Un
   clic sur le texte la marque comme lue. Seule la liste défile : la barre du
   haut, la recherche et les filtres restent en haut de la fenêtre, le pied de
@@ -60,9 +60,9 @@ utilisateurs. Les écrans de l'administrateur sont décrits dans
 - **La recherche et les filtres**, sous la barre du haut de la page, qui reste
   visible avec eux pendant que la liste défile : une barre de recherche, puis
   **Non lues seulement** et les tenants quand il y en a plusieurs. **Tout
-  marquer comme lu**, **Afficher sur mon bureau** et **Tout supprimer** sont
+  marquer comme lu**, **Afficher sur mon bureau** et **Tout fermer** sont
   des icônes de la barre du haut, nommées quand le pointeur s'y arrête ou que
-  le clavier les atteint ; sur un téléphone, Tout supprimer et le bureau
+  le clavier les atteint ; sur un téléphone, Tout fermer et le bureau
   passent dans le menu de la barre (les trois points). **Fermées** liste ce
   que le lecteur a fermé. Ils se combinent, et l'adresse les garde, si bien qu'un
   rechargement ou un lien gardent la même liste. La recherche cherche chaque
@@ -80,35 +80,35 @@ utilisateurs. Les écrans de l'administrateur sont décrits dans
 
 ![Le tiroir ouvert depuis la cloche de la barre de portail : chaque notification avec son niveau, son titre, deux lignes de texte, qui l'a envoyée et quand, la croix qui la ferme, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-drawer.webp)
 
-![La page des notifications : la barre du haut et ses actions, la barre de recherche, Non lues seulement et Fermées ; chaque rangée avec son niveau, son titre, son texte, l'émetteur et l'heure, la corbeille et la croix au bout du titre, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-page.webp)
+![La page des notifications : la barre du haut et ses actions, la barre de recherche, Non lues seulement et Fermées ; chaque rangée avec son niveau, son titre, son texte, l'émetteur et l'heure, la croix au bout du titre, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-page.webp)
 
-**Lue, fermée, supprimée.** Un lecteur a trois façons d'en finir avec une
-notification, pour lui seul - l'émetteur et les autres lecteurs gardent la
-leur :
+**Lue, fermée.** Un lecteur a deux façons d'en finir avec une notification,
+pour lui seul - l'émetteur et les autres lecteurs gardent la leur :
 
 | | Comment | Où elle va |
 |---|---|---|
 | **Lue** | un clic sur son texte, Ouvrir, ou Tout marquer comme lu | hors du compte, toujours listée |
-| **Fermée** | la croix, dans le tiroir ou sur la page | hors du tiroir et de la liste, lue ; listée sous **Fermées** sur la page, où **Rouvrir** la ramène, jusqu'à son expiration |
-| **Supprimée** | la corbeille de la page, ouverte ou fermée | partie pour de bon |
+| **Fermée** | la croix, dans le tiroir ou sur la page, ou Tout fermer | hors du tiroir et de la liste, lue ; listée sous **Fermées** sur la page, où **Rouvrir** la ramène, jusqu'à son expiration |
 
-**Tout marquer comme lu** et **Tout supprimer** agissent sur ce que montre la
-liste : réduite aux non lues, aux fermées ou par une recherche, ils prennent
-cela et rien d'autre, et Tout supprimer demande d'abord, en le disant. Tout
-suit en direct, dans chaque onglet et sur chaque appareil du lecteur. Une
-notification qui attend l'acquittement du lecteur ne se ferme ni ne se
-supprime avant qu'il le donne.
+On ne supprime pas : une notification vit le temps qu'a dit son émetteur (30
+jours par défaut, 90 au plus), puis la gateway l'efface avec l'état de chaque
+lecteur. **Tout marquer comme lu** et **Tout fermer** agissent sur ce que
+montre la liste : réduite aux non lues ou par une recherche, ils prennent cela
+et rien d'autre. Tout fermer ne demande rien, puisque ce qu'il ferme se
+rouvre. Tout suit en direct, dans chaque onglet et sur chaque appareil du
+lecteur. Une notification qui attend l'acquittement du lecteur ne se ferme pas
+avant qu'il le donne.
 
 Une notification que son émetteur a **retirée** ou **remplacée** quitte la
 liste et le compte de chaque lecteur, sans rien laisser à sa place : une
 remplaçante tient la place de celle qu'elle remplace. Votre service peut aussi
-dire, pour tous les lecteurs ou pour un seul, qu'une notification est lue,
-fermée ou supprimée : voir [Quand le travail est fait](#quand-le-travail-est-fait).
+dire, pour tous les lecteurs ou pour un seul, qu'une notification est lue ou
+fermée : voir [Quand le travail est fait](#quand-le-travail-est-fait).
 
 **Plusieurs tenants.** Un lecteur voit les notifications du tenant de sa
 session ; celles de ses autres tenants l'attendent là-bas, et paraissent quand
 il y bascule. Un message envoyé à tous les tenants n'est **qu'une**
-notification pour lui, lue, fermée, supprimée et acquittée en une fois pour
+notification pour lui, lue, fermée et acquittée en une fois pour
 tous ses exemplaires.
 
 ## Qui la reçoit
@@ -174,7 +174,7 @@ cluster par le nom interne de la gateway, jamais par un navigateur.
 | `GET /api/notifications/{id}/acks` | qui a acquitté l'une des vôtres, et qui pas encore |
 | `POST /api/notifications/{id}/read` | marquer l'une des vôtres comme lue, pour tous les lecteurs ou pour `?user=` |
 | `POST /api/notifications/{id}/close` | fermer l'une des vôtres, pour tous les lecteurs ou pour `?user=` |
-| `DELETE /api/notifications/{id}` | retirer l'une des vôtres par son id : tous les exemplaires d'une envoyée à tous les tenants ; avec `?user=`, la supprimer pour ce lecteur seul |
+| `DELETE /api/notifications/{id}` | retirer l'une des vôtres par son id, pour tous les lecteurs : tous les exemplaires d'une envoyée à tous les tenants |
 | `DELETE /api/notifications?meta.<clé>=<valeur>` | retirer toutes les vôtres qui correspondent |
 
 **Qui peut l'appeler** se règle dans la console, **Data plane, Notifications,
@@ -205,6 +205,8 @@ cette page, veut dire envoyées sous ce nom.
 | `detail` | où elle mène : un [lien](#les-liens-un-service-et-un-chemin), sur une route UI |
 | `actions` | un bouton au plus : un `label` (60 caractères), un lien, et [la façon de l'appeler](#les-actions-method-et-body) |
 | `mail` | `true` pour l'envoyer aussi par mail. Refusé quand aucun relais de messagerie n'est configuré. Voir [Le mail](#le-mail) |
+| `channels` | où elle se voit : `["web"]` (par défaut), `["mobile"]` ou `["web", "mobile"]`. `mobile` la pousse sur les téléphones appairés de ses lecteurs, scellée pour chaque appareil, et demande l'application mobile proposée (Application, Mobile). Les pushs passent par le relais de Softwarity, `https://push.softwarity.io`, sauf si un autre y est réglé. Envoyée au seul `mobile`, elle reste hors de la page web |
+| `mobile.detail` | le lien propre au téléphone, donné comme `detail` ; absent, le téléphone ouvre `detail`. Il décide aussi qui la reçoit sur le téléphone. Demande `mobile` dans `channels` |
 | `expires` | une durée (`P7D`, `PT12H`) ou une date (`2026-11-01T08:00:00Z`) : 30 jours par défaut, 90 au plus. Ensuite elle quitte toutes les listes |
 | `id` | obligatoire, un UUID de votre choix : il permet de renvoyer sans doublon, de remplacer ou de retirer la notification, et de suivre ses acquittements et ses mails. 200 caractères au plus, lettres, chiffres et `-_.:`. Voir [Son id](#son-id-remplacer-et-retirer) |
 | `replaces` | l'id d'une de vos notifications antérieures, qui se termine comme remplacée. Voir [Remplacer](#son-id-remplacer-et-retirer) |
@@ -375,7 +377,6 @@ nom d'utilisateur : celui qu'il a vu faire le travail) :
 |---|---|
 | `POST /api/notifications/{id}/read` | lue : hors du compte, toujours listée |
 | `POST /api/notifications/{id}/close` | fermée : hors des tiroirs et des listes, gardée sous Fermées sur la page des notifications |
-| `DELETE /api/notifications/{id}?user=<qui>` | supprimée pour ce lecteur ; sans `user`, la notification est retirée pour tout le monde |
 
 ```bash
 # Une seule validation suffit : fermée pour tous les lecteurs.
@@ -390,7 +391,10 @@ La réponse dit combien de lecteurs ont changé (0 quand il ne restait rien à
 changer). Un acquittement encore dû ne la retient pas : c'est votre service qui
 sait qu'elle n'a plus lieu d'être. Un message envoyé à tous les tenants change
 dans tous. Les pages des lecteurs suivent aussitôt. Un utilisateur qui n'en lit
-aucun exemplaire, ou un id qui n'est pas l'un des vôtres, répond `404`.
+aucun exemplaire, ou un id qui n'est pas l'un des vôtres, répond `404`. Quand
+elle n'est plus vraie pour personne, [retirez-la](#son-id-remplacer-et-retirer) :
+un retrait vaut pour tous les lecteurs, et un `DELETE` avec `?user=` est refusé
+(`400`) plutôt que pris pour un retrait.
 
 ### Un exemple complet
 
@@ -428,7 +432,7 @@ Content-Type: application/json
 
 | Statut | Corps | Sens |
 |---|---|---|
-| `201` | `{"id", "recipients"}` | publiée sous votre `id`. Avec `replaces`, `replaced` dit ce qu'elle a clos ; `"state"` quand un retrait ou un remplacement avait nommé l'id avant son arrivée |
+| `201` | `{"id", "recipients", "devices"}` | publiée sous votre `id`, `devices` les téléphones appairés où elle est poussée. Avec `replaces`, `replaced` dit ce qu'elle a clos ; `"state"` quand un retrait ou un remplacement avait nommé l'id avant son arrivée |
 | `200` | le même, avec `"existing": true` | l'id est déjà connu : personne n'est prévenu de nouveau. `"state"` vaut `withdrawn` ou `replaced` quand elle est close |
 | `400` | `{"error"}` | pas du JSON, un champ inconnu, ou plus de 64 Kio |
 | `422` | `{"error"}` | refusée : la phrase nomme le champ et ce qui est permis |
@@ -476,7 +480,7 @@ et pourquoi.
   dernier l'a fait, comme pour une consigne de sécurité.
 
 Tant qu'un lecteur la doit, la rangée porte une barre sur son bord, porte **Acquitter**, et le
-lecteur ne peut ni la fermer ni la supprimer ; **Tout supprimer** la garde et dit combien il en a gardé, et
+lecteur ne peut pas la fermer ; **Tout fermer** la garde et dit combien il en a gardé, et
 **Tout marquer comme lu** n'acquitte jamais. Le snackbar et la notification du
 bureau portent **Acquitter** aussi. Une fois fait, la rangée dit quand, et en
 `single` les autres lecteurs voient qui l'a fait, en direct. Un message envoyé à
@@ -588,28 +592,25 @@ le tenant de la notification :
 | `notification.replace` | une notification est remplacée, en nommant celle qui la remplace |
 | `notification.withdraw` | une notification est retirée, par son émetteur ou un administrateur |
 | `notification.close` | son émetteur ferme une notification, pour tous les lecteurs ou pour un seul, nommé dans la ligne |
-| `notification.delete` | son émetteur supprime une notification pour un lecteur, nommé dans la ligne |
 | `notification.mail` | l'envoi des mails d'une notification est terminé : une ligne pour la notification, jamais une par destinataire, avec combien de mails le relais a acceptés, combien ont échoué, combien de lecteurs n'avaient pas d'adresse, et combien ont été annulés |
+| `notification.push` | l'envoi d'une notification aux téléphones appairés est terminé : une ligne pour la notification, avec combien de pushs le relais a acceptés, combien ont échoué et pourquoi, combien sont allés à des appareils qui n'ont plus l'application, et combien ont été annulés |
 | `notification.given` | des notifications ont été données à quelqu'un après leur publication, parce qu'il a rejoint le tenant ou reçu un rôle, ou à l'ouverture de sa liste : une ligne qui nomme la personne et les notifications, la gateway pour acteur |
 | `notification.ack` | un lecteur en acquitte une : une ligne par acquittement, le lecteur pour acteur, gardée après l'expiration de la notification |
 
-Lire, fermer et supprimer appartiennent au lecteur, gardés sur sa ligne de la
+Lire et fermer appartiennent au lecteur, gardés sur sa ligne de la
 notification, et ne sont pas dans la piste ; une lecture marquée par
 l'émetteur non plus. L'écran **Data plane,
 Notifications** de la console et la section **Notifications** du tenant suivent
 chaque publication en direct, celles du plan interne comme celles de la console.
 
-## Votre propre page de notifications
+## L'API du lecteur
 
-La page intégrée est un choix. Une application peut montrer les notifications
-dans ses propres écrans : l'administrateur indique alors cette page à la gateway
-(**Application, Portal, Notifications page** : une route UI et un chemin
-dessous), et le tiroir, le snackbar et les mails y mènent. Qui
-ne peut pas ouvrir cette route reçoit quand même la page intégrée, qui reste
-ouverte à tous.
-
-Votre page lit les notifications du lecteur sur le plan de données, avec la
-session :
+Le tiroir et la page des notifications sont ceux de la gateway, et tout ce qui
+touche aux notifications y mène : le lien du tiroir, les mails, le snackbar et
+le bureau. Une application peut aussi montrer les notifications de son lecteur
+dans ses propres écrans, à côté : elle les lit sur le plan de données, avec la
+session du lecteur, et ce qu'elle y fait se voit aussitôt dans le tiroir et sur
+la page.
 
 | | |
 |---|---|
@@ -617,8 +618,11 @@ session :
 | `GET /meerkat/notifications/counts` | le nombre de non lues |
 | `POST /meerkat/notifications/{id}/read` | en marquer une comme lue ; `POST /meerkat/notifications/read` les marque toutes, ou ce que montrent `?tenant=`, `?unread=1` et `?q=` |
 | `POST /meerkat/notifications/{id}/ack` | en acquitter une |
-| `POST /meerkat/notifications/{id}/close` | en fermer une pour ce lecteur ; `POST /meerkat/notifications/{id}/reopen` la ramène |
-| `DELETE /meerkat/notifications/{id}` | en supprimer une pour ce lecteur, pour de bon ; `DELETE /meerkat/notifications` les supprime toutes, ou ce que montrent `?unread=1`, `?closed=1` et `?q=`, sauf ce qui attend un acquittement |
+| `DELETE /meerkat/notifications/{id}` | en fermer une pour ce lecteur : elle attend sous Fermées jusqu'à son expiration ; `POST /meerkat/notifications/{id}/reopen` la ramène |
+| `DELETE /meerkat/notifications` | les fermer toutes, ou ce que montrent `?tenant=`, `?unread=1` et `?q=`, sauf ce qui attend un acquittement ; répond combien elle en a fermé et gardé |
+
+Fermer est la seule façon pour le lecteur de ranger une notification, d'où
+`DELETE` : rien n'est effacé avant que la notification expire.
 
 Chaque action de la liste arrive avec sa méthode et son corps, prête à envoyer.
 Le contrat complet est dans la référence d'API du plan de données (**Meerkat,

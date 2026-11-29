@@ -48,7 +48,8 @@ import { IdentityDrawer } from '../identity-drawer';
 // upstream and the path as that service sees it (the route's base before
 // what is typed).
 
-type LinkKind = 'none' | 'route' | 'url';
+// board: the gateway's notifications page, for a detail only.
+type LinkKind = 'none' | 'route' | 'url' | 'board';
 
 interface Link {
   kind: LinkKind;
@@ -80,6 +81,9 @@ interface Draft {
 }
 
 const emptyLink = (kind: LinkKind): Link => ({ kind, route: '', path: '', url: '' });
+
+// The gateway's notifications page: where a detail {board: true} leads.
+const BOARD = '/meerkat/notifications';
 
 // The methods an action is called with, as the server takes them.
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
@@ -228,6 +232,7 @@ export class TenantNotificationComposeComponent {
   // public base, or an address outside the gateway.
   private linkOf(url: string | undefined, route: string | undefined, o: NotifyCompose): Link {
     if (!url) return emptyLink('none');
+    if (!route && url === BOARD) return emptyLink('board');
     if (!route) return { kind: 'url', route: '', path: '', url };
     const r = o.routes.find((x) => x.route === route);
     const base = (r?.public ?? '').replace(/\/+$/, '');
@@ -322,8 +327,10 @@ export class TenantNotificationComposeComponent {
     return r.public.replace(/\/+$/, '') + '/' + link.path.trim().replace(/^\/+/, '');
   }
 
-  private target(link: Link): Record<string, string> | undefined {
+  private target(link: Link): Record<string, string | boolean> | undefined {
     switch (link.kind) {
+      case 'board':
+        return { board: true };
       case 'route':
         return { service: this.routeOf(link)?.service ?? '', path: this.servicePath(link) };
       case 'url':
@@ -382,6 +389,8 @@ export class TenantNotificationComposeComponent {
     if (d.exercise) m['exercise'] = true;
     m['title'] = d.title.trim();
     if (d.body.trim()) m['body'] = d.body.trim();
+    // The mobile app on: the paired phones of the readers get it too.
+    if (this.opts()?.mobile) m['channels'] = ['web', 'mobile'];
     const detail = this.target(d.detail);
     if (detail) m['detail'] = detail;
     if (d.actions.length) {
@@ -457,9 +466,11 @@ export class TenantNotificationComposeComponent {
         this.snack.open(
           p.existing
             ? $localize`:@@Notify_sent_existing:Already sent with this id: nobody was told again`
-            : p.recipients === 1
-              ? $localize`:@@Notify_sent_one:Sent to 1 person`
-              : $localize`:@@Notify_sent_many:Sent to ${p.recipients}:COUNT: people`,
+            : p.devices
+              ? $localize`:@@Notify_sent_phones:Sent to ${p.recipients}:COUNT: people, ${p.devices}:DEVICES: phones`
+              : p.recipients === 1
+                ? $localize`:@@Notify_sent_one:Sent to 1 person`
+                : $localize`:@@Notify_sent_many:Sent to ${p.recipients}:COUNT: people`,
           undefined,
           { duration: 3000 },
         );

@@ -98,7 +98,7 @@
         ],
         "summary": "Publish a notification",
         "operationId": "publishNotification",
-        "description": "Sent to the tenant's enabled members, narrowed to the roles and users named, and to those allowed to open its link. The readers are worked out at publication, and the audience named is kept: an account that joins the tenant, or is given a role there, while it is live receives it then, told once for all it missed. With `\"tenant\": \"*\"`, each enabled tenant whose notifications are on gets its own copy, with its own id; a tenant where nobody may receive it is skipped, and the answer says which and why. A person in several of these tenants sees one notification naming them, and gets one mail. With `ack`, readers are asked to acknowledge it, and `onAck` names your service, called at each acknowledgement (a `NotificationAckCall`).",
+        "description": "Sent to the tenant's enabled members, narrowed to the roles and users named, and to those allowed to open its link. The readers are worked out at publication, and the audience named is kept: an account that joins the tenant, or is given a role there, while it is live receives it then, told once for all it missed. With `\"tenant\": \"*\"`, each enabled tenant whose notifications are on gets its own copy, with its own id; a tenant where nobody may receive it is skipped, and the answer says which and why. A person in several of these tenants sees one notification naming them, and gets one mail. With `ack`, readers are asked to acknowledge it, and `onAck` names your service, called at each acknowledgement (a `NotificationAckCall`). With `channels` naming `mobile`, it is also pushed to the paired phones, sealed for each device: the relay, Apple and Google see a neutral placeholder only. The pushes are queued in the database and sent in batches by one node at a time; `devices` says how many phones, and the listing counts their outcomes in `pushes`. Withdrawn or replaced, it is taken off the phones by a silent push.",
         "requestBody": {
           "required": true,
           "content": {
@@ -141,7 +141,7 @@
             }
           },
           "422": {
-            "description": "Refused, with the reason and the field (for example the id missing, notifications off for the tenant, nobody in the audience, or above the cap; sent to every tenant: no tenant received it)",
+            "description": "Refused, with the reason and the field (for example the id missing, notifications off for the tenant, nobody in the audience, or above the cap; sent to every tenant: no tenant received it; a channel unknown, the mobile channel while the mobile app is off, mobile.detail without the mobile channel)",
             "content": {
               "application/json": {
                 "schema": {
@@ -324,22 +324,13 @@
         ],
         "summary": "Withdraw a notification",
         "operationId": "withdrawMyNotification",
-        "description": "Withdraws the notification your id names: every copy of one sent to every tenant. It is gone from its readers' lists and counts, with nothing left in its place; its mails not sent yet are cancelled. An id none of your notifications carries yet is kept (202) for the life expires gives (30 days by default, 90 at most): the notification arrives withdrawn, and nobody is told. With user, it is deleted for that one reader only, the others keep it: the answer is then the one of read and close.",
+        "description": "Withdraws the notification your id names, for every reader: every copy of one sent to every tenant. It is gone from its readers' lists and counts, with nothing left in its place; its mails not sent yet are cancelled. An id none of your notifications carries yet is kept (202) for the life expires gives (30 days by default, 90 at most): the notification arrives withdrawn, and nobody is told. To put it away for one reader, close it with user.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "description": "The notification's id.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "user",
-            "in": "query",
-            "required": false,
-            "description": "One reader, by id or user name: the notification is deleted for them alone. Without it, it is withdrawn for everybody.",
             "schema": {
               "type": "string"
             }
@@ -376,7 +367,7 @@
             }
           },
           "400": {
-            "description": "An id with a character it may not carry, or expires that is not a duration or a date, or beyond 90 days",
+            "description": "An id with a character it may not carry, or expires that is not a duration or a date, or beyond 90 days, or user: a withdrawal is for every reader",
             "content": {
               "application/json": {
                 "schema": {
@@ -2363,6 +2354,28 @@
               "type": "string"
             },
             "description": "The accounts named at publication, kept."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ]
+            },
+            "description": "Where it shows: web, mobile or both."
+          },
+          "mobileUrl": {
+            "type": "string",
+            "description": "The phone's link, as the app opens it (the detail's when none was given)."
+          },
+          "pushes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Sent on the mobile channel: its pushes counted by state. pending (to send), sending, accepted (by the push relay, Apple or Google took it: never \"delivered\"), gone (the device forgot the app; its notifications are off until it opens again), failed (refused for good, or still refused past 24 hours or the expiry), cancelled (it ended first, or the device was removed)."
           }
         },
         "required": [
@@ -2694,7 +2707,7 @@
       },
       "NotificationTarget": {
         "type": "object",
-        "description": "`{service, path}` for a service behind Meerkat, or `{url}` outside it. Name the service as called in the cluster (station-ui for station-ui.prod.svc.cluster.local) and the path as it sees it; Meerkat builds the public address from its route. An external url must be https.",
+        "description": "`{service, path}` for a service behind Meerkat, `{url}` outside it, or, for a detail, `{board: true}`: the gateway's notifications page. Name the service as called in the cluster (station-ui for station-ui.prod.svc.cluster.local) and the path as it sees it; Meerkat builds the public address from its route. An external url must be https.",
         "properties": {
           "service": {
             "type": "string",
@@ -2707,6 +2720,10 @@
           "url": {
             "type": "string",
             "description": "External https address."
+          },
+          "board": {
+            "type": "boolean",
+            "description": "true alone: the gateway's notifications page, for a detail only (a notification with no screen of its own whose Open should lead somewhere)."
           }
         }
       },
@@ -2823,7 +2840,7 @@
           },
           "ack": {
             "type": "string",
-            "description": "Ask the readers to acknowledge it: `single`, the first one closes it for everyone (on call); `all`, every reader must (a safety instruction). While a reader owes it, they cannot delete it.",
+            "description": "Ask the readers to acknowledge it: `single`, the first one closes it for everyone (on call); `all`, every reader must (a safety instruction). While a reader owes it, they cannot close it.",
             "enum": [
               "none",
               "single",
@@ -2846,6 +2863,34 @@
           "exercise": {
             "type": "boolean",
             "description": "Sent to practise: it keeps its realistic level and its audience, and carries the label EXERCISE on the page, the snackbar, the desktop notification and the mail."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ]
+            },
+            "default": [
+              "web"
+            ],
+            "description": "Where it shows. `web` (the default, alone when absent): the notifications page, the badges and the drawer. `mobile`: pushed to the paired phones of its readers through the push relay, and listed on the app's notifications page; needs the mobile app offered on this gateway (Application, Mobile); the pushes go through Softwarity's relay, https://push.softwarity.io, unless another is set there. Both: both. Sent to `mobile` alone, it stays off the web page. A phone is pushed to when its account is in the audience worked out with the mobile link (the same rule as the web's) and it has notifications on."
+          },
+          "mobile": {
+            "type": "object",
+            "description": "What the mobile channel takes instead of the web's. Needs `mobile` in channels.",
+            "properties": {
+              "detail": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NotificationTarget"
+                  }
+                ],
+                "description": "The phone's link, `{service, path}` or `{url}`, resolved like `detail`: a screen made for a phone, often. Absent: the phone opens `detail`. It also decides who on the mobile channel receives it, like `detail` on the web."
+              }
+            }
           }
         },
         "required": [
@@ -2863,6 +2908,10 @@
           "recipients": {
             "type": "integer",
             "description": "Number of recipients; sent to every tenant, the sum of the copies."
+          },
+          "devices": {
+            "type": "integer",
+            "description": "Paired phones the mobile channel pushes it to; 0 without the mobile channel. Sent to every tenant, the sum of the copies."
           },
           "existing": {
             "type": "boolean",
@@ -2884,6 +2933,10 @@
                 },
                 "recipients": {
                   "type": "integer"
+                },
+                "devices": {
+                  "type": "integer",
+                  "description": "Paired phones this copy is pushed to."
                 },
                 "existing": {
                   "type": "boolean",

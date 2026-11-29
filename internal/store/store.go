@@ -1376,7 +1376,16 @@ CREATE TABLE IF NOT EXISTS notifications (
   -- named nothing, and is never given to anybody afterwards.
   audience_roles TEXT NOT NULL DEFAULT '',
   audience_users TEXT NOT NULL DEFAULT '',
-  audience_kept  BOOLEAN NOT NULL DEFAULT FALSE
+  audience_kept  BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Where it shows (v108, MOBILE-05): '' or 'web' on the pages, as before;
+  -- 'mobile' pushed to the paired phones only; 'web,mobile' both. mobile_url
+  -- and mobile_route are the phone's link, resolved like the detail (the
+  -- detail's when the sender gave none). push_reported_at is when its push
+  -- outcome was written to the trail, once.
+  channels         TEXT NOT NULL DEFAULT '',
+  mobile_url       TEXT NOT NULL DEFAULT '',
+  mobile_route     TEXT NOT NULL DEFAULT '',
+  push_reported_at BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_expires ON notifications (expires_at);
 CREATE TABLE IF NOT EXISTS notification_recipients (
@@ -1386,9 +1395,9 @@ CREATE TABLE IF NOT EXISTS notification_recipients (
   -- Closed by its reader: gone from their list, not from anybody else's,
   -- and theirs to reopen until it expires.
   hidden_at       BIGINT NOT NULL DEFAULT 0,
-  -- Deleted by its reader for good (v107): never shown nor reopened again.
-  -- The row stays, closed too, so the sender's counts stay true and the
-  -- readers given a notification later do not get it back.
+  -- Deleted by its reader for good (v107), which only 1.27.0 offered: such a
+  -- row stays closed, and is never reopened. Nothing writes it any more;
+  -- closing is the reader's one way to put a notification away.
   deleted_at      BIGINT NOT NULL DEFAULT 0,
   -- When this reader acknowledged it (v97), 0 while they have not.
   acked_at        BIGINT NOT NULL DEFAULT 0,
@@ -1430,6 +1439,68 @@ CREATE TABLE IF NOT EXISTS notification_ends (
   expires_at  BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (sender, ref)
 );
+-- The companion app's pairings (MOBILE-02, v108). A pairing token is what the
+-- QR of the profile's Mobile app page carries: one use, two minutes, bound to
+-- the account, its tenant and the web session that asked; only its SHA-256 is
+-- kept. A pairing is one device of one account in one tenant: pending while
+-- the person types the code the app shows, active once they did, and the
+-- device proves itself after that by signing with its own key, whose public
+-- half is here. The notification key is sealed under the master key. Written
+-- by the Enterprise image only.
+CREATE TABLE IF NOT EXISTS mobile_pairing_tokens (
+  hash        TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  tenant_id   TEXT NOT NULL DEFAULT '',
+  session_id  TEXT NOT NULL DEFAULT '',
+  expires_at  BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mobile_pairings (
+  id               TEXT PRIMARY KEY,
+  user_id          TEXT NOT NULL,
+  tenant_id        TEXT NOT NULL DEFAULT '',
+  platform         TEXT NOT NULL DEFAULT '',
+  format           TEXT NOT NULL DEFAULT '',
+  name             TEXT NOT NULL DEFAULT '',
+  model            TEXT NOT NULL DEFAULT '',
+  public_key       TEXT NOT NULL,
+  push_token       TEXT NOT NULL DEFAULT '',
+  push_env         TEXT NOT NULL DEFAULT '',
+  app_version      TEXT NOT NULL DEFAULT '',
+  code_hash        TEXT NOT NULL DEFAULT '',
+  failures         BIGINT NOT NULL DEFAULT 0,
+  state            TEXT NOT NULL DEFAULT 'pending',
+  notification_key TEXT NOT NULL DEFAULT '',
+  created_at       BIGINT NOT NULL DEFAULT 0,
+  expires_at       BIGINT NOT NULL DEFAULT 0,
+  confirmed_at     BIGINT NOT NULL DEFAULT 0,
+  seen_at          BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
+-- The pushes of the notifications to the paired phones (v108, MOBILE-04): a
+-- durable queue like the mails, one row per device a notification goes to
+-- ('show'), and one per device that showed it when it is taken back
+-- ('withdraw', a silent push). 'pending' to send, 'sending' claimed by a node
+-- until claimed_until, 'accepted' by the relay (Apple or Google took it, the
+-- strongest outcome there is), 'gone' when the device forgot the app (its
+-- push token is cleared), 'failed' with the relay's code, 'cancelled' when the
+-- notification ended first. next_at is when the next attempt is due, deadline
+-- the last instant a temporary refusal is tried again.
+CREATE TABLE IF NOT EXISTS notification_pushes (
+  notification_id TEXT NOT NULL,
+  pairing_id      TEXT NOT NULL,
+  kind            TEXT NOT NULL DEFAULT 'show',
+  user_id         TEXT NOT NULL DEFAULT '',
+  state           TEXT NOT NULL DEFAULT 'pending',
+  attempts        BIGINT NOT NULL DEFAULT 0,
+  next_at         BIGINT NOT NULL DEFAULT 0,
+  deadline        BIGINT NOT NULL DEFAULT 0,
+  code            TEXT NOT NULL DEFAULT '',
+  claimed_by      TEXT NOT NULL DEFAULT '',
+  claimed_until   BIGINT NOT NULL DEFAULT 0,
+  created_at      BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (notification_id, pairing_id, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_notification_pushes_due ON notification_pushes (state, next_at);
 -- The SAML assertions already spent (v75, AUTH-19): an assertion is a bearer
 -- credential for its few minutes of validity, so the one this gateway has
 -- accepted is refused a second time - on every node, hence a table and not a
@@ -1535,7 +1606,12 @@ CREATE INDEX IF NOT EXISTS idx_notifications_sender ON notifications (sender, re
 // 107 carries no step: notification_recipients.deleted_at is filled in by
 // the additive pass, 0 - what a reader had deleted until then was only
 // closed, and stays theirs to reopen.
-const schemaVersion = 107
+// 108 carries no step: mobile_pairing_tokens, mobile_pairings and
+// notification_pushes are new, created by the DDL above (MOBILE-02, MOBILE-04),
+// and notifications.channels, mobile_url, mobile_route and push_reported_at
+// are filled in by the additive pass, empty - what was sent before went to
+// the web only.
+const schemaVersion = 108
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
@@ -2962,6 +3038,10 @@ func (s *Store) UpdateUser(ctx context.Context, u User) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("store: update user %q: %w", u.ID, sql.ErrNoRows)
 	}
+	// A disabled account keeps no device: enabling it again means pairing again.
+	if !u.Enabled {
+		return s.dropMobilePairings(ctx, "account "+u.ID, "user_id = ?", u.ID)
+	}
 	return nil
 }
 
@@ -3146,6 +3226,11 @@ func (s *Store) DeleteUser(ctx context.Context, id string) (bool, error) {
 		return false, fmt.Errorf("store: delete user %q: %w", id, err)
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		if err := s.dropMobilePairings(ctx, "account "+id, "user_id = ?", id); err != nil {
+			return true, err
+		}
+	}
 	return n > 0, nil
 }
 

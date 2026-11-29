@@ -6,6 +6,7 @@ import (
 	"github.com/softwarity/meerkat/internal/admin"
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/gateway"
+	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
 )
@@ -40,16 +41,17 @@ func mountProbes(mux planeMux, ready http.HandlerFunc) {
 }
 
 // mountData mounts the data plane's own endpoints: the sign-in flow and the
-// profile, the developer docs and the UI test mode, the OpenID provider and
-// the notifications.
+// profile, the developer docs and the UI test mode, the OpenID provider, the
+// notifications and the companion app's pairing.
 func mountData(mux planeMux, ready http.HandlerFunc, pages *auth.Handler, router *gateway.Router,
-	oidc oidcprovider.Provider, notify notifier.Notifier) {
+	oidc oidcprovider.Provider, notify notifier.Notifier, mob mobile.Plane) {
 	mountProbes(mux, ready)
 	pages.Register(mux)
 	router.RegisterDevDocs(mux) // /meerkat/apidocs - developer docs (dev capability)
 	router.RegisterUISim(mux)   // /meerkat/dev-sim - UI test mode (dev capability)
 	oidc.MountData(mux)
 	notify.MountData(mux)
+	mob.MountData(mux)
 }
 
 // mountAdmin mounts the control plane: its own sign-in, and the admin API.

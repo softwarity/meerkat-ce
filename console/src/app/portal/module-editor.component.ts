@@ -26,6 +26,9 @@ export interface ModuleDraft {
   // Whether the bar moves this module's pages clear of it (stored the other
   // way round, overlay, so that an entry saying nothing has the room made).
   room: boolean;
+  // A mobile menu entry's page inside its route (MOBILE-03). Unused by the
+  // web portal, whose entries open their route's own address.
+  path?: string;
 }
 
 // What is edited: a top-level module, a container, or a module inside one.
@@ -54,6 +57,9 @@ export interface ModuleFormData {
   // two levels.
   parents: { index: number; name: string }[];
   under: number | null;
+  // The mobile menu (MOBILE-03): an entry names a page (route + path), has
+  // no tooltip, no room to make and no container to move under.
+  mobile?: boolean;
 }
 
 // The module editor, shown in a DRAWER on the portal page (not a modal): the
@@ -99,6 +105,7 @@ export class ModuleEditorComponent implements OnInit {
   protected readonly description = signal('');
   protected readonly disabled = signal(false);
   protected readonly room = signal(true);
+  protected readonly path = signal('');
 
   protected readonly iconMode = signal<'search' | 'svg'>('search');
   protected readonly query = signal('');
@@ -118,6 +125,7 @@ export class ModuleEditorComponent implements OnInit {
     this.description.set(m.description);
     this.disabled.set(m.disabled);
     this.room.set(m.room);
+    this.path.set(m.path ?? '');
 
     this.q$
       .pipe(
@@ -179,6 +187,7 @@ export class ModuleEditorComponent implements OnInit {
       description: this.description().trim(),
       disabled: this.disabled(),
       room: this.room(),
+      ...(this.data().mobile ? { path: this.path().trim().replace(/^\/+/, '') } : {}),
     });
   }
 
@@ -188,6 +197,7 @@ export class ModuleEditorComponent implements OnInit {
   protected readonly moveRight = $localize`:@@Move_right:Move right`;
   protected readonly noContainer = $localize`:@@Portal_no_container:No container yet: add one first`;
   protected readonly labelHint = $localize`:@@Portal_module_label_hint2:Empty: the route's name.`;
+  protected readonly pathHint = $localize`:@@Mobile_path_hint:Inside the route, like m/dashboard. Empty: the route's own page.`;
   protected readonly containerLabelHint = $localize`:@@Portal_container_label_hint:Required for a container.`;
 
 

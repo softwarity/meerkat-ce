@@ -345,7 +345,7 @@ test.describe.serial('notifications: the bell, the drawer and the page', () => {
     await context.close();
   });
 
-  test('the page closes, reopens and deletes for good', async ({ browser }) => {
+  test('the page closes, reopens, and closes everything at once; DELETE closes', async ({ browser }) => {
     await portal('links');
     const title = 'Board e2e';
     await publish(title);
@@ -354,25 +354,39 @@ test.describe.serial('notifications: the bell, the drawer and the page', () => {
     await page.goto(`${DATA_URL}/meerkat/notifications`);
     const row = () => page.locator('.ntf', { hasText: title });
     await expect(row()).toBeVisible();
+    // No trash: closing is the one way to put it away.
+    await expect(row().locator('[data-k="del"]')).toHaveCount(0);
     // Close: out of the list, into Closed.
     await row().locator('[data-k="close"]').click();
     await expect(row()).toHaveCount(0);
     await page.locator('#ntf-closed').click();
     await expect(page).toHaveURL(/closed=1/);
     await expect(row()).toBeVisible();
+    // Nothing is open there: no Close all.
+    await expect(page.locator('#ntf-clear')).toBeHidden();
     // Reopen: back in the list.
     await row().locator('[data-k="reopen"]').click();
     await expect(row()).toHaveCount(0);
     await page.locator('#ntf-closed').click();
     await expect(row()).toBeVisible();
-    // Delete: gone from the list and from Closed, for good.
-    await row().locator('[data-k="del"]').click();
+    // Close all, without a question: everything waits under Closed.
+    await page.locator('#ntf-clear').click();
     await expect(row()).toHaveCount(0);
     await page.locator('#ntf-closed').click();
-    await expect(row()).toHaveCount(0);
+    await expect(row()).toBeVisible();
+    // On the reader's API, DELETE closes: reopened, it closes again, and
+    // waits under Closed - nothing is erased.
     const data = await request.newContext({ baseURL: DATA_URL, storageState: authDataFile('user') });
-    const id = sent[sent.length - 1];
-    expect((await data.post(`/meerkat/notifications/${encodeURIComponent(id)}/reopen`)).status(), 'not to be reopened').toBe(404);
+    // The reader's id is the gateway's, read from their own list.
+    const before = await (await data.get('/meerkat/notifications.json?closed=1')).json();
+    const it = before.items.find((i: any) => i.title === title);
+    expect(it, 'under Closed after Close all').toBeTruthy();
+    const id = encodeURIComponent(it.id);
+    expect((await data.post(`/meerkat/notifications/${id}/reopen`)).status(), 'reopen').toBe(204);
+    expect((await data.delete(`/meerkat/notifications/${id}`)).status(), 'DELETE closes').toBe(204);
+    const closed = await (await data.get('/meerkat/notifications.json?closed=1')).json();
+    expect(closed.items.map((i: any) => i.title)).toContain(title);
+    expect((await data.delete(`/meerkat/notifications/${id}`)).status(), 'closing it twice').toBe(404);
     await data.dispose();
     await context.close();
   });

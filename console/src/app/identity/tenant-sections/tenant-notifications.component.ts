@@ -1,3 +1,4 @@
+import { EeLockComponent } from '../../shared/ee-lock.component';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +24,7 @@ import { TenantScope } from '../tenant-scope';
 @Component({
   selector: 'app-tenant-notifications',
   imports: [
+    EeLockComponent,
     MatRippleModule,
     MatButtonModule,
     MatIconModule,

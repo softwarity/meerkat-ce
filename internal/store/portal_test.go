@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -259,49 +260,17 @@ func TestARetiredNotificationsEntryIsDropped(t *testing.T) {
 	}
 }
 
-// The notifications page is the built-in one, or a UI route and a path under
-// it; anything else is refused naming why.
-func TestTheNotificationsPage(t *testing.T) {
-	ok := map[string]NotifyPage{
-		"built-in": {},
-		"root":     {RouteID: "a"},
-		"path":     {RouteID: "a", Path: "/inbox"},
-		"fragment": {RouteID: "a", Path: "/#/inbox?unread=1"},
-		"off":      {RouteID: "off", Path: "/inbox"},
+// The portal no longer names a notifications page: one sent in an older
+// configuration is taken, so an import does not fail on it, and dropped.
+func TestARetiredNotificationsPageIsDropped(t *testing.T) {
+	var cfg PortalConfig
+	if err := json.Unmarshal([]byte(`{"layout":"header","notifyPage":{"routeId":"a","path":"/inbox"}}`), &cfg); err != nil {
+		t.Fatal(err)
 	}
-	for name, np := range ok {
-		cfg := PortalConfig{Layout: PortalHeader, NotifyPage: np}
-		if err := SanitizePortalConfig(&cfg, portalRoutes(), nil); err != nil {
-			t.Errorf("%s: %+v refused: %v", name, np, err)
-		}
-		if np.RouteID != "" && !strings.HasPrefix(cfg.NotifyPage.Path, "/") {
-			t.Errorf("%s: the path should default to /, got %q", name, cfg.NotifyPage.Path)
-		}
+	if err := SanitizePortalConfig(&cfg, portalRoutes(), nil); err != nil {
+		t.Fatalf("a retired page refused the save: %v", err)
 	}
-	bad := map[string]struct {
-		np   NotifyPage
-		says string
-	}{
-		"path alone": {NotifyPage{Path: "/inbox"}, "pick the UI route"},
-		"no route":   {NotifyPage{RouteID: "zzz"}, "no such route"},
-		"service":    {NotifyPage{RouteID: "svc"}, "not a UI route"},
-		"relative":   {NotifyPage{RouteID: "a", Path: "inbox"}, "must start with /"},
-		"other host": {NotifyPage{RouteID: "a", Path: "//evil.test/x"}, "another host"},
-		"out":        {NotifyPage{RouteID: "a", Path: "/x/../../admin"}, "leaves the route"},
-		"space":      {NotifyPage{RouteID: "a", Path: "/in box"}, "no space"},
-		"quote":      {NotifyPage{RouteID: "a", Path: `/x"onclick`}, "quote"},
-	}
-	for name, c := range bad {
-		cfg := PortalConfig{Layout: PortalHeader, NotifyPage: c.np}
-		err := SanitizePortalConfig(&cfg, portalRoutes(), nil)
-		if err == nil || !strings.Contains(err.Error(), c.says) {
-			t.Errorf("%s: %+v should be refused saying %q, got %v", name, c.np, c.says, err)
-		}
-	}
-	// A route gone since it was chosen does not block the save.
-	stored := PortalConfig{NotifyPage: NotifyPage{RouteID: "gone", Path: "/inbox"}}
-	cfg := PortalConfig{Layout: PortalHeader, NotifyPage: stored.NotifyPage}
-	if err := SanitizePortalConfig(&cfg, portalRoutes(), &stored); err != nil {
-		t.Fatalf("a stored page whose route is gone blocked the save: %v", err)
+	if out, _ := json.Marshal(cfg); strings.Contains(string(out), "notifyPage") {
+		t.Fatalf("the retired page is saved again: %s", out)
 	}
 }

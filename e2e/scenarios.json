@@ -200,6 +200,28 @@
       }
     },
     {
+      "id": "api-app-mobile-portal",
+      "domain": "application",
+      "kind": "api",
+      "edition": "ee",
+      "probe": {
+        "method": "GET",
+        "path": "/api/mobile/portal"
+      },
+      "allowed": [
+        "root",
+        "app-admin"
+      ],
+      "title": {
+        "en": "Read the mobile app's menus",
+        "fr": "Lire les menus de l'application mobile"
+      },
+      "description": {
+        "en": "The menus the Meerkat Companion app shows on a phone and on a tablet: pages of UI routes, each one seen only by who may open its route. Application scope, like the web portal: root and app-admin only, every other profile gets 403. The community image answers 404: the mobile app is Enterprise.",
+        "fr": "Les menus que l'application Meerkat Companion affiche sur un téléphone et sur une tablette : des pages de routes UI, chacune vue seulement par qui peut ouvrir sa route. Périmètre applicatif, comme le portail web : root et l'admin applicatif uniquement, tous les autres profils reçoivent un 403. L'image community répond 404 : l'application mobile relève de l'édition Enterprise."
+      }
+    },
+    {
       "id": "api-app-locales",
       "domain": "application",
       "kind": "api",

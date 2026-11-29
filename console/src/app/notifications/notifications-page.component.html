@@ -1,7 +1,7 @@
 <mat-drawer-container>
   <mat-drawer-content>
     <div class="banner">
-      <h1 i18n="@@Notifications">Notifications</h1>
+      <h1><ng-container i18n="@@Notifications">Notifications</ng-container> <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." /></h1>
       @if (settings(); as s) {
         <span class="muted">
           @if (anyOn()) {
@@ -109,7 +109,7 @@
     @if (panel() === "access") {
       <div class="drawer">
         <div class="drawer-head">
-          <h2 i18n="@@Who_may_publish_notifications">Who may publish notifications</h2>
+          <h2><ng-container i18n="@@Who_may_publish_notifications">Who may publish notifications</ng-container> <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." /></h2>
           <button matIconButton (click)="closePanel()" i18n-aria-label="@@Close" aria-label="Close">
             <mat-icon>close</mat-icon>
           </button>
@@ -119,7 +119,7 @@
     } @else if (panel() === "howto") {
       <div class="drawer">
         <div class="drawer-head">
-          <h2 i18n="@@Publishing_notifications">Publishing notifications</h2>
+          <h2><ng-container i18n="@@Publishing_notifications">Publishing notifications</ng-container> <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." /></h2>
           <button matIconButton (click)="closePanel()" i18n-aria-label="@@Close" aria-label="Close">
             <mat-icon>close</mat-icon>
           </button>
@@ -130,7 +130,7 @@
       @if (settings(); as s) {
         <div class="drawer">
           <div class="drawer-head">
-            <h2 i18n="@@Notification_settings">Notification settings</h2>
+            <h2><ng-container i18n="@@Notification_settings">Notification settings</ng-container> <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." /></h2>
             <button matIconButton (click)="closePanel()" i18n-aria-label="@@Close" aria-label="Close">
               <mat-icon>close</mat-icon>
             </button>

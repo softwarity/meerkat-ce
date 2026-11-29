@@ -26,6 +26,7 @@ export type ChangeKind =
   | 'settings'
   | 'schedule'
   | 'notification'
+  | 'mobile'
   | 'configuration'
   | 'config'
   | 'config-remote'

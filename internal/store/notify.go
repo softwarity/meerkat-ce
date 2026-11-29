@@ -397,6 +397,49 @@ type Notification struct {
 	AudienceRoles []string `json:"audienceRoles,omitempty"`
 	AudienceUsers []string `json:"audienceUsers,omitempty"`
 	AudienceKept  bool     `json:"-"`
+	// Channels are where it shows (MOBILE-05): ChannelWeb, ChannelMobile or
+	// both. What was stored before it existed reads as the web alone.
+	Channels []string `json:"channels"`
+	// MobileURL and MobileRoute are the phone's link, resolved like the
+	// detail: the detail's when its sender gave none.
+	MobileURL   string `json:"mobileUrl,omitempty"`
+	MobileRoute string `json:"mobileRoute,omitempty"`
+}
+
+// The channels a notification goes through.
+const (
+	// ChannelWeb is the notifications page, the badges and the drawer: what
+	// a notification always did.
+	ChannelWeb = "web"
+	// ChannelMobile is a push to the paired phones of its readers.
+	ChannelMobile = "mobile"
+)
+
+// NotificationChannels are the channels a sender may name.
+var NotificationChannels = []string{ChannelWeb, ChannelMobile}
+
+// OnWeb says it shows on the web pages.
+func (n Notification) OnWeb() bool {
+	return len(n.Channels) == 0 || slices.Contains(n.Channels, ChannelWeb)
+}
+
+// OnMobile says it is pushed to the paired phones.
+func (n Notification) OnMobile() bool { return slices.Contains(n.Channels, ChannelMobile) }
+
+// channelsText is how the channels are stored: ” for the web alone, as
+// what was stored before they existed.
+func channelsText(c []string) string {
+	if len(c) == 0 || (len(c) == 1 && c[0] == ChannelWeb) {
+		return ""
+	}
+	return strings.Join(c, ",")
+}
+
+func channelsOf(text string) []string {
+	if text == "" {
+		return []string{ChannelWeb}
+	}
+	return strings.Split(text, ",")
 }
 
 // How a notification ends before it expires.
@@ -483,17 +526,19 @@ var ErrNotificationOwed = errors.New("the notification waits for an acknowledgem
 const notificationColumns = `id, tenant_id, sender, sender_via, ref, level, title, body, detail_url,
 	detail_route, actions, metadata, mail, recipients, created_at, expires_at, withdrawn_at, broadcast_id,
 	ack, on_ack, ack_complete_at, ack_by, ended_as, replaced_by, exercise, audience_roles, audience_users,
-	audience_kept`
+	audience_kept, channels, mobile_url, mobile_route`
 
 func scanNotification(row interface{ Scan(...any) error }, extra ...any) (Notification, error) {
 	var n Notification
-	var title, body, actions, meta, onAck, aRoles, aUsers string
+	var title, body, actions, meta, onAck, aRoles, aUsers, channels string
 	dest := []any{&n.ID, &n.TenantID, &n.Sender, &n.SenderVia, &n.Ref, &n.Level, &title, &body, &n.DetailURL,
 		&n.DetailRoute, &actions, &meta, &n.Mail, &n.Recipients, &n.CreatedAt, &n.ExpiresAt, &n.WithdrawnAt,
-		&n.BroadcastID, &n.Ack, &onAck, &n.AckCompleteAt, &n.AckBy, &n.EndedAs, &n.ReplacedBy, &n.Exercise, &aRoles, &aUsers, &n.AudienceKept}
+		&n.BroadcastID, &n.Ack, &onAck, &n.AckCompleteAt, &n.AckBy, &n.EndedAs, &n.ReplacedBy, &n.Exercise, &aRoles, &aUsers, &n.AudienceKept,
+		&channels, &n.MobileURL, &n.MobileRoute}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return n, err
 	}
+	n.Channels = channelsOf(channels)
 	for _, f := range []struct {
 		raw string
 		out any
@@ -609,10 +654,11 @@ func (s *Store) CreateNotification(ctx context.Context, n Notification, userIDs 
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO notifications (`+notificationColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.ID, n.TenantID, n.Sender, n.SenderVia, n.Ref, n.Level, title, body, n.DetailURL,
 		n.DetailRoute, actions, meta, n.Mail, n.Recipients, n.CreatedAt, n.ExpiresAt, n.WithdrawnAt, n.BroadcastID,
-		n.Ack, onAck, 0, "", n.EndedAs, n.ReplacedBy, n.Exercise, aRoles, aUsers, n.AudienceKept); err != nil {
+		n.Ack, onAck, 0, "", n.EndedAs, n.ReplacedBy, n.Exercise, aRoles, aUsers, n.AudienceKept,
+		channelsText(n.Channels), n.MobileURL, n.MobileRoute); err != nil {
 		return n, false, fmt.Errorf("store: create notification: %w", err)
 	}
 	for _, u := range userIDs {
@@ -920,8 +966,8 @@ type ReceivedFilter struct {
 	// TenantID keeps only what was sent in one tenant; "" is every tenant.
 	TenantID string
 	// Closed lists what the reader closed instead (CloseReceived), until it
-	// expires: what ReopenReceived can give back. What they deleted for good
-	// is never listed.
+	// expires: what ReopenReceived can give back. What 1.27.0 deleted for
+	// good is never listed.
 	Closed bool
 	// Before pages: only what was created before this instant.
 	Before int64
@@ -1180,32 +1226,6 @@ func (s *Store) CloseReceived(ctx context.Context, userID, id string) error {
 	return nil
 }
 
-// DeleteReceived deletes one notification for one reader, for good, open or
-// closed: never listed again, nor reopened. The row stays, closed and
-// flagged (deleted_at), so the sender's counts and acknowledgements stay
-// true and a reader given notifications later does not get it back. A
-// message sent to every tenant goes with all its copies; one deleted already
-// is not found; one that waits for an acknowledgement the reader owes is
-// refused (ErrNotificationOwed).
-func (s *Store) DeleteReceived(ctx context.Context, userID, id string) error {
-	now := time.Now().Unix()
-	if err := s.owedHere(ctx, userID, id, now, "delete"); err != nil {
-		return err
-	}
-	res, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET deleted_at = ?,
-		hidden_at = CASE WHEN hidden_at = 0 THEN ? ELSE hidden_at END,
-		read_at = CASE WHEN read_at = 0 THEN ? ELSE read_at END
-		WHERE notification_id IN (`+copiesHeld+`) AND user_id = ? AND deleted_at = 0`,
-		now, now, now, id, id, userID, userID)
-	if err != nil {
-		return fmt.Errorf("store: delete notification %q of %q: %w", id, userID, err)
-	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
-		return ErrNotificationNotFound
-	}
-	return nil
-}
-
 // owedHere refuses (ErrNotificationOwed) to put away a notification the
 // reader still owes an acknowledgement, any copy of it they hold.
 func (s *Store) owedHere(ctx context.Context, userID, id string, now int64, what string) error {
@@ -1223,19 +1243,18 @@ func (s *Store) owedHere(ctx context.Context, userID, id string, now int64, what
 }
 
 // SenderMarks are what a sender may say of the notifications it sent, for
-// every reader or for one: read, closed, deleted - the reader's own three
-// states, set from the service that knows the work is done.
+// every reader or for one: read, closed - the reader's own two states, set
+// from the service that knows the work is done.
 const (
-	MarkRead   = "read"
-	MarkClose  = "close"
-	MarkDelete = "delete"
+	MarkRead  = "read"
+	MarkClose = "close"
 )
 
-// MarkCopies sets one of the readers' states (MarkRead, MarkClose or
-// MarkDelete) on the copies ids, for every reader who holds one or for
-// userID alone, and answers the readers it changed. Unlike the reader's own
-// Close and Delete, an acknowledgement still owed does not hold it back: the
-// sender is the one who knows it no longer matters.
+// MarkCopies sets one of the readers' states (MarkRead or MarkClose) on the
+// copies ids, for every reader who holds one or for userID alone, and
+// answers the readers it changed. Unlike the reader's own Close, an
+// acknowledgement still owed does not hold it back: the sender is the one
+// who knows it no longer matters.
 func (s *Store) MarkCopies(ctx context.Context, ids []string, userID, mark string) ([]string, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -1247,11 +1266,8 @@ func (s *Store) MarkCopies(ctx context.Context, ids []string, userID, mark strin
 		set, still = `read_at = ?`, `read_at = 0`
 	case MarkClose:
 		set, still = `hidden_at = ?, read_at = CASE WHEN read_at = 0 THEN ? ELSE read_at END`, `hidden_at = 0`
-	case MarkDelete:
-		set, still = `deleted_at = ?, hidden_at = CASE WHEN hidden_at = 0 THEN ? ELSE hidden_at END,
-			read_at = CASE WHEN read_at = 0 THEN ? ELSE read_at END`, `deleted_at = 0`
 	default:
-		return nil, fmt.Errorf("store: mark %q: allowed are read, close, delete", mark)
+		return nil, fmt.Errorf("store: mark %q: allowed are read, close", mark)
 	}
 	in := `?` + strings.Repeat(`, ?`, len(ids)-1)
 	where := `notification_id IN (` + in + `) AND ` + still
@@ -1311,7 +1327,8 @@ func (s *Store) HoldsCopy(ctx context.Context, ids []string, userID string) (boo
 
 // ReopenReceived gives a reader back what they closed, a message sent to
 // every tenant with every copy of it, read as it was when closed. One not
-// closed, deleted for good, or expired, is not found.
+// closed, or expired, is not found. A row 1.27.0 deleted for good
+// (deleted_at) stays closed: that release gave its reader no way back.
 func (s *Store) ReopenReceived(ctx context.Context, userID, id string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET hidden_at = 0
 		WHERE notification_id IN (`+copiesHeld+`) AND user_id = ? AND hidden_at > 0 AND deleted_at = 0
@@ -1326,13 +1343,13 @@ func (s *Store) ReopenReceived(ctx context.Context, userID, id string) error {
 	return nil
 }
 
-// DeleteAllReceived is DeleteReceived, for good, for everything a reader
-// still holds open from one tenant, a message sent to every tenant with all its copies
+// CloseAllReceived is CloseReceived for everything a reader still holds
+// open from one tenant, a message sent to every tenant with all its copies
 // (sentIn), or from every tenant when tenantID is "": the list they read, not
 // only the part of it a page loaded. What waits for an acknowledgement the
-// reader owes is kept. It answers how many rows it deleted, and how many
+// reader owes is kept. It answers how many rows it closed, and how many
 // items it kept - a message sent to every tenant counted once.
-func (s *Store) DeleteAllReceived(ctx context.Context, userID, tenantID string) (deleted, kept int64, err error) {
+func (s *Store) CloseAllReceived(ctx context.Context, userID, tenantID string) (closed, kept int64, err error) {
 	now := time.Now().Unix()
 	scope, scopeArgs := "", []any{}
 	if tenantID != "" {
@@ -1343,24 +1360,24 @@ func (s *Store) DeleteAllReceived(ctx context.Context, userID, tenantID string) 
 		ELSE n.id END) FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id
 		WHERE r.user_id = ? AND r.hidden_at = 0 AND `+owed+scope,
 		append([]any{userID, now}, scopeArgs...)...).Scan(&kept); err != nil {
-		return 0, 0, fmt.Errorf("store: delete every notification of %q (tenant %q): %w", userID, tenantID, err)
+		return 0, 0, fmt.Errorf("store: close every notification of %q (tenant %q): %w", userID, tenantID, err)
 	}
-	q := `UPDATE notification_recipients SET hidden_at = ?, deleted_at = ?,
+	q := `UPDATE notification_recipients SET hidden_at = ?,
 		read_at = CASE WHEN read_at = 0 THEN ? ELSE read_at END
 		WHERE user_id = ? AND hidden_at = 0 AND notification_id NOT IN (SELECT r.notification_id
 		FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id
 		WHERE r.user_id = ? AND ` + owed + `)`
-	args := []any{now, now, now, userID, userID, now}
+	args := []any{now, now, userID, userID, now}
 	if tenantID != "" {
 		q += ` AND notification_id IN (` + sentIn + `)`
 		args = append(args, tenantID, tenantID, userID)
 	}
 	res, err := s.db.ExecContext(ctx, q, args...)
 	if err != nil {
-		return 0, 0, fmt.Errorf("store: delete every notification of %q (tenant %q): %w", userID, tenantID, err)
+		return 0, 0, fmt.Errorf("store: close every notification of %q (tenant %q): %w", userID, tenantID, err)
 	}
-	deleted, _ = res.RowsAffected()
-	return deleted, kept, nil
+	closed, _ = res.RowsAffected()
+	return closed, kept, nil
 }
 
 // AckChange is one notification an acknowledgement moved, as it stands
@@ -1524,6 +1541,10 @@ func (s *Store) PurgeNotifications(ctx context.Context, now int64) (int64, error
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM notification_recipients WHERE notification_id IN
+		(SELECT id FROM notifications WHERE expires_at <= ?)`, now); err != nil {
+		return 0, fmt.Errorf("store: purge notifications: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM notification_pushes WHERE notification_id IN
 		(SELECT id FROM notifications WHERE expires_at <= ?)`, now); err != nil {
 		return 0, fmt.Errorf("store: purge notifications: %w", err)
 	}

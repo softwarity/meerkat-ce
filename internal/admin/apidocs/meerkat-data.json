@@ -50,6 +50,10 @@
     {
       "name": "Probes",
       "description": "Liveness and readiness probes."
+    },
+    {
+      "name": "Mobile app",
+      "description": "Enterprise: pairing a phone or a tablet with the Meerkat Companion app, from the profile."
     }
   ],
   "paths": {
@@ -1930,7 +1934,7 @@
         ],
         "summary": "Show the notifications",
         "operationId": "notificationsPage",
-        "description": "Enterprise edition. Newest first, from all your tenants: mark read, open, delete. One from another tenant than the current one is labelled with it, and opens from there. Updated live. The built-in page: a portal may lead users to a page of its own instead (notifyPage), and this one stays reachable.",
+        "description": "Enterprise edition. Newest first, from all your tenants: mark read, open, close. One from another tenant than the current one is labelled with it, and opens from there. Updated live. Where the drawer, the mails, the snackbar and the desktop lead.",
         "security": [
           {
             "session": []
@@ -1972,9 +1976,9 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Delete all my notifications",
-        "operationId": "deleteAllMyNotifications",
-        "description": "Every notification you hold open, in all your tenants or in the one `tenant` names, not only the ones a page loaded, or with closed, every one you closed. For you only and for good: the senders and the other readers keep theirs. Other tabs and devices update at once. What waits for your acknowledgement is kept, and the answer says how many. With unread, closed or q, it acts on what the list shows with the same parameters, and nothing else.",
+        "summary": "Close all my notifications",
+        "operationId": "closeAllMyNotifications",
+        "description": "Closes every notification you hold open, in all your tenants or in the one `tenant` names, not only the ones a page loaded. For you only: the senders and the other readers keep theirs, and each one waits in your closed list, to reopen, until it expires. Other tabs and devices update at once. What waits for your acknowledgement is kept, and the answer says how many. With unread or q, it acts on what the list shows with the same parameters, and nothing else.",
         "security": [
           {
             "session": []
@@ -2003,19 +2007,10 @@
             }
           },
           {
-            "name": "closed",
-            "in": "query",
-            "required": false,
-            "description": "1 or true: what you closed, all of it.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Search, as for the list: with it, or with unread, only what the list shows is deleted.",
+            "description": "Search, as for the list: with it, or with unread, only what the list shows is closed.",
             "schema": {
               "type": "string"
             }
@@ -2023,15 +2018,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted",
+            "description": "Closed",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "deleted": {
+                    "closed": {
                       "type": "integer",
-                      "description": "Copies deleted"
+                      "description": "Copies closed"
                     },
                     "kept": {
                       "type": "integer",
@@ -2039,9 +2034,19 @@
                     }
                   },
                   "required": [
-                    "deleted",
+                    "closed",
                     "kept"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "closed: what is closed is closed already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -2077,7 +2082,7 @@
             }
           },
           "500": {
-            "description": "Not deleted",
+            "description": "Not closed",
             "content": {
               "application/json": {
                 "schema": {
@@ -2120,7 +2125,7 @@
             "name": "closed",
             "in": "query",
             "required": false,
-            "description": "1 or true: what the reader closed instead, until it expires, to reopen or delete it.",
+            "description": "1 or true: what the reader closed instead, until it expires, to reopen it.",
             "schema": {
               "type": "string"
             }
@@ -2403,9 +2408,8 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Delete a notification for good",
-        "operationId": "deleteMyNotification",
-        "description": "For you only and for good, open or closed: the sender and the other readers keep theirs, and it is never listed nor reopened again. A message sent to several of your tenants goes from all of them. Other tabs and devices update at once. One that waits for your acknowledgement is refused until you give it.",
+        "summary": "Close a notification",
+        "operationId": "closeMyNotification",
         "security": [
           {
             "session": []
@@ -2421,7 +2425,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Deleted"
+            "description": "Closed"
           },
           "401": {
             "description": "Not signed in",
@@ -2444,7 +2448,7 @@
             }
           },
           "404": {
-            "description": "Notifications off, or unknown notification",
+            "description": "Notifications off, or no open notification of yours by this id",
             "content": {
               "application/json": {
                 "schema": {
@@ -2464,7 +2468,7 @@
             }
           },
           "500": {
-            "description": "Not deleted",
+            "description": "Not changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -2474,7 +2478,8 @@
             }
           }
         },
-        "x-meerkat-edition": "enterprise"
+        "x-meerkat-edition": "enterprise",
+        "description": "For you only: it leaves your list, read, and stays yours until it expires, listed with `?closed=1` and reopened with `POST /meerkat/notifications/{id}/reopen`. A message sent to several of your tenants is closed in all of them. Other tabs and devices update at once. One that waits for your acknowledgement is refused until you give it."
       }
     },
     "/meerkat/notifications/{id}/read": {
@@ -2625,85 +2630,6 @@
         "description": "For one that asks to be acknowledged; it is read too. From a session in any of your tenants. A message sent to several of your tenants is acknowledged in all of them; asked of one reader (single), your acknowledgement closes it for everyone, every copy of it. Done already: nothing changes. The other readers' pages update at once."
       }
     },
-    "/meerkat/notifications/{id}/close": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Close a notification",
-        "operationId": "closeMyNotification",
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "apiToken": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/id"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Closed"
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Cross-site write refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Notifications off, or no open notification of yours by this id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "It waits for your acknowledgement",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Not changed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-meerkat-edition": "enterprise",
-        "description": "For you only: it leaves your list, read, and stays yours until it expires, listed with `?closed=1` and reopened with `POST /meerkat/notifications/{id}/reopen`. A message sent to several of your tenants is closed in all of them. Other tabs and devices update at once. One that waits for your acknowledgement is refused until you give it."
-      }
-    },
     "/meerkat/notifications/{id}/reopen": {
       "post": {
         "tags": [
@@ -2770,7 +2696,7 @@
           }
         },
         "x-meerkat-edition": "enterprise",
-        "description": "Gives back what you closed, read as it was, until it expires. One deleted for good does not come back. A message sent to several of your tenants comes back in all of them."
+        "description": "Gives back what you closed, read as it was, until it expires. A message sent to several of your tenants comes back in all of them."
       }
     },
     "/meerkat/notify-sw.js": {
@@ -4078,41 +4004,6 @@
         ]
       }
     },
-    "/profile/leave": {
-      "get": {
-        "tags": [
-          "Pages"
-        ],
-        "summary": "Confirm leaving the tenant",
-        "description": "Only with several tenants; otherwise back to the profile.",
-        "operationId": "profileLeavePage",
-        "responses": {
-          "200": {
-            "description": "The page",
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "303": {
-            "description": "Not signed in, a step pending, or nothing to leave (to `/profile`)",
-            "headers": {
-              "Location": {
-                "$ref": "#/components/headers/Location"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "session": []
-          }
-        ]
-      }
-    },
     "/profile/mfa": {
       "get": {
         "tags": [
@@ -4931,6 +4822,1384 @@
             "session": []
           }
         ]
+      }
+    },
+    "/profile/mobile": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Show the Mobile app page",
+        "description": "The QR code that pairs a phone or a tablet with the Meerkat Companion app, renewed every two minutes, the code field once the app scanned, and the person's devices.",
+        "operationId": "profileMobilePage",
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "303": {
+            "description": "Not signed in, or a sign-in step pending: to that page",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "404": {
+            "description": "The mobile app is off, or this is the Community edition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/pair": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Open a pairing code on the phone",
+        "description": "What the profile's QR code opens in the phone's browser: a button that hands the code to the app, and where to get the app. t is the code, v the protocol version.",
+        "operationId": "mobilePairPage",
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The mobile app is off, or this is the Community edition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/launch": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Open the app from a Home Screen shortcut",
+        "description": "Where an iOS shortcut (Web Clip) leads: the page opens the Meerkat app on the pairing p at once, with a button when the system wants a tap, and the stores when the app is not installed.",
+        "operationId": "mobileLaunchPage",
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The mobile app is off, or this is the Community edition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise",
+        "parameters": [
+          {
+            "name": "p",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The pairing id"
+          }
+        ]
+      }
+    },
+    "/meerkat/mobile/shortcut": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Install the iOS shortcut (Safari)",
+        "description": "What Safari opens from the app: the icon as it will look, the two steps (allow the download, install it in Settings), the profile downloaded by itself and again on demand, and the way back to the app. t, label and color are what POST /meerkat/mobile/v1/shortcut gave; the page lives ten minutes.",
+        "operationId": "mobileShortcutPage",
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The mobile app is off, or this is the Community edition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "color",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/meerkat/mobile/v1/badges/app-store.svg": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "The App Store badge",
+        "description": "The official App Store badge the mobile pages show, served by the gateway so the pages reach nobody else.",
+        "operationId": "mobileBadgeAppStore",
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/badges/google-play.png": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "The Google Play badge",
+        "description": "The official Google Play badge the mobile pages show, served by the gateway so the pages reach nobody else.",
+        "operationId": "mobileBadgeGooglePlay",
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairing-tokens": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Make a pairing QR code",
+        "operationId": "newMobilePairingToken",
+        "description": "Two minutes, one use, bound to the account, its tenant and this session.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The QR code (a PNG data URI), the address it carries, the app's own link and when it expires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "qr": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "expiresIn": {
+                      "type": "integer"
+                    },
+                    "https": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-site write refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The mobile app is off on this gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pair": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Pair a device (the app, after the scan)",
+        "operationId": "pairMobileDevice",
+        "description": "No session: the token of the QR code is the proof. Answers the code the app shows, which the person types in their profile.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "platform",
+                  "format",
+                  "publicKey"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "ios",
+                      "android"
+                    ]
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "phone",
+                      "tablet"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "publicKey": {
+                    "type": "string",
+                    "description": "base64 of the device key's SPKI DER, P-256"
+                  },
+                  "push": {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string"
+                      },
+                      "env": {
+                        "type": "string",
+                        "enum": [
+                          "production",
+                          "sandbox"
+                        ]
+                      }
+                    }
+                  },
+                  "app": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The pairing and its code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This gateway does not offer the app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This format is not offered (a phone on a tablet-only portal)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The QR code expired or was used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is wrong: error and field name it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pair/{id}/wait": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Wait for the code to be typed (the app)",
+        "operationId": "waitMobilePairing",
+        "description": "A long poll, answered within 30 seconds. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed: the notification key, the tenant and the application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notificationKey": {
+                      "type": "string"
+                    },
+                    "tenant": {
+                      "type": "object"
+                    },
+                    "app": {
+                      "type": "object"
+                    },
+                    "brand": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Not confirmed yet: ask again"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another device's pairing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Cancelled: five wrong codes, too late, or removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Type the code the device shows",
+        "operationId": "confirmMobilePairing",
+        "description": "Five wrong codes cancel the pairing.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Paired"
+          },
+          "400": {
+            "description": "Not the code's JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-site write refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such pairing among yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "No longer waiting for its code, or cancelled by the fifth wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Wrong code: left says how many tries remain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "List your devices",
+        "operationId": "listMobilePairings",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your devices, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pairings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string",
+                            "enum": [
+                              "ios",
+                              "android"
+                            ]
+                          },
+                          "format": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "tablet"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "active"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "confirmedAt": {
+                            "type": "integer"
+                          },
+                          "seenAt": {
+                            "type": "integer"
+                          },
+                          "notifications": {
+                            "type": "boolean"
+                          },
+                          "appVersion": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings/{id}": {
+      "delete": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Remove one of your devices",
+        "operationId": "removeMobilePairing",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed: its keys go with it"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-site write refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such device among yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings/self": {
+      "delete": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Remove this device (the app)",
+        "operationId": "removeThisMobileDevice",
+        "description": "Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings/self/push-token": {
+      "put": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Give a fresh push token (the app)",
+        "operationId": "setMobilePushToken",
+        "description": "Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "string",
+                    "enum": [
+                      "production",
+                      "sandbox"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is wrong: error and field name it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/portal": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Read the app's menu (the app)",
+        "operationId": "mobilePortal",
+        "x-meerkat-edition": "enterprise",
+        "description": "The menu built in the console (Application > Mobile) for the device's format, or the one ?format= asks (a foldable opened as a tablet), with the entries the person's roles in the tenant open; an entry whose route is turned off comes greyed (off). Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "phone",
+                "tablet"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The menu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "app": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string",
+                          "description": "The theme's primary, #rrggbb"
+                        }
+                      }
+                    },
+                    "tenant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "phone",
+                        "tablet"
+                      ]
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string",
+                            "description": "An SVG"
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "A path of this gateway"
+                          },
+                          "off": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is not paired yet, or its format is no longer offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This gateway no longer offers the Meerkat app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/session": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Ask for a session in the web view (the app)",
+        "operationId": "mobileSession",
+        "x-meerkat-edition": "enterprise",
+        "description": "Answers an address of this gateway that opens a session for the device's person, in the tenant it was paired in, and lands on next (a path of this gateway; anything else becomes /). It works once, for a minute. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "next": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is not paired yet, or its format is no longer offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/open": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Open the session (the app's web view)",
+        "operationId": "mobileOpen",
+        "x-meerkat-edition": "enterprise",
+        "description": "Spends the address /session gave: the session cookie, then the page asked. Same lifetime and hours as a sign-in in that tenant; refused when the account, the membership or the tenant no longer let the person in.",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Signed in, to next",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "400": {
+            "description": "No t"
+          },
+          "403": {
+            "description": "The account, the membership, the tenant or the hours refuse it"
+          },
+          "410": {
+            "description": "Already used, too old, or the device is no longer paired"
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/shortcut.png": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Draw the shortcut's icon (the app)",
+        "operationId": "mobileShortcutIcon",
+        "x-meerkat-edition": "enterprise",
+        "description": "The application's logo (or its initials on the theme's colour when the logo is not a picture) with a band in the tenant's initials and the colour given, or without it (band=none). Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "#rrggbb; the tenant picks one when absent"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 48,
+              "maximum": 512,
+              "default": 180
+            }
+          },
+          {
+            "name": "band",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none"
+              ],
+              "description": "none: the application's logo alone, without the tenant's band (the app's menu)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The icon",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is not paired yet, or its format is no longer offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "size or color is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/shortcut": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Prepare the iOS shortcut (the app)",
+        "operationId": "mobileShortcut",
+        "x-meerkat-edition": "enterprise",
+        "description": "Answers the address of the page Safari opens to install the shortcut: a Web Clip profile with the label under the icon, the icon, and the gateway's launch page for this pairing, which opens the app. It lives ten minutes. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "label"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "#rrggbb"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is not paired yet, or its format is no longer offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is wrong: error and field name it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/shortcut.mobileconfig": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Download the shortcut's profile (Safari)",
+        "operationId": "mobileShortcutProfile",
+        "x-meerkat-edition": "enterprise",
+        "description": "The Web Clip configuration profile, downloaded from the shortcut's page: Safari hands it to Settings, where the person installs it. It can be downloaded again for the ten minutes the address lives.",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "color",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile",
+            "content": {
+              "application/x-apple-aspen-config": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No t, or a wrong label or color"
+          },
+          "410": {
+            "description": "Too old, or the device is no longer paired"
+          }
+        }
       }
     }
   },
@@ -6018,7 +7287,7 @@
           },
           "ids": {
             "type": "array",
-            "description": "With `group`: the ids of every copy the reader holds; any of them reads or deletes this item",
+            "description": "With `group`: the ids of every copy the reader holds; any of them reads or closes this item",
             "items": {
               "type": "string"
             }
@@ -6033,7 +7302,7 @@
           },
           "acknowledged": {
             "type": "object",
-            "description": "With `ack`, once done for you: when, and who when somebody else closed it (single). Absent while you owe it: then it cannot be deleted.",
+            "description": "With `ack`, once done for you: when, and who when somebody else closed it (single). Absent while you owe it: then it cannot be closed.",
             "properties": {
               "at": {
                 "type": "integer",

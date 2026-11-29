@@ -491,6 +491,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/mobile/portal",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/mobile/portal",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/mobile/test",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "GET",
     "path": "/api/model/account-preferences",
     "guard": "authed"
   },

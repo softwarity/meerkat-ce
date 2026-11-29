@@ -247,3 +247,24 @@ section > .label {
   font-size: 0.85rem;
   color: var(--mat-sys-on-surface-variant);
 }
+
+// The level, and the exercise switch at its right, its word under it.
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.level-row .kind {
+  margin-bottom: 0;
+}
+.exercise {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+}

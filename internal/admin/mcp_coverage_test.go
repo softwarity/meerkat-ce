@@ -302,7 +302,10 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"POST /api/themes/{id}/activate": true, "DELETE /api/themes/{id}": true,
 		"PUT /api/branding": true, "PUT /api/model/user-fields": true, "PUT /api/model/tenant-fields": true,
 		"PUT /api/model/account-preferences": true,
-		"POST /api/users":                    true, "PUT /api/users/{id}": true, "DELETE /api/users/{id}": true,
+		"PUT /api/mobile/portal":             true,
+		// A test push to the caller's own devices: it goes out.
+		"POST /api/mobile/test": true,
+		"POST /api/users":       true, "PUT /api/users/{id}": true, "DELETE /api/users/{id}": true,
 		"POST /api/users/must-change-password":      true,
 		"POST /api/users/{id}/must-change-password": true,
 		"POST /api/users/{id}/reset-password":       true,

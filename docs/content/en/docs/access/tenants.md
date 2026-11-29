@@ -39,13 +39,6 @@ its group rules, resetting a member's password, reading a member's sign-in
 history. It grants nothing outside that tenant, and in particular not the
 global role catalogue.
 
-A person can also **leave** the tenant they are in, from their profile:
-*Leave this tenant*, beside its name, then a confirmation saying that only
-an administrator can add them back. The membership goes, the session stops
-carrying the tenant at once, and the line `member.leave` lands in the
-tenant's [audit trail](/docs/operations/audit). Multi-tenant
-installations only: a single one has nothing to leave.
-
 ![The members of a tenant, and what each one is in it](img/console/members.webp)
 
 ## The choice at sign-in

@@ -33,7 +33,9 @@ var staysHome = map[string]string{
 	"SettingSigningKeys":   "private key material: it belongs to the vault, never to a document that gets mailed around",
 	"SettingSimulationKey": "the key that signs a simulated identity: one per installation, and a shared one would let two gateways forge for each other",
 	"SettingPlugHostKey":   "the developer tunnel's host key: an identity, not a configuration",
-	"SettingSMTP":          "carries a mail credential, and the host is the one THIS environment sends through",
+	"SettingPushInstanceKey": "the key that signs this installation's calls to the push relay: its identity there, " +
+		"and a copy would make two installations one instance",
+	"SettingSMTP": "carries a mail credential, and the host is the one THIS environment sends through",
 
 	// Decisions about this machine, this cluster, this moment.
 	"SettingMaintenance":           "whether this gateway is down right now: a state, and importing it would take an installation offline",

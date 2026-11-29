@@ -45,15 +45,6 @@ du mot de passe d'un membre, la lecture de l'historique de connexion d'un
 membre. Elle n'accorde rien en dehors de ce tenant, et notamment pas
 le catalogue global des rôles.
 
-Une personne peut aussi **quitter** le tenant dans lequel elle se
-trouve, depuis son profil : *Quitter ce tenant*, à côté de son nom,
-puis une confirmation précisant que seul un administrateur pourra l'y rajouter.
-L'appartenance disparaît, la session cesse aussitôt de porter le tenant,
-et la ligne `member.leave` s'inscrit dans le [journal
-d'audit](/docs/operations/audit) du tenant. Cela ne concerne que les
-installations multi-tenant : quand il n'y en a qu'un, il n'y a rien à
-quitter.
-
 ![Les membres d'un tenant, et ce que chacun y est](img/console/members.webp)
 
 ## Le choix à la connexion

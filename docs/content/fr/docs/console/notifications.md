@@ -98,18 +98,11 @@ l'infrastructure ; l'administrateur de l'application le lit.
 
 ## Où les utilisateurs les lisent
 
-Quand root a activé les notifications, **Application, Portal** montre une carte
-**Notifications page** :
-
-- **Built-in** - `/meerkat/notifications`, servie par la gateway au thème des
-  pages de connexion ;
-- **Your page** - une page de l'une de vos applications : une route UI, et un
-  chemin dessous comme `/#/inbox`. Elle est enregistrée dès qu'une route est
-  choisie.
-
-Le tiroir, le snackbar et les mails mènent à cette page. Une
-personne qui ne peut pas ouvrir sa route reçoit la page intégrée, qui reste
-ouverte à tous.
+Les utilisateurs lisent leurs notifications dans un tiroir, et sur la page des
+notifications, `/meerkat/notifications`, servie par la gateway au thème des
+pages de connexion. Le lien du tiroir, le snackbar et les mails mènent à cette
+page. Une application qui les veut aussi dans ses propres écrans les lit avec
+[l'API du lecteur](/docs/operations/notifications#lapi-du-lecteur).
 
 **Une cloche, un badge.** En mode Portal, la barre porte une **cloche** à une
 place fixe, à côté du sélecteur de color-scheme, avec l'unique badge des non
@@ -118,7 +111,7 @@ bouton de compte porte le badge, et son entrée Notifications ouvre le même
 tiroir, le long du bord de la page opposé au bouton. Rien ne s'ajoute pour cela
 au catalogue, et les entrées des applications ne portent pas de badge.
 
-![L'écran Portal avec la carte Notifications page, et la barre qui porte la cloche et son badge](img/console/portal-notifications.webp)
+![L'écran Portal, la barre de son aperçu portant la cloche et son badge](img/console/portal-notifications.webp)
 
 La page des notifications fait aussi partie des
 [pages intégrées](/docs/console/built-in-pages) que prévisualise l'éditeur de

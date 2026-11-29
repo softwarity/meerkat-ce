@@ -101,14 +101,6 @@ func portalSchema() map[string]any {
 		"hideLogo":   map[string]any{"type": "boolean", "description": "Take the branding's logo out of the bar."},
 		"logoRadius": map[string]any{"type": "integer", "description": "Round the logo, 0 (as drawn) to 50 (a circle)."},
 		"entries":    map[string]any{"type": "array", "description": "The top-level entries, in display order.", "items": entry},
-		"notifyPage": map[string]any{"type": "object",
-			"description": "Where users read their notifications (Enterprise edition): leave out or empty for the built-in " +
-				"page, or a UI route and a path under it (\"/inbox\", \"/#/inbox\"). A user who may not open the route " +
-				"gets the built-in page, which stays reachable either way.",
-			"properties": map[string]any{
-				"routeId": str("The id of a UI route, from list_routes."),
-				"path":    str("The path under the route's address; default /."),
-			}},
 	})
 }
 

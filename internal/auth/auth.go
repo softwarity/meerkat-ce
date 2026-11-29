@@ -396,6 +396,17 @@ const flowTop = `<!doctype html>
        at 360px a browser name is three letters and an ellipsis, and the page
        spends its width on the photograph behind it. */
     body.list .watch { width: min(520px, 94vw); }
+    /* The account's pages are wider still, and all the same width: room for
+       two columns, which is what keeps a profile from being one tall strip.
+       Written BEFORE the arrangement, which wins the ties: an arrangement
+       that sizes its own column (split, drawer, banner) says how it widens. */
+    body.wide .watch { width: min(780px, 94vw); }
+    body.wide .pane { width: 100%; }
+    /* Two columns when the card has the room, one under the other when it
+       has not: the columns WRAP, because the card's width is the
+       arrangement's to decide and only the content knows what it got. */
+    .cols { display: flex; flex-wrap: wrap; gap: 22px 36px; align-items: flex-start; }
+    .cols > * { flex: 1 1 260px; min-width: 0; }
     /* the sentinel, with the alarm signal radiating behind it */
     .mark {
       position: relative; margin-bottom: 24px;
@@ -853,7 +864,7 @@ const flowTop = `<!doctype html>
     body.mk-app .watch { width: 100%; display: block; justify-items: normal; text-align: start; }
   </style>
 ` + whenScript + `</head>
-<body class="{{if .List}}list {{end}}mk-{{.Layout.Name}}{{if .Layout.Side}} side-{{.Layout.Side}}{{end}}{{if .Brand.HasBackground}} has-bg{{end}}{{if .App}} mk-app{{end}}{{if ne .Scheme "auto"}} mk-scheme-{{.Scheme}}{{end}}">
+<body class="{{if .List}}list {{end}}{{if .Wide}}wide {{end}}mk-{{.Layout.Name}}{{if .Layout.Side}} side-{{.Layout.Side}}{{end}}{{if .Brand.HasBackground}} has-bg{{end}}{{if .App}} mk-app{{end}}{{if ne .Scheme "auto"}} mk-scheme-{{.Scheme}}{{end}}">
 {{.BodyStart}}{{.EvalBanner}}  <main class="watch">
     {{if not .App}}<div class="brand">
     <div class="mark{{if .Brand.Meerkat}} pulse{{end}}" aria-hidden="true">
@@ -1418,12 +1429,6 @@ const profileBody = `    <style>
          legible on a plain page and gone on a photograph, which is the only
          kind of page an integrator actually ships. The colour is what says
          "this is the way out", not the absence of a background. */
-      /* Leaving the organisation: a quiet link beside its name, in the colour
-         of what cannot be undone from here. */
-      .org-leave { font-size: .8rem; color: var(--mk-error); text-decoration: none; }
-      .leave-tenant { margin-top: 18px; }
-      .back a.org-leave { color: var(--mk-error); }
-      .org-leave:hover { text-decoration: underline; }
       .leave {
         margin: 0; width: 100%; box-shadow: none;
         color: var(--mk-error); font-size: .88rem; font-weight: 600; padding: 13px 16px;
@@ -1498,10 +1503,22 @@ const profileBody = `    <style>
       }
       .em-cancel:hover { filter: none; box-shadow: none; border-color: var(--mk-secondary); }
       .em-save { margin: 0; font-size: .82rem; padding: 8px 16px; }
+      /* The person on top, in two columns - who they are on the left, how
+         their dates and amounts read on the right - and under it where they
+         go from here: the account's pages side by side, the applications,
+         the way out. One column when the card is narrow. */
+      .id-who, .id-prefs { display: grid; gap: 18px; align-content: start; }
+      .id-who .avatar-form { padding-bottom: 0; }
+      .id-prefs .tz-form { margin: 0; }
+      .hub-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
+      .hub-links .mfa-link { margin: 0; }
+      .hub-links .mfa-label { text-align: start; }
     </style>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
     {{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
     <div class="panel identity">
+    <div class="cols">
+    <div class="id-who">
     <form method="post" action="/profile/avatar" enctype="multipart/form-data" class="avatar-form">
       {{if .Avatar}}
       <span class="avatar-wrap">
@@ -1530,6 +1547,8 @@ const profileBody = `    <style>
       </dd></div>
       {{if .TenantName}}<div><dt>{{.T.factOrganisation}}</dt><dd>{{.TenantName}}</dd></div>{{end}}
     </dl>
+    </div>
+    {{if or .TimezoneOn .CurrencyOn}}<div class="id-prefs">
     {{if .TimezoneOn}}
     <form method="post" action="/profile/timezone" class="tz-form" id="tz-form">
       <label class="tz-title" for="tz">{{.T.timezone}}</label>
@@ -1556,6 +1575,8 @@ const profileBody = `    <style>
       </div>
     </form>
     {{end}}
+    </div>{{end}}
+    </div>
     </div>
     <dialog id="em-dialog" class="em-dialog">
       <form method="post" action="/profile/email">
@@ -1711,16 +1732,24 @@ const profileBody = `    <style>
     })();
     </script>
     {{end}}
+    <div class="hub-links">
     <a class="mfa-link" href="/profile/security">
       <span class="mfa-label">{{.T.security}}</span>
       <span class="mfa-state">&rsaquo;</span>
     </a>
+    {{if .MobileApp}}
+    <a class="mfa-link" href="/profile/mobile">
+      <span class="mfa-label">{{.T.titleMobile}}</span>
+      <span class="mfa-state">&rsaquo;</span>
+    </a>
+    {{end}}
     {{if .IsDev}}
     <a class="mfa-link" href="/profile/dev">
       <span class="mfa-label">{{.T.developer}}</span>
       <span class="mfa-state">&rsaquo;</span>
     </a>
     {{end}}
+    </div>
     {{with .Apps}}{{if .Href}}
     <a class="apps-btn" href="{{.Href}}">{{.Label}}</a>
     {{else}}
@@ -1760,9 +1789,6 @@ const profileBody = `    <style>
     })();
     </script>
     {{end}}{{end}}
-    {{/* Leaving is irreversible: at the foot, away from the identity it sat
-         in line with, where a stray click on a fact will not find it. */}}
-    {{if .TenantName}}<p class="back leave-tenant"><a class="org-leave" href="/profile/leave">{{.T.leaveOrganisation}}</a></p>{{end}}
     {{if .Console}}<p class="back"><a href="/">{{.T.backToConsole}}</a></p>{{end}}
     <form method="post" action="logout" class="signout">
       <button class="leave" type="submit">{{.T.signOut}}</button>
@@ -1774,7 +1800,7 @@ const profileBody = `    <style>
 const profileSecurityBody = `    <style>
       .mfa-link {
         display: flex; align-items: center; gap: 12px; width: 100%;
-        margin: 6px 0 2px; padding: 13px 16px; text-decoration: none;
+        margin: 0; padding: 13px 16px; text-decoration: none;
         background: var(--mk-surface-container-high); color: var(--mk-on-surface);
         border: 1px solid var(--mk-outline); border-radius: var(--mk-radius-small);
         transition: border-color .15s;
@@ -1786,49 +1812,59 @@ const profileSecurityBody = `    <style>
         text-transform: uppercase; color: var(--mk-on-surface-variant);
       }
       .mfa-link .mfa-state.on { color: var(--mk-tertiary); }
+      .sec-group { display: grid; gap: 8px; }
+      .sec-group .eyebrow { margin-bottom: 2px; }
     </style>
-    <h2 class="lead">{{.T.security}}</h2>
-    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
     {{/* Two groups a person can tell apart: how they get in, and where they
          are in. Seven alike rows in one list hid "where am I signed in"
-         under a word nobody reads that way. */}}
-    <p class="eyebrow sec-group">{{.T.secSignIn}}</p>
-    {{if .HasPassword}}<a class="mfa-link" href="/profile/password">
-      <span class="mfa-label">{{.T.changePasswordLead}}</span>
-      <span class="mfa-state">&rsaquo;</span>
-    </a>{{end}}
-    <a class="mfa-link" href="/profile/mfa">
-      <span class="mfa-label">{{.T.twoFactor}}</span>
-      <span class="mfa-state{{if .MFAEnrolled}} on{{end}}">{{if .MFAEnrolled}}{{.T.mfaOn}}{{else if .MFARequired}}{{.T.mfaRequired}}{{else}}{{.T.mfaOff}}{{end}}</span>
-    </a>
-    {{if .PasskeysAllowed}}
-    <a class="mfa-link" href="/profile/passkeys">
-      <span class="mfa-label">{{.T.passkeys}}</span>
-      <span class="mfa-state">{{if .Passkeys}}{{len .Passkeys}}{{end}} &rsaquo;</span>
-    </a>
-    {{end}}
-    {{if .Authorities}}
-    <a class="mfa-link" href="/profile/authorities">
-      <span class="mfa-label">{{.T.authorities}}</span>
-      <span class="mfa-state">{{if .ConnectedCount}}{{.ConnectedCount}}{{end}} &rsaquo;</span>
-    </a>
-    {{end}}
-    {{if .APITokens}}
-    <a class="mfa-link" href="/profile/tokens">
-      <span class="mfa-label">{{.T.apiTokens}}</span>
-      <span class="mfa-state">&rsaquo;</span>
-    </a>
-    {{end}}
-    <p class="eyebrow sec-group">{{.T.secActivity}}</p>
-    <a class="mfa-link" href="/profile/sessions">
-      <span class="mfa-label">{{.T.sessionsActive}}</span>
-      <span class="mfa-state">&rsaquo;</span>
-    </a>
-    <a class="mfa-link" href="/profile/history">
-      <span class="mfa-label">{{.T.signinHistory}}</span>
-      <span class="mfa-state">&rsaquo;</span>
-    </a>
-    <style>.sec-group { margin-top: 10px; }</style>
+         under a word nobody reads that way. Side by side when the card has
+         the room. */}}
+    <div class="panel">
+      <h2>{{.T.security}}</h2>
+      {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+      <div class="cols">
+        <div class="sec-group">
+          <p class="eyebrow">{{.T.secSignIn}}</p>
+          {{if .HasPassword}}<a class="mfa-link" href="/profile/password">
+            <span class="mfa-label">{{.T.changePasswordLead}}</span>
+            <span class="mfa-state">&rsaquo;</span>
+          </a>{{end}}
+          <a class="mfa-link" href="/profile/mfa">
+            <span class="mfa-label">{{.T.twoFactor}}</span>
+            <span class="mfa-state{{if .MFAEnrolled}} on{{end}}">{{if .MFAEnrolled}}{{.T.mfaOn}}{{else if .MFARequired}}{{.T.mfaRequired}}{{else}}{{.T.mfaOff}}{{end}}</span>
+          </a>
+          {{if .PasskeysAllowed}}
+          <a class="mfa-link" href="/profile/passkeys">
+            <span class="mfa-label">{{.T.passkeys}}</span>
+            <span class="mfa-state">{{if .Passkeys}}{{len .Passkeys}}{{end}} &rsaquo;</span>
+          </a>
+          {{end}}
+          {{if .Authorities}}
+          <a class="mfa-link" href="/profile/authorities">
+            <span class="mfa-label">{{.T.authorities}}</span>
+            <span class="mfa-state">{{if .ConnectedCount}}{{.ConnectedCount}}{{end}} &rsaquo;</span>
+          </a>
+          {{end}}
+          {{if .APITokens}}
+          <a class="mfa-link" href="/profile/tokens">
+            <span class="mfa-label">{{.T.apiTokens}}</span>
+            <span class="mfa-state">&rsaquo;</span>
+          </a>
+          {{end}}
+        </div>
+        <div class="sec-group">
+          <p class="eyebrow">{{.T.secActivity}}</p>
+          <a class="mfa-link" href="/profile/sessions">
+            <span class="mfa-label">{{.T.sessionsActive}}</span>
+            <span class="mfa-state">&rsaquo;</span>
+          </a>
+          <a class="mfa-link" href="/profile/history">
+            <span class="mfa-label">{{.T.signinHistory}}</span>
+            <span class="mfa-state">&rsaquo;</span>
+          </a>
+        </div>
+      </div>
+    </div>
     <p class="back"><a href="/profile">{{.T.backToProfile}}</a></p>
 `
 
@@ -1837,9 +1873,11 @@ const profileSecurityBody = `    <style>
 // and room for more (the install command will land next to the cert). Each
 // entry is a two-line link: what it is, and a short why.
 const profileDevBody = `    <style>
+      /* The tools side by side, as many as the card holds. */
+      .dev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
       .dev-link {
-        width: 100%; display: grid; gap: 3px; text-align: start;
-        padding: 12px 14px; margin-top: 8px;
+        width: 100%; display: grid; gap: 3px; align-content: start; text-align: start;
+        padding: 12px 14px; margin: 0;
         border: 1px solid var(--mk-outline); border-radius: var(--mk-radius-small);
         background: var(--mk-surface-container); text-decoration: none;
       }
@@ -1853,8 +1891,10 @@ const profileDevBody = `    <style>
       .dev-link .dl-state.on { color: var(--mk-tertiary); }
       .dev-link .dl-desc { margin: 0; font-size: .76rem; color: var(--mk-on-surface-variant); }
     </style>
-    <h2 class="lead">{{.T.developer}}</h2>
+    <div class="panel">
+    <h2>{{.T.developer}}</h2>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    <div class="dev-grid">
     {{if .PlugOpen}}
     <a class="dev-link" href="/profile/dev/key">
       <span class="dl-row">
@@ -1871,6 +1911,8 @@ const profileDevBody = `    <style>
       </span>
       <p class="dl-desc">{{.T.devApiDocsDesc}}</p>
     </a>
+    </div>
+    </div>
     <p class="back"><a href="/profile">{{.T.backToProfile}}</a></p>
 `
 
@@ -1912,7 +1954,8 @@ const profileDevKeyBody = `    <style>
         color: var(--mk-error); font-size: .78rem; cursor: pointer; justify-self: end;
       }
       .dk-clear:hover { filter: none; box-shadow: none; transform: none; text-decoration: underline; }
-      .dk-steps { display: grid; gap: 6px; margin-top: 18px; }
+      .dk-steps { display: grid; gap: 6px; }
+      .dk-mine { display: grid; gap: 16px; }
       .dk-steps pre {
         margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
         font-family: var(--mk-mono); font-size: .7rem; line-height: 1.7;
@@ -1921,8 +1964,11 @@ const profileDevKeyBody = `    <style>
         border: 1px solid var(--mk-outline); border-radius: var(--mk-radius-small);
       }
     </style>
-    <h2 class="lead">{{.T.devKeysLead}}</h2>
+    <div class="panel">
+    <h2>{{.T.devKeysLead}}</h2>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    <div class="cols">
+    <div class="dk-mine">
     {{/* One key per workstation: plug keeps a pair per profile, so a second
          machine is a second key, and removing one closes that machine alone. */}}
     {{range .Keys}}
@@ -1942,6 +1988,7 @@ const profileDevKeyBody = `    <style>
       <button type="submit">{{.T.devKeyAdd}}</button>
       <p class="dk-hint">{{.T.devKeyHint}}</p>
     </form>
+    </div>
     {{/* The commands, in the order somebody runs them the first time, with
          THIS gateway's published address in them - the one Infra, Plug
          records, since the gateway cannot see what a NodePort or a
@@ -1957,6 +2004,8 @@ const profileDevKeyBody = `    <style>
       <p class="dk-hint">{{.T.devKeyPair}}</p>
       <pre data-copy>plug keygen -p {{.PlugProfile}}
 plug pubkey -p {{.PlugProfile}}</pre>
+    </div>
+    </div>
     </div>
     <p class="back"><a href="/profile/dev">{{.T.backToDeveloper}}</a></p>
 `
@@ -2078,22 +2127,45 @@ func decodeImageDataURI(uri string) (mediaType string, raw []byte, ok bool) {
 // profilePasswordBody is the dedicated self-service change-password page, reached
 // by a link from the profile (mirrors /profile/mfa). It needs the CURRENT
 // password; on success the handler redirects back to /profile.
-const profilePasswordBody = `    <form method="post" action="/profile/password">
+const profilePasswordBody = `    <style>
+      .pw-fields { display: grid; gap: 16px; }
+      .pw-side .pw-rules { margin: 0; }
+      /* Narrow, the columns go back to the order of the sign-in pages: what
+         the new password must have comes under it, before it is confirmed -
+         not after the button, where a column wrapped under would leave it. */
+      form.pw-form { container-type: inline-size; }
+      @container (max-width: 560px) {
+        .pw-cols { display: grid; gap: 16px; }
+        .pw-fields { display: contents; }
+        .pw-fields > :nth-child(1) { order: 1; }
+        .pw-fields > :nth-child(2) { order: 2; }
+        .pw-side { order: 3; }
+        .pw-fields > :nth-child(3) { order: 4; }
+        .pw-fields > :nth-child(4) { order: 5; }
+      }
+    </style>
+    <form method="post" action="/profile/password" class="pw-form">
       <h2 class="lead">{{.T.changePasswordLead}}</h2>
       {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
-      <label class="field">
-        <span>{{.T.currentPassword}}</span>
-        <input name="current" type="password" autocomplete="current-password" autofocus required>
-      </label>
-      <label class="field">
-        <span>{{.T.newPassword}}</span>
-        <input name="password" type="password" autocomplete="new-password" required>
-      </label>
-` + pwRulesBlock + `      <label class="field">
-        <span>{{.T.confirmPassword}}</span>
-        <input name="confirm" type="password" autocomplete="new-password" required>
-      </label>
-      <button type="submit">{{.T.changePassword}}</button>
+      <div class="cols pw-cols">
+        <div class="pw-fields">
+          <label class="field">
+            <span>{{.T.currentPassword}}</span>
+            <input name="current" type="password" autocomplete="current-password" autofocus required>
+          </label>
+          <label class="field">
+            <span>{{.T.newPassword}}</span>
+            <input name="password" type="password" autocomplete="new-password" required>
+          </label>
+          <label class="field">
+            <span>{{.T.confirmPassword}}</span>
+            <input name="confirm" type="password" autocomplete="new-password" required>
+          </label>
+          <button type="submit">{{.T.changePassword}}</button>
+        </div>
+        <div class="pw-side">
+` + pwRulesBlock + `        </div>
+      </div>
     </form>
     <p class="back"><a href="/profile/security">{{.T.cancel}}</a></p>
 `
@@ -2514,13 +2586,9 @@ func (h *Handler) Register(raw Mux) {
 	// The account's live sessions, each closable (AUTH-14, SEC-07).
 	mux.HandleFunc("GET /profile/sessions", h.showProfileSessions)
 	mux.HandleFunc("POST /profile/sessions", h.doProfileSessions)
-	// Leaving the organisation one is in (TENANT-02): a confirmation, then the
-	// membership goes.
-	mux.HandleFunc("GET /profile/leave", h.showProfileLeave)
 	// The new address's confirmation (AUTH-22). Not under /profile: the link
 	// may be opened in another browser, signed in or not.
 	mux.HandleFunc("GET /confirm-email", h.doConfirmEmail)
-	mux.HandleFunc("POST /profile/leave", h.doProfileLeave)
 	// Self-service second-factor management (MFA-01): enrol, renew, disable.
 	mux.HandleFunc("GET /profile/mfa", h.showProfileMFA)
 	mux.HandleFunc("POST /profile/mfa", h.doProfileMFA)
@@ -3212,6 +3280,9 @@ type profileData struct {
 	// "browser" option so the person sees the guess and can correct it.
 	CurrencyBrowser string
 	IsDev           bool
+	// MobileApp offers the companion app's page (MOBILE-02): Enterprise, and
+	// only while a format of the mobile portal is on.
+	MobileApp bool
 	// Apps is the one way back into the applications (profileapps.go): a
 	// button, or a list. Nil on the admin plane, which has Console instead.
 	Apps *appsControl
@@ -3723,6 +3794,7 @@ func (h *Handler) renderProfileWith(w http.ResponseWriter, r *http.Request, sess
 		// None of it means anything from the console, and its pages are not
 		// served there - so the entry would be a link to a 404.
 		data.IsDev = !h.adminPlane && h.st.DevAllowed(r.Context(), u)
+		data.MobileApp = !h.adminPlane && mobileProfile != nil && mobileProfile(r.Context())
 	}
 	// The organisation, only where there is a choice to speak of. A
 	// single-organisation instance never names it anywhere else - the console

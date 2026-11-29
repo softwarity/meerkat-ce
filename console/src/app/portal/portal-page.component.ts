@@ -14,7 +14,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { ApiService, NotifyPage, PortalEntry, PortalSubEntry, PortalConfig, Route, Settings } from '../api.service';
+import { ApiService, PortalEntry, PortalSubEntry, PortalConfig, Route, Settings } from '../api.service';
 import { MeService } from '../me.service';
 import { EntryKind, ModuleEditorComponent, ModuleDraft, ModuleFormData } from './module-editor.component';
 import { LiveChangesService } from '../shared/live-changes.service';
@@ -90,15 +90,9 @@ export class PortalPageComponent {
   protected readonly brandLogo = signal('');
   protected readonly entries = signal<PortalEntry[]>([]);
 
-  // The notifications (NOTIF-05), when root turned them on: where users read
-  // them - the built-in page, or a page of the integrator's on one of its UI
-  // routes - and, in portal mode, the bar's entry that leads there.
+  // The notifications (NOTIF-05), when root turned them on: in portal mode
+  // the preview's bar carries their bell.
   protected readonly notifyOn = signal(false);
-  // The integrator's page is being chosen: shown before a route is picked,
-  // and saved once it is.
-  protected readonly notifyCustom = signal(false);
-  protected readonly notifyRoute = signal('');
-  protected readonly notifyPath = signal('');
 
   // Only UI routes can wear the bar; those are what a module binds to. A
   // route turned off stays bindable: the bar greys its entry until it is back.
@@ -306,10 +300,6 @@ export class PortalPageComponent {
     this.showLogo.set(!c.hideLogo);
     this.logoRadius.set(c.logoRadius ?? 0);
     this.entries.set((c.entries ?? []).map(clone));
-    const np = c.notifyPage ?? {};
-    this.notifyRoute.set(np.routeId ?? '');
-    this.notifyPath.set(np.path ?? '');
-    this.notifyCustom.set(!!np.routeId);
   }
 
   // Every change persists at once: a toggle IS the setting, and a module edit is
@@ -347,14 +337,7 @@ export class PortalPageComponent {
       hideLogo: !this.showLogo(),
       logoRadius: this.logoRadius(),
       entries: this.entries(),
-      notifyPage: this.notifyPage(),
     };
-  }
-
-  // One or the other: the built-in page (nothing), or a route and its path.
-  private notifyPage(): NotifyPage {
-    const routeId = this.notifyCustom() ? this.notifyRoute() : '';
-    return routeId ? { routeId, path: this.notifyPath().trim() || '/' } : {};
   }
 
   // ── display helpers ─────────────────────────────────────────────────────
@@ -381,8 +364,6 @@ export class PortalPageComponent {
   protected isContainer(e: PortalEntry): boolean {
     return !e.routeId;
   }
-
-  protected readonly savedOnceChosen = $localize`:@@Portal_notify_route_hint:Saved once a route is chosen.`;
 
   // ── layout controls ─────────────────────────────────────────────────────
 
@@ -417,27 +398,6 @@ export class PortalPageComponent {
     this.logoRadius.set(v);
     this.persist();
   }
-  // The notifications page: the built-in one is saved at once; the
-  // integrator's once a route is picked.
-  protected setNotifyCustom(v: boolean): void {
-    this.notifyCustom.set(v);
-    if (!v || this.notifyRoute()) this.persist();
-  }
-  protected setNotifyRoute(v: string): void {
-    this.notifyRoute.set(v);
-    this.persist();
-  }
-  protected setNotifyPath(v: string): void {
-    if (v.trim() === this.notifyPath().trim()) return;
-    this.notifyPath.set(v);
-    if (this.notifyRoute()) this.persist();
-  }
-  // The route's address, before the path the integrator types.
-  protected notifyBase(): string {
-    const rt = this.uiRoutes().find((r) => r.id === this.notifyRoute());
-    return rt ? entryPath(rt) : '';
-  }
-
   protected setPreviewWidth(v: number): void {
     this.previewWidth.set(v);
     // Leaving full width leaves the editor: close any open drawer so it cannot
@@ -693,24 +653,6 @@ function entryFromDraft(m: ModuleDraft): PortalEntry {
     // Only a module has pages to move: a container says nothing.
     overlay: m.routeId && !m.room ? true : undefined,
   };
-}
-
-// Where a link to a UI route lands, as the gateway derives it: its first
-// path pattern, cut at the first wildcard.
-function entryPath(rt: Route): string {
-  for (const p of rt.predicates ?? []) {
-    if (p.type !== 'path') continue;
-    const patterns = (p.args?.['patterns'] as string[] | undefined) ?? [];
-    for (let s of patterns) {
-      const i = s.search(/[*{]/);
-      if (i >= 0) s = s.slice(0, i);
-      s = s.replace(/\/$/, '');
-      // The root route: the path the integrator types is the whole address.
-      if (s === '') return '';
-      if (s.startsWith('/')) return s;
-    }
-  }
-  return '';
 }
 
 function clone(p: PortalEntry): PortalEntry {
