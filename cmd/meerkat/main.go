@@ -465,20 +465,24 @@ func run(o options) error {
 	// A reader's acknowledgement calls the sender's service through the data
 	// plane's own handler, built further down: reached through this.
 	var notifyPlane http.Handler
+	lateData := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if notifyPlane == nil {
+			http.Error(w, "the data plane is not up yet", http.StatusServiceUnavailable)
+			return
+		}
+		notifyPlane.ServeHTTP(w, r)
+	})
 	notify := notifier.New(notifier.Deps{Store: st, Sessions: sessions, Router: router, Hub: authHandler.Events(),
 		Pages: authHandler, Signal: func(ctx context.Context, arg string) { bus.Signal(ctx, store.TopicNotification, arg) },
-		Plane: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if notifyPlane == nil {
-				http.Error(w, "the data plane is not up yet", http.StatusServiceUnavailable)
-				return
-			}
-			notifyPlane.ServeHTTP(w, r)
-		}),
-		Audit: adminAPI.Record})
+		Plane: lateData, Audit: adminAPI.Record})
 	// The companion app (MOBILE-02): the profile's Mobile app page and the
 	// protocol the app speaks. Enterprise code; nothing in the community image.
+	// A sign-in approved on the phone (MOBILE-06) is pushed at once through
+	// the notifications' relay, and its answer told on either plane's channel.
+	// The app's own notifications screen is served by the reader's API,
+	// reached through the data plane.
 	mob := mobile.New(mobile.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(), Pages: authHandler,
-		Audit: adminAPI.Record})
+		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData})
 	// Everything of the data plane's own is known now: mount it.
 	mountData(mux, readyz(st, router), authHandler, router, oidc, notify, mob)
 	adminAPI.Notify = notify

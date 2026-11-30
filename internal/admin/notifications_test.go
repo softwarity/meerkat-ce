@@ -59,6 +59,10 @@ func (fakeNotifier) Targets(context.Context) ([]notifier.Target, error) {
 
 func (fakeNotifier) MobileOff(context.Context) string { return "the mobile app is off on this gateway" }
 
+func (fakeNotifier) PushNow(context.Context, []notifier.DevicePush) []notifier.PushTestResult {
+	return nil
+}
+
 func (fakeNotifier) TestPush(_ context.Context, u store.User) (notifier.PushTest, error) {
 	return notifier.PushTest{Devices: 1, Results: []notifier.PushTestResult{{Device: "p-" + u.ID, Status: "accepted"}}}, nil
 }

@@ -154,6 +154,7 @@ var ExportedSettings = []string{
 	store.SettingBranding,
 	store.SettingMFARequired,
 	store.SettingMFAEmailOTP,
+	store.SettingMFAPhoneApproval,
 	store.SettingTrustedBrowser,
 	store.SettingRegistration,
 	store.SettingRateLimit,

@@ -153,11 +153,12 @@
           <tr>
             <th><code>actions</code></th>
             <td i18n="@@Notif_field_actions">
-              Buttons, five at most: a <code>label</code> of 60 characters and
+              Buttons, two at most (a yes and a no): a <code>label</code> of 60 characters and
               <code>{{ "{" }}service, path{{ "}" }}</code> or an https
               <code>{{ "{" }}url{{ "}" }}</code>. The reader's browser makes the call,
-              with their session. Without a detail, a person receives it if
-              they may call one of the actions.
+              with their session; on a paired phone, the gateway makes it through your
+              route, as the reader. Without a detail, a person receives it if
+              they may call one of the actions. Not with <code>ack</code>.
             </td>
           </tr>
           <tr>
@@ -203,9 +204,11 @@
           <tr>
             <th><code>mobile.detail</code></th>
             <td i18n="@@Notif_field_mobile_detail">
-              The phone's own link, given like <code>detail</code>; without it the phone
-              opens the detail. It decides who receives it on the phone, as the detail
-              does on the web. Needs the mobile channel.
+              The phone's own link, given like <code>detail</code>; without it the detail
+              stands in. It decides who receives it on the phone, as the detail does on
+              the web. The app opens it only when it is a page of its menu (Application,
+              Mobile), or under one: a desktop page never opens on the phone. Needs the
+              mobile channel.
             </td>
           </tr>
           <tr>
@@ -229,7 +232,8 @@
               <code>none</code> by default. <code>single</code>: the first
               reader to acknowledge it closes it for everyone.
               <code>all</code>: every reader acknowledges their own. A reader
-              cannot close it while they owe it.
+              cannot close it while they owe it. Not with <code>actions</code>:
+              an action already answers you, as the person.
             </td>
           </tr>
           <tr>

@@ -112,6 +112,7 @@ var notAnAPI = map[string]map[string]string{
 		"POST /reset-password/code":     "the code form of the forgotten-password flow",
 		"POST /select-group":            "the chooser GET /select-group posts it, and the account button's group switch",
 		"POST /select-tenant":           "the chooser GET /select-tenant posts it, and the account button's organisation switch",
+		"POST /phone-approval":          "the form of the page GET /phone-approval",
 		"POST /totp":                    "the form of the page GET /totp",
 		"POST /totp-enroll":             "the form of the page GET /totp-enroll",
 		"POST /totp/email":              "the 'mail me a code' button of the page GET /totp",

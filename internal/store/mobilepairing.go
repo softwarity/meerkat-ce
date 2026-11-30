@@ -55,19 +55,26 @@ type MobilePairing struct {
 	SeenAt      int64 `json:"seenAt,omitempty"`
 	// Notifications says the device gave a push token.
 	Notifications bool `json:"notifications"`
+	// ApprovalKey is the approval key's public half (MOBILE-06), base64 of
+	// its SPKI DER: "" while the person has not let this device approve
+	// their sign-ins.
+	ApprovalKey string `json:"-"`
+	// Approves says the device approves the account's sign-ins.
+	Approves bool `json:"approves"`
 }
 
 const mobilePairingColumns = `id, user_id, tenant_id, platform, format, name, model, public_key, push_token, push_env,
-  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at`
+  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key`
 
 func scanMobilePairing(row interface{ Scan(...any) error }) (MobilePairing, error) {
 	var p MobilePairing
 	var failures int64
 	err := row.Scan(&p.ID, &p.UserID, &p.TenantID, &p.Platform, &p.Format, &p.Name, &p.Model, &p.PublicKey,
 		&p.PushToken, &p.PushEnv, &p.AppVersion, &p.CodeHash, &failures, &p.State, &p.CreatedAt, &p.ExpiresAt,
-		&p.ConfirmedAt, &p.SeenAt)
+		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey)
 	p.Failures = int(failures)
 	p.Notifications = p.PushToken != ""
+	p.Approves = p.ApprovalKey != ""
 	return p, err
 }
 
@@ -140,9 +147,9 @@ func (s *Store) CreateMobilePairing(ctx context.Context, p MobilePairing, notifi
 		p.State = MobilePending
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO mobile_pairings (`+mobilePairingColumns+`, notification_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.UserID, p.TenantID, p.Platform, p.Format, p.Name, p.Model, p.PublicKey, p.PushToken, p.PushEnv,
-		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, sealed)
+		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey, sealed)
 	if err != nil {
 		return fmt.Errorf("store: create pairing: %w", err)
 	}
@@ -264,4 +271,39 @@ func (s *Store) dropMobilePairings(ctx context.Context, what, where string, args
 		}
 	}
 	return nil
+}
+
+// SetMobileApprovalKey records the key a device approves sign-ins with
+// (MOBILE-06), or forgets it with "": the person turned the approval off on
+// the device. Only an active pairing takes one.
+func (s *Store) SetMobileApprovalKey(ctx context.Context, id, key string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET approval_key = ? WHERE id = ? AND state = ?`,
+		key, id, MobileActive)
+	if err != nil {
+		return fmt.Errorf("store: set the approval key of the device %q: %w", id, err)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ApprovalPairings are the devices that approve an account's sign-ins: its
+// active pairings, in every tenant, that hold an approval key. Newest first.
+func (s *Store) ApprovalPairings(ctx context.Context, userID string) ([]MobilePairing, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+mobilePairingColumns+` FROM mobile_pairings
+		WHERE user_id = ? AND state = ? AND approval_key <> '' ORDER BY created_at DESC`, userID, MobileActive)
+	if err != nil {
+		return nil, fmt.Errorf("store: the devices that approve the sign-ins of %q: %w", userID, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []MobilePairing
+	for rows.Next() {
+		p, err := scanMobilePairing(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

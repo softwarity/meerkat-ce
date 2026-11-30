@@ -10,6 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { ApiService, Settings } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
+import { EeLockComponent } from '../shared/ee-lock.component';
 import { humanDuration } from '../shared/duration';
 import { LiveChangesService } from '../shared/live-changes.service';
 
@@ -36,6 +37,7 @@ const SESSION_TTL_CHOICES = ['PT15M', 'PT30M', 'PT1H', 'PT2H', 'PT4H', 'PT8H', '
     MatSelectModule,
     MatSlideToggleModule,
     LoadingIndicatorComponent,
+    EeLockComponent,
   ],
   styleUrl: './security-page.component.scss',
   templateUrl: './security-page.component.html',
@@ -56,6 +58,7 @@ export class SecurityPageComponent {
 
   protected readonly mfaRequired = signal(false);
   protected readonly mfaEmailOtp = signal(false);
+  protected readonly mfaPhoneApproval = signal(false);
   protected readonly emailSignin = signal(false);
   protected readonly rlLogin = signal(10);
   protected readonly rlTotp = signal(5);
@@ -131,6 +134,7 @@ export class SecurityPageComponent {
         this.settings.set(s);
         this.mfaRequired.set(s.mfaRequired);
         this.mfaEmailOtp.set(s.mfaEmailOtp);
+        this.mfaPhoneApproval.set(s.mfaPhoneApproval);
         this.emailSignin.set(s.emailSignin);
         this.rlLogin.set(s.rateLimit?.loginAttempts ?? 10);
         this.rlTotp.set(s.rateLimit?.totpAttempts ?? 5);
@@ -192,6 +196,7 @@ export class SecurityPageComponent {
         ...s,
         mfaRequired: this.mfaRequired(),
         mfaEmailOtp: this.mfaEmailOtp(),
+        mfaPhoneApproval: this.mfaPhoneApproval(),
         emailSignin: this.emailSignin(),
         rateLimit: {
           loginAttempts: this.rlLogin(),

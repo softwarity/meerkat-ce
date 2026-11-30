@@ -2903,14 +2903,16 @@
   },
   {
    "id": "MOBILE-06",
-   "priority": "-",
-   "feasibility": "blocked",
-   "targets": [],
+   "priority": "P2",
+   "feasibility": "medium",
+   "targets": [
+    "U"
+   ],
    "editions": [
     "EE"
    ],
-   "en": "Not built (approving a sign-in on the paired phone, with the number to copy).",
-   "fr": "Non construite (approbation d'une connexion sur le téléphone appairé, avec le nombre à recopier)."
+   "en": "With a test client playing the phone: a sign-in of an account whose paired device approves its sign-ins stops at the phone step, before the tenant; the page shows two digits, in data-approval-number and in words; the push carries the browser, the address and the time, never the number, sealed for each device that approves; the app opened without the push reads the sign-in waiting; an answer signed by the device key and not the approval key is refused; the right number approves, the page is told on its live channel (on either plane) and goes on once, for its own session only, the history saying password + phone; a wrong number or Not me refuses, Not me mails the account; three refusals in a row pause the approval for 15 minutes, the page saying until when, the code still offered; a new attempt replaces the one waiting and its page is told; switching to the code withdraws the request; a device removed or the approval turned off decides the step again (the code, setting it up when MFA is mandatory, or nothing); the approval counts as the mandatory second factor; the approval key is its own, refused when it is the device key or while the approval is off on the gateway; the Security screen switch is refused on the community image. By hand at each app version: a sign-in approved on an iPhone and on an Android phone.",
+   "fr": "Avec un client de test qui joue le téléphone : la connexion d'un compte dont l'appareil appairé approuve les connexions s'arrête à l'étape du téléphone, avant le tenant ; la page montre deux chiffres, dans data-approval-number et en toutes lettres ; le push porte le navigateur, l'adresse et l'heure, jamais le nombre, scellé pour chaque appareil qui approuve ; l'application ouverte sans le push lit la connexion en attente ; une réponse signée par la clé d'appareil et non par la clé d'approbation est refusée ; le bon nombre approuve, la page l'apprend par son canal live (sur l'un ou l'autre plan) et continue une fois, pour sa seule session, l'historique disant mot de passe + téléphone ; un mauvais nombre ou Ce n'était pas moi refuse, Ce n'était pas moi écrit au compte ; trois refus de suite suspendent l'approbation 15 minutes, la page disant jusqu'à quand, le code restant offert ; une nouvelle tentative remplace celle en attente et sa page l'apprend ; passer au code retire la demande ; un appareil retiré ou l'approbation coupée décide de nouveau l'étape (le code, son enrôlement quand le MFA est obligatoire, ou rien) ; l'approbation compte comme second facteur obligatoire ; la clé d'approbation est à part, refusée si c'est la clé d'appareil ou tant que l'approbation est coupée sur la passerelle ; l'interrupteur de l'écran Security est refusé sur l'image communautaire. À la main à chaque version de l'application : une connexion approuvée sur un iPhone et sur un téléphone Android."
   },
   {
    "id": "QUOTA-01",

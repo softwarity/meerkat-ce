@@ -4187,6 +4187,7 @@
           "sessionTTL",
           "mfaRequired",
           "mfaEmailOtp",
+          "mfaPhoneApproval",
           "emailSignin",
           "passkeysAllowed",
           "apiTokens",
@@ -4218,6 +4219,10 @@
           "mfaEmailOtp": {
             "type": "boolean",
             "description": "Mailed code as a fallback second factor"
+          },
+          "mfaPhoneApproval": {
+            "type": "boolean",
+            "description": "A sign-in may be approved on the paired phone, as the second factor (Enterprise)"
           },
           "emailSignin": {
             "type": "boolean",

@@ -235,10 +235,16 @@
           @if (errorOn('actions'); as e) {
             <p class="problem refusal">{{ e }}</p>
           }
-          <button matButton (click)="addAction()" [disabled]="draft().actions.length >= o.maxActions">
-            <mat-icon>add</mat-icon>
-            <ng-container i18n="@@Add_action">Add action</ng-container>
-          </button>
+          @if (draft().ack !== 'none') {
+            <p class="muted" i18n="@@Notify_actions_or_ack">
+              A notification asks to be acknowledged or offers actions, not both.
+            </p>
+          } @else {
+            <button matButton (click)="addAction()" [disabled]="draft().actions.length >= o.maxActions">
+              <mat-icon>add</mat-icon>
+              <ng-container i18n="@@Add_action">Add action</ng-container>
+            </button>
+          }
         </section>
 
         <section>
@@ -251,9 +257,14 @@
             aria-label="Acknowledgement"
           >
             <mat-button-toggle value="none" i18n="@@None">None</mat-button-toggle>
-            <mat-button-toggle value="single" i18n="@@Notify_ack_single">One reader</mat-button-toggle>
-            <mat-button-toggle value="all" i18n="@@Notify_ack_all">Every reader</mat-button-toggle>
+            <mat-button-toggle value="single" [disabled]="draft().actions.length > 0" i18n="@@Notify_ack_single">One reader</mat-button-toggle>
+            <mat-button-toggle value="all" [disabled]="draft().actions.length > 0" i18n="@@Notify_ack_all">Every reader</mat-button-toggle>
           </mat-button-toggle-group>
+          @if (draft().actions.length > 0) {
+            <p class="muted ack-hint" i18n="@@Notify_ack_or_actions">
+              The actions answer your service: remove them to ask for an acknowledgement instead.
+            </p>
+          }
           @if (draft().ack !== 'none') {
             <p class="muted ack-hint">
               @if (draft().ack === 'single') {

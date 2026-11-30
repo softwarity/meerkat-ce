@@ -36,6 +36,11 @@ const (
 	loginMethodExternalTOTP  = "external-totp"
 	loginMethodPasskeyTOTP   = "passkey-totp"
 	loginMethodEmailCodeTOTP = "email-code-totp"
+	// The same first factors, approved on the paired phone (MOBILE-06).
+	loginMethodPhone          = "phone"
+	loginMethodExternalPhone  = "external-phone"
+	loginMethodPasskeyPhone   = "passkey-phone"
+	loginMethodEmailCodePhone = "email-code-phone"
 )
 
 func browserTokenOf(r *http.Request) string {
@@ -240,6 +245,14 @@ func methodKey(method string) string {
 		return "methodEmailCode"
 	case loginMethodEmailCodeTOTP:
 		return "methodEmailCodeTotp"
+	case loginMethodPhone:
+		return "methodPhone"
+	case loginMethodExternalPhone:
+		return "methodExternalPhone"
+	case loginMethodPasskeyPhone:
+		return "methodPasskeyPhone"
+	case loginMethodEmailCodePhone:
+		return "methodEmailCodePhone"
 	default:
 		return "methodPassword"
 	}
@@ -257,5 +270,19 @@ func withSecondFactor(first string) string {
 		return loginMethodEmailCodeTOTP
 	default:
 		return loginMethodTOTP
+	}
+}
+
+// withPhone names the pair when the second factor was the phone's approval.
+func withPhone(first string) string {
+	switch first {
+	case loginMethodExternal:
+		return loginMethodExternalPhone
+	case loginMethodPasskey:
+		return loginMethodPasskeyPhone
+	case loginMethodEmailCode:
+		return loginMethodEmailCodePhone
+	default:
+		return loginMethodPhone
 	}
 }

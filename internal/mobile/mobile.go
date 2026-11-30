@@ -13,6 +13,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/events"
+	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/session"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -53,6 +54,15 @@ type Deps struct {
 	Pages *auth.Handler
 	// Audit writes an event to the trail and the console's live channel.
 	Audit func(ctx context.Context, ev store.AuditEvent)
+	// AdminHub is the control plane's live channel: a console sign-in
+	// waiting for the phone listens there (MOBILE-06).
+	AdminHub *events.Hub
+	// Plane is the data plane's handler: the app's notifications screen is
+	// the reader's API, called in process with the pairing as the session.
+	Plane http.Handler
+	// Push sends sealed messages to paired devices at once (the
+	// notifications' relay).
+	Push func(ctx context.Context, pushes []notifier.DevicePush) []notifier.PushTestResult
 }
 
 // Plane is the companion app on the data plane.

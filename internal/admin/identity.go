@@ -20,6 +20,7 @@ import (
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/jsonbody"
 	"github.com/softwarity/meerkat/internal/license"
+	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -1244,6 +1245,10 @@ type settingsPayload struct {
 	SessionTTL     string               `json:"sessionTTL"`
 	MFARequired    bool                 `json:"mfaRequired"` // gateway-wide second-factor policy (MFA-04)
 	MFAEmailOTP    bool                 `json:"mfaEmailOtp"` // second-factor-by-mail fallback (MFA-02)
+	// MFAPhoneApproval lets a sign-in be approved on the paired phone
+	// (MOBILE-06), a second factor beside the code. Enterprise: turning it on
+	// needs the mobile app in the image.
+	MFAPhoneApproval bool `json:"mfaPhoneApproval"`
 	// EmailSignin opens signing in with a mailed code INSTEAD of a password
 	// (AUTH-16). Data plane only, and the second factor still runs behind it.
 	EmailSignin     bool                       `json:"emailSignin"`
@@ -1326,6 +1331,7 @@ func (a *API) loadSettingsPayload(ctx context.Context) (settingsPayload, error) 
 		return p, err
 	}
 	p.MFAEmailOTP = a.st.MFAEmailOTPEnabled(ctx)
+	p.MFAPhoneApproval = a.st.PhoneApprovalEnabled(ctx)
 	p.EmailSignin = a.st.EmailSigninEnabled(ctx)
 	p.PasswordPolicy = a.st.GetPasswordPolicy(ctx)
 	tb, err := a.st.GetTrustedBrowserPolicy(ctx)
@@ -1400,6 +1406,9 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 	// older console tab - would otherwise switch the protection off by
 	// saving a screen it never showed. Zero said out loud still disables it.
 	p.RateLimit.AccountAttempts = a.st.GetRateLimitPolicy(r.Context()).AccountAttempts
+	// The phone's approval too, for the same reason: a client that never
+	// heard of it would turn a second factor off by saving another field.
+	p.MFAPhoneApproval = a.st.PhoneApprovalEnabled(r.Context())
 	if err := decodeStrict(r, &p); err != nil {
 		writeErr(w, http.StatusBadRequest, "malformed settings: "+err.Error())
 		return
@@ -1468,6 +1477,14 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 			return
 		}
 	}
+	// Approving on the phone needs the phone's app, which only the
+	// Enterprise image carries. Gated on turning it ON: turning it off is
+	// always allowed.
+	if p.MFAPhoneApproval && !before.MFAPhoneApproval && !mobile.Linked() {
+		writeErr(w, http.StatusUnprocessableEntity, "approving sign-ins on a paired phone is part of the Enterprise "+
+			"edition, and this is the Community edition: leave mfaPhoneApproval false")
+		return
+	}
 	// Rate limiting (SEC-10): sane bounds; 0 attempts disables a limiter.
 	if p.RateLimit.LoginAttempts < 0 || p.RateLimit.LoginAttempts > 1000 ||
 		p.RateLimit.TotpAttempts < 0 || p.RateLimit.TotpAttempts > 100 ||
@@ -1524,6 +1541,10 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 		return
 	}
 	if err := a.st.SetSetting(r.Context(), store.SettingMFAEmailOTP, p.MFAEmailOTP); err != nil {
+		a.internal(w, err)
+		return
+	}
+	if err := a.st.SetSetting(r.Context(), store.SettingMFAPhoneApproval, p.MFAPhoneApproval); err != nil {
 		a.internal(w, err)
 		return
 	}

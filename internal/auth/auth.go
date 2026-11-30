@@ -2633,6 +2633,11 @@ func (h *Handler) Register(raw Mux) {
 	mux.HandleFunc("POST /totp/email", h.sendMFAEmail)
 	mux.HandleFunc("GET /totp-enroll", h.showTOTPEnroll)
 	mux.HandleFunc("POST /totp-enroll", h.doTOTPEnroll)
+	// Approving on the paired phone (MOBILE-06): Enterprise behind the
+	// approver; the community image never sends anyone here.
+	mux.HandleFunc("GET /"+stepPhone, h.showPhone)
+	mux.HandleFunc("POST /"+stepPhone, h.doPhone)
+	mux.HandleFunc("GET /"+stepPhone+"/events", h.phoneEvents)
 	mux.HandleFunc("GET "+faviconPath, h.favicon)
 	// The old path, kept because pages cached in a browser still ask for it.
 	mux.HandleFunc("GET /meerkat/favicon.svg", h.favicon)
@@ -3025,14 +3030,21 @@ const (
 // UNLESS this browser is trusted (MFA-03); a user with no factor is forced to
 // enrol only when MFA is mandatory for them; otherwise "" - no step, proceed to
 // tenant selection.
+//
+// A device that approves the account's sign-ins (MOBILE-06) is a factor like
+// the code, and asked first: the page offers the code from there.
 func (h *Handler) nextStepAfterPassword(ctx context.Context, userID, trustToken string) (string, error) {
 	totp, err := h.st.GetUserTOTP(ctx, userID)
 	if err != nil {
 		return "", err
 	}
-	if totp.Enrolled {
+	phone := phoneEnrolled(ctx, userID)
+	if totp.Enrolled || phone {
 		if h.browserTrusted(ctx, userID, trustToken) {
 			return "", nil
+		}
+		if phone {
+			return stepPhone, nil
 		}
 		return stepTOTP, nil
 	}
@@ -3224,8 +3236,11 @@ func (h *Handler) finishFlow(w http.ResponseWriter, r *http.Request, sess store.
 	if method == "" {
 		method = loginMethodPassword
 	}
-	if sess.Pending == stepTOTP || sess.Pending == stepTOTPEnroll {
+	switch sess.Pending {
+	case stepTOTP, stepTOTPEnroll:
 		method = withSecondFactor(method)
+	case stepPhone:
+		method = withPhone(method)
 	}
 	h.recordLogin(w, r, sess.UserID, sess.TenantID, method)
 	// The session was issued pending, before the steps, and nothing stamped
@@ -3794,7 +3809,10 @@ func (h *Handler) renderProfileWith(w http.ResponseWriter, r *http.Request, sess
 		// None of it means anything from the console, and its pages are not
 		// served there - so the entry would be a link to a 404.
 		data.IsDev = !h.adminPlane && h.st.DevAllowed(r.Context(), u)
-		data.MobileApp = !h.adminPlane && mobileProfile != nil && mobileProfile(r.Context())
+		// A pairing is made in a tenant: a session in none (root, or an
+		// account not yet a member) has nothing for the app to show.
+		data.MobileApp = !h.adminPlane && mobileProfile != nil && mobileProfile(r.Context()) &&
+			h.st.SessionTenant(r.Context(), sess.UserID, sess.TenantID) != ""
 	}
 	// The organisation, only where there is a choice to speak of. A
 	// single-organisation instance never names it anywhere else - the console

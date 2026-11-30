@@ -207,6 +207,51 @@ type Notifier interface {
 	// devices, at once, and answers what the relay said of each. A refusal
 	// is a *Refusal.
 	TestPush(ctx context.Context, user store.User) (PushTest, error)
+	// PushNow seals and sends messages to paired devices at once, outside
+	// the queue, and answers what the relay said of each, in order: what a
+	// message worth minutes only takes (a sign-in to approve, MOBILE-06).
+	PushNow(ctx context.Context, pushes []DevicePush) []PushTestResult
+}
+
+// Device is a paired phone reading its notifications through the app's own
+// screen (MOBILE-04): the app's signed calls are served by the reader's API
+// with the pairing's account and tenant as the session, and this in the
+// context. Format is the pairing's, whose menu decides what Open may lead to.
+type Device struct {
+	PairingID string
+	Format    string
+}
+
+type deviceKey struct{}
+
+// WithDevice marks ctx as a paired phone's call.
+func WithDevice(ctx context.Context, d Device) context.Context {
+	return context.WithValue(ctx, deviceKey{}, d)
+}
+
+// DeviceOf reads it back.
+func DeviceOf(ctx context.Context) (Device, bool) {
+	d, ok := ctx.Value(deviceKey{}).(Device)
+	return d, ok
+}
+
+// DevicePush is one message to one paired device, sent by PushNow.
+type DevicePush struct {
+	Pairing store.MobilePairing
+	// ID is the message's: the device keeps one of each, and a later
+	// withdrawal names it.
+	ID        string
+	ExpiresAt int64
+	// Silent is a push the device acts on without showing it.
+	Silent bool
+	// Plain is what the device opens, sealed by PushNow under its
+	// notification key (PROTOCOL.md, section 5).
+	Plain []byte
+	// Placeholder is the catalogue key of the neutral line the relay, Apple
+	// and Google see in place of the content, in the reader's language.
+	Placeholder string
+	// Lang is the reader's language.
+	Lang string
 }
 
 // PushTest is what a test push answers: the devices it went to, what the
@@ -273,6 +318,14 @@ func (absent) Publish(context.Context, []byte, Sender, string) (Published, error
 func (absent) Targets(context.Context) ([]Target, error) { return nil, nil }
 func (absent) MobileOff(context.Context) string {
 	return "notifications are part of the Enterprise edition, and this is the Community edition"
+}
+func (absent) PushNow(_ context.Context, pushes []DevicePush) []PushTestResult {
+	out := make([]PushTestResult, len(pushes))
+	for i, p := range pushes {
+		out[i] = PushTestResult{Device: p.Pairing.ID, Name: p.Pairing.Name, Platform: p.Pairing.Platform,
+			Status: "rejected", Code: "the notifications are not part of this image"}
+	}
+	return out
 }
 func (absent) TestPush(context.Context, store.User) (PushTest, error) {
 	return PushTest{}, &Refusal{Status: http.StatusNotFound,

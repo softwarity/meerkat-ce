@@ -5128,6 +5128,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The session is in no tenant (root, or an account not yet a member): a device is paired in a tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "x-meerkat-edition": "enterprise"
@@ -6200,6 +6210,890 @@
             "description": "Too old, or the device is no longer paired"
           }
         }
+      }
+    },
+    "/phone-approval": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Show the approval on the paired phone",
+        "description": "The second factor of an account whose paired phone approves its sign-ins (Enterprise): the page shows two digits, in data-approval-number and in words, that the person types on the phone; it learns the answer on GET /phone-approval/events and posts its form to go on. Each visit sends a new request, which replaces the one waiting. Only while this step is pending.",
+        "operationId": "phoneApprovalPage",
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "303": {
+            "description": "Not signed in, or not this step: onward",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests, or the approval is paused after three refusals in a row: the page says until when",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/phone-approval/events": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "summary": "Wait for the phone's answer",
+        "description": "WebSocket of the approval page: one message {\"type\": \"login-approval\", \"data\": {\"state\": ...}} when the request is approved, denied (Not me), wrong (another number was typed), expired or replaced. An answer given before the page connected is sent at once. r is the request the page shows; the session must be the one it was made for.",
+        "operationId": "phoneApprovalEvents",
+        "parameters": [
+          {
+            "name": "r",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching to the WebSocket"
+          },
+          "403": {
+            "description": "No approval on the phone is pending on this session"
+          },
+          "404": {
+            "description": "No such request for this session"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/pairings/self/approval-key": {
+      "put": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Approve this account's sign-ins on this device (the app)",
+        "operationId": "setMobileApprovalKey",
+        "description": "The approval key: a P-256 key of its own, made in the device's secure hardware with the person's presence required (biometrics or the device's code), base64 of its SubjectPublicKeyInfo DER. From then on the device approves its account's sign-ins, in every tenant. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "publicKey"
+                ],
+                "properties": {
+                  "publicKey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not paired yet, or approving sign-ins on a phone is off on this gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a P-256 key, or the device key itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      },
+      "delete": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Stop approving sign-ins on this device (the app)",
+        "operationId": "deleteMobileApprovalKey",
+        "description": "The approval key is forgotten. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/approvals/pending": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Read the sign-in waiting for this account (the app)",
+        "operationId": "pendingMobileApproval",
+        "description": "What the app shows when it opens without the push: the browser, the address and the time of the sign-in waiting, never its number. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "responses": {
+          "200": {
+            "description": "The sign-in waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "app": {
+                      "type": "string"
+                    },
+                    "browser": {
+                      "type": "string"
+                    },
+                    "ip": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Nothing waits"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device does not approve sign-ins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/approvals/{id}": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Answer a sign-in (the app)",
+        "operationId": "answerMobileApproval",
+        "description": "The number the person typed and approve, or deny (Not me). signature is the base64 DER ECDSA-SHA256, by the approval key, of meerkat-approval/v1, the request's id, the number and the decision, one per line. A number other than the page's refuses the sign-in (wrong); Not me refuses it and mails the account. Three refusals in a row pause the approval for the account for 15 minutes. The request itself is signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision",
+                  "signature"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "deny"
+                    ]
+                  },
+                  "signature": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answered: state is approved, wrong or denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device does not approve sign-ins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sign-in for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "No longer waiting: state says what it became (approved, denied, wrong, expired, replaced, withdrawn, used)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is wrong: error and field name it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications": {
+      "get": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "List the notifications (the app)",
+        "operationId": "mobileNotifications",
+        "description": "The app's notifications screen: the reader's list of the pages (GET /meerkat/notifications.json, same parameters and items), with the pairing's account in the pairing's tenant as the session. Only what was sent on the mobile channel; detail, the Open, is the mobile link and only when it leads to a page of the app's menu for the device's format (its entry's page or under it); each action carries n, its place, which the action call names. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "closed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list, as the reader's API answers it"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Close a notification (the app)",
+        "operationId": "closeMobileNotification",
+        "description": "Closed for the reader, as DELETE /meerkat/notifications/{id}: everywhere, the web included. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Closed"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It waits for an acknowledgement the reader owes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Read a notification (the app)",
+        "operationId": "readMobileNotification",
+        "description": "Read for the reader, as POST /meerkat/notifications/{id}/read. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Read"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Reopen a notification (the app)",
+        "operationId": "reopenMobileNotification",
+        "description": "What the reader closed, given back, as POST /meerkat/notifications/{id}/reopen. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reopened"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications/{id}/ack": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Acknowledge a notification (the app)",
+        "operationId": "ackMobileNotification",
+        "description": "As POST /meerkat/notifications/{id}/ack: recorded by the gateway, and the sender's service called when it asked (onAck). Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Acknowledged"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It asks for no acknowledgement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/mobile/v1/notifications/{id}/actions/{n}": {
+      "post": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Press an action (the app)",
+        "operationId": "pressMobileAction",
+        "description": "The gateway makes the action's request for the phone, which has no browser behind its notification: through its route, as the reader, the request the service gets from the web. It reads the notification. An action outside the gateway is not made here (409): the app calls that address itself. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The service answered: status is its status, ok says 2xx",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such notification among the reader's, or the notifications are off in the pairing's tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action leads outside the gateway: the app calls it itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The service could not be called",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/meerkat/notifications/{id}/actions/{n}": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Press an action for a paired phone",
+        "operationId": "pressNotificationAction",
+        "description": "Served for the app's signed call only (POST /meerkat/mobile/v1/notifications/{id}/actions/{n}); a page presses its actions itself, and gets 404 here.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The service answered: status is its status, ok says 2xx",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a phone's call, or no such action for the reader",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-meerkat-edition": "enterprise"
       }
     }
   },

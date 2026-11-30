@@ -1390,10 +1390,11 @@ const userButtonJS = `(() => {
         const d = desktopData(it, L, page);
         const max = typeof Notification.maxActions === 'number' ? Notification.maxActions : 2;
         const buttons = [];
-        // Acknowledge first when it asks: what the reader is asked to do.
+        // What the reader is asked to do first: acknowledge, or its actions
+        // (never both), then Open when there is room left.
         if (d.ack && L.notifAck) buttons.push({ action: 'ack', title: L.notifAck });
-        if (d.detail && L.notifOpen) buttons.push({ action: 'open', title: L.notifOpen });
         d.actions.forEach((a, i) => { if (buttons.length < max && a.label) buttons.push({ action: 'act' + i, title: a.label }); });
+        if (d.detail && L.notifOpen && buttons.length < max) buttons.push({ action: 'open', title: L.notifOpen });
         return reg.showNotification(it.title, {
           body: it.body || '', tag: it.group || it.id, icon: '/meerkat/favicon', lang: lang || '', data: d, actions: buttons
         });

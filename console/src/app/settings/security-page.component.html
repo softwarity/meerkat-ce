@@ -21,6 +21,24 @@
       <mat-slide-toggle [checked]="mfaEmailOtp()" (change)="mfaEmailOtp.set($event.checked)">
         <ng-container i18n="@@Allow_email_code">Allow a one-time code by e-mail</ng-container>
       </mat-slide-toggle>
+
+      <!-- Approving on the paired phone: a second factor of its own, which
+           each person turns on in the Meerkat app. -->
+      <div ee-feature="mobile">
+        <p class="hint text-muted" i18n="@@MFA_phone_approval_hint" style="margin-top:16px;">
+          The sign-in page shows a number, typed on the paired phone. Each person turns it on in the Meerkat app.
+        </p>
+        <div class="flex items-center gap-2">
+          <mat-slide-toggle [checked]="mfaPhoneApproval()" (change)="mfaPhoneApproval.set($event.checked)">
+            <ng-container i18n="@@Allow_phone_approval">Allow approving sign-ins on a paired phone</ng-container>
+          </mat-slide-toggle>
+          <app-ee-lock
+            feature="mobile"
+            i18n-why="@@Phone_approval_ee_why"
+            why="Approve a sign-in on the Meerkat app, by typing the number the page shows."
+          />
+        </div>
+      </div>
     </mat-card>
 
     <mat-card appearance="outlined">

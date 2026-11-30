@@ -519,6 +519,10 @@ const (
 	// app, so turning it on is a decision, not a default. It does nothing
 	// unless a relay is configured and the account carries an address.
 	SettingMFAEmailOTP = "mfa_email_otp"
+	// SettingMFAPhoneApproval lets a sign-in be approved on the paired phone
+	// (MOBILE-06), a second factor beside the code. Ships OFF: it is
+	// Enterprise, and it means a phone answering for the account.
+	SettingMFAPhoneApproval = "mfa_phone_approval"
 	// SettingEmailSignin opens signing in with a code mailed to the address
 	// (AUTH-16), INSTEAD of a password. Ships OFF, and for a reason worth
 	// writing where the key is declared: it makes the mailbox the credential.

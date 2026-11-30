@@ -406,6 +406,9 @@ func (m *Manager) SetGroup(ctx context.Context, r *http.Request, groupID string)
 // are served from the memory cache within cacheTTL; expiry is always checked
 // against the wall clock, so a cached session never outlives its TTL.
 func (m *Manager) Resolve(ctx context.Context, r *http.Request) (store.Session, error) {
+	if sess, ok := ctx.Value(resolvedKey{}).(store.Session); ok {
+		return sess, nil
+	}
 	c, err := r.Cookie(ForScheme(m.cookieName, r))
 	if err != nil || c.Value == "" {
 		// No browser session: an API token may authenticate (AUTH-16), but only
@@ -720,4 +723,14 @@ func (m *Manager) CurrentHash(r *http.Request) string {
 		return ""
 	}
 	return hashToken(c.Value)
+}
+
+type resolvedKey struct{}
+
+// WithResolved makes Resolve answer sess for a request made with ctx: a call
+// the gateway makes in process for a person who holds no cookie - a paired
+// phone's signed call, served by the pages' own API (MOBILE-04). Only code in
+// this process sets it; nothing a request carries can.
+func WithResolved(ctx context.Context, sess store.Session) context.Context {
+	return context.WithValue(ctx, resolvedKey{}, sess)
 }

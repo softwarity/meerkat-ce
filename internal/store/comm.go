@@ -262,6 +262,14 @@ func (s *Store) MFAEmailOTPEnabled(ctx context.Context) bool {
 	return on
 }
 
+// PhoneApprovalEnabled reports whether a sign-in may be approved on the
+// paired phone (MOBILE-06). Unsaved and unreadable both mean off.
+func (s *Store) PhoneApprovalEnabled(ctx context.Context) bool {
+	var on bool
+	_ = s.GetSetting(ctx, SettingMFAPhoneApproval, &on)
+	return on
+}
+
 // EmailSigninEnabled reports whether signing in with a mailed code is open
 // (AUTH-16). Unsaved and unreadable look the same to the login flow - both
 // mean off, which is the safe answer for a door that replaces a password.

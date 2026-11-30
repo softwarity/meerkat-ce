@@ -1473,9 +1473,31 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   created_at       BIGINT NOT NULL DEFAULT 0,
   expires_at       BIGINT NOT NULL DEFAULT 0,
   confirmed_at     BIGINT NOT NULL DEFAULT 0,
-  seen_at          BIGINT NOT NULL DEFAULT 0
+  seen_at          BIGINT NOT NULL DEFAULT 0,
+  approval_key     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
+-- The sign-ins waiting for the paired phone (v109, MOBILE-06): one row per
+-- attempt, the account's latest the only one 'pending' (a new attempt turns the
+-- one before 'replaced'). session_id is the public id of the browser's pending
+-- session, which alone may spend an 'approved' row ('used'). number is the two
+-- digits the page shows and the phone asks for. 'denied' (Not me), 'wrong' (a
+-- wrong number) and 'expired' close it too; the last of them count toward the
+-- pause after three in a row. Rows past a day are swept when a new one comes.
+CREATE TABLE IF NOT EXISTS login_approvals (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  session_id  TEXT NOT NULL,
+  number      TEXT NOT NULL,
+  browser     TEXT NOT NULL DEFAULT '',
+  ip          TEXT NOT NULL DEFAULT '',
+  state       TEXT NOT NULL DEFAULT 'pending',
+  pairing_id  TEXT NOT NULL DEFAULT '',
+  created_at  BIGINT NOT NULL DEFAULT 0,
+  expires_at  BIGINT NOT NULL DEFAULT 0,
+  answered_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_login_approvals_user ON login_approvals (user_id, created_at);
 -- The pushes of the notifications to the paired phones (v108, MOBILE-04): a
 -- durable queue like the mails, one row per device a notification goes to
 -- ('show'), and one per device that showed it when it is taken back
@@ -1611,7 +1633,10 @@ CREATE INDEX IF NOT EXISTS idx_notifications_sender ON notifications (sender, re
 // and notifications.channels, mobile_url, mobile_route and push_reported_at
 // are filled in by the additive pass, empty - what was sent before went to
 // the web only.
-const schemaVersion = 108
+// 109 carries no step: login_approvals is new, created by the DDL above
+// (MOBILE-06), and mobile_pairings.approval_key is filled in by the additive
+// pass, empty - no device approved sign-ins before.
+const schemaVersion = 109
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
@@ -3228,6 +3253,9 @@ func (s *Store) DeleteUser(ctx context.Context, id string) (bool, error) {
 	n, _ := res.RowsAffected()
 	if n > 0 {
 		if err := s.dropMobilePairings(ctx, "account "+id, "user_id = ?", id); err != nil {
+			return true, err
+		}
+		if err := s.dropLoginApprovals(ctx, id); err != nil {
 			return true, err
 		}
 	}

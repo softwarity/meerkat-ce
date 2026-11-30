@@ -2,6 +2,21 @@
 
 ## NEXT RELEASE
 
+- **Approve a sign-in on your phone** (Enterprise). A second factor beside the code: the
+  sign-in page shows two digits, and the paired Meerkat app asks for them; the phone's
+  biometrics sign the answer. Turned on in Security, then by each person in the app, on a
+  phone already paired. *Not me* refuses the sign-in and mails the account; three
+  refusals in a row pause the approval for a quarter of an hour, the code staying open.
+  It counts as the mandatory second factor.
+- **Two actions on a notification, or an acknowledgement.** A notification now offers up
+  to two actions (a yes and a no), drawn in the drawer, on the page and as the buttons of
+  the desktop notification. **API change**: asking for an acknowledgement (`ack`) and
+  offering actions exclude each other: a message with both is refused (422 on `ack`).
+- **Notifications on the phone** (Enterprise). The Meerkat app gets a notifications screen
+  for all its pairings, read through signed calls of the reader's API; an action pressed
+  on the phone is made by the gateway, through its route, as the reader; Acknowledge works
+  there too. On the phone, Open leads only to a page of the app's menu: a desktop page no
+  longer opens in the app.
 - **The plug strip starts folded** to its orange tab, which says a service is plugged
   without covering the bottom of the page; a tap opens it, and it stays open for the
   tab's session.
