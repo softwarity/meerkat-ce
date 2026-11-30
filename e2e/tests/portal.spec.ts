@@ -391,13 +391,18 @@ test.describe.serial('notifications: the bell, the drawer and the page', () => {
     await context.close();
   });
 
-  test('a notification carries one action at most', async () => {
-    const res = await root.post(`/api/tenants/${seeded().tenantId}/notifications`, {
-      data: { id: `e2e-two-actions-${Date.now()}`, level: 'info', title: 'Two actions',
-        actions: [{ label: 'A', url: 'https://example.com/a' }, { label: 'B', url: 'https://example.com/b' }] },
-    });
-    expect(res.status()).toBe(422);
-    expect(await res.text()).toContain('one at most');
+  test('a notification carries two actions at most, or asks to be acknowledged', async () => {
+    const post = (data: Record<string, unknown>) =>
+      root.post(`/api/tenants/${seeded().tenantId}/notifications`, { data: { level: 'info', ...data } });
+    const two = [{ label: 'Yes', url: 'https://example.com/yes' }, { label: 'No', url: 'https://example.com/no' }];
+    expect((await post({ id: `e2e-two-actions-${Date.now()}`, title: 'Two actions', actions: two })).status()).toBe(201);
+    const three = await post({ id: `e2e-three-actions-${Date.now()}`, title: 'Three actions',
+      actions: [...two, { label: 'C', url: 'https://example.com/c' }] });
+    expect(three.status()).toBe(422);
+    expect(await three.text()).toContain('2 at most');
+    const both = await post({ id: `e2e-ack-and-actions-${Date.now()}`, title: 'Both', ack: 'single', actions: two });
+    expect(both.status()).toBe(422);
+    expect(await both.text()).toContain('exclude each other');
   });
 });
 
