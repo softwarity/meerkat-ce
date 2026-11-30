@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/softwarity/meerkat/internal/icons"
@@ -31,24 +30,13 @@ const SettingMobile = "mobile"
 type MobileConfig struct {
 	Phone  MobileFormat `json:"phone"`
 	Tablet MobileFormat `json:"tablet"`
-	// Relay is the push relay's address (https, no path): where the gateway
-	// hands the notifications it pushes to the paired phones. Empty: Softwarity's
-	// relay (DefaultPushRelay); another one is for tests, or a relay of one's own.
-	Relay string `json:"relay,omitempty"`
 }
 
-// DefaultPushRelay is Softwarity's push relay: what a gateway pushes through
-// when its setting names none.
-const DefaultPushRelay = "https://push.softwarity.io"
-
-// RelayAddress is the push relay the gateway pushes through: the setting, or
-// Softwarity's.
-func (c MobileConfig) RelayAddress() string {
-	if c.Relay != "" {
-		return c.Relay
-	}
-	return DefaultPushRelay
-}
+// PushRelay is Softwarity's push relay, where the gateway hands the
+// notifications it pushes to the paired phones. Not a setting: the app is
+// Softwarity's, and only its relay holds the Apple and Google credentials
+// that reach it.
+const PushRelay = "https://push.softwarity.io"
 
 // Offered says the gateway offers the app at all: a format is on.
 func (c MobileConfig) Offered() bool { return c.Phone.Enabled || c.Tablet.Enabled }
@@ -98,11 +86,6 @@ const maxMobileLabel = 60
 // being a UI route since (the app skips it, the console names it); only what a
 // write ADDS must be a UI route. Refusals name what is allowed.
 func SanitizeMobileConfig(cfg *MobileConfig, routes []Route, stored *MobileConfig) error {
-	relay, err := cleanRelay(cfg.Relay)
-	if err != nil {
-		return err
-	}
-	cfg.Relay = relay
 	known := map[string]Route{}
 	for _, rt := range routes {
 		known[rt.ID] = rt
@@ -205,21 +188,4 @@ func cleanMobilePath(p string) (string, error) {
 		}
 	}
 	return p, nil
-}
-
-// cleanRelay checks the push relay's address: https, a host, nothing after
-// it - the relay answers at its root, and every call is signed over its path.
-func cleanRelay(raw string) (string, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
-	if raw == "" {
-		return "", nil
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		return "", fmt.Errorf("push relay %q: an https address, like https://push.example.com", raw)
-	}
-	if u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("push relay %q: the address alone (https://%s), without a path or a query", raw, u.Host)
-	}
-	return "https://" + u.Host, nil
 }

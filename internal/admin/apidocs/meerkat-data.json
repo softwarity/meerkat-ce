@@ -5296,7 +5296,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Confirmed: the notification key, the tenant and the application",
+            "description": "Confirmed: the notification key, the tenant, the account and the application",
             "content": {
               "application/json": {
                 "schema": {
@@ -5307,6 +5307,19 @@
                     },
                     "tenant": {
                       "type": "object"
+                    },
+                    "user": {
+                      "type": "object",
+                      "description": "The account the pairing belongs to: a phone may hold several accounts of one gateway",
+                      "properties": {
+                        "username": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The full name, when the account has one"
+                        }
+                      }
                     },
                     "app": {
                       "type": "object"
@@ -5748,6 +5761,10 @@
                         "color": {
                           "type": "string",
                           "description": "The theme's primary, #rrggbb"
+                        },
+                        "colorDark": {
+                          "type": "string",
+                          "description": "The primary of the theme's dark palette, #rrggbb"
                         }
                       }
                     },
@@ -5759,6 +5776,19 @@
                         },
                         "name": {
                           "type": "string"
+                        }
+                      }
+                    },
+                    "user": {
+                      "type": "object",
+                      "description": "The account the pairing belongs to: a phone may hold several accounts of one gateway",
+                      "properties": {
+                        "username": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The full name, when the account has one"
                         }
                       }
                     },
@@ -5787,6 +5817,40 @@
                           },
                           "off": {
                             "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "scheme": {
+                      "type": "object",
+                      "description": "The person's light or dark choice, present when an application of the menu lets its pages be switched: the gateway's own bar stands down in the app, and the app's menu offers this instead.",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "auto": {
+                          "type": "boolean",
+                          "description": "Following the phone is offered: false when every application that switches knows light and dark only"
+                        }
+                      }
+                    },
+                    "language": {
+                      "type": "object",
+                      "description": "The person's language among those the menu's applications speak, present when there are two at least.",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "description": "Empty: the phone's language"
+                        },
+                        "offered": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
                           }
                         }
                       }
@@ -5828,6 +5892,95 @@
           },
           "404": {
             "description": "This gateway no longer offers the Meerkat app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meerkat/mobile/v1/preferences": {
+      "put": {
+        "tags": [
+          "Mobile app"
+        ],
+        "summary": "Choose light or dark, or the language (the app)",
+        "operationId": "setMobilePreferences",
+        "x-meerkat-edition": "enterprise",
+        "description": "Records on the account what the app's menu chose, as the gateway's bar does on the web: the light or dark choice (auto follows the phone), and the language among those the menu's applications speak (empty follows the phone). The app then opens a new session, which carries them to its pages. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "light",
+                      "dark"
+                    ]
+                  },
+                  "locale": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "401": {
+            "description": "Not signed, signed by another key, or the device's clock is off (serverTime then says the gateway's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not paired yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This device is no longer paired: scan the QR code again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither scheme nor locale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A scheme that is none, or a language no application of the menu speaks",
             "content": {
               "application/json": {
                 "schema": {
@@ -6603,7 +6756,7 @@
         ],
         "summary": "List the notifications (the app)",
         "operationId": "mobileNotifications",
-        "description": "The app's notifications screen: the reader's list of the pages (GET /meerkat/notifications.json, same parameters and items), with the pairing's account in the pairing's tenant as the session. Only what was sent on the mobile channel; detail, the Open, is the mobile link and only when it leads to a page of the app's menu for the device's format (its entry's page or under it); each action carries n, its place, which the action call names. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "description": "The app's notifications screen: the reader's list of the pages (GET /meerkat/notifications.json, same parameters and items), with the pairing's account in the pairing's tenant as the session. Only what was sent on the mobile channel; detail, the Open, is the mobile link and only when it leads to a page of the app's menu for the device's format (its entry's page or under it), or to an https address outside the gateway (external names its host: the app opens it in the browser); each action carries n, its place, which the action call names. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
         "parameters": [
           {
             "name": "closed",

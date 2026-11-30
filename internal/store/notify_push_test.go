@@ -175,34 +175,3 @@ func TestThePushInstanceKeyIsMadeOnceAndSealed(t *testing.T) {
 		t.Fatalf("the instance key is stored sealed: %v %.20q", err, stored)
 	}
 }
-
-func TestTheRelayAddressIsAnHTTPSOrigin(t *testing.T) {
-	for in, want := range map[string]string{
-		"":                           "",
-		" https://push.example.com/": "https://push.example.com",
-		"https://push.example.com":   "https://push.example.com",
-		"http://push.example.com":    "!",
-		"https://push.example.com/x": "!",
-		"push.example.com":           "!",
-	} {
-		got, err := cleanRelay(in)
-		if want == "!" {
-			if err == nil {
-				t.Errorf("%q: refused, got %q", in, got)
-			}
-			continue
-		}
-		if err != nil || got != want {
-			t.Errorf("%q: want %q, got %q %v", in, want, got, err)
-		}
-	}
-}
-
-func TestAnEmptyRelayIsSoftwaritys(t *testing.T) {
-	if got := (MobileConfig{}).RelayAddress(); got != "https://push.softwarity.io" {
-		t.Fatalf("an empty setting pushes through Softwarity's relay, got %q", got)
-	}
-	if got := (MobileConfig{Relay: "https://relay.example.com"}).RelayAddress(); got != "https://relay.example.com" {
-		t.Fatalf("the setting overrides it, got %q", got)
-	}
-}

@@ -2,6 +2,23 @@
 
 ## NEXT RELEASE
 
+- **The Mobile screen previews the app** (Enterprise). Beside the menu, a phone (or a
+  tablet) shows the app's menu as a person who may open every page sees it, with the
+  application's logo and colour, in light or in dark. Notifications is always in that menu, listed as a fixed line: a
+  phone paired with no page open to the person still gets its notifications, and opens on
+  them. The push relay field is gone: the pushes go through Softwarity's relay, the only
+  one that can reach the app. **API change**: `relay` is no longer part of
+  `/api/mobile/portal`.
+- **Light or dark, and the language, in the Meerkat app** (Enterprise). The gateway's bar
+  stands down in the app, and with it its two switches: the app's menu now offers them
+  when the applications of the menu take them (a route whose user button offers the
+  switch, the languages its UI speaks). The choice is kept on the account, as on the
+  web, and the app's pages wear it; the app's header follows the theme's dark colour in
+  dark.
+- **The Security screen saves as you go.** A switch or a choice in a list is saved the moment
+  it changes; the password rules and the rate limits, made of numbers to type, each have
+  their own Save, enabled once something in them changed. The single Save at the foot of
+  the screen is gone.
 - **Approve a sign-in on your phone** (Enterprise). A second factor beside the code: the
   sign-in page shows two digits, and the paired Meerkat app asks for them; the phone's
   biometrics sign the answer. Turned on in Security, then by each person in the app, on a
@@ -16,7 +33,8 @@
   for all its pairings, read through signed calls of the reader's API; an action pressed
   on the phone is made by the gateway, through its route, as the reader; Acknowledge works
   there too. On the phone, Open leads only to a page of the app's menu: a desktop page no
-  longer opens in the app.
+  longer opens in the app. The app also names the account of each pairing, since one phone
+  may hold several accounts of a gateway.
 - **The plug strip starts folded** to its orange tab, which says a service is plugged
   without covering the bottom of the page; a tap opens it, and it stays open for the
   tab's session.

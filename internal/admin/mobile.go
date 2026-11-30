@@ -11,8 +11,8 @@ import (
 )
 
 // The companion app on the control plane (MOBILE-03, MOBILE-04): the menu the
-// app shows on a phone and on a tablet, the push relay's address, and a test
-// push to one's own paired devices. Pairing and devices come next.
+// app shows on a phone and on a tablet, and a test push to one's own paired
+// devices. Pairing and devices come next.
 //
 // Mounted on every image, and answering 404 on the community one, like the
 // notifications: the screen asks whether the feature is here before drawing

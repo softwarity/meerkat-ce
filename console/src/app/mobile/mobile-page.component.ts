@@ -1,11 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { form, FormField, validate } from '@angular/forms/signals';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -13,7 +11,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { ApiService, MobileEntry, MobileFormat, MobilePortal, Route } from '../api.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
-import { FormFieldComponent } from '../shared/form-field.component';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { ModuleDraft, ModuleEditorComponent, ModuleFormData } from '../portal/module-editor.component';
 import { SvgIconComponent } from '../portal/svg-icon.component';
@@ -34,14 +31,11 @@ type FormatName = 'phone' | 'tablet';
     CdkDragHandle,
     CdkDropList,
     EeLockComponent,
-    FormField,
-    FormFieldComponent,
     LoadingIndicatorComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
     MatIconModule,
-    MatInputModule,
     MatSidenavModule,
     MatSlideToggleModule,
     MatTooltipModule,
@@ -72,23 +66,65 @@ export class MobilePageComponent {
 
   protected readonly noRoutes = $localize`:@@Portal_no_ui_routes:No UI route yet: create one first.`;
 
-  // The push relay's address, typed here and saved with the menus.
-  protected readonly relay = signal({ address: '' });
-  protected readonly relayForm = form(this.relay, (p) => {
-    validate(p.address, ({ value }) =>
-      value().trim() && !/^https:\/\/[^\s/?#]+\/?$/.test(value().trim())
-        ? [{ kind: 'https', message: $localize`:@@Mobile_relay_https:An https address alone, like https://push.example.com` }]
-        : [],
-    );
-  });
-  protected readonly relayChanged = computed(
-    () => this.relay().address.trim().replace(/\/+$/, '') !== (this.portal().relay ?? ''),
-  );
   protected readonly testing = signal(false);
+
+  // The preview: the application's name, logo and colours as the app shows
+  // them, light or dark, and whether the app offers to approve sign-ins.
+  protected readonly appName = signal('');
+  protected readonly logo = signal('');
+  private readonly tints = signal<{ light: string; dark: string }>({ light: '', dark: '' });
+  protected readonly dark = signal(false);
+  protected readonly tint = computed(() => (this.dark() ? this.tints().dark || this.tints().light : this.tints().light));
+  protected readonly approval = signal(false);
+  // No logo: the app draws the application's initials on its colour.
+  protected readonly initials = computed(() =>
+    (this.appName() || 'Meerkat')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join(''),
+  );
+  // The switches the app's menu offers, from the applications of the menu,
+  // as the gateway works them out for a person who may open them all.
+  private readonly apps = computed(() => {
+    const ids = new Set(this.shown().filter((e) => !e.disabled).map((e) => e.routeId));
+    return this.uiRoutes().filter((r) => ids.has(r.id) && r.enabled !== false);
+  });
+  protected readonly schemeOffered = computed(() =>
+    this.apps().some((r) => r.ui?.scheme?.select && r.ui.scheme.mechanism !== 'none'),
+  );
+  protected readonly languages = computed(() => {
+    const seen = new Map<string, string>();
+    for (const r of this.apps()) {
+      for (const code of r.locales?.speaks ?? []) {
+        if (code.trim() && !seen.has(code.toLowerCase())) seen.set(code.toLowerCase(), code.trim());
+      }
+    }
+    return [...seen.values()];
+  });
+  // Their names, as the app's language menu lists them.
+  protected readonly languageNames = computed(() => {
+    let names: Intl.DisplayNames | null = null;
+    try {
+      names = new Intl.DisplayNames(['en'], { type: 'language' });
+    } catch {
+      names = null;
+    }
+    return this.languages().map((code) => names?.of(code) ?? code).join(', ');
+  });
+  // The entries the app shows: a tablet whose menu is off gets the phone's,
+  // and a removed route's entry is skipped there.
+  protected readonly shown = computed(() => {
+    const p = this.portal();
+    const f = this.format() === 'tablet' && !p.tablet.enabled ? p.phone : this.current();
+    return (f.entries ?? []).filter((e) => !this.routeGone(e.routeId));
+  });
 
   constructor() {
     this.load();
     this.loadRoutes();
+    this.loadPreview();
     // Another administrator changed the menus, or a route moved: read again,
     // never on a timer.
     const live = inject(LiveChangesService);
@@ -109,7 +145,6 @@ export class MobilePageComponent {
     this.api.mobilePortal().subscribe({
       next: (p) => {
         this.portal.set(p);
-        this.relay.set({ address: p.relay ?? '' });
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -117,6 +152,25 @@ export class MobilePageComponent {
         this.loading.set(false);
       },
     });
+  }
+
+  // Best effort: the preview falls back on the console's own colours.
+  private loadPreview(): void {
+    this.api.branding().subscribe({
+      next: (b) => {
+        this.appName.set(b.appName ?? '');
+        this.logo.set(b.logo ?? '');
+      },
+      error: () => {},
+    });
+    this.api.listThemes().subscribe({
+      next: (ts) => {
+        const t = ts.find((x) => x.active);
+        this.tints.set({ light: t?.colors?.primary ?? t?.light?.['primary'] ?? '', dark: t?.dark?.['primary'] ?? '' });
+      },
+      error: () => {},
+    });
+    this.api.settings().subscribe({ next: (s) => this.approval.set(!!s.mfaPhoneApproval), error: () => {} });
   }
 
   protected setFormat(f: FormatName): void {
@@ -254,20 +308,6 @@ export class MobilePageComponent {
         this.portal.set(before);
         this.snack.open(this.message(err), undefined, { duration: 5000 });
       },
-    });
-  }
-
-  protected saveRelay(): void {
-    if (!this.relayChanged() || this.relayForm().invalid()) return;
-    const before = this.portal();
-    const next: MobilePortal = { ...before, relay: this.relay().address.trim() };
-    this.api.setMobilePortal(next).subscribe({
-      next: (saved) => {
-        this.portal.set(saved);
-        this.relay.set({ address: saved.relay ?? '' });
-        this.snack.open($localize`:@@Mobile_relay_saved:Push relay saved`, undefined, { duration: 2500 });
-      },
-      error: (err: unknown) => this.snack.open(this.message(err), undefined, { duration: 5000 }),
     });
   }
 

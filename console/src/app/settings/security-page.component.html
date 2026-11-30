@@ -11,14 +11,14 @@
       <p class="hint text-muted" i18n="@@MFA_global_hint">
         Require a second factor for every user. Tenants and members can override this.
       </p>
-      <mat-slide-toggle [checked]="mfaRequired()" (change)="mfaRequired.set($event.checked)">
+      <mat-slide-toggle [checked]="mfaRequired()" (change)="setNow(mfaRequired, 'mfaRequired', $event.checked)">
         <ng-container i18n="@@Require_two_factor">Require two-factor for everyone</ng-container>
       </mat-slide-toggle>
 
       <p class="hint text-muted" i18n="@@MFA_email_otp_hint" style="margin-top:16px;">
         A fallback for a user without their authenticator. Needs a mail relay (Infra, Mail relay).
       </p>
-      <mat-slide-toggle [checked]="mfaEmailOtp()" (change)="mfaEmailOtp.set($event.checked)">
+      <mat-slide-toggle [checked]="mfaEmailOtp()" (change)="setNow(mfaEmailOtp, 'mfaEmailOtp', $event.checked)">
         <ng-container i18n="@@Allow_email_code">Allow a one-time code by e-mail</ng-container>
       </mat-slide-toggle>
 
@@ -29,7 +29,7 @@
           The sign-in page shows a number, typed on the paired phone. Each person turns it on in the Meerkat app.
         </p>
         <div class="flex items-center gap-2">
-          <mat-slide-toggle [checked]="mfaPhoneApproval()" (change)="mfaPhoneApproval.set($event.checked)">
+          <mat-slide-toggle [checked]="mfaPhoneApproval()" (change)="setNow(mfaPhoneApproval, 'mfaPhoneApproval', $event.checked)">
             <ng-container i18n="@@Allow_phone_approval">Allow approving sign-ins on a paired phone</ng-container>
           </mat-slide-toggle>
           <app-ee-lock
@@ -47,7 +47,7 @@
         An e-mailed code replaces the password, not the second factor. Needs a mail relay
         (Infra, Mail relay). Not accepted for the admin console.
       </p>
-      <mat-slide-toggle [checked]="emailSignin()" (change)="emailSignin.set($event.checked)">
+      <mat-slide-toggle [checked]="emailSignin()" (change)="setNow(emailSignin, 'emailSignin', $event.checked)">
         <ng-container i18n="@@Allow_email_signin">Allow signing in with an e-mailed code</ng-container>
       </mat-slide-toggle>
     </mat-card>
@@ -59,7 +59,7 @@
       </p>
       <mat-form-field class="field">
         <mat-label i18n="@@Session_TTL">Session duration</mat-label>
-        <mat-select [value]="sessionTTL()" (selectionChange)="sessionTTL.set($event.value)">
+        <mat-select [value]="sessionTTL()" (selectionChange)="setNow(sessionTTL, 'sessionTTL', $event.value)">
           @for (c of sessionTtlChoices(); track c) {
             <mat-option [value]="c">{{ human(c) }}</mat-option>
           }
@@ -137,6 +137,9 @@
           All local accounts except yours, at their next sign-in.
         </span>
       </div>
+      <div class="flex justify-end">
+        <button matButton="filled" (click)="savePasswords()" [disabled]="saving() || !passwordsChanged()" i18n="@@Save">Save</button>
+      </div>
     </mat-card>
 
     <mat-card appearance="outlined">
@@ -173,6 +176,9 @@
           </mat-select>
         </mat-form-field>
       </div>
+      <div class="flex justify-end">
+        <button matButton="filled" (click)="saveRateLimit()" [disabled]="saving() || !rateLimitChanged()" i18n="@@Save">Save</button>
+      </div>
     </mat-card>
 
     <mat-card appearance="outlined">
@@ -180,7 +186,7 @@
       <p class="hint text-muted" i18n="@@Passkeys_global_hint">
         Let users register passkeys and sign in with them instead of the password and second factor.
       </p>
-      <mat-slide-toggle [checked]="passkeysAllowed()" (change)="passkeysAllowed.set($event.checked)">
+      <mat-slide-toggle [checked]="passkeysAllowed()" (change)="setNow(passkeysAllowed, 'passkeysAllowed', $event.checked)">
         <ng-container i18n="@@Allow_passkeys">Allow passkeys</ng-container>
       </mat-slide-toggle>
     </mat-card>
@@ -190,7 +196,7 @@
       <p class="hint text-muted" i18n="@@API_tokens_hint">
         Let users create tokens (Profile, Security) to call API routes without a browser.
       </p>
-      <mat-slide-toggle [checked]="apiTokens()" (change)="apiTokens.set($event.checked)">
+      <mat-slide-toggle [checked]="apiTokens()" (change)="setNow(apiTokens, 'apiTokens', $event.checked)">
         <ng-container i18n="@@Allow_API_tokens">Allow personal API tokens</ng-container>
       </mat-slide-toggle>
     </mat-card>
@@ -200,13 +206,13 @@
       <p class="hint text-muted" i18n="@@Trusted_browsers_hint">
         Let users skip the second factor on a browser they mark as trusted, for the duration set here.
       </p>
-      <mat-slide-toggle [checked]="trustAllowed()" (change)="trustAllowed.set($event.checked)">
+      <mat-slide-toggle [checked]="trustAllowed()" (change)="setTrust($event.checked, trustTtl())">
         <ng-container i18n="@@Allow_trusted_browsers">Allow trusted browsers</ng-container>
       </mat-slide-toggle>
       @if (trustAllowed()) {
         <mat-form-field class="ttl">
           <mat-label i18n="@@Trust_duration">Trust duration</mat-label>
-          <mat-select [value]="trustTtl()" (selectionChange)="trustTtl.set($event.value)">
+          <mat-select [value]="trustTtl()" (selectionChange)="setTrust(trustAllowed(), $event.value)">
             @for (d of ttlChoices; track d) {
               <mat-option [value]="d">{{ human(d) }}</mat-option>
             }
@@ -214,9 +220,5 @@
         </mat-form-field>
       }
     </mat-card>
-
-    <div class="flex justify-end">
-      <button matButton="filled" (click)="save()" [disabled]="saving()" i18n="@@Save">Save</button>
-    </div>
   </div>
 }

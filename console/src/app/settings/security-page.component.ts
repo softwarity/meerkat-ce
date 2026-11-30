@@ -1,4 +1,4 @@
-import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,6 +13,9 @@ import { DialogsService } from '../shared/dialogs.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { humanDuration } from '../shared/duration';
 import { LiveChangesService } from '../shared/live-changes.service';
+
+/** The settings this screen saves the moment they change. */
+type ImmediateKey = 'mfaRequired' | 'mfaEmailOtp' | 'mfaPhoneApproval' | 'emailSignin' | 'passkeysAllowed' | 'apiTokens' | 'sessionTTL';
 
 const TRUST_TTL_CHOICES = ['P1D', 'P7D', 'P14D', 'P30D'];
 const SESSION_TTL_CHOICES = ['PT15M', 'PT30M', 'PT1H', 'PT2H', 'PT4H', 'PT8H', 'PT12H', 'P1D'];
@@ -187,55 +190,113 @@ export class SecurityPageComponent {
     });
   }
 
-  protected save(then?: () => void): void {
+  // ---- saving ----
+  //
+  // A switch or a choice in a list is saved the moment it changes: there is
+  // nothing to type, so nothing to confirm. The blocks made of numbers to type
+  // (the password rules, the rate limits) have their own Save, enabled once
+  // something in them differs from what is stored. Each write sends what is
+  // STORED plus its own change: a switch flipped while a block holds unsaved
+  // numbers saves the switch, not the numbers.
+
+  /** A switch or a list, saved now; put back as it was when refused. */
+  protected setNow<K extends ImmediateKey>(sig: WritableSignal<Settings[K]>, key: K, value: Settings[K]): void {
+    const before = sig();
+    sig.set(value);
+    this.put({ [key]: value } as Partial<Settings>, () => sig.set(before));
+  }
+
+  /** Trusted browsers: the switch and its duration, saved together. */
+  protected setTrust(allowed: boolean, ttl: string): void {
+    const before = { allowed: this.trustAllowed(), ttl: this.trustTtl() };
+    this.trustAllowed.set(allowed);
+    this.trustTtl.set(ttl);
+    this.put({ trustedBrowser: { allowed, ttl } }, () => {
+      this.trustAllowed.set(before.allowed);
+      this.trustTtl.set(before.ttl);
+    });
+  }
+
+  private readonly passwordPolicy = computed(() => ({
+    minLength: this.pwLength(),
+    minLower: this.pwLower(),
+    minUpper: this.pwUpper(),
+    minDigits: this.pwDigits(),
+    minSpecial: this.pwSpecial(),
+    history: this.pwHistory(),
+    expiryDays: this.pwExpiry(),
+    temporaryHours: this.pwTemporary(),
+  }));
+
+  private readonly rateLimit = computed(() => ({
+    loginAttempts: this.rlLogin(),
+    loginWindow: this.rlWindow(),
+    totpAttempts: this.rlTotp(),
+    resetAttempts: this.rlReset(),
+    accountAttempts: this.rlAccount(),
+  }));
+
+  /** The password rules differ from what is stored. */
+  protected readonly passwordsChanged = computed(() => {
+    const s = this.settings();
+    if (!s) return false;
+    const stored: Record<string, number> = { ...(s.passwordPolicy ?? {}) } as Record<string, number>;
+    stored['minLength'] = s.passwordPolicy?.minLength ?? 8;
+    const now = this.passwordPolicy();
+    return (Object.keys(now) as (keyof typeof now)[]).some((k) => (stored[k] ?? 0) !== now[k]);
+  });
+
+  /** The rate limits differ from what is stored. */
+  protected readonly rateLimitChanged = computed(() => {
+    const s = this.settings();
+    if (!s) return false;
+    // Read with the defaults load() applies: an unset counter is not a change.
+    const stored = {
+      loginAttempts: s.rateLimit?.loginAttempts ?? 10,
+      loginWindow: s.rateLimit?.loginWindow || 'PT15M',
+      totpAttempts: s.rateLimit?.totpAttempts ?? 5,
+      resetAttempts: s.rateLimit?.resetAttempts || 5,
+      accountAttempts: s.rateLimit?.accountAttempts ?? 5,
+    };
+    const now = this.rateLimit();
+    return (Object.keys(now) as (keyof typeof now)[]).some((k) => stored[k] !== now[k]);
+  });
+
+  protected savePasswords(): void {
+    this.put({ passwordPolicy: this.passwordPolicy() }, undefined, true);
+  }
+
+  protected saveRateLimit(): void {
+    this.put({ rateLimit: this.rateLimit() }, undefined, true);
+  }
+
+  /**
+   * What is stored, with one change. A block's save takes back what the
+   * server kept (a length raised to the sum of its parts).
+   */
+  private put(change: Partial<Settings>, undo?: () => void, block = false): void {
     const s = this.settings();
     if (!s) return;
     this.saving.set(true);
-    this.api
-      .saveSettings({
-        ...s,
-        mfaRequired: this.mfaRequired(),
-        mfaEmailOtp: this.mfaEmailOtp(),
-        mfaPhoneApproval: this.mfaPhoneApproval(),
-        emailSignin: this.emailSignin(),
-        rateLimit: {
-          loginAttempts: this.rlLogin(),
-          loginWindow: this.rlWindow(),
-          totpAttempts: this.rlTotp(),
-          resetAttempts: this.rlReset(),
-          accountAttempts: this.rlAccount(),
-        },
-        passkeysAllowed: this.passkeysAllowed(),
-        apiTokens: this.apiTokens(),
-        trustedBrowser: { allowed: this.trustAllowed(), ttl: this.trustTtl() },
-        sessionTTL: this.sessionTTL().trim(),
-        passwordPolicy: {
-          minLength: this.pwLength(),
-          minLower: this.pwLower(),
-          minUpper: this.pwUpper(),
-          minDigits: this.pwDigits(),
-          minSpecial: this.pwSpecial(),
-          history: this.pwHistory(),
-          expiryDays: this.pwExpiry(),
-          temporaryHours: this.pwTemporary(),
-        },
-      })
-      .subscribe({
-        next: (saved) => {
-          this.settings.set(saved);
-          this.saving.set(false);
-          this.snack.open($localize`:@@Settings_saved:Settings saved`, undefined, { duration: 2500 });
-          then?.();
-        },
-        error: (err: unknown) => {
-          this.saving.set(false);
-          const e = err as { error?: { error?: string } };
-          this.snack.open(
-            typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
-            undefined,
-            { duration: 4000 },
-          );
-        },
-      });
+    this.api.saveSettings({ ...s, ...change }).subscribe({
+      next: (saved) => {
+        this.settings.set(saved);
+        this.saving.set(false);
+        if (block) {
+          this.pwLength.set(saved.passwordPolicy?.minLength ?? this.pwLength());
+        }
+        this.snack.open($localize`:@@Settings_saved:Settings saved`, undefined, { duration: 2500 });
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        undo?.();
+        const e = err as { error?: { error?: string } };
+        this.snack.open(
+          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+          undefined,
+          { duration: 4000 },
+        );
+      },
+    });
   }
 }

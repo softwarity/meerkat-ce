@@ -57,5 +57,18 @@ func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, use
 		return errors.New("the session could not be opened")
 	}
 	_ = h.st.TouchLastConnection(ctx, userID)
+	// The account's language and light or dark choice, which the app's menu
+	// sets: its pages wear them. Unlike a browser's sign-in, an account that
+	// follows the phone says so, or a choice taken back would stay.
+	lang := http.Cookie{Name: langCookie, Value: u.Locale, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode}
+	if u.Locale == "" {
+		lang.MaxAge = -1
+	}
+	http.SetCookie(w, &lang)
+	scheme := u.Scheme
+	if scheme == "" {
+		scheme = "auto"
+	}
+	http.SetCookie(w, &http.Cookie{Name: schemeCookie, Value: scheme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode})
 	return nil
 }

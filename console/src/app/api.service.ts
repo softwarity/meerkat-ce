@@ -2724,8 +2724,6 @@ export interface MobileFormat {
 export interface MobilePortal {
   phone: MobileFormat;
   tablet: MobileFormat;
-  // The push relay's address: empty, nothing is pushed to the phones.
-  relay?: string;
 }
 
 // A test push to one's own paired devices: what the relay said of each.

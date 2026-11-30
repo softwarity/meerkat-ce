@@ -46,16 +46,6 @@
 .hint {
   margin: 4px 0 0;
 }
-.relay {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.relay app-form-field {
-  flex: 1 1 360px;
-  min-width: 0;
-}
 .format-head {
   display: flex;
   align-items: center;
@@ -83,6 +73,18 @@
 }
 .entry:last-child {
   border-bottom: none;
+}
+// Notifications: always there, neither moved nor removed.
+.entry.pinned {
+  cursor: default;
+  background: var(--mat-sys-surface-container-lowest);
+}
+.entry.pinned:hover {
+  background: var(--mat-sys-surface-container-lowest);
+}
+.locked {
+  cursor: default;
+  opacity: 0.5;
 }
 .entry:hover {
   background: var(--mat-sys-surface-container-low);
@@ -122,6 +124,231 @@
 .empty {
   margin: 8px 4px;
 }
+.entries .empty {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+// The list beside the preview, the preview under it on a narrow screen.
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.menu-col {
+  flex: 1 1 480px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// The app as a phone shows it, its menu open: drawn from the menu above,
+// in the application's colour.
+.preview {
+  --tint: var(--mat-sys-primary);
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+}
+.pv-device {
+  width: 300px;
+  height: 600px;
+  padding: 12px;
+  border-radius: 44px;
+  background: #1c1c1e;
+  box-shadow: var(--mat-sys-level2);
+}
+.pv-device.pv-tablet {
+  width: 440px;
+  height: 600px;
+  border-radius: 28px;
+}
+.pv-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 34px;
+  background: #fff;
+  color: #1c1c1e;
+  font: var(--mat-sys-body-medium);
+}
+.pv-tablet .pv-screen {
+  border-radius: 18px;
+}
+.pv-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 14px 8px;
+  background: #f2f2f7;
+  border-bottom: 1px solid #d1d1d6;
+}
+.pv-bar > mat-icon {
+  color: var(--tint);
+}
+.pv-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pv-titles .pv-app {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-titles .pv-place {
+  font-size: 12px;
+  color: #8e8e93;
+}
+.pv-page {
+  height: 100%;
+  background: repeating-linear-gradient(#fff 0 22px, #f2f2f7 22px 30px);
+}
+.pv-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.pv-drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 72%;
+  display: flex;
+  flex-direction: column;
+  background: #f9f9fb;
+}
+.pv-tablet .pv-drawer {
+  width: 62%;
+}
+.pv-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 44px 16px 12px;
+  border-bottom: 1px solid #d1d1d6;
+}
+.pv-drawer-head .pv-app {
+  font-size: 17px;
+}
+.pv-logo {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--tint);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pv-logo.pv-image {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d1d1d6;
+}
+.pv-logo img {
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+}
+.pv-value {
+  color: #8e8e93;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-scheme {
+  align-self: center;
+}
+// The phone in dark: the system's dark surfaces, the dark palette's colour.
+.pv-dark .pv-screen {
+  background: #000;
+  color: #f2f2f7;
+}
+.pv-dark .pv-bar,
+.pv-dark .pv-drawer {
+  background: #1c1c1e;
+}
+.pv-dark .pv-bar,
+.pv-dark .pv-drawer-head,
+.pv-dark .pv-foot,
+.pv-dark .pv-foot .pv-sep {
+  border-color: #38383a;
+}
+.pv-dark .pv-page {
+  background: repeating-linear-gradient(#000 0 22px, #1c1c1e 22px 30px);
+}
+.pv-dark .pv-line.pv-selected {
+  background: color-mix(in srgb, var(--tint) 30%, transparent);
+}
+.pv-dark .pv-logo.pv-image {
+  box-shadow: none;
+}
+.pv-lines {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.pv-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-line.pv-selected {
+  background: color-mix(in srgb, var(--tint) 15%, transparent);
+}
+.pv-line.pv-off {
+  color: #8e8e93;
+}
+.pv-line.pv-none {
+  white-space: normal;
+  color: #8e8e93;
+}
+.pv-line mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+.pv-foot {
+  border-top: 1px solid #d1d1d6;
+  padding-bottom: 16px;
+}
+.pv-foot .pv-sep {
+  border-top: 1px solid #d1d1d6;
+}
+.pv-count {
+  padding: 0 7px;
+  border-radius: 10px;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pv-switch {
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: #34c759;
+}
+.pv-caption {
+  max-width: 300px;
+  margin: 0;
+  text-align: center;
+  font: var(--mat-sys-body-small);
+}
 // The row being dragged, and the gap it leaves.
 .cdk-drag-preview {
   display: flex;
@@ -137,4 +364,24 @@
 }
 .cdk-drop-list-dragging .entry:not(.cdk-drag-placeholder) {
   transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+.list {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+// The header's switches stay readable beside the open menu.
+.pv-bar {
+  position: relative;
+  z-index: 1;
+}
+.pv-scrim {
+  z-index: 0;
+}
+.pv-drawer {
+  z-index: 2;
+}
+.pv-act {
+  color: var(--tint);
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
 }

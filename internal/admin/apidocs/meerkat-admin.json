@@ -10883,7 +10883,7 @@
             "default": [
               "web"
             ],
-            "description": "Where it shows. `web` (the default, alone when absent): the notifications page, the badges and the drawer. `mobile`: pushed to the paired phones of its readers through the push relay, and listed on the app's notifications page; needs the mobile app offered on this gateway (Application, Mobile); the pushes go through Softwarity's relay, https://push.softwarity.io, unless another is set there. Both: both. Sent to `mobile` alone, it stays off the web page. A phone is pushed to when its account is in the audience worked out with the mobile link (the same rule as the web's) and it has notifications on."
+            "description": "Where it shows. `web` (the default, alone when absent): the notifications page, the badges and the drawer. `mobile`: pushed to the paired phones of its readers through the push relay, and listed on the app's notifications page; needs the mobile app offered on this gateway (Application, Mobile); the pushes go through Softwarity's relay, https://push.softwarity.io. Both: both. Sent to `mobile` alone, it stays off the web page. A phone is pushed to when its account is in the audience worked out with the mobile link (the same rule as the web's) and it has notifications on."
           },
           "mobile": {
             "type": "object",
@@ -11273,11 +11273,6 @@
                           }
                         }
                       }
-                    },
-                    "relay": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
                     }
                   }
                 }
@@ -11308,7 +11303,7 @@
         ],
         "summary": "Write the mobile app's menus",
         "operationId": "putMobilePortal",
-        "description": "Replaces both menus. An entry added must name a UI route; one already saved whose route went away is kept, greyed by the app. Root or app-admin. The push relay's address is written with them, empty for Softwarity's; refused unless it is an https address alone.",
+        "description": "Replaces both menus. An entry added must name a UI route; one already saved whose route went away is kept, greyed by the app. Root or app-admin.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11394,11 +11389,6 @@
                         }
                       }
                     }
-                  },
-                  "relay": {
-                    "type": "string",
-                    "format": "uri",
-                    "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
                   }
                 }
               }
@@ -11491,11 +11481,6 @@
                           }
                         }
                       }
-                    },
-                    "relay": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "The push relay's address, https and nothing after the host: where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay, https://push.softwarity.io; another one is for tests, or a relay of one's own."
                     }
                   }
                 }

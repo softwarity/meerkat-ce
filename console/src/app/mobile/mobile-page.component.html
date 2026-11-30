@@ -44,17 +44,8 @@
         @if (unavailable()) {
           <p class="empty text-muted">{{ unavailable() }}</p>
         } @else {
-          <div class="relay">
-            <app-form-field class="grow" i18n-label="@@Mobile_relay" label="Push relay"
-              i18n-hint="@@Mobile_relay_hint" hint="Where the gateway hands the notifications it pushes to the paired phones. Empty: Softwarity's relay.">
-              <input matInput [formField]="relayForm.address" placeholder="https://push.softwarity.io" spellcheck="false" autocomplete="off"
-                (keydown.enter)="saveRelay()" />
-            </app-form-field>
-            <button matButton (click)="saveRelay()" [disabled]="!relayChanged() || relayForm().invalid()" i18n="@@Save">Save</button>
-            <button matButton (click)="test()" [disabled]="relayChanged() || testing()">
-              <mat-icon>send_to_mobile</mat-icon><span i18n="@@Mobile_test">Test on my phones</span>
-            </button>
-          </div>
+          <div class="layout">
+          <div class="menu-col">
           <div class="format-head">
             <mat-slide-toggle [checked]="current().enabled" (change)="setEnabled($event.checked)">
               @if (format() === 'phone') {
@@ -79,14 +70,18 @@
               }
             </span>
             <span class="grow"></span>
+            <button matButton (click)="test()" [disabled]="testing()">
+              <mat-icon>send_to_mobile</mat-icon><span i18n="@@Mobile_test">Test on my phones</span>
+            </button>
             <button matButton (click)="add()" [disabled]="!uiRoutes().length"
               [matTooltip]="uiRoutes().length ? '' : noRoutes">
               <mat-icon>add</mat-icon><span i18n="@@Mobile_add_entry">Add an entry</span>
             </button>
           </div>
 
-          @if (entries().length) {
-            <div class="entries" cdkDropList (cdkDropListDropped)="drop($event)">
+          <div class="entries">
+            @if (entries().length) {
+            <div class="list" cdkDropList (cdkDropListDropped)="drop($event)">
               @for (e of entries(); track $index; let i = $index) {
                 <div class="entry" cdkDrag [class.gone]="routeGone(e.routeId)" [class.off]="e.disabled || routeOff(e.routeId) || routeGone(e.routeId)"
                   (click)="edit(i)" role="button" tabindex="0" (keydown.enter)="edit(i)">
@@ -110,11 +105,83 @@
                 </div>
               }
             </div>
-          } @else {
-            <p class="empty text-muted" i18n="@@Mobile_no_entries">
-              No entry yet. Add the pages this format offers, in the order of the menu.
+            } @else {
+              <p class="empty text-muted" i18n="@@Mobile_no_entries">
+                No entry yet. Add the pages this format offers, in the order of the menu.
+              </p>
+            }
+            <!-- Always in the app's menu: a person with no page here still gets
+                 their notifications. -->
+            <div class="entry pinned">
+              <mat-icon class="handle locked">lock</mat-icon>
+              <span class="icon"><mat-icon>notifications</mat-icon></span>
+              <span class="name" i18n="@@Notifications">Notifications</span>
+              <span class="grow"></span>
+              <span class="flag" i18n="@@Mobile_always_offered">always in the menu</span>
+            </div>
+          </div>
+          </div>
+
+          <aside class="preview" [style.--tint]="tint() || null" aria-label="Preview" i18n-aria-label="@@Mobile_preview">
+            <mat-button-toggle-group class="pv-scheme" [value]="dark() ? 'dark' : 'light'" (change)="dark.set($event.value === 'dark')"
+              hideSingleSelectionIndicator aria-label="Light or dark" i18n-aria-label="@@Mobile_preview_scheme">
+              <mat-button-toggle value="light" matTooltip="Light" i18n-matTooltip="@@Light"><mat-icon>light_mode</mat-icon></mat-button-toggle>
+              <mat-button-toggle value="dark" matTooltip="Dark" i18n-matTooltip="@@Dark"><mat-icon>dark_mode</mat-icon></mat-button-toggle>
+            </mat-button-toggle-group>
+            <div class="pv-device" [class.pv-tablet]="format() === 'tablet'" [class.pv-dark]="dark()">
+              <div class="pv-screen">
+                <div class="pv-bar">
+                  <mat-icon>menu</mat-icon>
+                  <div class="pv-titles">
+                    <span class="pv-app">{{ appName() || 'Meerkat' }}</span>
+                    <span class="pv-place" i18n="@@Mobile_preview_place">Tenant - account</span>
+                  </div>
+                  <span class="grow"></span>
+                  <!-- The gateway bar's two switches, when the menu's applications take them. -->
+                  @if (schemeOffered()) {
+                    <mat-icon class="pv-act" matTooltip="Appearance: auto, light, dark" i18n-matTooltip="@@Mobile_preview_appearance_tip">contrast</mat-icon>
+                  }
+                  @if (languages().length > 1) {
+                    <mat-icon class="pv-act" [matTooltip]="languageNames()">language</mat-icon>
+                  }
+                </div>
+                <div class="pv-page"></div>
+                <div class="pv-scrim"></div>
+                <nav class="pv-drawer">
+                  <div class="pv-drawer-head">
+                    <span class="pv-logo" [class.pv-image]="!!logo()">
+                      @if (logo()) { <img [src]="logo()" alt="" /> } @else { {{ initials() }} }
+                    </span>
+                    <div class="pv-titles">
+                      <span class="pv-app">{{ appName() || 'Meerkat' }}</span>
+                      <span class="pv-place" i18n="@@Mobile_preview_place">Tenant - account</span>
+                    </div>
+                  </div>
+                  <div class="pv-lines">
+                    @for (e of shown(); track $index; let first = $first) {
+                      <div class="pv-line" [class.pv-selected]="first && !e.disabled && !routeOff(e.routeId)"
+                        [class.pv-off]="e.disabled || routeOff(e.routeId)">{{ label(e) }}</div>
+                    } @empty {
+                      <div class="pv-line pv-none" i18n="@@Mobile_preview_none">No application is offered to you here yet.</div>
+                    }
+                  </div>
+                  <div class="pv-foot">
+                    <div class="pv-line"><mat-icon>notifications</mat-icon><span class="grow" i18n="@@Notifications">Notifications</span><span class="pv-count">2</span></div>
+                    @if (approval()) {
+                      <div class="pv-line"><mat-icon>verified_user</mat-icon><span class="grow" i18n="@@Mobile_preview_approve">Approve sign-ins</span><span class="pv-switch"></span></div>
+                    }
+                    <div class="pv-line pv-sep"><mat-icon>apps</mat-icon><span i18n="@@Mobile_preview_list">My applications</span></div>
+                  </div>
+                </nav>
+              </div>
+            </div>
+            <p class="pv-caption text-muted" i18n="@@Mobile_preview_hint">
+              The app's menu for someone who may open every page: each person sees only theirs.
+              The appearance and language icons show in the header when an application of the menu
+              offers them, as its own settings say.
             </p>
-          }
+          </aside>
+          </div>
         }
       </div>
     </mat-drawer-content>

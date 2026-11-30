@@ -50,6 +50,8 @@ import { IdentityDrawer } from '../identity-drawer';
 
 // board: the gateway's notifications page, for a detail only.
 type LinkKind = 'none' | 'route' | 'url' | 'board';
+/** What the reader is asked: nothing, an acknowledgement, or actions. */
+type Response = 'none' | NotificationAck | 'one' | 'two';
 
 interface Link {
   kind: LinkKind;
@@ -351,22 +353,37 @@ export class TenantNotificationComposeComponent {
     this.draft.update((d) => ({ ...d, level }));
   }
 
-  protected setAck(ack: 'none' | NotificationAck): void {
-    this.draft.update((d) => ({ ...d, ack }));
+  // ---- acknowledgement or actions ----
+
+  // One choice for both: an acknowledgement (by one reader or by each), or
+  // one or two actions. The actions typed are kept when going from one to
+  // two and back; choosing an acknowledgement drops them.
+  protected readonly response = computed<Response>(() => {
+    const d = this.draft();
+    if (d.ack !== 'none') return d.ack;
+    if (d.actions.length >= 2) return 'two';
+    if (d.actions.length === 1) return 'one';
+    return 'none';
+  });
+
+  protected setResponse(r: Response): void {
+    this.draft.update((d) => {
+      const blank = () => ({ label: '', link: emptyLink('route'), method: 'GET' as Method, body: '' });
+      switch (r) {
+        case 'single':
+        case 'all':
+          return { ...d, ack: r, actions: [] };
+        case 'one':
+          return { ...d, ack: 'none', actions: d.actions.length ? d.actions.slice(0, 1) : [blank()] };
+        case 'two':
+          return { ...d, ack: 'none', actions: [...d.actions, blank(), blank()].slice(0, 2) };
+        default:
+          return { ...d, ack: 'none', actions: [] };
+      }
+    });
   }
 
-  // ---- actions, metadata ----
-
-  protected addAction(): void {
-    this.draft.update((d) => ({
-      ...d,
-      actions: [...d.actions, { label: '', link: emptyLink('route'), method: 'GET', body: '' }],
-    }));
-  }
-
-  protected removeAction(i: number): void {
-    this.draft.update((d) => ({ ...d, actions: d.actions.filter((_, j) => j !== i) }));
-  }
+  // ---- metadata ----
 
   protected addMeta(): void {
     this.draft.update((d) => ({ ...d, meta: [...d.meta, { key: '', value: '' }] }));
