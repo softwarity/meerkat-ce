@@ -190,14 +190,9 @@ func CompileRoleExpr(expr string) (*CompiledRoleExpr, error) {
 	return c, nil
 }
 
-// Render produces the header value for one caller. tagsOf resolves a role name
-// to its catalogue tags.
-func (c *CompiledRoleExpr) Render(roles []string, tagsOf func(string) []string) (string, error) {
-	return c.RenderDeclared(roles, tagsOf, nil)
-}
-
-// RenderDeclared is Render for a route that maps the roles its application
-// declares: declared is that mapping, read by .Declared.
+// RenderDeclared produces the header value for one caller. tagsOf resolves a
+// role name to its tags; declared maps the roles the route's application
+// declares (read by .Declared), nil when it declares none.
 func (c *CompiledRoleExpr) RenderDeclared(roles []string, tagsOf func(string) []string, declared map[string]string) (string, error) {
 	if c == nil || c.tmpl == nil {
 		return strings.Join(roles, ","), nil

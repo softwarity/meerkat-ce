@@ -45,10 +45,10 @@ import (
 // answers them all.
 const eventSettle = 750 * time.Millisecond
 
-// retryMin and retryMax bound the wait before a broken stream is reopened.
+// retryFloor and retryCeiling bound the wait before a broken stream is reopened.
 const (
-	retryMin = time.Second
-	retryMax = 30 * time.Second
+	retryFloor   = time.Second
+	retryCeiling = 30 * time.Second
 )
 
 // Watcher keeps the runtime's current answer, and says when it changes.
@@ -129,7 +129,7 @@ func (w *Watcher) Run(ctx context.Context) {
 func backoff(ctx context.Context, wait *time.Duration) bool {
 	t := time.NewTimer(*wait)
 	defer t.Stop()
-	*wait = min(*wait*2, retryMax)
+	*wait = min(*wait*2, retryCeiling)
 	select {
 	case <-ctx.Done():
 		return false
@@ -285,7 +285,7 @@ func dockerNodes(ctx context.Context, base string) []string {
 // it breaks, and pokes on every event that matters - and on every reopening,
 // since what happened while it was down is unknown.
 func (w *Watcher) dockerEvents(ctx context.Context, client *http.Client, base string, poke func()) {
-	wait := retryMin
+	wait := retryFloor
 	first := true
 	filters := url.QueryEscape(`{"type":["container","service","node"]}`)
 	for {
@@ -299,7 +299,7 @@ func (w *Watcher) dockerEvents(ctx context.Context, client *http.Client, base st
 		}
 		res, err := client.Do(req)
 		if err == nil && res.StatusCode == http.StatusOK {
-			wait = retryMin
+			wait = retryFloor
 			sc := bufio.NewScanner(res.Body)
 			sc.Buffer(make([]byte, 64<<10), 1<<20)
 			for sc.Scan() {
@@ -508,7 +508,7 @@ func (w *Watcher) watchKubernetes(ctx context.Context) {
 // the last version seen, and one the server says is too old ("410 Gone") is
 // replaced by a fresh LIST.
 func watchK8s(ctx context.Context, api *k8sAPI, kind string, st *k8sState, poke func(), denied chan<- string) {
-	wait := retryMin
+	wait := retryFloor
 	for ctx.Err() == nil {
 		rv, err := api.list(ctx, kind, st)
 		if err != nil {
@@ -524,7 +524,7 @@ func watchK8s(ctx context.Context, api *k8sAPI, kind string, st *k8sState, poke 
 			continue
 		}
 		poke()
-		wait = retryMin
+		wait = retryFloor
 		for ctx.Err() == nil {
 			next, gone, err := api.watch(ctx, kind, rv, st, poke)
 			if gone {
@@ -536,7 +536,7 @@ func watchK8s(ctx context.Context, api *k8sAPI, kind string, st *k8sState, poke 
 				}
 				continue
 			}
-			wait = retryMin
+			wait = retryFloor
 			rv = next
 		}
 	}

@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 )
@@ -141,18 +140,8 @@ type template struct {
 	Expires   string `json:"expires,omitempty"`
 }
 
-// Load reads and validates a license file against the embedded production
-// keys, using the current time.
-func Load(path string) (*License, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("license: %w", err)
-	}
-	return Parse(data, productionKeys, time.Now())
-}
-
 // Parse validates a license file against the given public keys at the given
-// instant. It is the testable core of Load.
+// instant.
 //
 // A license past its date still verifies: this is a perpetual fallback, and
 // whoever paid keeps the versions released while they paid. What the date does

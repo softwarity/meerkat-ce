@@ -502,7 +502,7 @@ func (m *CertManager) fitNames(ctx context.Context) {
 // old is listed again, an error waits longer each time.
 func (m *CertManager) watchOne(ctx context.Context, collection string, on func(typ string, raw json.RawMessage)) {
 	sel := "fieldSelector=" + url.QueryEscape("metadata.name="+m.name)
-	wait := retryMin
+	wait := retryFloor
 	said := ""
 	for ctx.Err() == nil {
 		rv, err := m.listOne(ctx, collection+"?"+sel, on)
@@ -516,7 +516,7 @@ func (m *CertManager) watchOne(ctx context.Context, collection string, on func(t
 			}
 			continue
 		}
-		wait, said = retryMin, ""
+		wait, said = retryFloor, ""
 		for ctx.Err() == nil {
 			next, gone, err := m.watchFrom(ctx, collection+"?"+sel+"&watch=1&allowWatchBookmarks=true&resourceVersion="+url.QueryEscape(rv), on)
 			if gone {
@@ -528,7 +528,7 @@ func (m *CertManager) watchOne(ctx context.Context, collection string, on func(t
 				}
 				continue
 			}
-			wait = retryMin
+			wait = retryFloor
 			rv = next
 		}
 	}

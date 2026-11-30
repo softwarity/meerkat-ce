@@ -30,14 +30,9 @@ import (
 // a hot path must not take a mutex to find out whether anybody is listening.
 var accessLogger atomic.Pointer[slog.Logger]
 
-// EnableAccessLog starts writing access lines, in the format already chosen.
-// Off by default, and that is deliberate: at four hundred requests a second
-// this is thirty-five million lines a day, and an operator reading `docker
-// logs` for a startup problem should not have to opt OUT of that.
-func EnableAccessLog(format Format) { EnableAccessLogTo(os.Stdout, format) }
-
-// EnableAccessLogTo is EnableAccessLog onto another output: what a test reads
-// the lines from.
+// EnableAccessLogTo starts writing access lines onto w, in the format given:
+// what a test reads the lines from. Off by default, and that is deliberate:
+// at four hundred requests a second this is thirty-five million lines a day.
 func EnableAccessLogTo(w io.Writer, format Format) {
 	if otelOn.Load() {
 		format = FormatOTel

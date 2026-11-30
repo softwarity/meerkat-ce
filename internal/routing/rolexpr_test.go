@@ -87,3 +87,9 @@ func TestDeclaredSendsTheApplicationsNames(t *testing.T) {
 		t.Errorf("without a map %q, want []", got)
 	}
 }
+
+// Render produces the header value for one caller. tagsOf resolves a role name
+// to its catalogue tags.
+func (c *CompiledRoleExpr) Render(roles []string, tagsOf func(string) []string) (string, error) {
+	return c.RenderDeclared(roles, tagsOf, nil)
+}

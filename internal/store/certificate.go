@@ -78,11 +78,6 @@ const (
 // CertPlanes are the three, in the order the screen draws them.
 var CertPlanes = []string{PlaneConsole, PlaneApp, PlaneInternal}
 
-// ValidCertPlane reports whether p is one of the three.
-func ValidCertPlane(p string) bool {
-	return p == PlaneConsole || p == PlaneApp || p == PlaneInternal
-}
-
 // Certificate is one piece of material in the pool (v73).
 //
 // The names are the certificate's own - what x509 says it answers for, read

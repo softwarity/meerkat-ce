@@ -34,9 +34,6 @@ type SecretKey struct {
 	Key       string
 }
 
-// Ref is the key as it is written: namespace/name/key.
-func (k SecretKey) Ref() string { return k.Namespace + "/" + k.Name + "/" + k.Key }
-
 // ParseSecretRef reads namespace/name/key.
 func ParseSecretRef(ref string) (SecretKey, error) {
 	parts := strings.Split(strings.TrimSpace(ref), "/")

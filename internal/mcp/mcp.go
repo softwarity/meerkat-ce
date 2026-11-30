@@ -105,10 +105,6 @@ func validate(t Tool) error {
 	return nil
 }
 
-// Tools returns the whole set, sorted by name. Used by the golden-file test
-// and by the coverage test that compares tools to endpoints.
-func (s *Server) Tools() []Tool { return slices.Clone(s.tools) }
-
 // Caller is what the transport knows about who is asking. The perimeter comes
 // from the token (MCP-02) and decides what the agent is even shown.
 type Caller struct {

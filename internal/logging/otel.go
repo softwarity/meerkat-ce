@@ -69,9 +69,6 @@ func SetPush(on bool) {
 	install()
 }
 
-// Pushing says whether the lines are pushed.
-func Pushing() bool { return pushOn.Load() }
-
 // install puts the handlers the switches ask for in place, for the
 // operational log and for the access log.
 func install() {
@@ -91,9 +88,6 @@ func withPush(h slog.Handler, lv slog.Leveler) slog.Handler {
 	}
 	return teeHandler{h, &pushHandler{newOTelHandler(io.Discard, &slog.HandlerOptions{Level: lv})}}
 }
-
-// OTel says whether the switch is on.
-func OTel() bool { return otelOn.Load() }
 
 // current is the format in force: OTel when switched on, the startup one
 // otherwise.

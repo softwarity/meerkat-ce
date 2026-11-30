@@ -125,15 +125,6 @@ func IsKnownLanguage(code string) bool {
 	return added
 }
 
-// IsOverridden reports whether one key in one language was changed here. The
-// editor marks those: a string one can reset is worth telling apart from one
-// that is still ours.
-func IsOverridden(lang, key string) bool {
-	overrideMu.RLock()
-	defer overrideMu.RUnlock()
-	return overrides[lang][key] != ""
-}
-
 // EmbeddedString is what the product ships for a key, whatever the layer says.
 // The editor shows it beside an edited value, so "reset this one" can be seen
 // before it is done.

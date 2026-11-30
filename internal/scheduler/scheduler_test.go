@@ -1098,3 +1098,6 @@ func TestAReportTakesAWaitingRunBack(t *testing.T) {
 		t.Fatalf("a report did not take the run back: %d calls, %+v", p.calls.Load(), got)
 	}
 }
+
+// settle waits for the calls in flight. Tests only: the loop never waits.
+func (s *Scheduler) settle() { s.calls.Wait() }

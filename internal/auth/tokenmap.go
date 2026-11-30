@@ -79,12 +79,6 @@ func ScreenCount(key string) int {
 	return n
 }
 
-// ShellKeys is what every page carries.
-func ShellKeys() []string {
-	keysOnce.Do(buildKeyMap)
-	return shellSet
-}
-
 // OrphanKeys are the catalogue keys no previewable screen renders: the strings
 // of a page the catalogue does not carry, and the ones only a mail or a log
 // ever shows. Listed so that no key becomes untranslatable for want of a

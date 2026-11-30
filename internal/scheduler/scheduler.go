@@ -549,9 +549,6 @@ func (s *Scheduler) launch(sc store.Schedule) {
 	}()
 }
 
-// settle waits for the calls in flight. Tests only: the loop never waits.
-func (s *Scheduler) settle() { s.calls.Wait() }
-
 // requestBody is what goes on the wire, and which Content-Type says so.
 //
 // An object or an array is sent as it stands - JSON in, JSON out. A JSON
