@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.28.0
+
+<!-- release: built=2026-12-01T19:51:48Z migrates=true -->
+- **This version migrates the database** (schema 107 to 113). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **Security fixes from a full audit.** Upgrading is recommended.
   - **Accounts:**
     - an application admin can no longer edit, reset, disable or delete a root account: that stays root's;
