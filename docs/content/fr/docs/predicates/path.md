@@ -35,9 +35,11 @@ La notation est celle des motifs de chemin **de style Ant**, de la famille Sprin
 dans un sous-ensemble strict : pas de `?`, pas de joker `*`, pas de `{*name}`. Un
 motif doit commencer par `/` et se compare **segment par segment** :
 
-- `{name}` prend exactement un segment, quel que soit son contenu : `/orders/{id}` accepte `/orders/8814`, mais pas `/orders/8814/lines`.
-- `**` prend tout le reste du chemin, et n'est autorisé qu'en **dernier segment**. `/orders/**` accepte `/orders`, `/orders/8814` et `/orders/8814/lines`.
-- tout le reste est un segment littéral.
+| Motif | Accepte | N'accepte pas |
+|---|---|---|
+| `/orders` (un segment littéral) | `/orders`, `/orders/` | `/orders/8814`, `/Orders` |
+| `/orders/{id}` (`{name}` prend exactement un segment, quel que soit son contenu) | `/orders/8814` | `/orders`, `/orders/8814/lines` |
+| `/orders/**` (`**` prend tout le reste du chemin, **dernier segment** seulement) | `/orders`, `/orders/8814`, `/orders/8814/lines` | `/ordersx`, `/other/orders` |
 
 Les frontières de segment sont respectées : `/demo/**` accepte `/demo` et
 `/demo/x`, jamais `/demolition`. Une barre oblique finale est ignorée : `/orders/`

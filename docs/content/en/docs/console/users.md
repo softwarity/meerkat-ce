@@ -18,8 +18,10 @@ forward, since nobody can grant themselves an attribute a service trusts.
 
 ![The Users screen: six accounts, each with its five capability badges](img/console/users.webp)
 
-Six accounts. The badges are buttons: here `admin` holds everything, one account
-is app admin and another infra admin, and the rest hold nothing.
+Six accounts. The badges are buttons: `admin` is root, and so holds everything;
+`alice` carries `dev`, `carla` app admin, `dmitri` infra admin, `erin` tenant
+creator, and `bob` nothing. **Remove developer mode (1)** above the table counts
+the one account besides root that carries `dev`.
 
 ## The users list
 
@@ -30,13 +32,19 @@ the power without opening the drawer.
 | Capability | What it opens |
 |---|---|
 | `root` | The whole gateway: routes, users, tenants, settings |
-| `infra admin` | The routing plane: routes and the built-in pages |
-| `app admin` | The application identity: users, roles, settings |
+| `infra admin` | The routing plane: routes, endpoints, authorities, TLS, the mail relay |
+| `app admin` | The application identity: users, roles, settings, the built-in pages |
 | `dev` | The developer tooling on the served applications |
 | `tenant creator` | Creating tenants (several-tenants mode only) |
 
-Row actions enable and disable an account. You cannot revoke your own `root`, nor
-disable or delete yourself.
+The table sums up; what each capability opens, screen by screen, is on
+[Administration capabilities](/docs/access/capabilities).
+
+Row actions enable and disable an account. You cannot disable or delete
+yourself, nor drop your own `root`, and nobody but root changes their own
+capabilities: an administrator grants or revokes only a capability they hold
+themselves, on somebody else. A root account is root's alone to edit, reset,
+disable or delete: an app admin reads it but cannot change it.
 
 `dev` alone decides who gets the developer tooling, and `root` always has it: on a
 root account the `dev` badge is drawn on and cannot be clicked. To close the developer
@@ -55,6 +63,18 @@ owner gets in the first time - one or the other, never both:
   and the application has a public name the gateway vouches for; otherwise the
   form says which is missing. If the mail cannot be sent, the account is not
   created.
+
+### Create an account and give it access
+
+You need the app admin capability; placing the account in a tenant also takes
+administering that tenant.
+
+1. On **Application > Users**, click the round **+** at the bottom right (*New user*).
+2. Type the **Username**, the **Full name** and the **Email**.
+3. Under **First sign-in**, choose **Show a temporary password** or **Send an invitation**, then **Create**.
+4. With a temporary password, copy it from the dialog and hand it over: it is shown once. With an invitation, the person receives the link by mail.
+5. Place the account in a tenant: on **Application > Members** (with several tenants, **Tenants**, the tenant, **Members**), tick its membership and the groups that carry its roles. An account in no tenant signs in and reaches nothing.
+6. Check: the person signs in, in a private window, and lands on the applications their roles open.
 
 ## The account drawer
 
@@ -78,14 +98,21 @@ Three pages in one drawer, and the first is the only one you **fill**.
   sets its own. Not offered on a root account, which is never held to hours.
 - **Password** - *Reset password* asks how: a temporary password to hand over, or
   a link mailed to the account to choose a new one (the current password keeps
-  working until it is followed). Only root may hand out a temporary password: for
-  anybody else the reset is the mailed link, and the button is greyed out, with
-  the reason, when no link can be mailed. *Force a change
+  working until it is followed). Only root may hand out a temporary password: an
+  app admin's reset is the mailed link, and without a mail relay or an address on
+  the account the reset is refused - the button is greyed out, with the reason.
+  Creating an account is not a reset: an app admin still gets the temporary
+  password to hand over there. *Force a change
   at next sign-in* keeps the password the person already knows and refuses to go
   further with it, which saves a phone call per person. An account born at an
   authority holds no local password, so the button reads *Set a password*: doing
   it opens a second way in, deliberately.
 - **External authorities** - which authorities are linked to this account.
+- **Paired phones** (Enterprise) - the phones and tablets paired with the account
+  through the Meerkat app, in every tenant, with when each was paired and last
+  seen. **Remove** unpairs one and ends the web session its app had opened: the
+  device has to be paired again. What else takes a phone away is on
+  [Offering the app](/docs/mobile/offering#what-an-administrators-act-does-to-a-phone).
 
 **Sign-in history** - every sign-in, where from and how. It is a door rather than
 a section, because a list as long as the account is old would push everything
@@ -124,8 +151,6 @@ whole list.
 - **A capability is not a role.** Capabilities administer *this console*; roles
   are what your applications read. Granting `app admin` grants nothing inside a
   proxied application.
-- **An account with no tenant reaches nothing.** Create it here, then place
-  it on [Members](/docs/console/organisation).
 - **A value outside a choice list is refused**, by a sentence that names what is
   allowed - as is a route that forwards a field the model does not define.
 - **Removing a field from the model stops it travelling.** It does not sit

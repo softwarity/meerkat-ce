@@ -16,6 +16,17 @@ one* is asked.
 The chain is short: a **role** is global, a **group** is a bag of roles inside one
 tenant, and a **membership** puts a person in groups.
 
+## Give alice the BILLING role, in order
+
+The role `BILLING` exists in [Roles](/docs/console/roles); alice has an account.
+
+1. On **Groups**, tick `BILLING` in the *Finance* column. It saves on the click.
+2. On **Members**, tick *Finance* on alice's row. If she was not a member yet, she becomes one.
+3. Check: on **Infra > Routes**, **Routing test**, **As tenant** this tenant and **With roles** `BILLING`, a route asking for `BILLING` *takes this request*; or alice opens it in her browser. The role takes effect within seconds, without signing her out.
+
+The whole example, from creating the role to the route's rule, is on
+[Authenticating and authorising](/docs/access/overview#a-worked-example-only-finance-opens-billing).
+
 ## Groups
 
 ![The Groups screen: the role catalogue down the side, three group columns, a tick where a role belongs to a group](img/console/groups.webp)
@@ -71,11 +82,20 @@ top.
 - The last column shows the last connection and carries the password reset, scoped
   to this tenant: a link mailed to the member to choose a new one (root alone may
   show a temporary password instead). Without a mail relay, or an address on
-  the account, the button is greyed out and says why.
+  the account, the reset is refused: the button is greyed out and says why.
 - Two buttons on a member's row open **its drawer**, each on its own page: the
   clock on its **working hours** in this tenant (Enterprise), its own or
   inherited, and the dates its access runs between, which hold either way; the
-  history on its **sign-in history** into this tenant.
+  history on its **sign-in history** into this tenant and no other: switching
+  into it from another tenant shows there too.
+- On the drawer's first page, **Paired phones** (Enterprise) lists the phones the
+  member paired with this tenant through the Meerkat app, with **Remove**, which
+  unpairs one and ends the web session its app had opened. A tenant administrator
+  sees that tenant's pairings only. See
+  [Offering the app](/docs/mobile/offering#paired-phones).
+- A tenant administrator cannot reset the password of, nor read the sign-ins of,
+  a member who holds a capability of the gateway (root, infra admin, app admin,
+  tenant creator, dev): what a tenant hands out stops at the tenant's own people.
 
 Members and [Users](/docs/console/users) answer two different questions and stay
 apart: Users is the account, this is the assignment.
@@ -88,6 +108,13 @@ What an **authority** says, turned into membership and groups here. A GitHub
 organisation or team, an LDAP group, a claim from an identity provider: a rule
 says *anyone from this authority*, or *anyone whose group is X*, and grants the
 groups on the right.
+
+The rule in the picture: **Authority** *Corporate directory*, **Upstream group**
+`finance`, **Group** *Finance*. Whoever signs in through the corporate directory
+with the group `finance` becomes a member of the tenant, in the *Finance* group.
+**New rule** writes one: the authority (or *Any authority*), the upstream group
+exactly as the authority spells it (empty for anyone from that authority), then
+the group it grants, or *Membership only*.
 
 The screen refuses to show an empty table with a button that leads nowhere: with
 no enabled authority it says to go and add one, and with no group it says to create
@@ -102,6 +129,10 @@ Two things about rules that surprise people:
   deleting one takes back what it granted at each person's next sign-in.
 - **What an administrator placed by hand stays.** A rule fills groups; it does not
   own them.
+
+When writing a rule, the upstream group field suggests the groups the authorities
+have already reported. A tenant administrator is offered only those of the
+tenant's own members: the directory groups of other people are not theirs to read.
 
 ## Traps
 

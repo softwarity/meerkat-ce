@@ -17,6 +17,31 @@ il est livré vide.
 
 ![L'écran Portal en mode Portal : le sélecteur à trois états, l'agencement, et la vraie barre en maquette interactive](img/console/portal.webp)
 
+## Proposer vos applications dans une barre
+
+Chaque application doit déjà être une route d'interface (**Infra, Routes**, case **UI** de la
+route cochée).
+
+1. Ouvrez **Application, Portal**. L'écran s'intitule **Applications**.
+2. Dans le sélecteur à trois états, choisissez **Portal** (Enterprise), ou **Links** pour un menu
+   dans le bouton de compte.
+3. Cliquez sur **Add a module**. Dans le tiroir, choisissez la route sous
+   **Application (route)**, saisissez un **Label** (vide, c'est le nom de la route qui sert),
+   choisissez une **Icon**, et cliquez sur **Save**. Une nouvelle route d'interface n'apparaît
+   pas dans la liste tant que vous ne l'ajoutez pas ici.
+4. Pour regrouper des applications, cliquez sur **Add a container**, donnez-lui un **Label**,
+   puis ouvrez un module et utilisez **Move under** pour le placer dans ce conteneur.
+   **Top level** l'en ressort.
+5. Choisissez la **Primary navigation** (**Header mode** ou **Rail mode**), le **Rail side**, ce
+   que montrent les entrées (**Header entries show**), et si le **Logo in bar** et l'**App name
+   in bar** apparaissent.
+6. Vérifiez la barre vivante à droite, en pleine largeur, en largeur tablette ou téléphone.
+   Chaque modification sur cet écran s'enregistre aussitôt.
+7. Ouvrez l'une des applications sur le plan de données en tant qu'utilisateur : la barre est en
+   haut, avec les entrées que cet utilisateur a le droit d'ouvrir.
+
+![Le tiroir d'un module : la route de l'application, son libellé, Make room for the bar et l'icône](img/console/portal-module.webp)
+
 ## Un catalogue, trois rendus
 
 Un sélecteur à trois états décide de ce qui est affiché. **La liste, elle, ne
@@ -31,7 +56,7 @@ liste, dans le menu du bouton utilisateur.
 | Mode | Ce qu'obtient le visiteur |
 |---|---|
 | **None** | Aucune liste. Le bouton utilisateur et les pages que Meerkat sert lui-même portent le nom de votre marque, sans rien à cliquer. C'est le bon choix quand il n'y a qu'une application |
-| **Links** | La liste, dans l'ordre que vous avez choisi, dans le sous-menu **Applications** du bouton utilisateur et sur les pages du plan de données |
+| **Links** | La liste, dans l'ordre que vous avez choisi, dans le sous-menu **Applications** du bouton utilisateur et sur les pages que sert Meerkat (connexion, profil) |
 | **Portal** | Une barre de navigation sur chaque page de chaque application. Les pages intégrées ne proposent alors qu'**un seul** lien, la première entrée que l'appelant a le droit d'ouvrir : la navigation, c'est la barre, et une page extérieure aux applications n'a besoin que d'une porte d'entrée. **Enterprise** |
 
 ## Modules et conteneurs
@@ -48,16 +73,17 @@ Une entrée est l'une de deux choses :
 
 | Champ | Ce qu'il fait |
 |---|---|
-| Route | la route d'interface d'un module. Un conteneur n'en a pas |
+| Application (route) | la route d'interface d'un module. Un conteneur n'en a pas |
 | Label | le nom sous lequel l'entrée est proposée. Obligatoire pour un conteneur ; pour un module, laissé vide, c'est le nom de la route qui sert |
-| Description | l'infobulle de l'entrée |
-| Disabled | désactive l'entrée pour tout le monde, sans la retirer de la liste |
+| Description (tooltip) | l'infobulle de l'entrée |
+| Enabled | l'interrupteur en haut du tiroir. Désactivé, l'entrée est masquée pour tout le monde sans quitter la liste |
+| Move under | place un module dans un conteneur, ou le ramène au **Top level** |
 
-En mode **Portal**, une entrée porte en plus une icône :
+En mode **Portal**, une entrée porte en plus une icône et un placement :
 
 | Champ | Ce qu'il fait |
 |---|---|
-| Icon | un pictogramme choisi dans la bibliothèque de la console, stocké en SVG et dessiné comme un masque CSS - aucune police d'icônes n'est jamais chargée. Laissé vide, c'est l'initiale du libellé qui sert |
+| Icon | un pictogramme cherché dans la bibliothèque de la console, ou votre propre SVG collé ou chargé avec **Choose a file**. Seule sa forme est gardée : il prend la couleur de la barre, dessiné comme un masque CSS - aucune police d'icônes n'est jamais chargée. Laissé vide, c'est l'initiale du libellé qui sert |
 | Make room for the bar | activé par défaut, sur un module : la page de l'application est décalée sous la barre et à côté du rail. Désactivé, la barre se dessine par-dessus la page (voir plus bas) |
 
 En mode **Links**, un conteneur est un intertitre au-dessus de ses modules, dans
@@ -79,19 +105,6 @@ filtrage a lieu avant leur écriture, et c'est pourquoi la page ne contient rien
 C'est aussi la raison pour laquelle le catalogue est global plutôt que propre à
 chaque tenant : il est déjà personnalisé, par les routes.
 
-> [!NOTE] Une route ne s'inscrit plus toute seule dans la liste
-> Auparavant, le nom d'une application se décidait sur **chaque route
-> d'interface**, dans un champ `Link`. Trois endroits pouvaient ainsi nommer la
-> même application et, comme la liste était déduite des routes, il fallait bien
-> deviner lesquelles désignaient la même chose - il est courant qu'une
-> installation expose un seul produit par plusieurs routes, une par
-> tenant ou par version, qui diffèrent par ce qu'elles relaient et jamais
-> par l'endroit où elles mènent.
->
-> Une nouvelle route d'interface n'apparaît donc plus d'elle-même : vous
-> l'ajoutez ici. Le nombre de décisions est le même qu'avant, mais elles se
-> prennent en un seul endroit.
-
 ## En-tête ou rail
 
 En mode **Portal** uniquement. Un seul axe, qui s'inverse :
@@ -104,10 +117,11 @@ En mode **Portal** uniquement. Un seul axe, qui s'inverse :
 Le rail se place du côté que vous choisissez, et ce côté a toujours un sens
 puisque l'une des deux surfaces est toujours un rail.
 
-Les entrées s'affichent avec l'icône seule, le libellé seul, ou les deux - un
-seul réglage pour toute la barre. Le nom de l'application défini dans la marque
-peut figurer à côté du logo ; il est désactivé par défaut, car le logo seul
-suffit à faire la marque.
+| Réglage | Ce qu'il fait |
+|---|---|
+| **Header entries show** | **Icon & label**, **Icon** ou **Label**, pour toute la barre |
+| **Logo in bar** | le logo de la [marque](/docs/customise/branding) en tête de la barre, activé par défaut ; son curseur règle le **Corner radius**, du carré au cercle. Grisé tant qu'aucun logo n'est posé |
+| **App name in bar** | le nom de l'application défini dans la marque, à côté du logo, désactivé par défaut : le logo seul suffit à faire la marque |
 
 ## La cloche
 
@@ -118,6 +132,8 @@ l'**unique badge** des non lues de la personne, en direct, et ouvre ses
 notifications dans un tiroir contre la barre. Ce n'est pas une entrée du
 catalogue, qui ne tient que des applications. Sans la barre, le bouton de
 compte porte le badge, et son entrée Notifications ouvre le même tiroir.
+
+![L'écran Portal, avec la cloche de la barre qui porte le nombre de notifications non lues](img/console/portal-notifications.webp)
 
 ## Ce que la barre remplace
 
@@ -171,8 +187,11 @@ clair ou sombre du visiteur.
 
 En mode **Links**, la console montre la liste pour ce qu'elle est : des entrées
 numérotées, les modules d'un conteneur en retrait sous lui, deux flèches pour
-l'ordre - et à côté, le vrai bouton de compte, menu ouvert, qui dessine la liste
-comme un visiteur la verra. En mode **Portal**, elle montre une
+l'ordre, **Add an application** et **Add a container** - et à côté, le vrai bouton de compte,
+menu ouvert, qui dessine la liste comme un visiteur la verra.
+
+![L'écran Portal en mode Links : la liste numérotée à gauche, le menu du bouton de compte ouvert à droite](img/console/portal-links.webp)
+ En mode **Portal**, elle montre une
 maquette interactive de la barre pendant que vous la construisez : la
 disposition se juge ainsi là où elle sera lue, plutôt que dans une liste de
 champs.
@@ -182,8 +201,8 @@ champs.
 - **L'arrivée sur la première application accessible.** Un visiteur qui ne peut
  pas ouvrir l'application sur laquelle il arrive n'est pas redirigé vers une
  application qu'il peut ouvrir.
-- **Le glisser-déposer** : réordonner à la main, ou faire glisser une entrée
- pour la changer de niveau. Les flèches font l'affaire.
+- **Le glisser-déposer** : les flèches réordonnent, et **Move under** change une entrée de
+ niveau.
 - **Un agencement par tenant.** Ce serait la première surcharge visuelle
  par tenant du produit, alors que le thème et la marque sont aujourd'hui
  globaux.

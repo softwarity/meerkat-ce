@@ -41,11 +41,25 @@ They are allowed by default; the switch is *Allow personal API tokens* in
 **Application > Security**. With it off, the page does not exist - and existing
 tokens stop working.
 
-**Minting one**, from `/profile/tokens`: a name, and a lifetime chosen from
-thirty, sixty, ninety or three hundred and sixty-five days, or never. Ninety
-days is pre-selected. The secret is shown **once**, in a dialog; afterwards the
-list shows only its first twelve characters and the date it was last used
-(stamped at most once a minute).
+### Minting a personal token
+
+The token captures the tenant your session works in, so pick that tenant first.
+
+1. Sign in on the data plane, for instance `https://apps.acme.io/login`.
+2. Work in the tenant the token is for: choose it at sign-in, or switch to it from the user button's tenant menu.
+3. Open your profile (`/profile`), **Security**, **API tokens**. The page is `/profile/tokens`, and it says *New tokens act in this context:* followed by the tenant.
+4. Type a **Name** (`CI pipeline`), choose a **Validity** - thirty, sixty, ninety (pre-selected) or three hundred and sixty-five days, or never - and click **Create a token**.
+5. Copy the token now: it is shown **once**. Afterwards the list shows only its first twelve characters and the date it was last used (stamped at most once a minute).
+
+Then check it with a call to an application behind the gateway, as the account:
+
+```bash
+curl -i -H 'Authorization: Bearer mk_...' https://apps.acme.io/orders
+```
+
+The application answers as it would to the person signed in. A `401` means a
+token mistyped, revoked or expired; a `403` names the access rule that refused
+the account.
 
 **What it carries is the context of the session that created it**: the active
 tenant and, in exclusive-group mode, the active group. There is no picker.
@@ -88,36 +102,59 @@ with its owner's capabilities, read again on every call, and its perimeter only
 ever takes away - so it never hands out more than its owner holds.
 
 The screen is **Access tokens** (under Infra or Application, the same one): one
-table for both kinds, the details and the actions in the drawer of a row. Tokens
-that belong to a connected agent do not appear there: an agent's connection is
-managed in the **MCP** section, which mints the same kind of token through a
-consent flow instead of a copied secret.
+table for every kind, filtered by **Console**, **Application** and **Internal**,
+the details and the actions in the drawer of a row. Tokens that belong to a
+connected agent do not appear there: an agent's connection is managed in the
+**MCP** section, which mints the same kind of token through a consent flow
+instead of a copied secret.
+
+![Access tokens: two console tokens, one read-only and one with full access, and two internal tokens limited to scheduled calls, each with its owner, plane, perimeter and last use](img/console/access-tokens.webp)
+
+### Minting a control-plane token
+
+1. In the console, open **Infra > Access tokens** (or **Application > Access tokens**).
+2. Click **New console token**.
+3. Give it a **Token name** (`ci-deploy`), a **Perimeter** (*Read only* or *Full access*), the ranges it may be **Used from** (empty: anywhere) and its **Expiry**. Click **Create**.
+4. Copy the token from the dialog: it is shown once.
+
+Check it with a call to the admin API, on the console's address:
+
+```bash
+curl -H 'Authorization: Bearer mk_...' https://admin.acme.io/api/routes
+```
+
+The answer is the list of routes, as JSON. The token of a service that manages
+its scheduled calls or notifications is made under the **Internal** filter, with
+**New internal token**, and called on the internal plane (port 7070): see
+[Scheduled calls](/docs/operations/scheduler#who-may-call-it) and
+[Notifying your users](/docs/operations/notifications).
 
 ### The perimeter, on two axes
 
 A perimeter only ever **takes away**. It never grants what the owner does not
 already have.
 
-**How far** - the scope:
+**How far** - the perimeter, its API value in parentheses:
 
-| Scope | What it opens |
+| Perimeter | What it opens |
 |---|---|
-| `schedules` | `/api/schedules` and nothing else, used on the internal plane (port 7070): the credential of a service managing its [scheduled calls](/docs/operations/scheduler), when the scheduler's access asks for one. Listed under **Internal** |
-| `notifications` | `/api/notifications` and nothing else, on the internal plane: the credential of a service [notifying its users](/docs/operations/notifications), when the notifications' access asks for one. Listed under **Internal**. Enterprise |
-| `readonly` | reads, and the testers. What counts as a read is decided per endpoint, not by the HTTP verb |
-| `full` | everything its owner may do |
+| **Scheduled calls only** (`schedules`) | `/api/schedules` and nothing else, used on the internal plane (port 7070): the credential of a service managing its [scheduled calls](/docs/operations/scheduler), when the scheduler's access asks for one. Listed under **Internal** |
+| **Notifications only** (`notifications`) | `/api/notifications` and nothing else, on the internal plane: the credential of a service [notifying its users](/docs/operations/notifications), when the notifications' access asks for one. Listed under **Internal**. Enterprise |
+| **Read only** (`readonly`) | reads, and the testers. What counts as a read is decided per endpoint, not by the HTTP verb |
+| **Full access** (`full`) | everything its owner may do |
 
-An empty scope reads as `readonly`: the safe value when nothing was said.
+An empty perimeter reads as `readonly`: the safe value when nothing was said.
 
-The two narrow scopes exist for the same reason: those tokens live in a
+The two narrow perimeters exist for the same reason: those tokens live in a
 configuration file or a deployment manifest, often in another team's
 repository, and they are the ones nobody remembers to rotate. What they open
 when they leak has to fit on one line.
 
-A token on this plane is an ADMINISTRATOR's token: it acts with the powers of
-whoever minted it, and it is minted for oneself. To give an account fine-grained
-access to the APPLICATIONS, this is not the place: that is a data-plane token,
-minted from that account's own profile, with that account's own rights.
+A token on this plane is an **administrator's** token: it acts with the powers
+of whoever minted it, and it is minted for oneself. To give an account
+fine-grained access to the **applications**, this is not the place: that is a
+data-plane token, minted from that account's own profile, with that account's
+own rights.
 
 **From where** - a list of CIDR ranges, empty meaning anywhere. It is judged on
 the **TCP peer address**, never on a forwarded header.
@@ -129,8 +166,8 @@ the **TCP peer address**, never on a forwarded header.
 
 ### Living with them
 
-A token's name, scope, ranges and expiry can all be edited **without
-changing the secret**. *Renew* does the opposite: it rotates the secret and keeps
+A token's name, perimeter, ranges and expiry can all be edited (**Edit**, in its
+drawer) **without changing the secret**. **New secret** does the opposite: it rotates the secret and keeps
 everything else, and the old secret stops working at once.
 
 Every mutation made with a token is audited with the token's name beside the

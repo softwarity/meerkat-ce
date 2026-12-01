@@ -59,7 +59,7 @@ Filters come in phases, and the console groups them the way they run:
 - **Gates** refuse before anything else: `max-request-body`, `max-request-headers`.
 - **Incoming** rewrites the request: `strip-prefix`, `prefix-path`, `rewrite-path`, `set-path`, `set-host`, `preserve-host`, and the whole family of header, query-parameter and cookie operations - set, add, remove, rename, copy, rewrite.
 - **Outgoing** rewrites the response: the same header family, plus `set-status`, `cache-control`, `security-headers`, `cookie-attributes`, `dedupe-response-header`, `rewrite-location`, `remove-json-fields`.
-- **Terminal** filters mean the route answers by itself: `redirect`, `maintenance`, `respond`, `files`.
+- **Terminal** filters mean the route answers by itself: `redirect`, `maintenance`, `respond`, `files`. They have no section of their own: they are the **Mode** of the Target section, every mode but Proxy.
 
 A route carrying a terminal filter proxies nothing, so its incoming filters and
 its identity forwarding are dropped - the console disables those sections rather
@@ -119,8 +119,8 @@ serves.
 
 ## Two kinds of route
 
-Every route is a service route. **UI** is a flag on top, and it unlocks the
-options that only make sense for something a browser renders: the injected user
+Every route is a service route. **UI** is a flag on top - the **UI** checkbox
+in the left list of the route editor - and it unlocks the options that only make sense for something a browser renders: the injected user
 button, the colour scheme, the identity stamped on the page. A refusal on a UI
 route lands on a page; on a service route it stays a 403, because nobody reads
 a 403 in a browser.
@@ -129,20 +129,32 @@ See [What the gateway injects](/docs/concepts/data-plane-chrome).
 
 ## What else a route carries
 
-| | What, and where it falls back to |
-|---|---|
-| Timeouts | connect and first answer, per route, else the installation, else 5 s / 15 s. The body is never bounded: a download or a websocket that has started runs as long as it needs |
-| Circuit breaker | off by default. After N consecutive failures the route stops calling and serves the unavailable page, letting one request through after the cooldown. A 500 does not count - a service answering 500 is up and has a bug |
-| Rate limits | several at once, each keyed on something different - the route, a user, a token, a tenant, an address. The first one exceeded answers |
-| Identity forwarding | what the upstream is told about the caller - headers, or a signed JWT; or, the other way round, the application signs its users in through Meerkat as an [OpenID provider](/docs/auth/oidc-provider) |
-| Locales | the route's language offer, and how the language travels to the upstream |
-| OpenAPI spec | published by the service or deposited here; it is what per-endpoint rules are posed on |
+| | What, and where it falls back to | Where it is edited |
+|---|---|---|
+| Timeouts | connect and first answer, per route, else the installation, else 5 s / 15 s. The body is never bounded: a download or a websocket that has started runs as long as it needs | **Target**, *When the service is slow or down*; the installation's value under **Global**, in the banner of Infra > Routes |
+| Circuit breaker | off by default. After N consecutive failures the route stops calling and serves the unavailable page, letting one request through after the cooldown. A 500 does not count - a service answering 500 is up and has a bug | **Target**, *Stop calling this service when it stops answering* |
+| Rate limits | several at once, each keyed on something different - the route, a user, a token, a tenant, an address. The first one exceeded answers | **Rate limits** |
+| Identity forwarding | what the upstream is told about the caller - headers, or a signed JWT; or, the other way round, the application signs its users in through Meerkat as an [OpenID provider](/docs/auth/oidc-provider) | **Identity** (what is passed on), **Auth forward** (how) |
+| Locales | the route's language offer, and how the language travels to the upstream | **Locales**, on a UI route only |
+| OpenAPI spec | published by the service or deposited here; it is what per-endpoint rules are posed on | **Target**, *The API contract* |
 
 ## Testing before traffic
 
-The **Routing test** on the Routes screen composes a request that is never
-sent - method, path, host, headers, cookies, client address, clock, and an
-identity to be judged as - and reports route by route which one takes it. The
-answers it gives are the four that matter: takes this request, refused by the
-predicates, matched but the rule turned this caller away, or not evaluated
-because a route above matched first.
+The **Routing test** button, in the banner of **Infra > Routes**, composes a
+request that is never sent - method, path, host, headers, cookies, client
+address, clock, and an identity to be judged as (**As tenant**, **With
+roles**) - and, after **Play**, reports route by route which one takes it. Each
+route gets one line, with one of the four answers that matter:
+
+| Line | Means |
+|---|---|
+| **takes this request** | this route answers |
+| **refused by** a predicate | its predicates do not match; the tooltip gives the detail |
+| **matched, but its security refuses this caller** | the predicates match, the access rule turns this identity away, and the next route is tried |
+| **not evaluated: a route above already matched** | a route higher in the table answered first |
+
+![The Routing test after Play, for GET /billing/invoices as a member of Acme Logistics: one line per route, with the four answers - matched but refused by its security, takes this request, refused by Path, not evaluated](img/console/routing-test.webp)
+
+When no route takes the request, the dialog says the gateway would answer 404.
+[Your first route](/docs/start/first-route#check-it-before-your-users-do) walks
+through one test.

@@ -20,7 +20,7 @@ The level and the roles are **ANDed**. The named users are **ORed over the top**
 
 | Level | Who passes |
 |---|---|
-| **Delegated** (nothing chosen) | everyone, signed in or not. No session is even looked up; the service decides |
+| **Anyone** (delegated: the level poses nothing) | everyone, signed in or not. No session is even looked up; the service decides |
 | **Signed in** | anybody with an account - including one that belongs to no tenant yet |
 | **In a tenant** | a session with an active tenant. Turns away an account still awaiting access |
 | **In one of these tenants** | the active tenant must be one of those you name |
@@ -48,8 +48,8 @@ axes say genuinely different things:
 
 | Rule | Means |
 |---|---|
-| roles `billing-admin`, level *In a tenant* | a billing administrator of whichever tenant is active - a cross-tenant console |
-| roles `billing-admin`, level *In one of these*, Acme | a billing administrator **of Acme** |
+| roles `BILLING_ADMIN`, level *In a tenant* | a billing administrator of whichever tenant is active - a cross-tenant console |
+| roles `BILLING_ADMIN`, level *In one of these tenants*, Acme | a billing administrator **of Acme** |
 
 Leaving the roles empty means any role passes - the level alone decides.
 
@@ -62,8 +62,8 @@ Leaving the roles empty means any role passes - the level alone decides.
 
 Some pages are not for whoever holds a role, but for whoever administers: a
 members screen, an operations page. A tenant administrator can put any role of
-the catalogue in a group, `ROLE_ADMIN` included, so a role cannot guard such a
-page. The level **With capabilities** asks what the account **is** instead:
+the catalogue in a group, even one named, say, `ROLE_ADMIN`, so a role cannot
+guard such a page. The level **With capabilities** asks what the account **is** instead:
 
 ![A members screen's route kept for the administrator of Acme Logistics and for application administrators: the level With capabilities, its capabilities, and the tenant it is narrowed to](img/console/route-editor-capabilities.webp)
 
@@ -121,7 +121,7 @@ So two routes on the same path can serve two audiences - a rich page for members
 of Acme, a landing page for everybody else - simply by ordering them. The refusal
 of the first route is remembered and delivered only if no other route answers.
 
-The one exception is **Nobody**: a `deny` refuses on the spot and never falls
+The one exception is **Nobody**: it refuses on the spot and never falls
 through. It is how you close a path rather than reopen it further down.
 
 ## What a refusal looks like
@@ -138,8 +138,34 @@ On a **UI route**, the person lands on a page in their own language:
 The offer to switch tenant is filtered against reality: it is only made
 when another tenant the person belongs to would actually satisfy the rule.
 
+![The tenant chooser met when an application belongs to the person's other tenant: That page belongs to another tenant, and a button per tenant they belong to](img/console/select-tenant.webp)
+
+![The refusal page: This page is not open to you, because it asks for a role the account does not have, and the applications this session can open meanwhile](img/console/refused.webp)
+
 On a **service route**, the answer is a `403` with a sentence naming what was
 missing - the tenant, one of these roles, one of these capabilities, this
 endpoint is closed - or a
 `401` with `WWW-Authenticate: Session` when there is no session at all. Nobody
 reads an HTML page in a `curl`.
+
+```text
+$ curl -i https://apps.acme.example/billing/api/invoices
+HTTP/2 401
+www-authenticate: Session
+content-type: text/plain; charset=utf-8
+
+authentication required
+```
+
+```text
+$ curl -i -H "Authorization: Bearer mk_..." https://apps.acme.example/billing/api/invoices
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint requires one of the roles BILLING
+```
+
+The first call carries nothing; the second carries the personal API token of
+somebody whose active tenant gives them no `BILLING` role. A whole worked example,
+from the role to the check, is on
+[Authenticating and authorising](/docs/access/overview#a-worked-example-only-finance-opens-billing).

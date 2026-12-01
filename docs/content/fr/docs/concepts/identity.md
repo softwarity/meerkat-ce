@@ -59,13 +59,18 @@ curl -H 'Authorization: Bearer mk_...' https://apps.example.com/billing/invoices
 
 Un jeton appartient à un seul **plan**, et les deux sont étanches : un jeton du
 plan de données n'ouvre jamais le port d'administration, et un jeton
-d'administration ne passe jamais sur le plan de données. Seul un administrateur
-global émet des jetons d'administration, depuis la console ; chacun émet son
-propre jeton du plan de données sur `/profile/tokens`.
+d'administration ne passe jamais sur le plan de données. Un administrateur
+(root, infra admin ou app admin) émet ses propres jetons d'administration dans
+la console, sous **Infra > Access tokens** ou **Application > Access tokens**,
+avec **New console token** ; chacun émet son propre jeton du plan de données sur
+`/profile/tokens` ([Jetons d'API](/docs/auth/api-tokens)).
+
+![Infra > Access tokens : les jetons de la console et du plan interne avec leur plan et leur périmètre, les jetons applicatifs listés à côté](img/console/access-tokens.webp)
 
 Un jeton ne peut jamais détenir que **moins** de droits que son propriétaire.
-Trois axes le restreignent : une portée (lecture seule, complète, ou appels
-planifiés uniquement), un domaine (le côté routage, le côté application, ou les
+Trois axes le restreignent : un périmètre (**Full access**, **Read only**,
+**Scheduled calls only**, ou **Notifications only**, ce dernier dans l'édition
+Enterprise), un domaine (le côté routage, le côté application, ou les
 deux) et une liste de réseaux clients - évaluée sur l'adresse réelle du pair,
 jamais sur un en-tête de transfert.
 
@@ -92,6 +97,8 @@ ici ?*
 | SAML 2.0 | livré, édition Enterprise |
 | Kerberos / SPNEGO | non réalisé |
 
+![Infra > Authentication : les comptes locaux, un annuaire et GitHub, chacun activé ou non](img/console/auth-providers.webp)
+
 Une autorité externe ne répond que du **premier facteur**. Elle dit que c'est
 bien cette personne ; ce qu'elle peut faire ici relève de la gateway, et découle
 des rôles, des groupes et des appartenances - qu'une règle de groupe Enterprise
@@ -105,7 +112,8 @@ connecte.
 ## Le parcours de connexion
 
 Les pages sont servies par la gateway, sur le plan de données, dans la
-langue du visiteur et avec le thème de l'installation. L'ordre est fixe :
+langue du visiteur et avec le thème de l'installation ([Les pages servies par
+la gateway](/docs/auth/flow-pages) les montre une à une). L'ordre est fixe :
 
 1. **Changement du mot de passe**, s'il est temporaire ou expiré.
 2. **Second facteur** : un code TOTP si le compte est enrôlé, sauf si ce navigateur a été déclaré de confiance ; un enrôlement forcé si le MFA est obligatoire et qu'aucun facteur n'existe encore.

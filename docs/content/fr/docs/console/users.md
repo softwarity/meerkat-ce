@@ -19,8 +19,10 @@ peut s'attribuer lui-même un attribut auquel un service se fie.
 
 ![L'écran Users : six comptes, chacun avec ses cinq badges de capacité](img/console/users.webp)
 
-Six comptes. Les badges sont des boutons : ici, `admin` détient tout, un compte est
-app admin, un autre infra admin, et les autres ne détiennent rien.
+Six comptes. Les badges sont des boutons : `admin` est root, et détient donc tout ;
+`alice` porte `dev`, `carla` app admin, `dmitri` infra admin, `erin` tenant creator,
+et `bob` rien. **Remove developer mode (1)** au-dessus du tableau compte le seul
+compte, hors root, qui porte `dev`.
 
 ## La liste des utilisateurs
 
@@ -31,13 +33,20 @@ accorde ou retire la capacité sans ouvrir le tiroir.
 | Capacité | Ce qu'elle ouvre |
 |---|---|
 | `root` | Toute la gateway : routes, utilisateurs, tenants, réglages |
-| `infra admin` | Le plan de routage : les routes et les pages intégrées |
-| `app admin` | L'identité applicative : utilisateurs, rôles, réglages |
+| `infra admin` | Le plan de routage : routes, endpoints, autorités, TLS, relais de messagerie |
+| `app admin` | L'identité applicative : utilisateurs, rôles, réglages, pages intégrées |
 | `dev` | L'outillage développeur sur les applications servies |
 | `tenant creator` | La création de tenants (en mode multi-tenant uniquement) |
 
-Les actions de ligne activent et désactivent un compte. Vous ne pouvez pas retirer
-votre propre capacité `root`, ni désactiver ou supprimer votre propre compte.
+Le tableau résume ; ce qu'ouvre chaque capacité, écran par écran, est décrit dans
+[Capacités d'administration](/docs/access/capabilities).
+
+Les actions de ligne activent et désactivent un compte. Vous ne pouvez ni désactiver ni
+supprimer votre propre compte, ni retirer votre propre `root`, et personne d'autre que root ne modifie ses propres
+capacités : un administrateur n'accorde ou ne retire qu'une capacité qu'il détient
+lui-même, et à quelqu'un d'autre. Un compte root ne se modifie, ne se réinitialise, ne se
+désactive et ne se supprime que par root : un app admin le lit, mais ne peut pas le
+modifier.
 
 Seule la capacité `dev` décide qui dispose de l'outillage développeur, et `root` l'a
 toujours : sur un compte root, le badge `dev` est allumé et ne se clique pas. Pour
@@ -57,6 +66,18 @@ son titulaire entrera la première fois - l'un ou l'autre, jamais les deux :
   passe locaux sont autorisés et que l'application a un nom public dont la gateway
   se porte garante ; sinon le formulaire dit ce qui manque. Si le mail ne part
   pas, le compte n'est pas créé.
+
+### Créer un compte et lui donner accès
+
+Il faut la capacité app admin ; placer le compte dans un tenant demande aussi
+d'administrer ce tenant.
+
+1. Sur **Application > Users**, cliquez sur le bouton rond **+** en bas à droite (*New user*).
+2. Saisissez le **Username**, le **Full name** et l'**Email**.
+3. Sous **First sign-in**, choisissez **Show a temporary password** ou **Send an invitation**, puis **Create**.
+4. Avec un mot de passe temporaire, copiez-le depuis la fenêtre et remettez-le : il n'est affiché qu'une fois. Avec une invitation, la personne reçoit le lien par mail.
+5. Placez le compte dans un tenant : sur **Application > Members** (avec plusieurs tenants, **Tenants**, le tenant, **Members**), cochez son appartenance et les groupes qui portent ses rôles. Un compte rattaché à aucun tenant se connecte et n'atteint rien.
+6. Vérifiez : la personne se connecte, dans une fenêtre privée, et arrive sur les applications que ses rôles ouvrent.
 
 ## Le tiroir d'un compte
 
@@ -83,15 +104,23 @@ Trois pages dans un même tiroir, dont la première est la seule que vous
 - **Password** - *Reset password* demande comment : un mot de passe temporaire à
   remettre à la personne, ou un lien envoyé par mail pour en choisir un nouveau
   (le mot de passe actuel reste valable tant que le lien n'est pas suivi). Seul
-  root peut remettre un mot de passe temporaire : pour tout autre administrateur,
-  la réinitialisation est le lien envoyé par mail, et le bouton est grisé, avec la
-  raison, quand aucun lien ne peut partir.
+  root peut remettre un mot de passe temporaire : la réinitialisation d'un app admin
+  est le lien envoyé par mail, et sans relais de mail ou sans adresse sur le compte,
+  elle est refusée - le bouton est grisé, avec la raison. Créer un compte n'est pas
+  une réinitialisation : là, un app admin reçoit toujours le mot de passe temporaire
+  à remettre.
   *Force a change at next sign-in* conserve le mot de passe qu'elle connaît déjà, mais
   l'empêche d'aller plus loin sans en changer, ce qui épargne un appel téléphonique
   par personne. Un compte né auprès d'une autorité n'a pas de mot de passe local, et
   le bouton s'intitule alors *Set a password* : en définir un ouvre, en connaissance
   de cause, un second moyen de se connecter.
 - **External authorities** - les autorités liées à ce compte.
+- **Paired phones** (Enterprise) - les téléphones et tablettes appairés au compte par
+  l'application Meerkat, dans tous les tenants, avec la date d'appairage et la
+  dernière activité de chacun. **Remove** désappaire l'appareil et met fin à la
+  session web que son application avait ouverte : il faut l'appairer de nouveau. Ce qui
+  retire encore un téléphone est sur
+  [Proposer l'application](/docs/mobile/offering#ce-que-lacte-dun-administrateur-fait-un-tlphone).
 
 **Sign-in history** - toutes les connexions, avec leur origine et leur méthode. C'est
 une porte d'entrée vers une autre page plutôt qu'une section : une liste aussi longue
@@ -130,8 +159,6 @@ bouton pour toute la liste.
 - **Une capacité n'est pas un rôle.** Les capacités servent à administrer *cette
   console* ; les rôles sont ce que lisent vos applications. Accorder `app admin` ne
   donne aucun droit dans une application exposée par la gateway.
-- **Un compte sans tenant n'a accès à rien.** Créez-le ici, puis rattachez-le à
-  un tenant sur l'écran [Members](/docs/console/organisation).
 - **Une valeur absente de la liste d'un champ de type choix est refusée**, par un
   message qui nomme les valeurs permises. Il en va de même d'une route qui transmet un
   champ que le modèle ne définit pas.

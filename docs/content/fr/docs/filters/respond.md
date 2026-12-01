@@ -38,13 +38,18 @@ Une application qui interroge `/user` reçoit `{"name":"jsmith","authorities":[{
 ## Notes
 
 L'appelant est disponible sous `{{.Username}}`, `{{.UserID}}`, `{{.Fullname}}`,
-`{{.Email}}`, `{{.Tenant}}`, `{{.TenantID}}`, `{{.Timezone}}`, `{{.Roles}}`, ainsi
+`{{.Email}}`, `{{.Tenant}}`, `{{.TenantID}}`, `{{.Timezone}}`, `{{.Currency}}`, `{{.Roles}}`, ainsi
 que `{{.SignedIn}}`, qui vaut `false` quand personne n'est connecté. Rien d'autre
 n'est accessible : ni base de données, ni système de fichiers, ni autre compte.
 
 `{{.Timezone}}` est le fuseau choisi par la personne sur son profil, et vide quand elle
 n'en a choisi aucun : c'est alors celui de son navigateur qui s'applique, et seul le
 navigateur le connaît.
+
+`{{.Currency}}` est la devise de la personne, sous forme de code ISO 4217 comme
+`EUR` : celle qu'elle a choisie sur son profil, sinon celle que désigne la langue
+de son navigateur. Elle est vide quand personne n'est connecté, et quand la
+préférence de devise est désactivée pour tous les comptes dans **Infra > Model**.
 
 Trois fonctions l'accompagnent :
 

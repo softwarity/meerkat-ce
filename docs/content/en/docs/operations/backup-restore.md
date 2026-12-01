@@ -7,18 +7,22 @@ summary: What a snapshot holds, why there is no restore button, and why a config
 
 # Backup and restore
 
-Three different things get confused here, so they live on three tabs of the
-**Meerkat > Configuration** screen and they answer three different questions.
+Three different things get confused here. They live in different places and
+answer three different questions.
 
-| What | What it holds | What it is for |
-|---|---|---|
-| A snapshot | the whole database | restoring *this* installation |
-| A configuration export | routes, roles, authorities, themes, settings | reproducing a gateway *elsewhere* |
-| A vault file | the secret values themselves, encrypted with a passphrase | bootstrapping or moving an environment |
-
-![The configuration screen](img/console/configuration.webp)
+| What | What it holds | What it is for | Where |
+|---|---|---|---|
+| A snapshot | the whole database | restoring *this* installation | **Meerkat, Configuration**, tab **Database** (`/system/configuration/database`) |
+| A configuration export | routes, roles, authorities, themes, settings | reproducing a gateway *elsewhere* | **Meerkat, Configuration**, tab **Compose**: **Save**, then **On the filesystem** |
+| A vault file | the secret values themselves, encrypted with a passphrase | bootstrapping or moving an environment | **Vault** (`/vault`): **Export** and **Import** |
 
 ## The snapshot
+
+1. Open **Meerkat, Configuration**, tab **Database** (`/system/configuration/database`). Root only.
+2. Press **Download a snapshot**. The file is named with its date, `meerkat-YYYY-MM-DD.db`.
+3. Keep it with your backups, and keep the vault's master key **apart** from it (see the warning below).
+
+![The Database tab: the database this gateway runs on, Download a snapshot and How to restore, then the copy to another database](img/console/database.webp)
 
 The one piece of backup only the gateway can do is a **coherent** copy taken while
 it runs. Copying a live database file with `cp` can catch it mid-write or out of
@@ -50,8 +54,8 @@ sessions and the accounts a restore brings back are the very ones the request do
 it depends on - and accepting an arbitrary database as trusted state would turn one
 borrowed admin session into permanent control of the gateway.
 
-Restoring therefore happens with the service stopped, and the console prints the
-exact commands with **this** installation's paths, for the platform it runs on, so
+Restoring therefore happens with the service stopped. **How to restore**, on the
+same tab, prints the exact commands with **this** installation's paths, for the platform it runs on, so
 the procedure is a paste and not a puzzle. On a host:
 
 ```bash
@@ -77,6 +81,8 @@ cannot write.
 > the two your installation does.
 
 ## Moving the database: embedded and PostgreSQL
+
+![The Database tab set to move the database: the target server's fields, Test, and the numbered procedure](img/console/database-migrate.webp)
 
 The same tab moves the database. A copy of the **same kind** as the one the
 gateway runs on is a backup; of the **other kind**, it moves the gateway:
@@ -230,9 +236,15 @@ when they have to travel. The window that saves one
 [lists what the chosen form leaves behind](/docs/console/configuration#what-to-do-with-the-result).
 An import carrying no image leaves the ones in place alone.
 
-## Restore points: the tape
+## Restore points: the history
 
-The gateway keeps its own tape. A point is written whenever a change moves
+The gateway keeps its own history of restore points, on **Meerkat,
+Configuration**, tab **History**. To go back to one: open the point, check what
+it would change (**Compare with now**), press **Restore** and confirm. The
+change is itself written as a new point, so a restore can be undone the same
+way. Images are not in restore points: restoring leaves them in place.
+
+A point is written whenever a change moves
 the configuration's **fingerprint** - not whenever an endpoint is called, which is
 what makes it affordable and complete at the same time:
 
@@ -247,9 +259,9 @@ a saved configuration.
 
 A run of changes by the **same** person inside two minutes folds into one point:
 dragging a colour picker writes twenty times for one decision. Landing on a state
-the tape already knows is never folded, because that is what going back *is*.
+the history already knows is never folded, because that is what going back *is*.
 
-The tape is **not** bounded, and it is the same in both editions. Going back is a
+The history is **not** bounded, and it is the same in both editions. Going back is a
 safety function: shortening the free image's memory would not sell the paid one, it
 would only make the product riskier where it is used most.
 

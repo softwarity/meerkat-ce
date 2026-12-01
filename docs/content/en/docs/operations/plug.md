@@ -16,7 +16,7 @@ and how everyone looking at the application is told who is serving it, is on
 everything else plug does - profiles, several clusters at once, volumes,
 environments - is in [plug's documentation](https://softwarity.github.io/plug/).
 
-> [!NOTE] Enterprise edition
+> [!NOTE] **Enterprise edition.**
 > The tunnel is built into the Enterprise image, and so is the plug client it
 > hands out: plug **{{plug.version}}**.
 
@@ -114,6 +114,8 @@ plug pubkey -p <profile> | clip                          # Windows, Git Bash
 The page shows the SHA256 fingerprint, to compare with what `plug pubkey`
 printed. It takes a public key, never a certificate.
 
+![A developer's plug key page: one workstation key deposited, shown by its fingerprint and its comment, beside the commands that install plug and make the key pair](img/console/dev-key.webp)
+
 One key per workstation: plug keeps a pair per profile, so a second machine
 runs `plug keygen` there and deposits a second key beside the first. Each is
 listed with its fingerprint and the comment it carries, and removing one closes
@@ -128,6 +130,13 @@ plug -p <profile> -s my-service:8080:3000 npm run start
 
 The cluster reaches it as `my-service:8080`, forwarded to your local `3000`,
 for as long as the command runs.
+
+**5. Check that it worked.** Open an application that calls `my-service`: the
+developer strip at the bottom of its pages says which services are served from
+a workstation, and by whom. On the console, the run is listed on **Application,
+Plug** with the name it serves (see [Who is plugged in](#who-is-plugged-in)).
+
+![An application page with the developer strip opened at the bottom: each service served from a developer's machine, and by whom](img/console/dev-strip.webp)
 
 ## Beside Argo CD, Flux and other GitOps controllers
 
@@ -198,7 +207,7 @@ Object switched to `managementPolicies: ["Observe"]` is no longer re-applied.
 An in-house operator rarely offers an equivalent: suspend it for the session, or
 plug in a name it does not own.
 
-> [!WARNING] End a session with Ctrl-C
+> [!WARNING] **End a session with Ctrl-C.**
 > Ctrl-C is what puts the Service back, from a receipt plug stored on it. A
 > session killed with `kill -9` leaves it parked until the agent's sweep, once a
 > minute, finds the session gone and restores it: the Helm chart grants the

@@ -11,6 +11,13 @@ Two probes, served on **both** planes, answering two different questions. Pointi
 an orchestrator at the wrong one is the most expensive mistake available here, so
 they are kept apart on purpose.
 
+A quick check from the host, on the application port:
+
+```bash
+curl -s http://localhost:8080/readyz
+# {"status":"UP","version":"1.24.0"}
+```
+
 ## /healthz is liveness
 
 It answers `UP` unconditionally, with the version.
@@ -76,11 +83,25 @@ healthcheck:
 ```
 
 Without an address it probes `http://127.0.0.1:8080/readyz`. The Helm chart's
-Kubernetes probes are the same command, run with `exec`:
-`/meerkat health http://127.0.0.1:8080/healthz` for startup and liveness, `/readyz`
-for readiness. An `httpGet` would come from the kubelet, outside the container, and a
-plain port switched off on **Infra > Domains & TLS** listens on the loopback only: the
-pod would stop being ready for a setting that works (see
+Kubernetes probes are the same command, run with `exec`. A manifest of your own
+writes them the same way:
+
+```yaml
+startupProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/healthz"] }
+  periodSeconds: 2
+  failureThreshold: 60
+livenessProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/healthz"] }
+  timeoutSeconds: 5
+readinessProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/readyz"] }
+  timeoutSeconds: 5
+```
+
+Not an `httpGet`: it would come from the kubelet, outside the container, and a
+plain port switched off on **Infra, Domains & TLS** listens on the loopback only:
+the pod would stop being ready for a setting that works (see
 [Switching the plain port off](/docs/operations/tls#switching-the-plain-port-off)).
 
 ## In a cluster

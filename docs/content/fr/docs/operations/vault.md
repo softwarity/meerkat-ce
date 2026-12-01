@@ -21,9 +21,22 @@ fait référence, et une réponse visible à la question "qu'est-ce qui est rée
 utilisé ?". Seul le chiffrement diffère, et la syntaxe des références est la même : faire
 d'une valeur un secret ne touche donc jamais aux objets qui la désignent.
 
-L'écran s'appelle **Vault**, une entrée transversale à part entière.
+L'écran s'appelle **Vault** (`/vault`), une entrée transversale à part entière, ouverte à
+root et aux administrateurs infra et application.
 
-![L'écran du coffre](img/console/vault.webp)
+![L'écran Vault : chaque entrée avec son genre, sa valeur ou la marque qu'elle est chiffrée, et ce qui l'utilise](img/console/vault.webp)
+
+## Ranger un secret et s'en servir
+
+Le mot de passe du relais de mail, pour l'exemple :
+
+1. Ouvrez **Vault** (`/vault`) et appuyez sur **New entry** (le bouton **+**).
+2. Choisissez **Secret**, la portée **Application**, le nom `smtp-password`, et tapez le mot de passe comme **Value**. Enregistrez.
+3. Ouvrez **Infra, Mail relay** (`/infra/mail-relay`) et tapez `$smtp-password` dans son champ **Password**. Enregistrez.
+4. De retour sur **Vault**, la colonne **Used by** de l'entrée nomme maintenant le relais de mail. Une entrée que rien ne désigne affiche *not used*.
+
+L'autre sens marche aussi : collez le mot de passe directement dans le champ **Password**,
+puis appuyez sur **Move into the vault**. Le champ ne garde que `$smtp-password`.
 
 ## Références
 
@@ -56,8 +69,8 @@ même `db-password` peut donc désigner deux choses différentes pour deux tenan
 
 | Portée | Qui l'administre | Ce qui s'y résout |
 |---|---|---|
-| `infra` | gateway-admin | les routes, les arguments des filtres, les identifiants des upstreams |
-| `app` | app-admin | le relais de messagerie, les fournisseurs d'identité |
+| `infra` | l'administrateur infra | les routes, les arguments des filtres, les identifiants des upstreams |
+| `app` | l'administrateur de l'application | le relais de messagerie, les fournisseurs d'identité |
 | un tenant | les administrateurs de ce tenant | ses propres entrées |
 
 La résolution respecte le même cloisonnement, et c'est ce qui empêche l'administrateur
@@ -69,10 +82,16 @@ même nom.
 
 ## Un champ sensible passe toujours par le coffre
 
-Dans la console, un champ qui contient un secret a quatre états, et la saisie d'une
-valeur bloque l'enregistrement tant qu'elle n'a pas été rangée dans le coffre. Un
-littéral hérité d'un fichier d'amorçage ou d'un enregistrement plus ancien est déplacé
-**côté serveur** : le navigateur envoie un nom, pas une valeur - il n'a jamais reçu ce
+Dans la console, un champ qui contient un secret a quatre états :
+
+| État | Le champ contient | Ce que fait la console |
+|---|---|---|
+| vide | rien | un champ ordinaire |
+| référence | `$nom` | valide : il nomme l'entrée qu'il désigne |
+| saisi | une valeur qui vient d'être tapée ou collée | **bloque l'enregistrement**, avec **Move into the vault** dans le message |
+| détenu | une valeur stockée en clair sur le serveur, héritée d'un fichier d'amorçage ou d'un enregistrement plus ancien | un avertissement, et un clic la range dans le coffre |
+
+Une valeur détenue est déplacée **côté serveur** : le navigateur envoie un nom, pas une valeur - il n'a jamais reçu ce
 littéral et ne pourrait pas le ranger lui-même.
 
 Une référence est publique. Un littéral ne l'est jamais.
@@ -128,6 +147,10 @@ valeur scellée qu'il lit, avec la même erreur que pour une mauvaise clé.
 
 ## Le coffre sous forme de fichier
 
+Sur l'écran **Vault**, **Export** écrit toutes les entrées dans un fichier chiffré, et
+**Import** en relit un. Les deux demandent la **Passphrase** dans une boîte de dialogue
+(douze caractères au moins ; la boîte propose d'en générer une et la copie).
+
 L'exact opposé d'un export de configuration, à tous points de vue. Il contient les
 valeurs elles-mêmes, il est chiffré avec une phrase de passe que la gateway ne
 conserve jamais, et il n'est **pas** fait pour être versionné : il sert à amorcer un
@@ -152,6 +175,11 @@ Ce n'est qu'un rappel, qui ne change rien. La gateway ne peut pas savoir si un j
 a été renouvelé chez le fournisseur : la référence `$name` continue donc d'être
 résolue. La date alimente seulement le récapitulatif quotidien, qui liste ce qui arrive
 à échéance et ce qui vient d'y arriver, jamais la valeur.
+
+Sur l'écran **Vault**, une entrée dont la date est passée est signalée, et un bandeau
+au-dessus de la liste les compte, avec **Show only these** pour ne voir qu'elles.
+
+![L'écran Vault avec une entrée dont la date de rappel est passée : le bandeau qui la compte, et l'entrée signalée dans la liste](img/console/vault-attention.webp)
 
 ## Ce qui manque
 

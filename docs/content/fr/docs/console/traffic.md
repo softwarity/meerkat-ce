@@ -7,9 +7,11 @@ summary: Ce que la gateway a réellement servi - cinq chiffres, deux courbes et 
 
 # Metrics
 
-**Data plane, Metrics** montre ce que la gateway a réellement servi. Tous les
+**Data plane > Metrics** montre ce que la gateway a réellement servi. Tous les
 autres écrans montrent ce qui est **configuré** ; or, dans une configuration, rien ne
-distingue une route en échec d'une route que personne n'appelle.
+distingue une route en échec d'une route que personne n'appelle. À la première
+visite, regardez l'onglet **Failing** du classement : les routes qui refusent ou
+échouent le plus y viennent en tête.
 
 L'écran se trouve à l'adresse `/data-plane/metrics`. Il est réservé au compte root et aux administrateurs infra :
 ces chiffres nomment chaque route et chaque service, et dessinent ainsi une carte de
@@ -64,7 +66,7 @@ Les courbes sont tracées même lorsqu'elles sont vides : *rien n'a encore été
 ## Conserver un historique
 
 Les compteurs ne quittent la gateway que d'une seule manière : ils sont poussés en
-OTLP vers un collecteur, depuis **Infra, OpenTelemetry**, onglet **Metrics**, et c'est
+OTLP vers un collecteur, depuis **Infra > OpenTelemetry**, onglet **Metrics**, et c'est
 le collecteur qui les écrit dans Prometheus. Voir
 [les métriques](/docs/operations/metrics).
 

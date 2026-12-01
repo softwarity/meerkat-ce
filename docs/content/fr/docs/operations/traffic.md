@@ -13,7 +13,7 @@ dans une configuration, rien ne distingue une route en panne d'une route que per
 n'appelle.
 
 Il se trouve à l'adresse `/data-plane/metrics` du plan de contrôle, sous **Data plane,
-Metrics**, et il exige le compte root ou la capacité gateway-admin.
+Metrics**, et il exige le compte root ou la capacité d'administrateur infra.
 
 ![L'écran de trafic](img/console/traffic.webp)
 

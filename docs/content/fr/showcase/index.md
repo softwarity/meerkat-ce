@@ -10,8 +10,8 @@ summary: À quoi ressemble la gateway, de la page de connexion que voient vos ut
 # La voir
 
 Deux faces, toutes deux livrées avec le produit. D'un côté, les pages que
-voient vos utilisateurs - la connexion, la barre de navigation, le menu du
-compte - déjà à vos couleurs. De l'autre, la console dans laquelle un
+voient vos utilisateurs - la connexion, le menu du compte, et en Enterprise la
+barre de navigation - déjà à vos couleurs. De l'autre, la console dans laquelle un
 exploitant passe ses journées.
 
 - [Démarrer](/docs/start/quick-start)
@@ -30,11 +30,14 @@ logo et la navigation viennent de la console.
 ::: gallery
 ![La page de connexion](img/showcase/signin-light.webp) La page de connexion, avec votre nom, votre logo et votre palette. Les passkeys sont à côté du mot de passe, pas cachées derrière une option.
 ![La page de connexion en mode sombre](img/showcase/signin-dark.webp) La même page en mode sombre, avec sa propre image de fond si vous le souhaitez.
-![Le portail de navigation](img/showcase/portal-light.webp) Une seule barre pour toutes les applications que sert la gateway, filtrée selon ce que le visiteur a le droit d'ouvrir.
+![Le portail de navigation](img/showcase/portal-light.webp) Une seule barre pour toutes les applications que sert la gateway, filtrée selon ce que le visiteur a le droit d'ouvrir (Enterprise).
 ![Le portail de navigation en mode sombre](img/showcase/portal-dark.webp) Le mode clair ou sombre choisi par le visiteur est appliqué à l'application relayée, même si elle a le sien.
 ![Le menu du compte](img/showcase/user-button.webp) Le bouton de compte : qui vous êtes, la langue, le passage du clair au sombre, et la déconnexion.
 ![Une route en maintenance](img/showcase/maintenance.webp) Une route fermée volontairement répond par une page qui donne une raison, plutôt que par une erreur 503 que personne ne sait lire.
 :::
+
+En savoir plus : [les pages intégrées](/docs/customise/built-in-pages) et
+[ce que la gateway injecte](/docs/concepts/data-plane-chrome).
 
 ## Le routage
 
@@ -46,16 +49,20 @@ logo et la navigation viennent de la console.
 ![La sécurité par endpoint](img/showcase/route-editor-security.webp) Une règle par opération, lue dans la description OpenAPI du service lui-même.
 :::
 
+En savoir plus : [Les routes](/docs/concepts/routes).
+
 ## L'identité et les accès
 
 ::: gallery
 ![Les utilisateurs](img/showcase/users.webp) Les comptes, ce qu'ils peuvent administrer, et les champs que vous avez choisi de demander.
 ![Les rôles](img/showcase/roles.webp) Un catalogue hiérarchique : un rôle qui hérite d'un autre obtient tout ce que cet autre ouvre.
-![Les groupes](img/showcase/groups.webp) Des groupes par tenant, pour accorder un rôle par appartenance plutôt que compte par compte.
+![Les groupes](img/showcase/groups.webp) Des groupes de rôles par tenant : un membre reçoit les rôles de ses groupes plutôt que rôle par rôle.
 ![Les membres](img/showcase/members.webp) Qui appartient à un tenant, et à quel titre.
-![Les autorités](img/showcase/auth-providers.webp) OpenID Connect, LDAP, Active Directory, GitHub. Elles authentifient ; elles ne décident jamais des rôles.
-![Les jetons d'API](img/showcase/access-tokens.webp) Des jetons dotés d'un plan et d'un périmètre, et un secret affiché une fois, pas deux.
+![Les autorités](img/showcase/auth-providers.webp) OpenID Connect, LDAP, Active Directory, GitHub. Elles authentifient ; les rôles viennent de Meerkat, ou en Enterprise des règles de groupe.
+![Les jetons d'API](img/showcase/access-tokens.webp) Des jetons pour la console ou pour les applications, en lecture seule ou complets, et un secret affiché une fois, pas deux.
 :::
+
+En savoir plus : [Authentifier et autoriser](/docs/access/overview).
 
 ## Chaque administrateur, sa console
 
@@ -73,6 +80,21 @@ chacun peut faire est décrit dans [Administrateur infra](/docs/access/infra-adm
 ![La console d'un compte qui n'administre rien](img/showcase/admin-none.webp) Tous les autres : l'écran de licence et leur propre compte, rien à administrer.
 :::
 
+## Sur le téléphone et la tablette
+
+L'application Meerkat Companion, de Softwarity, ouvre vos applications sur un
+téléphone ou une tablette, avec leurs notifications, pour une gateway en
+édition Enterprise. Rien à publier de votre côté : la gateway donne à chaque appareil appairé son menu.
+
+::: gallery
+![Le menu téléphone de l'application mobile](img/showcase/mobile-phone.webp) Le menu des téléphones : les pages que propose l'application, chacune une page d'une de vos applications, à côté d'un aperçu de l'application telle qu'elle les montre.
+![Le menu tablette, en aperçu sombre](img/showcase/mobile-tablet-dark.webp) Les tablettes ont leur propre menu, plus riche, ou celui des téléphones quand le leur est coupé. L'aperçu le montre en clair et en sombre.
+![Appairer un téléphone depuis le profil](img/showcase/profile-mobile.webp) Chacun appaire son propre téléphone depuis son profil : installer l'application, scanner le code, saisir le code qu'affiche le téléphone. Une preuve récente que c'est bien lui est demandée d'abord.
+![Les téléphones appairés d'un compte](img/showcase/paired-phones.webp) Un administrateur voit les téléphones et tablettes appairés à un compte, et en retire un pour le déconnecter.
+:::
+
+En savoir plus : [Meerkat Companion](/product/companion).
+
 ## L'exploiter
 
 ::: gallery
@@ -83,12 +105,14 @@ chacun peut faire est décrit dans [Administrateur infra](/docs/access/infra-adm
 ![La configuration](img/showcase/configuration.webp) Toute l'installation en un seul document : deux côte à côte, composés valeur par valeur, exportés et rejoués ailleurs.
 :::
 
+En savoir plus : [Exploitation](/docs/operations/overview).
+
 ## Vous l'approprier
 
 ::: gallery
-![Le thème](img/showcase/built-in-pages-theme.webp) Une palette construite à partir d'une seule couleur de base, en clair et en sombre, appliquée à toutes les pages que sert la gateway.
+![Le thème](img/showcase/built-in-pages-theme.webp) Une palette construite à partir de six couleurs sources et d'un niveau de contraste, en clair et en sombre, appliquée à toutes les pages que sert la gateway.
 ![La marque](img/showcase/built-in-pages-branding.webp) Le nom, le logo, le slogan et l'image de fond.
-![L'éditeur du portail](img/showcase/portal.webp) La barre de navigation, organisée : modules, sous-modules, icônes, avec un aperçu en direct.
+![L'éditeur du portail](img/showcase/portal.webp) La barre de navigation, organisée : modules, sous-modules, icônes, avec un aperçu en direct (Enterprise).
 ![Les réglages généraux](img/showcase/general.webp) Ce qu'est cette installation, et les politiques auxquelles chaque compte est soumis.
 ![Le point d'entrée des agents](img/showcase/mcp.webp) MCP sur le plan de contrôle, pour qu'un assistant travaille en suivant les mêmes règles.
 :::

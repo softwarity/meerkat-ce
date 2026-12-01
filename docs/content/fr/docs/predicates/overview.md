@@ -9,11 +9,33 @@ summary: Comment une route décide qu'une requête lui est destinée, et comment
 
 Un **prédicat** est une condition posée sur la requête entrante. Une route en
 porte une liste et ne prend la requête que si **tous** l'acceptent : les prédicats
-se combinent par ET, jamais par OU. Une route sans aucun prédicat prend tout.
+se combinent par ET, jamais par OU. Une route en exige au moins un : une route
+enregistrée sans prédicat est refusée, puisqu'elle ne reconnaîtrait rien. Pour
+tout prendre, donnez-lui un prédicat de chemin avec le motif `/**`.
 
 Pour exprimer un OU, écrivez deux routes - ou utilisez un prédicat qui accepte
 déjà une liste. Dans un même prédicat, plusieurs motifs, hôtes, méthodes ou
 valeurs se combinent par OU.
+
+## Dans la console
+
+Ouvrez la route dans **Infra > Routes**, choisissez sa section **Predicates**,
+cliquez sur **Add** et choisissez le prédicat dans la liste. La liste nomme
+chacun en toutes lettres - **Path**, **Host**, **Remote addr**, **Time window** -
+là où ces pages donnent son type, `path`, `host`, `remote-addr`, `time-window`.
+Les champs qui s'ouvrent sont les arguments du prédicat, les `args` de chaque
+page de référence ; la croix à côté d'un prédicat le retire.
+
+![La section Predicates d'une route, qui porte trois prédicats](img/console/route-editor-predicates.webp)
+
+## Dans un fichier de configuration
+
+Les mêmes prédicats s'écrivent en YAML quand une route voyage sous forme de
+fichier : une configuration donnée à une gateway vide à son premier démarrage
+(`MEERKAT_CONFIG_FILE`, voir [Installation](/docs/start/install#au-premier-dmarrage-uniquement)),
+ou un fichier ouvert dans **Meerkat > Configuration**
+([Configuration](/docs/console/configuration)). L'éditeur de route n'a pas de
+zone YAML.
 
 ```yaml
 routes:
@@ -64,11 +86,18 @@ elle plutôt que par la page `404` de la gateway.
 
 ## L'essayer avant de livrer
 
-Le testeur de routes de la console compose une requête fictive (méthode, chemin,
-hôte, en-tête, cookie, paramètre de requête, adresse du client, horloge) et montre
-le **verdict de chaque prédicat**, une ligne par prédicat, plutôt qu'un simple oui
-ou non. L'horloge en fait partie : on peut donc essayer un `time-window` à une
-date qui n'est pas encore arrivée.
+Le bouton **Routing test**, dans le bandeau de **Infra > Routes**, compose une
+requête fictive (méthode, chemin, hôte, en-tête, cookie, paramètre de requête,
+adresse du client, horloge, et une identité) et, après **Play**, affiche **une
+ligne par route** : **takes this request** pour celle qui répond, **refused by**
+suivi du prédicat qui ne reconnaît pas la requête (le détail dans une
+infobulle), **matched, but its security refuses this caller**, ou **not
+evaluated** pour une route placée sous celle qui a répondu et dont les
+prédicats l'auraient reconnue aussi. L'horloge en fait partie : on peut donc
+essayer un `time-window` à une date qui n'est pas encore arrivée.
+[Routes](/docs/concepts/routes#tester-avant-le-trafic) décrit chaque ligne.
+
+![Le Routing test pour GET /billing/invoices : Billing prend la requête, les routes dont le prédicat de chemin ne la reconnaît pas sont refusées par Path, et Orders API par Path et Header](img/console/routing-test.webp)
 
 ## Les onze prédicats
 

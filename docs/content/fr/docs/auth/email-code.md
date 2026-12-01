@@ -10,11 +10,19 @@ summary: Se connecter avec un code à usage unique envoyé à son adresse, à la
 Se connecter sans mot de passe : la personne saisit son adresse, reçoit un code à six
 chiffres, le saisit à son tour, et la session s'ouvre.
 
-Le réglage se trouve dans **Application > Security** : c'est l'interrupteur *Allow signing
-in with an e-mailed code*. Il est désactivé par défaut et nécessite un relais de messagerie
-(**Infra > Mail relay**). Quand il est désactivé, le lien n'apparaît pas sur la page de
-connexion et les adresses correspondantes répondent 404 : un contrôle qui s'affiche pour
-refuser ensuite est pire qu'un contrôle absent.
+Elle est désactivée par défaut. Pour l'activer :
+
+1. Configurez un relais de messagerie dans **Infra > Mail relay**, et envoyez son e-mail de test.
+2. Dans **Application > Security**, carte **Sign in by e-mail**, activez **Allow signing in with an e-mailed code**.
+3. Ouvrez `https://<plan-de-données>/login` dans une fenêtre privée : **Se connecter avec un code par e-mail** figure maintenant sous le formulaire.
+
+Désactivée, le lien n'apparaît pas sur la page de connexion et ses adresses répondent 404.
+
+Elle est réservée aux **comptes locaux** : le code tient lieu du mot de passe local. Elle
+se ferme avec eux - l'autorité *Local accounts* désactivée dans **Infra >
+Authentication**, le lien disparaît et les adresses répondent 404 - et un compte qui
+n'existe que par une autorité externe (un fournisseur d'identité, un annuaire, GitHub) ne
+reçoit jamais de code. La page qu'il voit est la même que pour une adresse inconnue.
 
 ## Ce que cela change
 
@@ -38,9 +46,7 @@ l'interrupteur soit désactivé par défaut.
 | **Double limitation** | L'envoi est limité par adresse, les essais de code par navigateur |
 
 > [!NOTE]
-> `code` devient un identifiant d'autorité réservé. Une autorité portant ce nom se
-> trouverait derrière `/login/code`, qui est justement cette page : elle serait masquée
-> sans que rien ne le signale. La console refuse ce nom et explique pourquoi.
+> Une autorité ne peut pas prendre l'identifiant `code`.
 
 ## Ce que voit la personne
 

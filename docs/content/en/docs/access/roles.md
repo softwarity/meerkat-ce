@@ -7,8 +7,8 @@ summary: One role catalogue for the gateway, groups per tenant, and how a person
 
 # Roles and groups
 
-Roles are the names your rules are written in - `orders-reader`, `support`,
-`billing-admin`. Groups are how people get them.
+Roles are the names your rules are written in - `BILLING`, `BILLING_ADMIN`,
+`OPS`. Groups are how people get them.
 
 The split is deliberate: **the catalogue is gateway-wide, the groups belong to a
 tenant**. One vocabulary for the whole installation, assembled differently
@@ -27,20 +27,20 @@ to use it.
 below it, all the way down:
 
 ```
-staff
-  support
-    support-lead
-  billing
+BILLING
+  BILLING_ADMIN
+OPS
 ```
 
-Someone holding `staff` satisfies a rule asking for `support-lead`. Someone
-holding `support` satisfies `support-lead` but not `billing`. Grant the top of a
-branch to grant the branch.
+Someone holding `BILLING` satisfies a rule asking for `BILLING_ADMIN`. Someone
+holding `OPS` satisfies neither. Grant the top of a branch to grant the branch,
+however deep it goes.
 
 A role cannot become its own ancestor - a cycle is refused. Deleting a role lifts
 its children to the top level instead of deleting them with it, and removes the
-role from every group that held it. Some roles are marked as **system** roles and
-cannot be deleted at all.
+role from every group that held it. A role marked **system** in the list is
+one the product itself relies on, and cannot be deleted at all; a role you
+create never carries that mark.
 
 Tags are free classification - one per microservice, say - and they travel with
 the role where expressions can read them. They have no effect on access

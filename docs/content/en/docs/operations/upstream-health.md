@@ -14,12 +14,22 @@ anyone else, and the failure surfaces far from where it started.
 Three mechanisms answer that, and they are separate on purpose: a **bound** on the
 wait, a **breaker** that stops calling, and a **verdict** the console reads.
 
+## Setting it on a route
+
+1. Open **Infra, Routes** (`/infra/routes`) and the route, section **Target** (`/infra/routes/<id>/target`).
+2. Under **When the service is slow or down**, pick **Connect within** and **First answer within**. Left empty, the route takes the installation's values.
+3. To stop calling a service that is down, tick **Stop calling this service when it stops answering**, then pick **After (failures in a row)** and **Try again after**.
+4. Save the route. It applies at once.
+
+The installation's values are set once for every route: **Infra, Routes**, the
+**Global** button, block **How long to wait for a service**.
+
 ## How long a route waits
 
 Two bounds, each inherited separately, at three levels:
 
 1. what the route says;
-2. otherwise the installation, in **Routes > Global**;
+2. otherwise the installation, in **Infra, Routes**, **Global**;
 3. otherwise the product: `5s` to connect, `15s` for the first answer.
 
 | Bound | What it covers | Range |
@@ -79,6 +89,8 @@ meet that because somebody chose it.
 
 Each route in the Routes list carries a **heart**, and the reason in its tooltip:
 
+![Infra, Routes: each route with its heart, its ready replicas and the image they run](img/console/routes-list.webp)
+
 | Heart | Means |
 |---|---|
 | Green | every replica of the service is ready, or an external host accepts a connection |
@@ -115,6 +127,19 @@ images: they are not the gateway's business.
 
 An open circuit is a target down, whatever the runtime or the connect said: real
 traffic wins.
+
+### Check it
+
+Stop the service behind a route (scale it to zero, or stop its container): its
+heart turns red within seconds. Call the route meanwhile:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://apps.example.com/orders/
+# 502: the service cannot be reached
+```
+
+A service that accepts the connection but answers after **First answer within**
+gives `504` instead. Start the service again and the heart turns green.
 
 ### What it needs
 

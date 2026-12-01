@@ -35,8 +35,8 @@ not sorted.
   a disabled one. A second mark appears for a **UI route** (one that serves pages
   in a browser).
 - **The access badges** say what Meerkat itself requires: `AUTH` signed in,
-  `ORG` in a tenant, `ORG-2` in one of two named ones, `DENY` nobody,
-  a dash for delegated. A badge counting endpoints appears when the route
+  `TENANT` in a tenant, `TENANT` with a number in one of that many named tenants,
+  `CAP` with capabilities, `DENY` nobody, a dash for delegated (*Anyone*). A badge counting endpoints appears when the route
   refines access per operation, and clicking it opens
   [Endpoint security](/docs/console/endpoints).
 - **Row actions**: open the route in the data plane (UI routes only), enable or
@@ -65,10 +65,30 @@ else (a Kubernetes service, an external host). No HTTP request is sent, so the u
 line in its logs. Each node checks from where it stands. When a heart changes,
 the list follows without a reload.
 
+## Create your first route
+
+A route that sends `/myapp/**` to a service, and asks for a session. You need the
+infra admin capability.
+
+1. On **Infra > Routes**, click the round **+** button at the bottom right (*New route*). The editor opens on **Target**.
+2. Type the route's **Name** in the header, `My app`.
+3. In **Target**, leave **Mode** on *Proxy - fetch from a service*. Pick the service the gateway offers in **Upstream**, or choose the scheme and type the host, then the **Port**.
+4. In **Predicates**, **Add predicate**, **Path**, and type the pattern `/myapp/**`. See [Path](/docs/predicates/path).
+5. In **Security**, choose the level **Signed in**. Left on *Anyone*, the service alone decides who passes. See [A route's access rule](/docs/access/route-access).
+6. Click **Save**. While it is greyed out, the red **N to fix** button beside it lists what is missing, each line leading to its section.
+7. Check: **Routing test** in the banner, path `/myapp/`, **Play**: your route reads *takes this request*. Then open `https://<your public name>/myapp/` in a browser: you are sent to sign in, then reach the service.
+
+If the service does not expect the `/myapp` prefix, add a
+[strip-prefix](/docs/filters/strip-prefix) filter in **Incoming**. A route lands
+last in the list: drag it above a route that would answer first, a catch-all on
+`/**` for instance.
+
 ## Three buttons in the banner
 
-- **Routing test** composes a fictional request and tells you which route takes
-  it. Use it before moving anything: it answers the only question the order is
+- **Routing test** composes a fictional request (a method, a path, and criteria
+  added with **+**: a host, a header, a tenant, roles...) and tells you which route
+  takes it, and why each route above it did not. Nothing is sent to the services.
+  Use it before moving anything: it answers the only question the order is
   about.
 - **Global** holds what is true of every route at once: the **Unavailable**
   switch that closes all of them (sign-in pages keep working, and anyone who
@@ -76,21 +96,31 @@ the list follows without a reload.
   a service before answering 504, and the ceiling on what a body-rewriting
   filter may hold in memory. The button itself turns amber and reads
   *Unavailable* while the switch is on, so nobody has to open it to find out.
-- **OIDC / JWT** holds the keys that sign the identity JWT your services verify: at
-  the top the well-known addresses - the internal discovery document to hand a
-  backend (the recommended one), the OpenID provider's public discovery while
-  it answers, and the JWKS - then the **Public address**, the issuer every
-  token carries, chosen among the application plane's public names
-  (`meerkat` while none is declared, with a link to declare one), each
-  algorithm's public half, the rotation, and which routes sign with what.
-  Point a service at the discovery document and it needs nothing else: it
-  learns the issuer and the keys from it. The token's `kid` names the key, and
-  the key carries its algorithm, so the algorithm is chosen once, in Auth
-  forward; the service takes it from the key, never from the token's header.
-  Both addresses are on the internal plane, port 7070, and only there. See
-  [The identity JWT](/docs/auth/service-jwt). Under the keys, **OIDC clients**
-  lists the applications that sign their users in through Meerkat, and the routes
-  bound to each (Enterprise edition): see
+- **OIDC / JWT** holds the keys that sign the identity JWT your services verify,
+  and the OIDC clients: see [OIDC / JWT](#oidc-jwt) below.
+
+![The Routing test after Play: the request described at the top, the tenant it is asked as, and one line per route saying whether it takes the request, and why not](img/console/routing-test.webp)
+
+### OIDC / JWT
+
+![The OIDC / JWT drawer: the well-known addresses, the Public address, the signing keys, and the OIDC clients with the routes bound to each](img/console/oidc-clients.webp)
+
+The drawer holds, from top to bottom:
+
+- **The well-known addresses**: the internal discovery document to hand a backend
+  (the recommended one), the OpenID provider's public discovery while it answers,
+  and the JWKS. Both addresses are on the internal plane, port 7070, and only
+  there. Point a service at the discovery document and it needs nothing else: it
+  learns the issuer and the keys from it.
+- **The Public address**: the issuer every token carries, chosen among the
+  application plane's public names (`meerkat` while none is declared, with a link
+  to declare one).
+- **The keys**: each algorithm's public half, the rotation, and which routes sign
+  with what. The token's `kid` names the key, and the key carries its algorithm,
+  so the algorithm is chosen once, in Auth forward; the service takes it from the
+  key, never from the token's header. See [The identity JWT](/docs/auth/service-jwt).
+- **OIDC clients** (Enterprise): the applications that sign their users in
+  through Meerkat, and the routes bound to each. See
   [Meerkat as an OpenID provider](/docs/auth/oidc-provider).
 
 ## The editor

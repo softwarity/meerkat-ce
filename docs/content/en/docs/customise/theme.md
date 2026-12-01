@@ -13,7 +13,9 @@ user button and portal bar it injects into the applications behind it.
 
 It is made the way [Material Theme Builder](https://material-foundation.github.io/material-theme-builder/)
 makes one, and it is the same theme: six source colours, a contrast level and a "color match",
-from which every Material 3 role is generated, in light and in dark. Three typefaces and one
+from which every Material 3 role is generated, in light and in dark. A **role** is a named use of
+a colour, such as `primary` (the main button) or `on-surface` (text on the page); you never pick
+roles one by one, the editor derives them all from your colours. Three typefaces and one
 switch for the decorative effects complete it.
 
 It is edited under **Application > Built-in pages**, on the **Theme** tab, with the real pages
@@ -25,6 +27,20 @@ The name, the logo and the background picture are not part of a theme: they are 
 [branding](/docs/customise/branding), which stays the same whatever theme is active. The
 arrangement of the page is the [layout](/docs/customise/built-in-pages). To see what the three
 together can produce, see [six brands, the same pages](/docs/customise/overview).
+
+## Make your own theme
+
+1. Open **Application, Built-in pages**, **Theme** tab.
+2. With the arrows of the carousel between the two previews, select the built-in theme closest
+   to yours. Built-in themes are read-only (a lock beside the name): open the **More** menu
+   beside the name and choose **Duplicate**.
+3. Rename the copy with the pencil, and set its **primary** colour under **Core colours**. Leave
+   the others derived unless your brand has them.
+4. Check both previews, dark and light, and walk through the pages with the page picker above
+   them: the sign-in page, the mails, the portal bar.
+5. Click **Save**, at the bottom of the card.
+6. Click the **pill in the middle** of the carousel to activate it. Selecting a theme does not
+   serve it: until the pill is clicked, its tooltip says **Not active. Click to activate.**
 
 ## Six source colours
 
@@ -52,11 +68,12 @@ every role, dark and light side by side, under **Generated roles**, read-only.
 - **Contrast**: standard, medium or high, applied to both schemes.
 - **Color match** is the builder's "stay true to my color inputs": the containers keep the tone of
   the colours you gave instead of the tones the specification derives. Without it, a very light or
-  very dark brand colour comes back toned.
+  very dark brand colour comes back toned. Each colour is spread into a **tonal palette**, a
+  scale from black to white, and the roles pick their tones from it.
 
-Which schemes the pages **offer** is decided in the same header: untick **Dark** or **Light** and
-the pages stop proposing it. One of the two always stays. See
-[light, dark, or the visitor's choice](/docs/customise/built-in-pages).
+Which schemes the pages **offer** is decided under the theme's name, by the **Schemes offered**
+checkboxes: untick **Dark** or **Light** and the pages stop proposing it. One of the two always
+stays. See [light, dark, or the visitor's choice](/docs/customise/built-in-pages#light-dark-or-the-visitors-choice).
 
 ## Glow
 
@@ -111,7 +128,9 @@ Forest. A lock replaces the rename pencil; to start from one, duplicate it.
 
 ## Carrying a theme elsewhere
 
-**Export** writes the Material Theme Builder JSON format: the source colours, the six schemes
+**Export** and **Import** are the two buttons at the bottom of the theme's card, beside **Save**.
+
+**Export** downloads the Material Theme Builder JSON format: the source colours, the six schemes
 (light and dark at three contrast levels) and the tonal palettes. What only Meerkat knows travels
 under a key of its own, `meerkat`, which the builder's readers ignore: the name, the contrast, the
 color match, the typefaces, Glow and the offered schemes.

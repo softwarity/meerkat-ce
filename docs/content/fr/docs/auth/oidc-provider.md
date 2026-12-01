@@ -18,17 +18,30 @@ de page, et l'application reçoit des jetons standard qui disent qui elle est.
 
 ## Quand s'en servir
 
-Une route a trois autres façons de dire à son service qui appelle, et elles sont
-plus simples : rien à régler dans l'application, sinon faire confiance à la gateway.
+**OIDC** est l'un des mécanismes que propose l'**Auth forward** d'une route pour dire à
+son service qui appelle. Les deux autres ci-dessous sont plus simples - rien à régler dans
+l'application, sinon faire confiance à la gateway : n'utilisez OIDC que quand ils ne
+conviennent pas.
 
 | Mécanisme | Ce que reçoit le service | À choisir quand |
 |---|---|---|
-| **Headers** | un en-tête par fait, à chaque requête | l'application a un mode « faire confiance au proxy » (un en-tête d'authentification) |
+| **Headers** | un en-tête par fait, à chaque requête | l'application a un mode "faire confiance au proxy" (un en-tête d'authentification) |
 | **Signed JWT** | un jeton signé court, à chaque requête | le service vérifie un jeton bearer avec un JWKS ([Le JWT d'identité](/docs/auth/service-jwt)) |
 | **OIDC** | rien sur la requête : l'application connecte elle-même, par Meerkat | l'application n'accepte qu'un fournisseur OpenID Connect, ou son code navigateur appelle son API avec un access token |
 
+La liste propose aussi **JWT**, le même jeton non signé : il est laissé de côté ici, et
+[Le JWT d'identité](/docs/auth/service-jwt#jwt-ou-signed-jwt) dit quand il convient.
+
 Des recettes pour des applications courantes, une par mécanisme, sont dans
 [Brancher une application](/docs/auth/connect-an-application).
+
+## Le chemin rapide
+
+1. Déclarez le nom public du plan applicatif dans **Infra > Domains & TLS**, onglet **Application** : il devient l'émetteur ([plus bas](#avant-tout-une-adresse-publique)).
+2. **Infra > Routes**, **OIDC / JWT**, **New client** : un **Client id** et l'origine de son secret ([Déclarer le client](#dclarer-le-client)).
+3. Ouvrez la route de l'application, **Auth forward**, mécanisme **OIDC (the service signs in through Meerkat)**, choisissez le client et les **Claims sent**, et réglez qui peut se connecter dans sa section **Security** ([Y lier une route](#y-lier-une-route)).
+4. Donnez à l'application l'émetteur, l'identifiant du client et, pour un client confidentiel, le secret ([recettes](/docs/auth/connect-an-application)).
+5. Cliquez sur **Try a sign-in** sur la ligne du client, pour une personne : il montre la route qui la laisse entrer et les claims de ses jetons ([Essayer une connexion](#essayer-une-connexion)). Puis connectez-vous à l'application pour de vrai.
 
 ## Le déroulé d'une connexion
 
@@ -125,9 +138,13 @@ de lui.
 
 #### Un secret lu dans un Secret Kubernetes
 
-Quand le chart de l'application écrit son secret dans un Secret Kubernetes,
-personne n'a à le recopier : sous **Given by the application**, la liste du champ
-propose les clés que lisent dans des Secrets les applications **derrière les routes
+Quand le chart de l'application écrit son secret dans un Secret Kubernetes, personne
+n'a à le recopier : sous **Given by the application**, choisissez la clé dans la liste du
+champ. Le secret est alors lu là à chaque connexion, et la rotation du secret par
+l'application suffit.
+
+::: details D'où viennent les clés, et ce que demande leur lecture
+La liste du champ propose les clés que lisent dans des Secrets les applications **derrière les routes
 déclarées** - trouvées dans leurs pods : une variable prise dans la clé d'un Secret
 (`secretKeyRef`), un Secret entier en variables (`envFrom`) ou en fichiers (un
 volume) - chacune avec les routes d'où elle vient. Choisie, la clé
@@ -143,6 +160,7 @@ valeur est le secret lui-même.
   le devient plus tard, l'application est refusée à sa connexion suivante, et le
   journal de la gateway dit pourquoi.
 - La ligne de la liste indique **Secret** `namespace/nom/clé`.
+:::
 
 Modifier un client affiche le début de son secret et le garde tel quel. Tirez-en un
 autre ou collez-en un autre et l'indication le dit : **le secret actuel cesse de
@@ -263,8 +281,8 @@ rôle fait des jetons suivants ceux d'un lecteur.
 ## Les adresses
 
 On ne donne qu'une chose à l'application : l'**émetteur**. Tout le reste est dans
-le document de découverte. Le haut du tiroir **OIDC / JWT** donne les adresses
-bien connues à copier : **Discovery (internal)**, **Issuer (internal)**, **OIDC
+le document de découverte. Le haut du tiroir **OIDC / JWT**, sur l'image sous
+[Le secret du client](#le-secret-du-client), donne les adresses bien connues à copier : **Discovery (internal)**, **Issuer (internal)**, **OIDC
 discovery (public)** - affichée tant que le fournisseur répond - et **JWKS**.
 
 | | Adresse publique (plan de données) | Plan interne |
@@ -325,8 +343,8 @@ sans page.
 
 ## Essayer une connexion
 
-L'icône de flèche sur la ligne d'un client essaie une connexion pour n'importe qui,
-sans lui et sans rien émettre. Choisissez la personne, et le tenant dans lequel
+Le bouton **Try a sign-in** sur la ligne d'un client (son icône est une porte avec une
+flèche) essaie une connexion pour n'importe qui, sans lui et sans rien émettre. Choisissez la personne, et le tenant dans lequel
 sa session serait ouverte (le seul qu'elle ait, par défaut) :
 
 - la route qui la laisse entrer - la première liée au client, dans l'ordre de
@@ -336,8 +354,8 @@ sa session serait ouverte (le seul qu'elle ait, par défaut) :
 
 Les claims sont construits par le code qui construit les vrais jetons, avec les rôles
 et les faits de la personne et le rattachement des rôles de la route : ce que vous
-lisez est ce que l'application reçoit. Cela répond à « pourquoi cette personne ne voit
-rien dans l'application » avant de lui demander de se reconnecter.
+lisez est ce que l'application reçoit. Cela répond à "pourquoi cette personne ne voit
+rien dans l'application" avant de lui demander de se reconnecter.
 
 ![Une connexion essayée pour une personne : la route qui la laisse entrer, et les claims de l'ID token](img/console/oidc-try.webp)
 
@@ -362,7 +380,7 @@ une référence à transmettre : c'est la référence de la première colonne.
 
 ## Communauté et Enterprise
 
-| | Image communautaire | Image Enterprise |
+| | Édition Community | Édition Enterprise |
 |---|---|---|
 | Le tiroir OIDC / JWT : émetteur, clés, découverte interne et JWKS | oui | oui |
 | La ligne de découverte OIDC publique | verrouillée avec la marque Enterprise, sans adresse | tant que le fournisseur répond |

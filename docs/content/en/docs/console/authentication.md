@@ -18,8 +18,9 @@ want.
 
 ![The Authentication screen: the self-registration switch and a row per authority - the local accounts, a directory and GitHub](img/console/auth-providers.webp)
 
-A fresh installation: self-registration off, and a single authority - the
-passwords held here - which is switched on.
+Self-registration off, and three authorities: the local accounts and a
+corporate directory, both switched on, and GitHub, set up but switched off. The
+round **+** at the bottom right adds one.
 
 ## The list
 
@@ -60,10 +61,10 @@ The kind is chosen first, and cannot be changed afterwards.
 | **OpenID Connect** | An identity provider the browser is sent to. Its token is verified against its published keys |
 | **Directory** | An LDAP directory or an Active Directory, asked directly with what the person typed. No button on the login page |
 | **GitHub** | GitHub proves the account but signs nothing: the trust rests on the exchange and on TLS |
-| **SAML** | Not available yet |
+| **SAML** | An identity provider that speaks SAML 2.0: ADFS, Entra ID, Okta, Shibboleth. Its signed answer is posted back to the gateway |
 
 > [!NOTE]
-> Enterprise edition: **Directory** (LDAP and Active Directory).
+> Enterprise edition: **Directory** (LDAP and Active Directory) and **SAML**.
 
 At the top of the editor, **Register these on the authority** hands you the
 values to paste into the vendor's form, under the vendor's own labels, each with
@@ -91,15 +92,19 @@ not yours.
   dialect's default.
 - **Skip the certificate check** - for a directory with a self-signed
   certificate. It is the one field here that removes a protection.
+- **An address that travels in clear** is not refused, but the line under it
+  says so: an `ldap://` directory without StartTLS (passwords travel in clear),
+  SAML metadata read over plain `http` (it can be altered on the way).
 
 ### Policies
 
-Two questions every authority answers for itself, each able to defer to the
-application:
+Two questions every authority answers for itself:
 
-- **Self-registration** - inherited, allowed, refused.
-- **Two-factor** - inherited, always required, or left to the authority (for a
-  provider that already challenges).
+- **Self-registration** - inherited from the application, allowed, refused.
+- **Exempt from Meerkat's two-factor** - ticked, people arriving through this
+  authority are not asked for Meerkat's second factor: the authority asks for its
+  own. Ticked on a new authority. Unticked, Meerkat's rules apply: the account's
+  setting, then the installation's. See [Two-factor](/docs/auth/mfa#who-has-to-use-a-second-factor).
 
 ## Before you leave the editor
 
@@ -108,6 +113,30 @@ application:
 **Test the connection** actually reaches the server and says what came back.
 Do it before telling anyone the authority is ready. Deletion is in the danger
 zone at the bottom.
+
+## Add an OpenID Connect provider
+
+Google, Entra ID, Okta, Keycloak and the others that speak OpenID Connect are
+added the same way. You need the infra admin capability, an administrator account
+at the provider, and a public name for the application plane (see
+[Domains & TLS](/docs/console/tls)): the provider sends people back to it.
+
+![The editor of a new OpenID Connect authority: Register these on the authority at the top with the Redirect URI to copy, then the Name, the Issuer, the Client ID, the Client secret read from the vault and the allowed e-mail domains](img/console/auth-provider-oidc.webp)
+
+1. On **Infra > Authentication**, click the round **+** at the bottom right (*New authority*).
+2. Choose the kind **OpenID Connect**. It cannot be changed afterwards.
+3. Type the **Name** people will see on the sign-in button, `Google` for instance. The **Identifier** follows from it.
+4. Type the **Issuer**, the address the provider's discovery document is read from: `https://accounts.google.com` for Google, `https://login.microsoftonline.com/<tenant id>/v2.0` for Entra ID.
+5. In the provider's console, create an OAuth client of type *web application*. Copy the **Redirect URI** that **Register these on the authority** shows at the top of the editor, `https://<public name>/login/google/callback`, into the provider's form.
+6. Back in Meerkat, paste the **Client ID** the provider gave. Paste the **Client secret**, then **Move into the vault**: the secret cannot be saved in clear.
+7. Fill **Allowed e-mail domains** when the provider is shared with people who are not yours: `acme.example` lets in only those addresses.
+8. Click **Save**, then **Test the connection**: it reads the discovery document and says what came back.
+9. Check: open the application's sign-in page in a private window. A **Google** button is there; signing in with it comes back signed in, and the account appears on **Application > Users**.
+
+The new account reaches nothing yet. Place it in a tenant, by hand on
+[Members](/docs/console/organisation#members) or with a
+[group rule](/docs/console/organisation#group-rules), then grant it roles. See
+[OpenID Connect](/docs/auth/oidc) for each provider's details.
 
 ## Traps
 

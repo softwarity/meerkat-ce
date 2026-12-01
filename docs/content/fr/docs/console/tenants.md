@@ -16,6 +16,15 @@ dans lequel vous travaillez.
 Les mêmes écrans servent au compte root, au propriétaire du tenant et à ses
 administrateurs : c'est l'API qui délimite le périmètre de chaque appel.
 
+## Créer un tenant
+
+Root, ou un compte doté de la capacité *tenant creator*.
+
+1. Cliquez sur **Tenants** dans le rail, puis sur **New tenant** en haut du tiroir.
+2. Saisissez le **Tenant name**, et choisissez le **Group mode** : **Cumulative** (tous les groupes d'une personne comptent) ou **Exclusive** (un seul groupe est choisi à la connexion).
+3. Cliquez sur **Create**. La console ouvre le nouveau tenant sur **General** ; vous en êtes propriétaire.
+4. Ajoutez ses groupes dans **Groups** et ses membres dans **Members** : un compte se crée d'abord sur [Users](/docs/console/users).
+
 ## Les sections
 
 ![La section General d'un tenant : son nom, s'il est actif, sa description et ses heures ouvrées](img/console/tenants.webp)
@@ -42,7 +51,9 @@ tenant et que personne ne le nomme.
 - **Name** et **Description** - le nom est ce qu'affichent le tiroir, les règles
   d'accès et le sélecteur de tenant de la page de connexion.
 - **Enabled** - il est enregistré avec le bouton Save de cette section ; ce n'est pas
-  un interrupteur placé dans l'en-tête.
+  un interrupteur placé dans l'en-tête. Seuls root et les app admins activent ou
+  désactivent un tenant : pour ses propres administrateurs l'interrupteur est grisé,
+  puisque ce seraient eux qui le réactiveraient.
 - Sous le nom, une ligne indique quand le tenant a été créé, par qui, et qui en
   est le propriétaire.
 - **Working hours** - la plage d'accès propre à ce tenant ou, s'il n'en
@@ -57,14 +68,17 @@ tenant et que personne ne le nomme.
   propriété ne dépend pas de l'appartenance : l'ancien propriétaire conserve son
   appartenance telle quelle, et le nouveau n'a pas besoin d'être administrateur.
 - **Delete this tenant** - supprime le tenant, ses appartenances et ses groupes,
-  après une confirmation qui vous demande de saisir son nom. L'opération est
-  irréversible.
+  après une confirmation qui vous demande de saisir son nom, et avec eux les sessions
+  qui y travaillent, les jetons et les planifications qui lui sont liés, et ses
+  notifications. L'opération est irréversible.
 
 ## Pièges
 
-- **Désactiver un tenant coupe l'accès de tous ses membres**, partout où un
-  tenant est exigé. Rien n'est supprimé.
-- **Repasser la gateway en mode mono-tenant ne sert plus que le premier.**
+- **Désactiver un tenant arrête les nouvelles connexions, pas les sessions déjà
+  ouvertes.** Elles gardent le tenant et ses rôles jusqu'à leur expiration. Pour
+  retirer l'accès tout de suite, sortez les personnes des groupes : leurs rôles
+  sont recalculés à la requête suivante. Désactiver ne supprime rien.
+- **Repasser la gateway en mode mono-tenant ne sert plus que le plus ancien.**
   Les autres ne sont pas supprimés, et l'écran **License** indique combien ne sont
   plus servis.
 - **Un membre n'est pas un compte.** Créez d'abord le compte sur l'écran

@@ -41,7 +41,13 @@
 //                (instance.usersPassword) - what one administrator sees
 //   steps        what to do once the page is up, in order - each one of
 //                {"click": selector}, {"hover": selector}, {"scrollTo": selector},
-//                {"waitFor": selector}, {"wait": ms}; selectors are Playwright's
+//                {"waitFor": selector}, {"wait": ms}, {"fill": selector,
+//                "value": text}; selectors are Playwright's. A value of
+//                "$usersPassword" types instance.usersPassword
+//   secure       true: taken over HTTPS, on the plane's TLS port (the
+//                instance's `dataTls` or `adminTls`, its self-signed
+//                certificate accepted), for a page that tells a plain-http
+//                visitor something a real installation never shows
 //   clip         [x, y, width, height] of the viewport to keep
 //   settle       ms to wait before the picture (default 1500)
 //   blur         selectors blurred in the picture: what a screen prints that
@@ -83,6 +89,8 @@ try {
 
 const instanceOf = (shot) =>
   shot.instance ? { ...manifest.instance, ...manifest.instances[shot.instance] } : manifest.instance;
+// The plane's address, over HTTPS for a shot marked secure.
+const baseOf = (shot) => instanceOf(shot)[shot.secure ? `${shot.plane}Tls` : shot.plane];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const selected = manifest.shots.filter((s) => (only && only !== 'all' ? s.file.includes(only) : true));
@@ -121,7 +129,7 @@ async function pageFor(shot) {
   const inst = instanceOf(shot);
   const scheme = shot.colorScheme || (shot.plane === 'admin' ? 'dark' : 'light');
   const signedIn = shot.plane === 'admin' || shot.signedIn !== false;
-  const key = [shot.instance || '', shot.plane, scheme, signedIn, shot.as || ''].join('|');
+  const key = [shot.instance || '', shot.plane, scheme, signedIn, shot.as || '', !!shot.secure].join('|');
   if (contexts.has(key)) return contexts.get(key);
   const ctx = await browser.newContext({
     viewport: { width: 1600, height: 1000 },
@@ -130,10 +138,12 @@ async function pageFor(shot) {
     // Said out loud: headless Chromium may send no Accept-Language at all,
     // and the pages then speak whichever language the gateway falls back to.
     locale: 'en-US',
+    // The demo instance's certificates are self-signed.
+    ignoreHTTPSErrors: !!shot.secure,
   });
   const page = await ctx.newPage();
   if (signedIn) {
-    const base = inst[shot.plane];
+    const base = baseOf(shot);
     await page.goto(base + '/login', { waitUntil: 'networkidle' }).catch(() => {});
     if (await page.locator('input[name=username]').count()) {
       const [user, password] = shot.as ? [shot.as, manifest.instance.usersPassword] : inst.signIn.split(' / ');
@@ -153,13 +163,16 @@ async function runSteps(page, steps = []) {
     if (step.click) await page.locator(step.click).first().click({ timeout: 10000 });
     if (step.hover) await page.locator(step.hover).first().hover({ timeout: 10000 });
     if (step.scrollTo) await page.locator(step.scrollTo).first().scrollIntoViewIfNeeded({ timeout: 10000 });
+    if (step.fill) {
+      const value = step.value === '$usersPassword' ? manifest.instance.usersPassword : step.value;
+      await page.locator(step.fill).first().fill(value, { timeout: 10000 });
+    }
   }
 }
 
 let problems = 0;
 for (const shot of shots) {
-  const inst = instanceOf(shot);
-  const url = inst[shot.plane] + shot.path.trim();
+  const url = baseOf(shot) + shot.path.trim();
   if (shot.traffic && mode === 'shoot') {
     const left = 100000 - (Date.now() - trafficSince);
     if (left > 0) {

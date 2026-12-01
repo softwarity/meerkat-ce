@@ -18,3 +18,9 @@ Rien sur cette page n'est écrit à la main. Le tableau est récupéré sur la
 branche de benchmark chaque fois que quelqu'un ouvre la page : il suit donc le
 code, et non la dernière fois où quelqu'un a pensé à mettre une présentation à
 jour.
+
+Ce qu'il faut lire d'abord : la colonne **p99 ajouté**. C'est la latence que
+la gateway ajoute à la requête la plus lente sur cent, à 1 000 requêtes par
+seconde fixes, une fois retiré un appel direct au même service. Ensuite
+**req/s max**, ce que porte un cœur, et le tableau de la mémoire, au repos et
+au pic.

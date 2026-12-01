@@ -7,8 +7,8 @@ summary: Un catalogue de rôles pour toute la gateway, des groupes par tenant, e
 
 # Rôles et groupes
 
-Les rôles sont les noms dans lesquels s'écrivent vos règles - `orders-reader`,
-`support`, `billing-admin`. Les groupes sont le moyen par lequel les personnes
+Les rôles sont les noms dans lesquels s'écrivent vos règles - `BILLING`,
+`BILLING_ADMIN`, `OPS`. Les groupes sont le moyen par lequel les personnes
 les obtiennent.
 
 Ce découpage est voulu : **le catalogue est commun à toute la gateway, les
@@ -28,21 +28,21 @@ respecte pas cette contrainte est refusé quand une route tente de l'utiliser.
 rôle et tout ce qui se trouve en dessous, jusqu'en bas :
 
 ```
-staff
-  support
-    support-lead
-  billing
+BILLING
+  BILLING_ADMIN
+OPS
 ```
 
-Une personne qui détient `staff` satisfait une règle exigeant `support-lead`.
-Une personne qui détient `support` satisfait `support-lead`, mais pas
-`billing`. Pour accorder une branche, accordez son sommet.
+Une personne qui détient `BILLING` satisfait une règle exigeant `BILLING_ADMIN`.
+Une personne qui détient `OPS` ne satisfait ni l'une ni l'autre. Pour accorder une
+branche, accordez son sommet, quelle que soit sa profondeur.
 
 Un rôle ne peut pas devenir son propre ancêtre : un cycle est refusé. Supprimer
 un rôle fait remonter ses enfants au premier niveau, au lieu de les supprimer
-avec lui, et retire ce rôle de tous les groupes qui le portaient. Certains
-rôles sont marqués comme rôles **système** et ne peuvent pas être supprimés du
-tout.
+avec lui, et retire ce rôle de tous les groupes qui le portaient. Un rôle
+marqué **system** dans la liste est un rôle dont le produit lui-même a besoin, et
+ne peut pas être supprimé du tout ; un rôle que vous créez ne porte jamais cette
+marque.
 
 Les étiquettes sont un classement libre - une par microservice, par exemple -
 et elles accompagnent le rôle partout où des expressions peuvent les lire.

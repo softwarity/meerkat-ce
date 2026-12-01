@@ -32,7 +32,9 @@ const HEAD = {
       'This page renders the file the Playwright integration suite executes, ' +
       '`e2e/scenarios.json`, as it is. Every scenario runs as each of the profiles below, ' +
       'and the suite checks BOTH that the allowed profiles get through AND that every ' +
-      'other one is refused - an access test that only proves the yes half proves nothing.',
+      'other one is refused - an access test that only proves the yes half proves nothing. ' +
+      'A code such as `AUTH-09` in a description names a row of the feature table, ' +
+      'listed with what each row has to prove on [Test plan](/project/test-plan).',
     profiles: 'The profiles',
     allowed: 'Allowed',
     refused: 'Refused',
@@ -46,7 +48,9 @@ const HEAD = {
       "Cette page affiche tel quel le fichier qu'exécute la suite d'intégration Playwright, " +
       '`e2e/scenarios.json`. Chaque scénario est joué avec chacun des profils ci-dessous, ' +
       'et la suite vérifie À LA FOIS que les profils autorisés passent ET que tous les ' +
-      "autres sont refusés - un test d'accès qui ne prouve que la moitié \"oui\" ne prouve rien.",
+      "autres sont refusés - un test d'accès qui ne prouve que la moitié \"oui\" ne prouve rien. " +
+      'Un code comme `AUTH-09` dans une description désigne une ligne du tableau des fonctionnalités, ' +
+      'listée avec ce que chaque ligne doit prouver sur [Plan de test](/project/test-plan).',
     profiles: 'Les profils',
     allowed: 'Autorisés',
     refused: 'Refusés',
@@ -86,7 +90,11 @@ for (const lang of ['en', 'fr']) {
     for (const sc of data.scenarios.filter((s) => s.domain === domain)) {
       const probe = sc.probe ? `\`${sc.probe.method} ${sc.probe.path}\`` : `_${sc.kind}_`;
       const allowed = sc.allowed.length ? sc.allowed.map((a) => `\`${a}\``).join(' ') : '-';
-      out.push(`| **${sc.title[lang]}** ${sc.description[lang]} | ${probe} | ${allowed} |`);
+      // A description that only repeats its title says it twice: print it
+      // when it adds something.
+      const same = (a, b) => a.trim().replace(/\.$/, '').toLowerCase() === b.trim().replace(/\.$/, '').toLowerCase();
+      const desc = same(sc.title[lang], sc.description[lang]) ? '' : ` ${sc.description[lang]}`;
+      out.push(`| **${sc.title[lang]}**${desc} | ${probe} | ${allowed} |`);
     }
     out.push('');
   }

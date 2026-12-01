@@ -16,6 +16,27 @@ ships empty.
 
 ![The Portal screen in Portal mode: the three-state control, the arrangement, and the real bar as a live mock](img/console/portal.webp)
 
+## Offer your applications in a bar
+
+Each application must already be a UI route (**Infra, Routes**, the route's **UI** box ticked).
+
+1. Open **Application, Portal**. The screen is titled **Applications**.
+2. In the three-state control, choose **Portal** (Enterprise), or **Links** for a menu in the
+   account button.
+3. Click **Add a module**. In the drawer, pick the route under **Application (route)**, type a
+   **Label** (empty takes the route's name), choose an **Icon**, and click **Save**. A new UI route
+   is not listed until you add it here.
+4. To group applications, click **Add a container**, give it a **Label**, then open a module and
+   use **Move under** to put it in that container. **Top level** takes it out again.
+5. Choose the **Primary navigation** (**Header mode** or **Rail mode**), the **Rail side**, what
+   **Header entries show**, and whether the **Logo in bar** and the **App name in bar** appear.
+6. Check the live bar on the right, at full width, tablet or phone width. Every change on this
+   screen is saved at once.
+7. Open one of the applications on the data plane as a user: the bar is on top, with the entries
+   this user may open.
+
+![The module drawer: the application's route, its label, Make room for the bar and the icon](img/console/portal-module.webp)
+
 ## One catalogue, three renderings
 
 A three-state control decides what is drawn. **The list itself does not move**:
@@ -30,7 +51,7 @@ the user button's menu.
 | Mode | What the visitor gets |
 |---|---|
 | **None** | No list. The user button and the pages Meerkat serves itself carry your brand's name and nothing to click. That is the right answer when there is one application |
-| **Links** | The list, in the order you chose, in the user button's **Applications** submenu and on the data-plane pages |
+| **Links** | The list, in the order you chose, in the user button's **Applications** submenu and on the pages Meerkat serves (sign-in, profile) |
 | **Portal** | A navigation bar on every page of every application. The built-in pages then offer **one** link, the first entry the caller may open: the bar is the navigation, and a page outside the applications only needs a door. **Enterprise** |
 
 ## Modules and containers
@@ -47,16 +68,17 @@ An entry is one of two things:
 
 | Field | What it does |
 |---|---|
-| Route | a module's UI route. A container has none |
+| Application (route) | a module's UI route. A container has none |
 | Label | the name the entry is offered under. Required on a container; on a module, empty falls back to the route's name |
-| Description | the entry's tooltip |
-| Disabled | off for everyone, without removing it from the list |
+| Description (tooltip) | the entry's tooltip |
+| Enabled | the toggle at the top of the drawer. Off, the entry is hidden from everyone without leaving the list |
+| Move under | puts a module in a container, or back at the **Top level** |
 
-In **Portal** mode an entry also carries an icon:
+In **Portal** mode an entry also carries an icon and a placement:
 
 | Field | What it does |
 |---|---|
-| Icon | a glyph picked from the console's bank, stored as SVG and drawn as a CSS mask - no icon font is ever loaded. Empty falls back to the label's initial |
+| Icon | a glyph searched in the console's bank, or your own SVG pasted or loaded with **Choose a file**. Only its shape is kept: it takes the bar's colour, drawn as a CSS mask - no icon font is ever loaded. Empty falls back to the label's initial |
 | Make room for the bar | on by default, on a module: the application's page is moved below and beside the bar. Off, the bar draws over the page (see below) |
 
 In **Links** mode, a container is a heading over its modules, in the account
@@ -77,17 +99,6 @@ tamper with.
 It is also why the catalogue is global rather than per tenant: it is
 already personalised, by the routes.
 
-> [!NOTE] A route no longer lists itself
-> An application's name used to be decided on **each UI route**, in a `Link`
-> field. Three places could therefore name the same application, and since the
-> list was derived from the routes, something had to guess which ones were the
-> same thing - an installation commonly fronts one product with several routes,
-> one per tenant or per version, which differ in what they proxy and never
-> in where you go.
->
-> So a new UI route no longer shows up on its own: you add it here. It is the
-> same number of decisions as before, taken in one place.
-
 ## Header or rail
 
 **Portal** mode only. One axis, and it swaps:
@@ -100,9 +111,11 @@ already personalised, by the routes.
 The rail takes the side you choose, and that side always means something since
 one of the two surfaces is always a rail.
 
-Entries render as the icon alone, the label alone, or both - one setting for the
-whole bar. The brand's application name can sit beside the logo; it is off by
-default, because the logo alone is the mark.
+| Setting | What it does |
+|---|---|
+| **Header entries show** | **Icon & label**, **Icon** or **Label**, for the whole bar |
+| **Logo in bar** | the logo of the [branding](/docs/customise/branding) at the head of the bar, on by default; its slider sets the **Corner radius**, from square to a circle. Greyed while no logo is set |
+| **App name in bar** | the application name of the branding beside the logo, off by default: the logo alone is the mark |
 
 ## The bell
 
@@ -113,6 +126,8 @@ badge** of the person's unread notifications, live, and opens their
 notifications in a drawer against the bar. It is not an entry of the
 catalogue, which only holds applications. Without the bar, the account button
 wears the badge, and its Notifications entry opens the same drawer.
+
+![The Portal screen with the bar's bell wearing the count of unread notifications](img/console/portal-notifications.webp)
 
 ## What the bar replaces
 
@@ -162,9 +177,12 @@ button, wearing the data plane's theme and the visitor's light or dark.
 ## Editing it
 
 In **Links** mode the console shows the list as what it is: numbered entries,
-a container's modules indented under it, two arrows for the order - and beside
-it the real account button, menu open, drawing the list as a visitor will see
-it. In **Portal** mode it shows a live mock of the bar
+a container's modules indented under it, two arrows for the order, **Add an application** and
+**Add a container** - and beside it the real account button, menu open, drawing the list as a
+visitor will see it.
+
+![The Portal screen in Links mode: the numbered list on the left, the account button's menu open on the right](img/console/portal-links.webp)
+ In **Portal** mode it shows a live mock of the bar
 while you build it, so the layout is judged where it will be read rather than in
 a list of fields.
 
@@ -172,7 +190,6 @@ a list of fields.
 
 - **Landing on the first reachable application.** A visitor who cannot open the
  application they arrive on is not redirected to one they can.
-- **Drag and drop**: reordering by hand, or dragging an entry to change level.
- The arrows do the job.
+- **Drag and drop**: the arrows reorder, and **Move under** changes an entry's level.
 - **A per-tenant arrangement.** It would be the product's first per-tenant
  visual override, and the theme and branding are global today.

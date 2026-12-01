@@ -98,22 +98,29 @@ the world knocking.
 ::: steps
 ### Declare the route
 
-A path, a target, and the gateway routes. From the console, from the admin API,
-or by letting an agent do it.
+In the console, **Infra, Routes** (`/infra/routes`), **New route**: a name, the
+service's address under **Target**, a path under **Predicates**, and the
+gateway routes. The admin API or an agent can do the same.
 
 ### Say whether it is an interface or an API
 
-That decides whether the page gets the portal and the account button, or the
-request leaves with a signed token.
+Tick the **UI** box in the route editor's list of sections for an application
+that serves pages: they get the account button, the theme and, in Enterprise,
+the navigation bar. Leave it unticked for an API: the request leaves with the
+identity under **Identity** and **Auth forward**, as headers or a signed token.
 
 ### Set the access rule
 
-A level, roles, named accounts, and if needed a rule per operation taken from
-the service's spec.
+In the **Security** section: **Who may call it** (signed in, a role, named
+accounts), the roles, the exceptions, and if needed a rule per operation taken
+from the service's spec, under **Endpoint security**.
+
+![The route editor on the Security section: who may call the route, the roles that grant access, and the users always allowed](img/console/route-editor-security.webp)
 :::
 
 The service itself does not move: it carries no library of ours, speaks no
-protocol of ours, and does not know it is behind a gateway.
+protocol of ours, and does not know it is behind a gateway. The same steps,
+with every field, are on [your first route](/docs/start/first-route).
 
 ::: cta
 ### The detail

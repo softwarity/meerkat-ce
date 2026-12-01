@@ -77,12 +77,13 @@ A broker's console, a database UI, a dashboard: any application that speaks
 OpenID Connect signs its people in through the gateway, which becomes their
 OpenID provider - no Keycloak beside it. The route decides who gets in and the
 roles the tokens carry, and a sign-in can be tried for anyone before they try it.
-[Enterprise](/docs/auth/oidc-provider).
+[How it works (Enterprise)](/docs/auth/oidc-provider).
 
 ### Strong sign-in, built in
 
 Passkeys as a first factor, an authenticator app that remembers a browser you
 trust, and a password policy that is a setting rather than a rewrite.
+[How someone signs in](/docs/auth/overview).
 
 ### It completes your pages
 
@@ -95,7 +96,14 @@ gets them whatever it is written in, and it ships no library for it.
 
 Eleven predicates decide that a request is for a route, thirty-four filters
 transform it, and a change applies on the next request. There is no
-configuration file to redeploy.
+configuration file to redeploy. [Routes](/docs/concepts/routes).
+
+### Your applications, on their phones
+
+Your users find your applications in Meerkat Companion, the app Softwarity
+publishes on the App Store and Google Play, signed in, with the notifications
+your services send and a sign-in approved on the phone. Nothing to publish on
+your side. [Meerkat Companion](/product/companion) (Enterprise).
 
 ### Driven by an agent
 
@@ -103,6 +111,7 @@ The control plane exposes an MCP endpoint. An assistant reads the installation
 and changes it under exactly the rules a human gets - read-only stays
 read-only. And it drives your own APIs: it reads a route's OpenAPI, then calls
 the service through the gateway, as any role, to do the job or prove a rule.
+[The agent endpoint](/docs/agent/overview).
 :::
 
 ## What it looks like
@@ -111,6 +120,7 @@ the service through the gateway, as any role, to do the job or prove a rule.
 ![The routes screen](img/console/routes-list.webp) Every route, what it matches and where it goes.
 ![The theme editor](img/console/built-in-pages-theme.webp) The sign-in pages wear your colours, in light and in dark.
 ![Traffic](img/console/traffic.webp) What went through, without a metrics stack.
+![Endpoint security](img/console/endpoint-security.webp) A rule per API operation, read from the service's own OpenAPI description.
 :::
 
 [Open the gallery](/showcase/index)
@@ -120,20 +130,24 @@ the service through the gateway, as any role, to do the job or prove a rule.
 The community edition, free and fit for production:
 
 ```bash
-docker run -p 8080:8080 -p 9090:9090 \
+docker run --name meerkat -p 8080:8080 -p 9090:9090 -v meerkat-data:/data \
   -e MEERKAT_ADMIN_PASSWORD=choose-one softwarity/meerkat-ce
 ```
 
 Everything Meerkat does, as an evaluation until a license is added:
 
 ```bash
-docker run -p 8080:8080 -p 9090:9090 \
+docker run --name meerkat -p 8080:8080 -p 9090:9090 -v meerkat-data:/data \
   -e MEERKAT_ADMIN_PASSWORD=choose-one softwarity/meerkat
 ```
 
-8080 is what your users reach, 9090 is the admin console. The evaluation
-carries a notice on its pages; a Team or Enterprise license removes it, with no
-restart. From there,
+8080 is what your users reach, 9090 is the admin console. The `meerkat-data`
+volume holds everything the gateway knows - routes, accounts, the vault, the
+certificates - so it survives the container. Then open
+**http://localhost:9090** and sign in as `admin` with the password you chose.
+
+The evaluation carries a notice on its pages; a Team or Enterprise license
+removes it, with no restart. From there,
 [Quick start](/docs/start/quick-start) puts one of your own services behind it
 in about five minutes.
 

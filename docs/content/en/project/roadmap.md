@@ -9,9 +9,9 @@ summary: What is built, what is being finished, and what is deliberately not on 
 
 The authority on state is
 [FEATURES.md](https://github.com/softwarity/meerkat-ce/blob/main/FEATURES.md) in
-the repository: one line per feature, the state read from the code, and a box
-that is ticked in the commit that ships the thing. This page is that table read
-out loud.
+the repository, written in French: one line per feature, the state read from
+the code, and a box that is ticked in the commit that ships the thing. This page
+is that table read out loud.
 
 ## Built and in use
 
@@ -21,17 +21,29 @@ transform it, an access rule decides, and what happened is visible afterwards.
 - **Routing**: the predicate and filter catalogue, edited hot, applied on the
   next request. See [predicates](/docs/predicates/overview) and
   [filters](/docs/filters/overview).
-- **Identity**: local accounts, OpenID Connect, SAML 2.0, LDAP and Active
-  Directory, GitHub - all tested against real servers. Sessions, API tokens, signed
-  tokens to upstreams.
+- **Files served by a route**: a font, a stylesheet, a script or an image
+  uploaded in the console and answered under the route's path.
+- **Service discovery**: when a route is created, the editor offers the
+  services Docker, Swarm or Kubernetes knows, with their ports.
+- **Identity**: local accounts, OpenID Connect, GitHub, and SAML 2.0, LDAP and
+  Active Directory (Enterprise) - all tested against real servers. Sessions, API
+  tokens, signed tokens to upstreams.
+- **The OpenID provider of your other tools** (Enterprise): an application
+  that signs in against an OpenID provider signs its people in through the
+  gateway, the route deciding who and with which roles. See
+  [the OpenID provider](/docs/auth/oidc-provider).
 - **Access**: a hierarchical role catalogue, groups per tenant,
   tenants themselves, a rule per route, and per-endpoint security read
   from a service's OpenAPI description.
+- **Access windows** (Enterprise): days, hours, dates and a time zone, for the
+  whole gateway, a tenant, an account, a member or a group; a session ends when
+  its window closes.
 - **Two-factor**: TOTP with trusted browsers, and passkeys.
 - **The vault**: secrets sealed at rest and plain values, both referenced by
   name. The same master key seals TLS keys and TOTP secrets, and it rotates
   with a restart.
-- **TLS**: certificates and ACME issuance, serialised so a cluster asks once.
+- **TLS**: certificates generated, imported or signed on request, and ACME
+  issuance (Enterprise), serialised so a cluster asks once.
 - **Audit**: every administrative change with its author and a field-level
   diff, and the security of the accounts - every sign-in, every refusal with its
   reason and address, every way in changed by its owner.
@@ -39,9 +51,9 @@ transform it, an access rule decides, and what happened is visible afterwards.
   capability split that decides who sees which half.
 - **The agent endpoint**: MCP on the control plane, under the same rules a
   human gets.
-- **The navigation portal**: one bar across the applications the gateway
-  serves, injected into pages that ship no library for it.
-- **Clustering**: several gateway instances behind one PostgreSQL, coordinating through
+- **The navigation portal** (Enterprise): one bar across the applications the
+  gateway serves, injected into pages that ship no library for it.
+- **Clustering** (Enterprise): several gateway instances behind one PostgreSQL, coordinating through
   the database rather than with each other.
 - **Versioned configurations**: several coexist, one is active, export and
   import close the loop, a restore point on every change, and two saved
@@ -61,6 +73,12 @@ transform it, an access rule decides, and what happened is visible afterwards.
   is substituted and by whom, a strip saying it again while you work, who is
   plugged in and ending a session, each run and name served in the audit trail.
   See [Dev mode](/product/dev-mode).
+- **Meerkat Companion** (Enterprise): the app Softwarity publishes on the App
+  Store and Google Play, filled by your gateway. A person pairs it from their
+  profile, and finds your applications' phone or tablet menu in it, signed in,
+  with native notifications and sign-in approval. The integrator writes no
+  mobile code and goes through no store review. See
+  [Meerkat Companion](/product/companion).
 
 ## Being finished
 
@@ -99,17 +117,8 @@ line, what is missing from each.
 
 ## Next
 
-- **A mobile app you do not have to publish** (Enterprise): one app on the App Store and
-  Google Play, published by us, that any Meerkat gateway can fill. A person
-  installs it, scans a QR code shown on their profile, types back the code the
-  phone displays, and the device is paired: unlocked by the phone's biometrics,
-  listed with their open sessions, revocable like any of them, with an icon on
-  the home screen in the name and logo of the integrator's application. The app then
-  shows the mobile portal the integrator declared in the console, previewed
-  there in a phone frame before anything goes in, the screens
-  their roles open and nothing else, and the notifications services already
-  send arrive as native ones, app closed. The integrator writes no mobile code
-  and goes through no store review.
+- **Unlocking Meerkat Companion with the phone's biometrics** (Enterprise):
+  the app asks for a face or a fingerprint before it shows your applications.
 - **A discovery wizard**: the gateway can already read the Docker socket and a
   Kubernetes namespace. Turning that into "scan, pick a container, get a route"
   is the screen that is missing.

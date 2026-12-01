@@ -27,6 +27,11 @@ Revenir au mode à un seul tenant ne supprime rien : les autres
 tenants cessent simplement d'être servis, et celui qui reste servi est
 le plus ancien.
 
+**Créer un tenant** (Enterprise, plusieurs tenants) : root ou un compte doté de
+la capacité *tenant creator* clique sur **Tenants** dans le rail, puis sur **New
+tenant** en haut du tiroir, saisit le **Tenant name**, choisit le **Group mode**,
+puis **Create**. Son créateur en est propriétaire. Voir [Tenants](/docs/console/tenants).
+
 ## Les membres
 
 Une appartenance, c'est une personne dans un tenant, de type **ADMIN**
@@ -41,8 +46,10 @@ est le propriétaire.
 Une appartenance **ADMIN**, ou la qualité de propriétaire, permet à une
 personne d'administrer ce tenant depuis la console : le tenant
 lui-même, ses membres, ses groupes, ses règles de groupe, la réinitialisation
-du mot de passe d'un membre, la lecture de l'historique de connexion d'un
-membre. Elle n'accorde rien en dehors de ce tenant, et notamment pas
+du mot de passe d'un membre par un lien envoyé par mail, la lecture de
+l'historique de connexion d'un membre dans ce tenant. Un membre qui détient une
+capacité de la gateway échappe à cette portée : son mot de passe et ses connexions
+ne relèvent pas du tenant. Elle n'accorde rien en dehors de ce tenant, et notamment pas
 le catalogue global des rôles.
 
 ![Les membres d'un tenant, et ce que chacun y est](img/console/members.webp)
@@ -76,47 +83,47 @@ horaire nommé.
 > [!NOTE] **Édition Enterprise.**
 > Les heures ouvrées font partie de l'édition Enterprise.
 
-Les heures qui s'appliquent viennent du niveau le plus précis qui en définit,
-et s'appliquent **entières** : l'appartenance, puis le groupe, puis le compte,
-puis le tenant, puis l'installation. Les heures d'un groupe ne comptent que
-dans un tenant en mode de groupe **exclusif**, où un seul groupe est
-choisi par session (équipe de jour, équipe de nuit) ; en mode cumulatif une
-personne a plusieurs groupes à la fois, et un groupe n'y a donc pas d'heures
-propres. Des heures posées à un niveau sont une autre
-règle pour les personnes qu'il couvre, pas une règle plus étroite : un membre à
-qui l'on donne ses soirées entre à 20:00 même si le tenant ferme à 18:00.
-Les dates de début et de fin de l'appartenance s'appliquent quel que soit le
-niveau d'où viennent les heures. La valeur par défaut ouvre tous les jours,
-24 heures sur 24.
+Les heures qui s'appliquent viennent du **niveau le plus précis qui en
+définit**, et s'appliquent **entières**. Du plus précis au plus général :
 
-Les heures du compte sont posées par l'administrateur de l'application, sur le
-compte ; celles de l'appartenance par l'administrateur du tenant, dans
-le tiroir du membre. Sans tenant, ce sont celles du compte, sinon celles
-de l'installation. Root n'est jamais soumis à des heures : la personne qui répare
-la gateway n'en est jamais exclue.
+1. l'**appartenance**, posée par l'administrateur du tenant dans le tiroir du membre ;
+2. le **groupe**, seulement dans un tenant en mode de groupe **exclusif**, où un seul groupe est choisi par session (équipe de jour, équipe de nuit). En mode cumulatif, une personne a plusieurs groupes à la fois : un groupe n'y a donc pas d'heures ;
+3. le **compte**, posé par l'administrateur de l'application dans le tiroir du compte, page Security ;
+4. le **tenant**, dans sa section General ;
+5. l'**installation**, sur **Application > General**.
 
-Avec plusieurs tenants, l'écran de choix montre grisés ceux dont les
-heures sont fermées pour cette personne, avec la mention *Hors horaires
-d'accès* ; une connexion alors qu'ils sont tous fermés est refusée. Le choix
-du groupe fait de même avec les groupes fermés, et la session est alors bornée
-par les heures du groupe choisi.
+Des heures posées à un niveau sont une autre règle pour les personnes qu'il
+couvre, pas une règle plus étroite : un membre à qui l'on donne ses soirées entre
+à 20:00 même si le tenant ferme à 18:00. Les dates de début et de fin de
+l'appartenance s'appliquent quel que soit le niveau d'où viennent les heures. Sans
+tenant, ce sont les heures du compte, sinon celles de l'installation. La valeur
+par défaut ouvre tous les jours, 24 heures sur 24. Root n'est jamais soumis à des
+heures : la personne qui répare la gateway n'en est jamais exclue.
 
-Les heures sont vérifiées à la connexion et à l'entrée ou au changement
-de tenant, et la session **se termine à leur fermeture** : ouverte à 17:55
-dans une plage qui ferme à 18:00, elle prend fin à 18:01, la minute 18:00
-faisant partie de la plage, quelle que soit sa durée de vie. La page revient à
-la connexion, qui dit alors que les heures sont fermées. Des heures modifiées en
-cours de journée s'appliquent à la connexion suivante.
+Avec plusieurs tenants, l'écran de choix montre grisés ceux dont les heures sont
+fermées pour cette personne, avec la mention *Hors horaires d'accès* ; une
+connexion alors qu'ils sont tous fermés est refusée. Le choix du groupe fait de
+même avec les groupes fermés, et la session est alors bornée par les heures du
+groupe choisi.
 
-Un refus pour cause d'horaires le dit clairement : il ne ressemble jamais à un
-mot de passe erroné.
+Les heures sont vérifiées à la connexion et à l'entrée ou au changement de
+tenant, et la session **se termine à leur fermeture**, quelle que soit sa durée de
+vie. La page revient à la connexion, qui dit alors que les heures sont fermées.
+Des heures modifiées en cours de journée s'appliquent à la connexion suivante. Un
+refus pour cause d'horaires le dit clairement : il ne ressemble jamais à un mot
+de passe erroné.
+
+**Exemple.** Un tenant ouvert en semaine de 08:00 à 18:00. Une session ouverte à
+17:55 prend fin à 18:01 : la minute 18:00 fait partie de la plage. Le lendemain
+matin, une connexion à 07:50 est refusée, et la page dit que les heures sont
+fermées ; à 08:00, elle passe.
 
 ## Ce qu'un tenant peut surcharger
 
 | Réglage | Niveaux, du plus précis au plus général | Où il se modifie |
 |---|---|---|
 | Durée de vie de la session | appartenance, tenant, installation | l'installation dans la console ; les deux autres par l'API d'administration |
-| Heures ouvrées | appartenance, groupe (mode exclusif), compte, tenant, installation | toutes dans la console : le tiroir du membre, le tiroir du groupe, le tiroir du compte (Security), le tenant, Application, General |
+| Heures ouvrées | appartenance, groupe (mode exclusif), compte, tenant, installation | toutes dans la console : le tiroir du membre, le tiroir du groupe, le tiroir du compte (Security), le tenant, Application > General |
 | Mode de groupe | tenant uniquement | l'écran du tenant |
 | Second facteur | **compte, puis installation** | les deux dans la console |
 

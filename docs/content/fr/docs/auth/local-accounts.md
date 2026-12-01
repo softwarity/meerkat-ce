@@ -7,6 +7,16 @@ summary: Les comptes que Meerkat gère lui-même - politique de mot de passe, li
 
 # Comptes locaux
 
+Cette page traite des comptes dont Meerkat conserve lui-même le mot de passe : les règles
+qu'un mot de passe doit suivre, ce qui se passe après des échecs de connexion, et les pages
+qui permettent de créer un compte ou de retrouver un mot de passe. Les tâches qu'elle
+détaille :
+
+- [régler la politique de mot de passe](#la-politique-de-mot-de-passe) ;
+- [réinitialiser le mot de passe de quelqu'un](#rinitialiser-le-mot-de-passe-de-quelquun) ;
+- [aider une personne limitée](#une-limitation-jamais-un-verrouillage) ;
+- [laisser les gens créer leur compte](#laisser-les-gens-crer-leur-compte).
+
 L'autorité locale est celle pour laquelle Meerkat répond seul : un identifiant, l'empreinte
 d'un mot de passe qu'il conserve, et rien à demander à qui que ce soit. Elle est activée au
 premier démarrage, et le compte root créé à cette occasion en dépend.
@@ -27,6 +37,8 @@ Il n'y a qu'une politique pour toute l'installation, dans **Application > Securi
 mot de passe est contrôlé là où il est saisi, et les endroits où on le saisit - le
 formulaire d'inscription, le changement imposé à la première connexion, le profil, un lien
 de réinitialisation - ignorent tout des tenants.
+
+![Application > Security : les cartes Two-factor, Sign in by e-mail et Session duration, puis la carte Passwords avec ses nombres minimaux, No reuse of the last et Expires after (days)](img/console/security.webp)
 
 | Champ | Ce qu'il exige | Par défaut |
 |---|---|---|
@@ -57,7 +69,9 @@ et qui aboutit à la page de changement de mot de passe. Le même écran propose
 *Force a change for everyone* pour le jour où vous en aurez besoin.
 
 **Un mot de passe temporaire a une durée limitée.** Le mot de passe qu'un administrateur
-attribue, à la création du compte ou lors d'une réinitialisation, fonctionne pendant la
+attribue, à la création du compte ou lors d'une réinitialisation (une réinitialisation n'en
+donne un que lorsque c'est root qui la fait : celle d'un administrateur d'application ou de
+tenant envoie un lien à la place), fonctionne pendant la
 durée *Temporary (hours)*, ou jusqu'à ce que son titulaire choisisse le sien. Passé ce
 délai, la connexion est refusée avec un message qui invite à en demander un nouveau à un
 administrateur. Ce mot de passe circule par e-mail, par messagerie ou par téléphone : s'il
@@ -67,6 +81,30 @@ concerné : le mot de passe reste celui de son titulaire.
 Les mots de passe sont hachés avec bcrypt. Une empreinte calculée avec un coût plus faible
 est recalculée à la connexion suivante de son titulaire, seul moment où le mot de passe est
 connu en clair.
+
+## Réinitialiser le mot de passe de quelqu'un
+
+Prérequis : le compte a un mot de passe local. Un compte qui se connecte seulement par un
+fournisseur d'identité, un annuaire ou GitHub n'en a pas, et le bouton s'intitule alors
+**Set a password**.
+
+1. Ouvrez **Application > Users** et cliquez sur le compte.
+2. Dans le tiroir, ouvrez **Security** (*Second factor, password, external authorities*).
+3. Sous **Password**, cliquez sur **Reset password**.
+4. Choisissez comment la personne reviendra, puis confirmez.
+
+Ce que propose la boîte de dialogue dépend de qui vous êtes :
+
+| Vous êtes | Ce que vous pouvez choisir | Ce qui se passe |
+|---|---|---|
+| root | **Show a temporary password** ou **Mail a reset link** | le mot de passe temporaire s'affiche **une seule fois**, avec un bouton de copie : à vous de le transmettre. Il fonctionne pendant *Temporary (hours)*, et la personne doit choisir le sien à la connexion suivante |
+| administrateur d'application ou de tenant | **Mail a reset link** seulement | le lien part à l'adresse du compte ; le tiroir affiche "Reset link mailed to ..." |
+
+Le lien envoyé exige une adresse sur le compte et un
+[relais de messagerie](/docs/console/mail-relay) configuré ; sans eux, le bouton est grisé
+et son infobulle dit pourquoi. Pour faire changer un mot de passe que la personne connaît
+encore, utilisez à côté **Force a change at next sign-in** : rien n'est envoyé, et elle
+arrive sur la page de changement à sa prochaine connexion.
 
 ## Une limitation, jamais un verrouillage
 
@@ -81,28 +119,24 @@ par **compte** quelle que soit l'adresse.
 | Wrong 2FA codes | les codes de second facteur erronés tolérés, sur la même fenêtre | `5` |
 | Within | la fenêtre, sous forme de durée ISO-8601 | `PT15M` |
 
-Une connexion réussie remet les deux compteurs à zéro. Le refus intervient **avant** la
-comparaison des empreintes : un attaquant bloqué ne peut donc même pas consommer du temps
-de processeur. Mettre un nombre à zéro désactive la limite correspondante.
-
-Le compteur est tenu dans la base de données, pas dans le processus :
-
-- dix tentatives, c'est dix pour toute l'installation et non dix par gateway - un attaquant qui répartit ses essais derrière un load balancer ne voit plus la limite multipliée par le nombre de nœuds ;
-- un redémarrage n'efface plus l'ardoise de celui qui était limité.
-
-Si la base de données ne répond pas, la tentative passe au lieu d'être refusée : la
-connexion allait de toute façon avoir besoin de cette même base, et un incident passager ne
-doit pas se transformer en blocage général.
+Une connexion réussie remet les deux compteurs à zéro. Mettre un nombre à zéro désactive
+la limite correspondante. Les compteurs sont partagés par toutes les gateways d'un cluster.
 
 **Aucun compte n'est jamais verrouillé.** Rien de ce que fait un tiers ne peut priver de
-son compte la personne à qui il appartient.
+son compte la personne à qui il appartient : un administrateur n'a donc rien à
+déverrouiller. Une personne limitée a deux façons de passer :
+
+- refusée depuis son adresse (`429`) : attendre que la fenêtre (**Within**) soit passée, puis se connecter ;
+- invitée à recopier un code en image sur son compte : saisir le code à côté du mot de passe, et la connexion se fait aussitôt.
+
+> [!NOTE] **Pourquoi deux compteurs.**
+> Le compteur par adresse arrête une machine qui devine ; le compteur par compte arrête
+> beaucoup de machines qui devinent chacune un peu, puisque ce qu'elles ont en commun est
+> le nom qu'elles essaient. Le refus intervient avant même la comparaison du mot de passe,
+> et si la base de données ne répond pas la tentative passe : un incident passager ne doit
+> pas devenir un blocage.
 
 ### Beaucoup d'adresses, un seul compte
-
-Le compteur par adresse arrête une machine qui devine. Il ne voit pas mille machines qui
-devinent chacune un peu - un botnet, un lot de proxys qui tournent - puisque chaque adresse
-reste indéfiniment sous son propre budget. Ce qu'elles ont toutes en commun, c'est le nom
-qu'elles essaient : c'est ce que compte le second compteur.
 
 Au-delà de **Failed sign-ins on one account**, la page de connexion de ce nom demande le
 même code en image que le [formulaire d'inscription](#laisser-les-gens-crer-leur-compte),
@@ -130,16 +164,12 @@ un exemple (**Failed sign-ins**).
 
 ### Quelle adresse est comptée
 
-L'adresse est celle du **pair TCP** - l'autre bout de la connexion que la gateway a
-acceptée -, sauf si ce pair est un proxy de confiance : c'est alors ce que ce proxy a
-écrit dans `X-Forwarded-For`. Un appelant qui joint la gateway directement et écrit
-l'en-tête lui-même est ignoré : sinon, inventer une adresse par requête suffirait à
-traverser tous les compteurs de cette page. Les proxys de confiance sont déduits de leur
-adresse par défaut, et se disent plan par plan dans **Infra > Domains & TLS** - qui sert
-les noms publics, et les adresses d'un proxy placé devant - voir
+L'adresse est l'autre bout de la connexion que la gateway a acceptée, sauf si c'est un
+proxy de confiance : c'est alors ce que ce proxy a écrit dans `X-Forwarded-For`. Un
+en-tête écrit par n'importe qui d'autre est ignoré. Les proxys de confiance se règlent dans
+**Infra > Domains & TLS** : voir
 [Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
-Le journal de sécurité garde les deux, "203.0.113.5 via 10.42.0.15", pour ne jamais
-montrer seulement ce qu'un en-tête prétendait.
+Le journal de sécurité garde les deux, "203.0.113.5 via 10.42.0.15".
 
 Un identifiant inconnu, un mot de passe erroné et un compte désactivé reçoivent tous la
 même réponse, dans le même temps : pour un identifiant inconnu, une empreinte factice est
@@ -160,6 +190,10 @@ Quatre conditions doivent être réunies pour que cette page existe :
 2. l'auto-inscription lui est permise - soit par *Allowed* sur l'autorité elle-même, soit par *Inherited from the application* avec l'interrupteur situé en haut de **Infra > Authentication** activé ;
 3. un relais de messagerie est configuré dans **Infra > Mail relay**, car l'adresse doit être confirmée ;
 4. la requête arrive sur le plan de données. Le port d'administration ne sert jamais de formulaire d'inscription.
+
+Pour vérifier, ouvrez `https://<plan-de-données>/login` dans une fenêtre privée : un lien
+**Créer un compte** figure sous le formulaire, et mène à `/register`. Pas de lien : l'une
+des quatre conditions manque.
 
 > [!WARNING]
 > L'interrupteur en haut de l'écran Authentication fixe une **valeur par défaut**, il ne
@@ -195,6 +229,11 @@ Le mot de passe actuel est demandé d'abord, quand le compte en a un : une sessi
 seule, un portable emprunté ou un cookie volé, ne doit pas suffire à déplacer
 l'endroit où arrive une réinitialisation.
 
+Il en va de même pour changer de mot de passe depuis le profil, et les deux formulaires
+partagent un compteur : **cinq mots de passe actuels erronés** d'affilée, et tous deux
+refusent pendant quinze minutes, même le bon. La session reste ouverte, et la connexion
+elle-même n'est pas concernée.
+
 L'adresse est l'endroit où arrive une réinitialisation de mot de passe : c'est donc un
 moyen d'entrer dans le compte. Quand un relais de messagerie est configuré, la modifier
 depuis le profil ne la change **pas** tout de suite : un lien part vers la **nouvelle**
@@ -207,9 +246,14 @@ alors immédiatement, comme auparavant.
 
 ## Un lien, ou un code
 
-Chacun de ces mails prouve une boîte : la confirmation d'une inscription, une
-nouvelle adresse, une réinitialisation. Un **lien** n'est envoyé que lorsque la
-gateway peut se porter garante du nom qu'il contient, de l'une de deux façons :
+**La règle :** la confirmation d'une inscription, d'une nouvelle adresse ou une
+réinitialisation de mot de passe n'envoie un **lien** cliquable que si le nom public utilisé
+par la personne porte un certificat placé, ou est déclaré servi derrière un proxy qui
+termine le TLS. Sinon le mail contient un **code à six chiffres**, à saisir sur la page qui
+l'a demandé. Les deux se règlent dans **Infra > Domains & TLS** : voir
+[TLS et certificats](/docs/operations/tls).
+
+Dans le détail, la gateway se porte garante du nom d'un lien de l'une de deux façons :
 
 - la requête est arrivée sur **sa propre porte TLS**, et un certificat placé sur
   cette porte (**Infra > Domains & TLS**, sur Console ou Application) couvre le
@@ -230,13 +274,11 @@ code de la connexion par e-mail : valable dix minutes, et seulement dans le
 navigateur qui l'a demandé. Une nouvelle adresse se confirme par le code, dans
 la session qui a demandé le changement.
 
-C'est ce qui empêche un inconnu de retourner ces mails contre leur
-destinataire. Le nom d'une requête est ce que l'appelant a écrit : une
-réinitialisation demandée pour l'adresse de quelqu'un d'autre avec
-`Host: attacker.example` envoyait à cette personne un vrai lien, avec un vrai
-jeton, vers le serveur de l'attaquant. Un code envoyé à la victime ne sert à
-rien à celui qui l'a demandé : il ne le voit jamais, et il n'ouvre rien dans un
-autre navigateur.
+> [!NOTE] **Pourquoi pas toujours un lien.**
+> Le nom d'une requête est ce que l'appelant a écrit. Sans cette règle, une
+> réinitialisation demandée pour l'adresse de quelqu'un d'autre sous un nom forgé lui
+> enverrait un vrai lien vers le serveur d'un inconnu. Un code ne sert à rien à celui qui
+> l'a demandé : il ne le voit jamais, et il n'ouvre rien dans un autre navigateur.
 
 ## Un mot de passe oublié
 

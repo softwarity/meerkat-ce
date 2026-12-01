@@ -7,7 +7,7 @@ summary: Ce qui sert l'installation et ce qu'elle sert - les instances synchroni
 
 # Topology
 
-**Infra, Topology** dessine l'installation : les instances Meerkat qui la servent,
+**Infra > Topology** dessine l'installation : les instances Meerkat qui la servent,
 la base qu'elles partagent, et les services vers lesquels pointent les routes.
 C'est la première entrée de la section Infra, avant les routes : ce qui sert,
 avant ce qui est servi.
@@ -25,7 +25,7 @@ ancienne à la plus récente :
   un bouton qui le copie ;
 - sa **version** dans le coin, et l'heure de son **démarrage** dans son infobulle,
   dans le fuseau de votre profil ;
-- **Not ready**, avec la raison dans son infobulle (ce que répond son `/readyz`),
+- **Not ready**, avec la raison dans son infobulle (ce que répond son `/readyz`, le contrôle de disponibilité que sonde la plateforme),
   seulement quand elle ne l'est pas ; **Past the license** pour une instance au-delà
   de ce que couvre la licence.
 

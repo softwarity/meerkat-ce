@@ -14,7 +14,7 @@ different jobs, for three different audiences, on three different ports.
 |---|---|---|---|
 | Default port | `:8080` | `:9090` | `:7070` |
 | HTTPS port | `:8443` | `:9443` | `:7443`, once a certificate is placed on it |
-| Serves | your users: your applications, and the pages the gateway serves itself | your operators and their agents: the admin API and the console | the services behind the gateway: the JWKS, the scheduler's API |
+| Serves | your users: your applications, and the pages the gateway serves itself | your operators and their agents: the admin API and the console | the services behind the gateway: the JWKS (the public keys a service uses to check the identity token the gateway signs), the scheduler's API |
 | Belongs on | the network your users reach | an internal network, never the public one | inside the cluster, never behind an ingress |
 
 ## Where it sits
@@ -49,7 +49,7 @@ Because a mistake on one must not be a mistake on the other.
 - The console is **never** reachable on the data plane. No route can expose it, because it is not mounted there at all.
 - Each plane has its own session cookie - `MEERKAT_SESSION` and `MEERKAT_ADMIN_SESSION` - and every stored session is stamped with the plane it belongs to. A token copied from one cookie into the other is refused: the two ports never share a browser session.
 - API tokens carry a plane too. A data-plane token never opens the admin port, and the other way round.
-- The internal plane refuses a browser session, and what a service presents there is a setting, the scheduler's [access](/docs/operations/scheduler#who-may-call-it): nothing, a Meerkat token or its pod's ServiceAccount token, then everyone or only the services listed. "Inside the cluster" is a place, not a credential - any pod reaches a ClusterIP - so a cluster that does not trust itself asks for a token. The JWKS and the discovery document stay open in every mode, because public keys give no power.
+- The internal plane refuses a browser session, and what a service presents there is a setting, the scheduler's [access](/docs/operations/scheduler#who-may-call-it): nothing, a Meerkat token or its pod's ServiceAccount token (the token Kubernetes mounts in every pod), then everyone or only the services listed. "Inside the cluster" is a place, not a credential - any pod reaches a ClusterIP, a service's address inside the cluster - so a cluster that does not trust itself asks for a token. The JWKS and the discovery document stay open in every mode, because public keys give no power.
 - Publishing the console does not publish the internal plane. An operator who opens the console on the company network has not opened, along with it, the API services write their schedules with.
 - One consequence is worth knowing before you need it: the control plane's plain HTTP port stays plain, for good. It is what a broken certificate gets repaired from. Only the data plane's plain port redirects to HTTPS.
 
@@ -73,7 +73,7 @@ Your routes, and the pages the gateway serves in its own name:
 
 ## What lives on the control plane
 
-- `/api/...` - the admin API, about two hundred endpoints.
+- `/api/...` - the admin API, about two hundred endpoints, listed in the console under **Meerkat > API reference** ([API](/docs/console/access-and-agents#api)).
 - `/` - the console, an Angular application embedded in the binary. English only, with no locale segment: it is an operator's tool.
 - `/login`, `/logout` - the console's own sign-in, so that origin is self-sufficient.
 - `/mcp` - the endpoint an agent connects to.

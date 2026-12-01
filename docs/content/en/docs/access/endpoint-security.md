@@ -40,6 +40,15 @@ summary and tags, exactly as the service declares them. The badge on the left
 is the rule in force, and the icons next to it say whether roles, named users
 or rate limits are attached.
 
+| Badge | Rule in force |
+|---|---|
+| `AUTH` | Signed in |
+| `TENANT` | In a tenant |
+| `TENANT` and a number | In one of these tenants, the number counting the tenants named |
+| `CAP` | With capabilities (on the route's own rule only) |
+| `DENY` | Nobody |
+| a dash | Anyone: delegated, the service decides |
+
 Here, two operations carry a rule of their own. `DELETE /orders/{id}` is
 restricted to a role the backend knows nothing about - that is roles being
 prototyped in front of a service rather than wired into it. And
@@ -51,6 +60,27 @@ That is the production hole, shut: **Nobody** may call it, refused before the
 service is called, except the one operator who still has to run it. No
 deployment, no ticket to the team that owns the backend, no change in the
 application at all.
+
+## Close one operation
+
+The production hole above, shut in five steps. You need the infra admin
+capability, and a route whose **Target** declares an OpenAPI spec.
+
+1. Open **Infra > Endpoint security** and pick the route in **Route exposing an OpenAPI spec**, at the top.
+2. Click the operation's row, here `POST /admin/reindex`. Its drawer opens on **Security**, *Who may call this operation*.
+3. Turn on **Override the route's rule**.
+4. Choose the level **Nobody**, then type the operator who still runs it under **Users always allowed**.
+5. Check: the footer reads *All changes saved*, and the row's badge reads `DENY`. A call from anybody else is refused before the service is reached.
+
+```text
+$ curl -i -X POST -H "Authorization: Bearer mk_..." https://apps.acme.example/api/orders/admin/reindex
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint is closed
+```
+
+There is no Save button: each change is written as you make it.
 
 ## What a rule is
 
@@ -126,7 +156,8 @@ nestjs-granted or springdoc write them from the code's own checks:
 
 The screen shows it in an **Application requires** column: the roles, *Signed in*
 for a requirement without a role, or *Public* for an operation the spec opens
-explicitly (the column in the first picture of this page). This is read-only
+explicitly. In the first picture of this page it is the column in the middle,
+between **Path** and **Tags**, its chips drawn with a dashed outline. This is read-only
 knowledge. **The application enforces it, not Meerkat**: nothing here changes
 what the gateway lets through.
 

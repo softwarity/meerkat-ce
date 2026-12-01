@@ -17,14 +17,27 @@ application receives standard tokens saying who they are. Enterprise edition.
 
 ## When to use it
 
-A route has three other ways to tell its service who is calling, and they are
-simpler: nothing to set up in the application beyond trusting the gateway.
+**OIDC** is one of the mechanisms a route's **Auth forward** offers to tell its
+service who is calling. The two others below are simpler - nothing to set up in
+the application beyond trusting the gateway - so use OIDC only when they do not
+fit:
 
 | Mechanism | What the service gets | Choose it when |
 |---|---|---|
 | **Headers** | one header per fact, on every request | the application has a "trust the proxy" mode (an authentication header) |
 | **Signed JWT** | a short signed token on every request | the service verifies a bearer token against a JWKS ([The identity JWT](/docs/auth/service-jwt)) |
 | **OIDC** | nothing on the request: the application signs in itself, through Meerkat | the application only accepts an OpenID Connect provider, or its browser code calls its API with an access token |
+
+The list also offers **JWT**, the same token unsigned: it is left out here, and
+[The identity JWT](/docs/auth/service-jwt#jwt-or-signed-jwt) says when it fits.
+
+## Quick path
+
+1. Declare the application plane's public name in **Infra > Domains & TLS**, **Application** tab: it becomes the issuer ([below](#before-anything-a-public-address)).
+2. **Infra > Routes**, **OIDC / JWT**, **New client**: a **Client id** and where its secret comes from ([Declare the client](#declare-the-client)).
+3. Open the application's route, **Auth forward**, mechanism **OIDC (the service signs in through Meerkat)**, pick the client and the **Claims sent**, and set who may sign in in its **Security** section ([Bind a route to it](#bind-a-route-to-it)).
+4. Give the application the issuer, the client id and, for a confidential client, the secret ([recipes](/docs/auth/connect-an-application)).
+5. Click **Try a sign-in** on the client's row, for one person: it shows the route that lets them in and the claims of their tokens ([Try a sign-in](#try-a-sign-in)). Then sign in to the application for real.
 
 Recipes for common applications, one per mechanism, are in
 [Connecting an application](/docs/auth/connect-an-application).
@@ -120,8 +133,13 @@ travels in an exported configuration, and a short secret is found back from it.
 
 #### A secret read from a Kubernetes Secret
 
-When the application's chart writes its secret in a Kubernetes Secret, nobody has
-to copy it: under **Given by the application**, the field's list offers the keys
+When the application's chart writes its secret in a Kubernetes Secret, nobody
+has to copy it: under **Given by the application**, pick the key in the field's
+list. The secret is then read there at each sign-in, and the application rotating
+it is all a rotation takes.
+
+::: details Where the keys come from, and what reading them needs
+The field's list offers the keys
 the applications **behind the declared routes** read in Secrets - found in their
 pods: a variable taken from a Secret's key (`secretKeyRef`), a whole Secret as
 variables (`envFrom`) or as files (a volume) - each with the routes it comes from.
@@ -137,6 +155,7 @@ rotation takes. Typed, the value is the secret itself.
   becomes unreadable later, the application is refused at its next sign-in, and
   the gateway's log says why.
 - The list's row says **Secret** `namespace/name/key`.
+:::
 
 Editing a client shows the start of its secret and keeps it as it is. Draw another
 or paste another and the hint says it: **the current secret stops working when you
@@ -252,9 +271,10 @@ the next tokens into a reader's.
 ## The addresses
 
 The application is told one thing: the **issuer**. Everything else is in the
-discovery document. The top of the **OIDC / JWT** drawer gives the well-known
-addresses to copy: **Discovery (internal)**, **Issuer (internal)**, **OIDC
-discovery (public)** - shown while the provider answers - and **JWKS**.
+discovery document. The top of the **OIDC / JWT** drawer, in the picture under
+[The client secret](#the-client-secret), gives the well-known addresses to copy:
+**Discovery (internal)**, **Issuer (internal)**, **OIDC discovery (public)** -
+shown while the provider answers - and **JWKS**.
 
 | | Public address (data plane) | Internal plane |
 |---|---|---|
@@ -313,8 +333,8 @@ page.
 
 ## Try a sign-in
 
-The arrow icon on a client's row tries a sign-in for anyone, without them and
-without issuing anything. Pick the person, and the tenant their session
+The **Try a sign-in** button on a client's row (its icon is a door with an
+arrow) tries a sign-in for anyone, without them and without issuing anything. Pick the person, and the tenant their session
 would be opened in (their only one by default):
 
 - the route that lets them in - the first bound to the client, in routing order,
@@ -350,7 +370,7 @@ gives them a reference to pass on: the reference is in the first column.
 
 ## Community and Enterprise
 
-| | Community image | Enterprise image |
+| | Community edition | Enterprise edition |
 |---|---|---|
 | The OIDC / JWT drawer: issuer, keys, internal discovery and JWKS | yes | yes |
 | The public OIDC discovery line | locked with the Enterprise mark, no address | while the provider answers |

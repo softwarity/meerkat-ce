@@ -8,7 +8,8 @@ summary: Retire un cookie de la requête.
 # remove-request-cookie
 
 Retire un cookie sur le chemin du service et conserve les autres - le plus
-souvent, un cookie de session que l'application prendrait pour le sien.
+souvent, le cookie d'une autre application servie sur le même hôte, ou un cookie
+de mesure d'audience, que le service prendrait pour le sien ou n'a pas à lire.
 
 ## Paramètres
 
@@ -22,7 +23,7 @@ souvent, un cookie de session que l'application prendrait pour le sien.
 filters:
   - type: remove-request-cookie
     args:
-      name: meerkat_session
+      name: JSESSIONID
 ```
 
 ## Notes
@@ -32,3 +33,9 @@ reconstruit donc au lieu de la supprimer : retirer l'en-tête entier emporterait
 aussi la session de l'application. C'est également pour cela que
 [remove-request-header](/docs/filters/remove-request-header) n'est pas le bon
 outil quand il s'agit d'un seul cookie.
+
+Les cookies de Meerkat n'atteignent jamais l'upstream : la gateway les retire de
+chaque requête relayée. Ce filtre n'est pas nécessaire pour eux.
+
+Les noms de cookies respectent la casse : `JSESSIONID` et `jsessionid` sont deux
+cookies différents.

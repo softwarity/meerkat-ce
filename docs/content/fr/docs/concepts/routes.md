@@ -63,7 +63,7 @@ ils s'exécutent :
 - **Gates** refuse avant toute autre chose : `max-request-body`, `max-request-headers`.
 - **Incoming** réécrit la requête : `strip-prefix`, `prefix-path`, `rewrite-path`, `set-path`, `set-host`, `preserve-host`, et toute la famille des opérations sur les en-têtes, les paramètres de requête et les cookies - définir, ajouter, supprimer, renommer, copier, réécrire.
 - **Outgoing** réécrit la réponse : la même famille pour les en-têtes, plus `set-status`, `cache-control`, `security-headers`, `cookie-attributes`, `dedupe-response-header`, `rewrite-location`, `remove-json-fields`.
-- Avec un filtre **Terminal**, la route répond d'elle-même : `redirect`, `maintenance`, `respond`, `files`.
+- Avec un filtre **Terminal**, la route répond d'elle-même : `redirect`, `maintenance`, `respond`, `files`. Ils n'ont pas de section à eux : ce sont les valeurs du **Mode** de la section Target, tous les modes sauf Proxy.
 
 Une route qui porte un filtre terminal ne relaie rien : ses filtres entrants et
 la transmission de l'identité sont donc abandonnés. La console désactive ces
@@ -128,8 +128,9 @@ avant cette page : la page ne répond qu'à ce qu'aucune route ne sert.
 
 ## Deux types de route
 
-Toute route est une route de service. **UI** est un indicateur qui s'y ajoute et
-qui ouvre les options n'ayant de sens que pour ce qu'un navigateur affiche : le
+Toute route est une route de service. **UI** est un indicateur qui s'y ajoute - la
+case **UI** dans la liste de gauche de l'éditeur de route - et qui ouvre les
+options n'ayant de sens que pour ce qu'un navigateur affiche : le
 bouton utilisateur injecté, le mode clair ou sombre, l'identité inscrite dans
 la page. Sur une route UI, un refus mène à une page ; sur une route de service,
 il reste un 403, parce que personne ne lit un 403 dans un navigateur.
@@ -138,21 +139,32 @@ Voir [Ce que la gateway injecte](/docs/concepts/data-plane-chrome).
 
 ## Ce qu'une route porte encore
 
-| | Quoi, et d'où vient la valeur à défaut |
-|---|---|
-| Timeouts | connexion et première réponse, par route, sinon ceux de l'installation, sinon 5 s / 15 s. Le corps n'est jamais borné : un téléchargement ou un websocket qui a commencé dure aussi longtemps que nécessaire |
-| Disjoncteur | désactivé par défaut. Après N échecs consécutifs, la route cesse d'appeler l'upstream et sert la page d'indisponibilité, puis laisse passer une requête une fois le temps de repos écoulé. Un 500 ne compte pas : un service qui répond 500 fonctionne, et il a un bug |
-| Rate limits | plusieurs à la fois, chacun indexé sur un critère différent - la route, un utilisateur, un jeton, un tenant, une adresse. Le premier dépassé répond |
-| Transmission de l'identité | ce que l'upstream apprend de l'appelant - par des en-têtes, ou par un JWT signé ; ou, dans l'autre sens, l'application connecte ses utilisateurs par Meerkat [fournisseur OpenID](/docs/auth/oidc-provider) |
-| Langues | les langues que propose la route, et la manière dont la langue est transmise à l'upstream |
-| Spec OpenAPI | publiée par le service ou déposée ici ; c'est sur elle que se posent les règles par endpoint |
+| | Quoi, et d'où vient la valeur à défaut | Où cela se règle |
+|---|---|---|
+| Timeouts | connexion et première réponse, par route, sinon ceux de l'installation, sinon 5 s / 15 s. Le corps n'est jamais borné : un téléchargement ou un websocket qui a commencé dure aussi longtemps que nécessaire | **Target**, *When the service is slow or down* ; la valeur de l'installation sous **Global**, dans le bandeau de Infra > Routes |
+| Disjoncteur | désactivé par défaut. Après N échecs consécutifs, la route cesse d'appeler l'upstream et sert la page d'indisponibilité, puis laisse passer une requête une fois le temps de repos écoulé. Un 500 ne compte pas : un service qui répond 500 fonctionne, et il a un bug | **Target**, *Stop calling this service when it stops answering* |
+| Rate limits | plusieurs à la fois, chacun indexé sur un critère différent - la route, un utilisateur, un jeton, un tenant, une adresse. Le premier dépassé répond | **Rate limits** |
+| Transmission de l'identité | ce que l'upstream apprend de l'appelant - par des en-têtes, ou par un JWT signé ; ou, dans l'autre sens, l'application connecte ses utilisateurs par Meerkat [fournisseur OpenID](/docs/auth/oidc-provider) | **Identity** (ce qui est transmis), **Auth forward** (comment) |
+| Langues | les langues que propose la route, et la manière dont la langue est transmise à l'upstream | **Locales**, sur une route UI seulement |
+| Spec OpenAPI | publiée par le service ou déposée ici ; c'est sur elle que se posent les règles par endpoint | **Target**, *The API contract* |
 
 ## Tester avant le trafic
 
-Le **Routing test** de l'écran Routes compose une requête qui n'est jamais
-envoyée - méthode, chemin, hôte, en-têtes, cookies, adresse du client, heure,
-et l'identité sous laquelle elle sera jugée - et indique, route par route,
-laquelle la prend. Il donne les quatre réponses qui comptent : la route prend
-cette requête, les prédicats la refusent, la requête est reconnue mais la règle
-écarte cet appelant, ou la route n'est pas évaluée parce qu'une autre, placée
-plus haut, a répondu avant elle.
+Le bouton **Routing test**, dans le bandeau de **Infra > Routes**, compose une
+requête qui n'est jamais envoyée - méthode, chemin, hôte, en-têtes, cookies,
+adresse du client, heure, et l'identité sous laquelle elle sera jugée (**As
+tenant**, **With roles**) - et, après **Play**, indique route par route laquelle
+la prend. Chaque route a sa ligne, avec l'une des quatre réponses qui comptent :
+
+| Ligne | Signifie |
+|---|---|
+| **takes this request** | cette route répond |
+| **refused by** suivi d'un prédicat | ses prédicats ne reconnaissent pas la requête ; l'infobulle donne le détail |
+| **matched, but its security refuses this caller** | les prédicats reconnaissent la requête, la règle d'accès écarte cette identité, et la route suivante est essayée |
+| **not evaluated: a route above already matched** | une route placée plus haut dans la table a répondu avant |
+
+![Le Routing test après Play, pour GET /billing/invoices en membre d'Acme Logistics : une ligne par route, avec les quatre réponses - reconnue mais refusée par sa sécurité, prend la requête, refusée par Path, non évaluée](img/console/routing-test.webp)
+
+Quand aucune route ne prend la requête, la fenêtre dit que la gateway
+répondrait 404. [Votre première route](/docs/start/first-route#vrifier-avant-vos-utilisateurs)
+déroule un test complet.

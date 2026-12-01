@@ -23,6 +23,52 @@ Les boutons **ACME**, **Platform certificates** et **On a local machine** se
 trouvent dans le bandeau, à côté du titre ; tout le reste se range dans l'onglet
 du plan qu'il concerne.
 
+## Démarrage rapide : HTTPS pour vos applications
+
+Trois façons de faire, selon qui présente le certificat. Chacune demande la
+capacité infra admin, et un nom dans votre DNS qui pointe vers la gateway (ou vers
+le proxy placé devant).
+
+### Let's Encrypt, demandé par Meerkat (Enterprise)
+
+Le port 443 de ce nom doit atteindre le port HTTPS du plan Application :
+l'autorité vérifie le nom en s'y connectant.
+
+1. Sur **Infra > Domains & TLS**, cliquez sur **ACME** dans le bandeau.
+2. Choisissez le **Provider** : *Let's Encrypt (staging)* pour essayer, puis *Let's Encrypt*. Cochez **I accept the authority's terms of service**, puis **Save**.
+3. Sur l'onglet **Application**, ouvrez **Add certificate** et choisissez **Ask** suivi du nom de l'autorité.
+4. Saisissez les noms d'hôte que doit porter le certificat, `apps.acme.example`, puis **Ask**.
+5. Attendez que la ligne passe de *Asking the authority...* à **Valid until** et une date : quelques secondes. Un refus dit pourquoi, avec **Retry**.
+6. Sous **Public names**, saisissez `apps.acme.example` et appuyez sur Entrée.
+
+### Votre propre certificat, en paire PEM
+
+1. Sur l'onglet **Application**, ouvrez **Add certificate** et choisissez **Import a PEM pair**.
+2. Collez le certificat suivi de ses intermédiaires, et la clé privée, ou choisissez ou déposez les fichiers. Le dialogue dit quels noms couvre le certificat.
+3. Cliquez sur **Import**. Le certificat est servi aussitôt, et sa ligne indique **Valid until** et une date.
+4. Sous **Public names**, saisissez le nom et appuyez sur Entrée.
+
+Dans les deux cas, vérifiez depuis un terminal que le bon certificat répond :
+
+```text
+$ curl -sv -o /dev/null https://apps.acme.example/ 2>&1 | grep -E "subject:|expire date:|issuer:"
+*  subject: CN=apps.acme.example
+*  expire date: Mar  1 08:12:44 2027 GMT
+*  issuer: C=US; O=Let's Encrypt; CN=R11
+```
+
+### Un proxy placé devant le présente
+
+Un Ingress, nginx ou un équilibreur de charge du cloud sert déjà le nom en HTTPS
+et relaie vers la gateway.
+
+1. Sur l'onglet **Application**, réglez **HTTPS served by** sur **A proxy in front**, puis **Apply**, et confirmez.
+2. Sous **Public names**, saisissez chaque nom que sert le proxy, et appuyez sur Entrée.
+3. Si le proxy atteint la gateway depuis des adresses publiques (un CDN, un équilibreur de charge du cloud), saisissez-les sous **Proxy addresses (optional)**. Un proxy dans le cluster ou sur un réseau privé n'a besoin de rien.
+4. Vérifiez : ouvrez `https://apps.acme.example/` et connectez-vous. La session tient, et un mail de réinitialisation du mot de passe porte un lien `https://` vers ce nom.
+
+Le détail de chaque cas suit, plan par plan.
+
 ## Plan par plan
 
 Un certificat répond pour **les noms qu'il porte** : ils sont lus dans le
@@ -52,40 +98,53 @@ provenance (*Imported*, *Self-signed*, *Signed on request*, *File system*,
   *Deux certificats pour un même nom*, plus bas). Cliquez sur l'une de ses
   étiquettes de plan pour l'y placer, ou supprimez-le.
 
+### La ligne des ports
+
 La première ligne d'un onglet donne, à droite, les deux ports du plan, tels
 qu'ils sont joignables de l'extérieur - `HTTP:19090  HTTPS:19443`. HTTP porte son
 interrupteur, HTTPS un cadenas, fermé quand un certificat y est servi, et rouge
 quand le déploiement ne le publie pas (voir
-[Les ports HTTP et HTTPS](#les-ports-http-et-https)). À gauche, les **Internal names** : les noms par lesquels le runtime
+[Les ports HTTP et HTTPS](#les-ports-http-et-https)). Sous un plan que la gateway
+sert elle-même figurent les liens HTTPS de ses noms.
+
+Lorsque la console est servie en HTTPS par Meerkat et qu'aucun de ses
+certificats ne porte le nom par lequel vous l'avez jointe, le plan le signale : le
+navigateur recevrait un certificat établi pour un autre nom, et le refuserait.
+
+### Internal names
+
+À gauche de cette ligne, les **Internal names** : les noms par lesquels le runtime
 joint le plan, cochés quand un certificat servi sur le plan les porte. Ils
 apparaissent sur Internal, et sur Console ou Application quand un proxy est placé
-devant (voir [Qui sert les noms publics](#qui-sert-les-noms-publics)). Sous un
-plan que la gateway sert elle-même figurent les liens HTTPS de ses noms. Lorsque
-la console est servie en HTTPS par Meerkat et qu'aucun de ses certificats ne
-porte le nom par lequel vous l'avez jointe, le plan le signale : le navigateur
-recevrait un certificat établi pour un autre nom, et le refuserait. Sur le plan
-Internal, les Internal names sont tous les noms que le runtime résout vers lui -
-les quatre formes d'un Service Kubernetes ou OpenShift, un service Swarm et son
-nom court dans la stack, un service compose et son conteneur. Un certificat qui
-n'en porte aucun est refusé : il ne peut pas
-s'y poser. À l'inverse, un plan Console ou Application que la gateway sert elle-même
-refuse un certificat qui ne porte que ces noms - ils mènent aux ports du plan
-interne, jamais aux siens ; derrière un proxy, les noms internes au runtime sont
-justement ce que porte son certificat (voir
-[Qui sert les noms publics](#qui-sert-les-noms-publics)). Le dialogue d'import le dit dès qu'un PEM est
-collé, et celui du système de fichiers à côté de chaque certificat monté. En
-HTTPS, l'adresse donnée aux services est le premier de ces noms que porte le
-certificat. Le
-bouton **Platform certificates**, dans le bandeau, ouvre un guide pour la
+devant (voir [Qui sert les noms publics](#qui-sert-les-noms-publics)).
+
+- **Sur le plan Internal**, ce sont tous les noms que le runtime résout vers lui :
+  les quatre formes d'un Service Kubernetes ou OpenShift, un service Swarm et son
+  nom court dans la stack, un service compose et son conteneur. Un certificat qui
+  n'en porte aucun est refusé : il ne peut pas s'y poser.
+- **Sur un plan Console ou Application que la gateway sert elle-même**, un
+  certificat qui ne porte que ces noms est refusé : ils mènent aux ports du plan
+  interne, jamais aux siens. Derrière un proxy, les noms internes au runtime sont
+  justement ce que porte son certificat.
+
+Le dialogue d'import le dit dès qu'un PEM est collé, et celui du système de
+fichiers à côté de chaque certificat monté. En HTTPS, l'adresse donnée aux
+services est le premier de ces noms que porte le certificat.
+
+### Platform certificates
+
+Le bouton **Platform certificates**, dans le bandeau, ouvre un guide pour la
 plateforme où tourne la gateway - Kubernetes (cert-manager), OpenShift (son
 service CA), une autorité à vous, Swarm, compose : d'où vient le certificat des
 noms d'un service, pour le plan Internal, et pour le saut d'un proxy placé devant
-vers la Console ou l'Application. Ses modèles valent pour n'importe quel service de la plateforme,
-puisque tous servent du HTTPS de la même façon, avec `<service>` et
-`<namespace>` à remplir, et disent d'ajouter l'autorité aux Trusted authorities
+vers la Console ou l'Application. Ses modèles valent pour n'importe quel service
+de la plateforme, puisque tous servent du HTTPS de la même façon, avec `<service>`
+et `<namespace>` à remplir, et disent d'ajouter l'autorité aux Trusted authorities
 pour que la gateway les appelle en HTTPS. **Only Meerkat** les remplit avec les
-noms de cette gateway, et ajoute ce qui lui est propre : la valeur du chart qui
-le monte, et son étiquette Internal.
+noms de cette gateway, et ajoute ce qui lui est propre : la valeur du chart qui le
+monte, et son étiquette Internal.
+
+### Les certificats que fournit le runtime
 
 **Add certificate, Ask cert-manager**, sur Kubernetes seulement, fait demander à la
 gateway, à cert-manager, un certificat portant les noms du plan à l'intérieur du
@@ -102,8 +161,10 @@ clé trouvée à côté de chaque certificat. Seuls les chemins sont gardés, et
 renouvellement écrit dans les fichiers est servi tout seul. Voir
 [Un certificat depuis le système de fichiers](/docs/operations/tls#un-certificat-depuis-le-systme-de-fichiers).
 
-La ligne affichée sous un certificat répond à la question *est-ce que cela va
-fonctionner*, jamais à *voici un code d'état* :
+### Ce que dit la ligne sous un certificat
+
+Elle répond à la question *est-ce que cela va fonctionner*, jamais à *voici un
+code d'état* :
 
 | Ce qu'elle affiche | Ce que cela signifie |
 |---|---|
@@ -168,6 +229,8 @@ par son adresse IP - reçoit le certificat **le plus ancien** servi sur ce plan.
 La suppression - la corbeille sur le seul plan où se trouve un certificat, ou sur
 la carte **Unassigned certificates** - détruit la clé privée. Si le certificat est
 servi, la question précise quel plan repasse en HTTP simple.
+
+![Le tiroir HTTPS on a local machine : les noms pointés vers la gateway dans le fichier hosts, une autorité locale créée avec mkcert, un seul certificat pour tous les noms, puis son import](img/console/tls-local.webp)
 
 Sur un ordinateur portable ou dans un environnement de test, le bouton **On a
 local machine** détaille les étapes pour obtenir un certificat que les navigateurs
@@ -339,8 +402,8 @@ et [Derrière un proxy qui termine le TLS](/docs/operations/tls#derrire-un-proxy
 
 ## Autorités ACME
 
-> [!NOTE] Enterprise
-> ACME fait partie de l'édition Enterprise (SSL-05). Sur l'image Community, le
+> [!NOTE] **Édition Enterprise.**
+> ACME fait partie de l'édition Enterprise. Sur l'image Community, le
 > bouton est verrouillé ; les certificats sont générés, importés ou signés sur
 > demande. Une configuration que vous y importez laisse de côté sa partie ACME, et
 > son plan le signale.

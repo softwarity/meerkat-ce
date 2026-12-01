@@ -3,7 +3,7 @@
 // writes {{features.built}} and the build counts FEATURES.md. A figure typed
 // by hand is right on the day it is typed and nobody comes back for it - the
 // home page said 37 MB at peak while the benchmark page beside it said 43.
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,8 +57,29 @@ async function plug() {
   return { version: pin.version };
 }
 
+// What the test suites hold, counted from the sources rather than typed: the
+// Go tests of the tree this site is built from (no node_modules walked), and
+// the scenarios the Playwright suite plays.
+async function tests() {
+  let go = 0;
+  for (const dir of ['cmd', 'internal', 'ee', 'telemetry', 'tools', '.']) {
+    let files;
+    try {
+      files = dir === '.' ? await readdir(ROOT) : await readdir(join(ROOT, dir), { recursive: true });
+    } catch {
+      continue; // a tree without that directory (the public one has no ee)
+    }
+    for (const file of files) {
+      if (!file.endsWith('_test.go')) continue;
+      go += ((await readFile(join(ROOT, dir, file), 'utf8')).match(/^func Test/gm) || []).length;
+    }
+  }
+  const scenarios = JSON.parse(await readFile(join(ROOT, 'e2e', 'scenarios.json'), 'utf8')).scenarios.length;
+  return { go, scenarios };
+}
+
 export async function loadFacts() {
-  const facts = { memory: await memory(), features: await features(), plug: await plug() };
+  const facts = { memory: await memory(), features: await features(), plug: await plug(), tests: await tests() };
   const flat = {};
   for (const [group, values] of Object.entries(facts)) {
     for (const [k, v] of Object.entries(values)) flat[`${group}.${k}`] = String(v);

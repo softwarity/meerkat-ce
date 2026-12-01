@@ -41,12 +41,26 @@ Ils sont autorisés par défaut. L'interrupteur s'appelle *Allow personal API to
 **Application > Security**. Quand il est désactivé, la page n'existe pas - et les jetons
 existants cessent de fonctionner.
 
-**Créer un jeton** se fait depuis `/profile/tokens` : un nom, et une durée de validité à
-choisir entre trente, soixante, quatre-vingt-dix ou trois cent soixante-cinq jours, ou sans
-expiration. Quatre-vingt-dix jours est la valeur présélectionnée. Le secret n'est affiché
-qu'**une seule fois**, dans une boîte de dialogue ; ensuite, la liste n'en montre plus que
-les douze premiers caractères et la date de dernière utilisation (mise à jour au plus une
-fois par minute).
+### Créer un jeton personnel
+
+Le jeton retient le tenant dans lequel travaille votre session : choisissez donc ce tenant
+d'abord.
+
+1. Connectez-vous sur le plan de données, par exemple `https://apps.acme.io/login`.
+2. Travaillez dans le tenant auquel le jeton est destiné : choisissez-le à la connexion, ou basculez dessus depuis le menu des tenants du bouton utilisateur.
+3. Ouvrez votre profil (`/profile`), **Sécurité**, **Jetons API**. La page est `/profile/tokens`, et elle affiche *Les nouveaux jetons agissent dans ce contexte :* suivi du tenant.
+4. Saisissez un **Nom** (`CI pipeline`), choisissez une **Validité** - trente, soixante, quatre-vingt-dix (présélectionné) ou trois cent soixante-cinq jours, ou sans expiration - et cliquez sur **Créer un jeton**.
+5. Copiez le jeton tout de suite : il n'est affiché **qu'une fois**. Ensuite, la liste n'en montre plus que les douze premiers caractères et la date de dernière utilisation (mise à jour au plus une fois par minute).
+
+Vérifiez-le ensuite par un appel à une application derrière la gateway, au nom du compte :
+
+```bash
+curl -i -H 'Authorization: Bearer mk_...' https://apps.acme.io/orders
+```
+
+L'application répond comme elle répondrait à la personne connectée. Un `401` signifie un
+jeton mal recopié, révoqué ou expiré ; un `403` nomme la règle d'accès qui a refusé le
+compte.
 
 **Ce qu'il porte, c'est le contexte de la session qui l'a créé** : le tenant actif
 et, en mode groupe exclusif, le groupe actif. Il n'y a rien à sélectionner. Si vous avez
@@ -91,35 +105,56 @@ droits de son titulaire, relus à chaque appel, et son périmètre ne fait jamai
 retirer : il ne donne donc jamais plus que ce que détient son titulaire.
 
 L'écran est **Access tokens** (sous Infra ou Application, c'est le même) : un seul tableau
-pour les deux types, le détail et les actions se trouvant dans le tiroir d'une
-ligne. Les jetons d'un agent connecté n'y figurent pas : la connexion d'un agent se gère
-dans la section **MCP**, qui crée le même type de jeton par un parcours de consentement
-plutôt que par un secret à recopier.
+pour tous les types, filtré par **Console**, **Application** et **Internal**, le détail et
+les actions se trouvant dans le tiroir d'une ligne. Les jetons d'un agent connecté n'y
+figurent pas : la connexion d'un agent se gère dans la section **MCP**, qui crée le même
+type de jeton par un parcours de consentement plutôt que par un secret à recopier.
+
+![Access tokens : deux jetons de console, l'un en lecture seule et l'autre en accès complet, et deux jetons internes limités aux appels planifiés, chacun avec son titulaire, son plan, son périmètre et sa dernière utilisation](img/console/access-tokens.webp)
+
+### Créer un jeton du plan de contrôle
+
+1. Dans la console, ouvrez **Infra > Access tokens** (ou **Application > Access tokens**).
+2. Cliquez sur **New console token**.
+3. Donnez-lui un **Token name** (`ci-deploy`), un **Perimeter** (*Read only* ou *Full access*), les plages d'où il peut être utilisé (**Used from** ; vide : de partout) et son **Expiry**. Cliquez sur **Create**.
+4. Copiez le jeton depuis la boîte de dialogue : il n'est affiché qu'une fois.
+
+Vérifiez-le par un appel à l'API d'administration, à l'adresse de la console :
+
+```bash
+curl -H 'Authorization: Bearer mk_...' https://admin.acme.io/api/routes
+```
+
+La réponse est la liste des routes, en JSON. Le jeton d'un service qui gère ses appels
+planifiés ou ses notifications se crée sous le filtre **Internal**, avec **New internal
+token**, et s'utilise sur le plan interne (port 7070) : voir
+[Appels planifiés](/docs/operations/scheduler#qui-peut-lappeler) et
+[Notifier vos utilisateurs](/docs/operations/notifications).
 
 ### Le périmètre, sur deux axes
 
 Un périmètre ne fait jamais que **retirer**. Il n'accorde jamais ce que le titulaire n'a
 pas déjà.
 
-**Jusqu'où** - la portée (scope) :
+**Jusqu'où** - le périmètre, avec sa valeur d'API entre parenthèses :
 
-| Portée | Ce qu'elle ouvre |
+| Périmètre | Ce qu'il ouvre |
 |---|---|
-| `schedules` | `/api/schedules` et rien d'autre, utilisé sur le plan interne (port 7070) : c'est le jeton d'un service qui gère ses [appels planifiés](/docs/operations/scheduler), quand l'accès du scheduler en demande un. Listé sous **Internal** |
-| `notifications` | `/api/notifications` et rien d'autre, sur le plan interne : le jeton d'un service qui [notifie ses utilisateurs](/docs/operations/notifications), quand l'accès des notifications en demande un. Listé sous **Internal**. Enterprise |
-| `readonly` | les lectures, et les outils de test. Ce qui compte comme une lecture se décide endpoint par endpoint, pas d'après le verbe HTTP |
-| `full` | tout ce que son titulaire a le droit de faire |
+| **Scheduled calls only** (`schedules`) | `/api/schedules` et rien d'autre, utilisé sur le plan interne (port 7070) : c'est le jeton d'un service qui gère ses [appels planifiés](/docs/operations/scheduler), quand l'accès du scheduler en demande un. Listé sous **Internal** |
+| **Notifications only** (`notifications`) | `/api/notifications` et rien d'autre, sur le plan interne : le jeton d'un service qui [notifie ses utilisateurs](/docs/operations/notifications), quand l'accès des notifications en demande un. Listé sous **Internal**. Enterprise |
+| **Read only** (`readonly`) | les lectures, et les outils de test. Ce qui compte comme une lecture se décide endpoint par endpoint, pas d'après le verbe HTTP |
+| **Full access** (`full`) | tout ce que son titulaire a le droit de faire |
 
-Une portée vide vaut `readonly` : c'est la valeur sûre quand rien n'a été précisé.
+Un périmètre vide vaut `readonly` : c'est la valeur sûre quand rien n'a été précisé.
 
-Les deux portées restreintes existent pour la même raison : ces jetons-là vivent dans un
+Les deux périmètres restreints existent pour la même raison : ces jetons-là vivent dans un
 fichier de configuration ou un manifeste de déploiement, souvent dans le dépôt d'une autre
 équipe, et ce sont ceux que personne ne pense à renouveler. Ce qu'ils ouvrent en cas de
 fuite doit tenir en une ligne.
 
-Un jeton de ce plan est un jeton d'ADMINISTRATEUR : il agit avec les pouvoirs de la
+Un jeton de ce plan est un jeton d'**administrateur** : il agit avec les pouvoirs de la
 personne qui l'a créé, et on ne le crée que pour soi. Ce n'est pas ici que l'on donne à un
-compte un accès fin aux APPLICATIONS : il faut pour cela un jeton du plan de données, créé
+compte un accès fin aux **applications** : il faut pour cela un jeton du plan de données, créé
 depuis le profil de ce compte, avec les droits de ce compte.
 
 **Depuis où** - une liste de plages CIDR ; vide, elle signifie "de partout". Elle
@@ -132,8 +167,9 @@ s'applique à l'**adresse du pair TCP**, jamais à un en-tête transmis par un i
 
 ### Au quotidien
 
-Le nom d'un jeton, sa portée, ses plages d'adresses et sa date d'expiration se modifient
-tous **sans changer le secret**. *Renew* fait l'inverse : il remplace le secret et conserve
+Le nom d'un jeton, son périmètre, ses plages d'adresses et sa date d'expiration se
+modifient tous (**Edit**, dans son tiroir) **sans changer le secret**. **New secret** fait
+l'inverse : il remplace le secret et conserve
 tout le reste, et l'ancien secret cesse immédiatement de fonctionner.
 
 Toute modification faite avec un jeton est inscrite au journal d'audit avec le nom du jeton

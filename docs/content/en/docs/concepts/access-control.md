@@ -25,21 +25,27 @@ moves its children to the top level rather than deleting them.
 The catalogue is global on purpose. What differs between tenants is who
 holds what - not what the words mean.
 
+![Application > Roles: BILLING with BILLING_ADMIN under it, and OPS, each with its description and tag](img/console/roles.webp)
+
+The catalogue is edited in **Application > Roles** ([Roles and groups](/docs/access/roles)).
+
 ## Groups
 
-A group belongs to an **tenant** and bundles roles from the catalogue.
+A group belongs to a **tenant** and bundles roles from the catalogue.
 People are assigned groups per tenant, which is what lets the same account
 be an administrator in one and a reader in another.
 
 Each tenant chooses how its groups add up:
 
-| Mode | Meaning |
-|---|---|
-| `MULTIPLE` | every group assigned to the member counts, and their roles are cumulated |
-| `SINGLE` | one group at a time, chosen at sign-in; the others do not apply until the person signs in again |
+| Mode | In the console | Meaning |
+|---|---|---|
+| `MULTIPLE` | Cumulative | every group assigned to the member counts, and their roles are cumulated |
+| `SINGLE` | Exclusive | one group at a time, chosen at sign-in; the others do not apply until the person signs in again |
 
 `MULTIPLE` is the default. In `SINGLE` mode, a session with no group chosen has
 no roles at all.
+
+![A tenant's Groups: the roles down the side, one column per group, a tick where the group grants the role](img/console/groups.webp)
 
 ## Tenants
 
@@ -82,13 +88,16 @@ console.
 Some rights are not roles: they are flags on the account, because they are about
 administering the gateway rather than about using an application.
 
-| Flag | What it opens |
-|---|---|
-| `root` | global administration; implies both below, and is the only flag that can mint control-plane tokens |
-| `infraAdmin` | the routing side: routes, TLS, authorities, the mail relay |
-| `appAdmin` | the application side: accounts, roles, the global settings, the built-in pages |
-| `dev` | the developer tooling on the served applications (root always has it) |
-| `tenantCreator` | may create tenants |
+| Flag | In the console | What it opens |
+|---|---|---|
+| `root` | root | global administration; implies the two below |
+| `infraAdmin` | infra admin | the routing side: routes, TLS, authorities, the mail relay |
+| `appAdmin` | app admin | the application side: accounts, roles, the global settings, the built-in pages |
+| `dev` | dev | the developer tooling on the served applications (root always has it) |
+| `tenantCreator` | tenant creator | may create tenants |
+
+They are toggled on the account's row in **Application > Users**. What each one
+opens is detailed in [Administration capabilities](/docs/access/capabilities).
 
 Administering a tenant is deliberately **not** a flag: it is being its
 `ADMIN` member, or its owner.
@@ -97,22 +106,50 @@ Administering a tenant is deliberately **not** a flag: it is being its
 
 Each route carries one rule, and it is read on **two axes combined with AND**.
 
-The first axis is what belonging is required:
+It is set in the route's **Security** section, whose first field, **Who may
+call it**, is the first axis: what belonging is required.
 
-| Level | Passes |
-|---|---|
-| *(empty)* | everyone - the route asks nothing and the upstream decides |
-| `auth` | any signed-in account |
-| `tenant` | a signed-in account with an active tenant |
-| `tenants` | ...and that tenant is one of the named ones |
-| `deny` | nobody |
+![The Security section of a route: Who may call it, the roles, and the users always allowed](img/console/route-editor-security.webp)
 
-The second axis is the roles the caller holds **in their active tenant**.
+| Level | In the console | Passes |
+|---|---|---|
+| *(empty)* | Anyone | everyone - the route asks nothing and the upstream decides |
+| `auth` | Signed in | any signed-in account |
+| `tenant` | In a tenant | a signed-in account with an active tenant |
+| `tenants` | In one of these tenants | ...and that tenant is one of the named ones |
+| `capabilities` | With capabilities | an account holding one of the named capabilities (root, infra admin, app admin, dev, or the administrator of the active tenant). Roles given by groups do not count. Posed on a whole route only, never on one endpoint |
+| `deny` | Nobody | nobody |
+
+The second axis is the roles the caller holds **in their active tenant**
+(**Roles (any one grants access)**; left empty, any role passes).
 
 So `roles: [admin]` on its own means an administrator of any tenant, while
 `tenants: [acme]` plus `roles: [admin]` means an administrator of Acme. A list of
-named accounts can be added, and it is read first: a named person passes
-whatever the level asks, `deny` included.
+named accounts can be added (**Exception**, **Users always allowed**), and it is
+read first: a named person passes whatever the level asks, `deny` included.
+
+### An example: the administrators of Acme
+
+A route for Acme's back office, open to Acme's administrators and to one
+support account:
+
+```yaml
+access:
+  level: tenants
+  tenants: [acme]
+  roles: [admin]
+  users: [support-desk]
+```
+
+| Caller | Active tenant | Roles held there | Result |
+|---|---|---|---|
+| an Acme administrator | Acme | `admin` | passes |
+| an Acme reader | Acme | `reader` | refused: the role is missing |
+| a Globex administrator | Globex | `admin` | refused: wrong tenant. If the account is also a member of Acme, it is offered to switch |
+| `support-desk` | none | none | passes: a named account passes whatever the level asks |
+
+How to set each part in the console is in [A route's access
+rule](/docs/access/route-access).
 
 ## What a refusal looks like
 
@@ -137,6 +174,10 @@ the same thing.
 A route that exposes an OpenAPI spec can carry rules per **operation** - method
 plus path, with `{var}` templates and `*` for any method - on the endpoint
 inventory the gateway read from that spec. The first matching override wins.
+They are set in **Infra > Endpoint security** ([Per-endpoint
+security](/docs/access/endpoint-security)).
+
+![Infra > Endpoint security: the operations of a route's spec, each with the rule that applies to it](img/console/endpoint-security.webp)
 
 > [!NOTE]
 > An operation with no override falls back to the **route's** rule: a spec that

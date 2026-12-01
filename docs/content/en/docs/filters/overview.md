@@ -12,7 +12,27 @@ A **filter** is a brick a route puts on the traffic it has accepted. Where a
 route, a filter decides what happens to it: refuse it, change it on the way in,
 change the answer on the way back, or answer it outright.
 
-They are all written the same way, a `type` and its `args`:
+## In the console
+
+Open the route in **Infra > Routes** and select the section of the filter's
+phase (table below): **Gates**, **Incoming** or **Outgoing**. Click **Add** and
+pick the filter in the list. The list names each one in words - **Strip
+prefix**, **Set request header**, **Security headers** - where these pages give
+its type, `strip-prefix`, `set-request-header`, `security-headers`. The fields
+that open are its arguments, the `args` of each reference page; the arrows
+beside a filter move it up or down, the cross removes it. A terminal filter is
+not added this way: it is the **Mode** of the **Target** section.
+
+![The Incoming section of a route, holding its request filters in order](img/console/route-editor-filters.webp)
+
+## In a configuration file
+
+In a file, filters are all written the same way, a `type` and its `args`. That
+is the shape a route takes in a configuration given to an empty gateway at its
+first start (`MEERKAT_CONFIG_FILE`, see
+[Install](/docs/start/install#first-start-only)), or in a file opened on
+**Meerkat > Configuration** ([Configuration](/docs/console/configuration)).
+There is no YAML box in the route editor.
 
 ```yaml
 filters:
@@ -36,12 +56,12 @@ refused when the route is saved, naming what is allowed.
 A filter's phase is not a choice: it comes with the type, and it says **when** the
 brick runs.
 
-| Phase | What it does |
-| --- | --- |
-| **gate** | Accepts or refuses, before anything is transformed. It answers the caller itself. |
-| **request** | Changes the request on its way to the service. |
-| **response** | Changes the answer on its way back to the caller. |
-| **terminal** | The route answers by itself, and nothing is proxied. |
+| Phase | What it does | Where in the console |
+| --- | --- | --- |
+| **gate** | Accepts or refuses, before anything is transformed. It answers the caller itself. | **Gates** section |
+| **request** | Changes the request on its way to the service. | **Incoming** section |
+| **response** | Changes the answer on its way back to the caller. | **Outgoing** section |
+| **terminal** | The route answers by itself, and nothing is proxied. | **Target** section, its **Mode**: Redirect, Maintenance, Respond or Files |
 
 For one request, in order:
 

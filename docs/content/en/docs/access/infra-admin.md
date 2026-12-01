@@ -12,8 +12,9 @@ what the gateway answers, for which addresses, behind which certificates, signed
 in through which authorities. It does not decide who the people are or what the
 pages look like - that is the [application administrator](/docs/access/app-admin).
 
-The capability is a flag on the account, set by an application administrator or
-root in **Application > Users**. See [Administration capabilities](/docs/access/capabilities).
+The capability is a flag on the account, set in **Application > Users** by root,
+or by an account that is both app admin (Users needs it) and infra admin: nobody
+grants a capability they do not hold. See [Administration capabilities](/docs/access/capabilities).
 
 ![The console of an infrastructure administrator: Infra, Vault, Data plane and Meerkat in the rail, the Infra menu open on Routes](img/console/capability-infra-admin.webp)
 
@@ -44,13 +45,15 @@ The console opens on **Infra > Routes**. The rail holds four entries:
   on each plane.
 - **[Access tokens and MCP](/docs/console/access-and-agents)**: a token for a
   script, a connection for an assistant - within your own capability.
-- **Model**: the extra fields a tenant carries. **OpenTelemetry**: where traces go.
-  **Plug**: opening the developer tunnel.
+- **[Model](/docs/console/users#infra-model-the-fields-an-account-carries)**: the
+  extra fields an account carries. **[OpenTelemetry](/docs/operations/tracing)**:
+  where traces go. **[Plug](/docs/operations/plug)**: opening the developer tunnel.
 - **[Vault](/docs/console/vault)**: the secrets and values the routing plane refers to.
 - **[Metrics](/docs/console/traffic)** and **[Issues](/docs/console/audit-and-issues)**:
   what passed through the gateway, and what users reported.
-- **Logs** and **Audit**: what the gateway says about itself, and what was
-  changed on your plane.
+- **[Logs](/docs/operations/logs#in-the-console)** and
+  **[Audit](/docs/console/audit-and-issues)**: what the gateway says about itself,
+  and what was changed on your plane.
 
 ## What is not yours
 

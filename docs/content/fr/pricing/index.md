@@ -29,7 +29,7 @@ License. Pas de compte à créer, pas de clé, pas de date d'expiration.
 
 **Eval.** Tout le produit, Enterprise compris, pour essayer avant d'en parler :
 plusieurs tenants, SAML, LDAP et Active Directory, plusieurs instances synchronisées, ACME, les
-configurations dans git, l'export OpenTelemetry, le tunnel développeur. Aucune limite de durée, aucun compteur,
+configurations dans git, l'export OpenTelemetry, les notifications, l'application mobile, le tunnel développeur. Aucune limite de durée, aucun compteur,
 rien de désactivé.
 
 En contrepartie, elle affiche une mention - *version d'évaluation, sans licence
@@ -41,11 +41,14 @@ retire.
 
 ### Team - 4 000 € par an
 
-**TE.** Enterprise pour un tenant sur une instance : l'annuaire de
-l'entreprise (SAML, LDAP, Active Directory), ACME, les configurations dans
-git, l'export OpenTelemetry, les dispositions des pages et la marque retirée,
-le fournisseur OpenID, le tunnel développeur intégré. Sans mention
-d'évaluation. Licence perpétuelle ; le prix annuel inclut les mises à
+**TE.** Enterprise pour un tenant sur une instance : toutes les
+[capacités Enterprise](/product/editions#ce-quajoute-enterprise) sauf
+plusieurs tenants et plusieurs instances. L'annuaire de l'entreprise (SAML,
+LDAP, Active Directory), ACME, les configurations dans git et autant de
+configurations enregistrées que vous voulez, l'export OpenTelemetry, l'audit
+des endpoints, les notifications, l'application mobile, les plages horaires
+d'accès, les dispositions des pages et la marque retirée, le fournisseur
+OpenID, le tunnel développeur intégré. Sans mention d'évaluation. Licence perpétuelle ; le prix annuel inclut les mises à
 jour et le support standard.
 
 Faite pour la petite structure, sans contrainte de scalabilité.
@@ -71,7 +74,7 @@ Nous écrire : [sales@softwarity.io](mailto:sales@softwarity.io?subject=Meerkat%
 | | Community | Évaluation | Team | Enterprise |
 | --- | --- | --- | --- | --- |
 | **Prix par an** (mises à jour et support) | Gratuite | Gratuite | 4 000 € HT | 24 000 € HT |
-| **Licence** | - | - | Perpétuelle, avec repli (*perpetual fallback*) | Perpétuelle, avec repli (*perpetual fallback*) |
+| **Licence** | - | - | Perpétuelle ([voir plus bas](#une-licence-saisie-dans-la-console)) | Perpétuelle ([voir plus bas](#une-licence-saisie-dans-la-console)) |
 | **D'où elle vient** | Docker Hub | Docker Hub | L'image d'évaluation et une licence | L'image d'évaluation et une licence |
 | **Usage en production** | Oui | Non | Oui | Oui |
 | **Les capacités Enterprise** | - | Oui | Oui | Oui |
@@ -109,6 +112,21 @@ Team et Enterprise ne sont pas des images à part : c'est l'image d'évaluation,
 vérifiée sur place, et la mention d'évaluation disparaît aussitôt, sans
 redémarrage, sur toutes les instances de l'installation. Un déploiement peut
 aussi la monter depuis un secret, où chaque instance la lit.
+
+L'achat tient en trois étapes :
+
+1. Écrivez à [sales@softwarity.io](mailto:sales@softwarity.io) en indiquant
+   l'édition et le nom de votre entreprise.
+2. Recevez le fichier de licence, établi au nom de votre entreprise.
+3. Posez-le : dans la console, **Meerkat**, **License** (`/system/license`),
+   **Change license**, collez-le et cliquez sur **Save** ; ou montez-le avec
+   `MEERKAT_LICENSE_FILE`. La mention d'évaluation disparaît aussitôt, et
+   l'écran nomme votre entreprise comme titulaire. Le détail est sur
+   [Éditions](/product/editions#poser-une-licence).
+
+![Meerkat, License dans la console : l'édition, le titulaire et le bouton Change license, puis chaque fonctionnalité Enterprise avec son état](img/console/license.webp)
+
+Ce que promet la licence :
 
 - **Vérifiée hors ligne.** La licence est signée par Softwarity et la gateway
   en contrôle la signature elle-même. Pas de serveur d'activation à joindre :

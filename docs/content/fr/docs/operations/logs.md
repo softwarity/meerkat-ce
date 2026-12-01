@@ -22,11 +22,12 @@ aiguille d'après le champ `type`, vers deux destinations et avec deux durées d
 
 ## Le journal opérationnel
 
-```
-MEERKAT_LOG_LEVEL    debug | info | warn | error      info par défaut
-MEERKAT_LOG_FORMAT   json | text                      text par défaut ; le JSON pour un agent est
-                                                      Infra, OpenTelemetry (écrit pour un agent)
-```
+Deux variables d'environnement, lues au démarrage :
+
+| Variable | Valeurs | Par défaut | Remarque |
+|---|---|---|---|
+| `MEERKAT_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | la console peut le changer à chaud, voir plus bas |
+| `MEERKAT_LOG_FORMAT` | `json`, `text` | `text` | le JSON OpenTelemetry pour un agent de nœud se choisit plutôt dans la console (voir [Au format d'OpenTelemetry](#au-format-dopentelemetry)) |
 
 Une faute de frappe dans le niveau ramène à `info` au lieu d'empêcher le démarrage.
 
@@ -34,7 +35,7 @@ Une faute de frappe dans le niveau ramène à `info` au lieu d'empêcher le dém
 
 ![L'écran Logs : le niveau en haut à droite, les filtres par niveau et la recherche, puis les lignes, dont une ouverte](img/console/logs.webp)
 
-**Meerkat, Logs** (root et infra admin) affiche en direct les 5 000
+**Meerkat, Logs** (`/system/logs`, root et administrateurs infra) affiche en direct les 5 000
 dernières lignes. La gateway les conserve sous forme structurée : l'écran les présente
 donc de la même façon quel que soit le format de sortie - heure, niveau, message, attributs.
 Cliquez sur une ligne pour l'ouvrir. Vous pouvez filtrer par niveau, chercher dans le texte,
@@ -46,7 +47,7 @@ bavard que celui du démarrage revient de lui-même à sa valeur initiale au bou
 et l'écran affiche le compte à rebours. Ce niveau n'est pas enregistré : après un
 redémarrage, c'est de nouveau `MEERKAT_LOG_LEVEL` qui s'applique.
 
-> [!NOTE] Un seul nœud
+> [!NOTE] **Un seul nœud.**
 > En cluster, les lignes sont celles du nœud qui a répondu, et l'écran indique lequel. Le
 > journal du cluster entier se lit dans le collecteur.
 
@@ -56,9 +57,19 @@ secondes. Pour cela, il y a [Metrics](/docs/console/traffic) et les traces.
 ## Le journal d'accès
 
 Il est désactivé par défaut : à quatre cents requêtes par seconde, il représente trente-cinq
-millions de lignes par jour. Il s'active dans la console, **Infra, OpenTelemetry**, onglet
-Logs, **Access log** - à chaud, sur tous les nœuds. (`MEERKAT_ACCESS_LOG`, qui l'activait,
-n'est plus lue.)
+millions de lignes par jour. Il s'active dans la console, à chaud, sur tous les nœuds.
+(`MEERKAT_ACCESS_LOG`, qui l'activait, n'est plus lue.)
+
+1. Ouvrez **Infra, OpenTelemetry** (`/infra/opentelemetry`).
+2. Choisissez l'onglet **Logs**.
+3. Activez **Access log**.
+4. Appelez une route, puis lisez la sortie standard de la gateway : la ligne de cette requête y figure, avec `"type":"access"`.
+
+```bash
+docker logs meerkat 2>/dev/null | grep '"type":"access"' | tail -1
+# sur Kubernetes
+kubectl logs deploy/meerkat | grep '"type":"access"' | tail -1
+```
 
 Une ligne, telle qu'elle sort :
 
@@ -86,7 +97,7 @@ serait noyé dans le second le matin où un upstream lâche.
 Baisser le niveau du journal opérationnel ne fait pas taire celui-ci : réduire le bruit ne
 doit pas faire disparaître la piste d'audit.
 
-> [!NOTE] La ligne qu'aucun service ne peut écrire à votre place
+> [!NOTE] **La ligne qu'aucun service ne peut écrire à votre place.**
 > Un service dont l'accès a été refusé n'a **jamais vu l'appel**, et il ne sait de
 > l'appelant que ce que la gateway lui en a dit. C'est la gateway qui a authentifié :
 > le registre qui fait foi est donc celui qu'elle tient - y compris pour une application que
@@ -108,19 +119,19 @@ SERVICE    ce que l'opération signifiait, sur quelles données, avec quelles va
 Rien n'est écrit dans un fichier : l'environnement d'exécution assure déjà la rotation de ce
 qu'un conteneur écrit sur sa sortie standard.
 
-> [!WARNING] Pensez à limiter les journaux de Docker
+> [!WARNING] **Pensez à limiter les journaux de Docker.**
 > Le pilote `json-file` n'a aucune limite par défaut, et trente-cinq millions de lignes par
-> jour remplissent un disque.
->
-> ```
-> docker run --log-opt max-size=50m --log-opt max-file=5
-> ```
->
-> Kubernetes s'en charge tout seul : 10 Mi, 5 fichiers.
+> jour remplissent un disque. Kubernetes s'en charge tout seul : 10 Mi, 5 fichiers.
+
+Sous Docker, donnez une limite au conteneur :
+
+```bash
+docker run --log-opt max-size=50m --log-opt max-file=5 ...
+```
 
 ## Au format d'OpenTelemetry
 
-**Infra, OpenTelemetry**, onglet **Logs**, mode **Written for an agent**. Les deux journaux
+**Infra, OpenTelemetry**, onglet **Logs**, mode **Written for a node agent**. Les deux journaux
 conservent leurs sorties et changent de forme, à chaud, sur tous les nœuds. Chaque ligne est
 un objet, avec les noms de champs du modèle de données des logs d'OpenTelemetry :
 

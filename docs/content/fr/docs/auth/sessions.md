@@ -17,70 +17,11 @@ C'est voulu. Les JWT servent aux appels d'API et à ce qui est transmis à l'ups
 navigateur : on ne peut pas retirer un jeton placé dans un cookie, alors qu'on peut
 supprimer une ligne.
 
-## Les cookies
-
-Il y a une session par plan, parce que la portée d'un cookie ne tient pas compte du port :
-sur un hôte qui sert les deux ports, un nom unique ferait partager la même session à
-l'application et à la console.
-
-| Cookie | Plan | Ce qu'il contient |
-|---|---|---|
-| `MEERKAT_SESSION` | plan de données | la valeur de la session |
-| `MEERKAT_ADMIN_SESSION` | plan de contrôle | la valeur de la session de la console |
-| `MEERKAT_UNTIL` | plan de données | le moment où cette session expire, sous forme d'horodatage |
-| `MEERKAT_ADMIN_UNTIL` | plan de contrôle | la même chose, pour la console |
-
-Chaque nom se termine par l'identifiant de l'installation - `MEERKAT_SESSION_3fa9c1e2` -
-généré à l'installation et jamais exporté avec une configuration. C'est la même raison, un
-niveau plus haut : deux gateways qu'un navigateur atteint sous le même nom d'hôte, par
-exemple une édition Enterprise et une édition Community côte à côte sur `localhost`,
-écraseraient sinon mutuellement leurs sessions. Le cookie des navigateurs de confiance
-porte le même suffixe ; les cookies de langue et de mode d'affichage relèvent du choix de
-la personne et restent partagés.
-
-En HTTPS, les noms commencent par `__Host-` (`__Host-MEERKAT_ADMIN_SESSION_...`). Un
-navigateur interdit à une page servie en clair d'écraser un cookie `Secure` du même nom :
-avec un seul nom pour les deux schémas, il devenait impossible de se connecter en HTTP
-après une session en HTTPS - or l'accès en clair à la console existe justement pour le jour
-où un certificat fait défaut. Ce préfixe oblige aussi le navigateur à garantir que le
-cookie a été posé en HTTPS, par cet hôte, pour tout le site.
-
-Les cookies de session sont `HttpOnly`, `SameSite=Lax`, `Path=/`, avec un `Max-Age` égal à
-la durée de vie de la session. `Secure` est ajouté quand la requête est arrivée en HTTPS -
-soit que la gateway termine elle-même TLS, soit que la requête nomme un nom public que
-le plan déclare servi par un proxy placé devant (Domains & TLS), soit que ce proxy envoie
-`X-Forwarded-Proto: https`, à condition qu'il soit
-[de confiance](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
-
-Les deux cookies `..._UNTIL` ne sont volontairement **pas** `HttpOnly` : une page les lit
-pour s'apercevoir que la session a pris fin, ou qu'elle a été rétablie dans un autre
-onglet, sans interroger régulièrement un endpoint. Ils contiennent une échéance et rien
-d'autre.
-
-> [!NOTE]
-> Aucun attribut `Domain` n'est défini : le cookie est donc limité à l'hôte, et c'est un
-> choix. Un `Domain` enverrait la session à **tous** les sous-domaines, y compris ceux que
-> Meerkat ne sert pas - un site marketing hébergé ailleurs, un SaaS derrière un CNAME, un
-> hôte de préproduction - et il suffirait que l'un d'eux soit compromis pour qu'il reçoive
-> les sessions de tout le monde. On se connecte donc séparément à `app.acme.io` et à
-> `admin.acme.io` ; les applications servies sous un même nom d'hôte partagent la session.
-
-Une session d'un plan n'est jamais acceptée sur l'autre. À un cookie du plan de données
-présenté sur le port d'administration, la réponse n'est pas "interdit" mais "pas de
-session".
-
-## Ce que reçoit l'application
-
-Aucun des cookies de Meerkat. Avant qu'une requête parte vers l'application, la gateway
-retire la session et son échéance, la marque de navigateur de confiance, les cookies
-d'une connexion en cours (code par e-mail, fournisseur externe, passkey), le laissez-passer
-de maintenance et le cookie d'un test d'interface, quel que soit le schéma. Les cookies de
-l'application passent tels que le navigateur les a écrits, de même que les cookies de
-langue et de mode d'affichage, qui sont le choix du visiteur et pas un moyen
-d'authentification. Aucun réglage ne permet de les garder : une application qui doit
-savoir qui l'appelle lit l'identité que sa route lui transmet.
-
 ## Combien de temps vit une session
+
+**Application > Security**, carte **Session duration** : trente minutes d'inactivité par
+défaut, à choisir entre quinze minutes et une journée.
+
 
 La durée de vie est un **temps d'inactivité, pas une durée totale** : chaque requête
 repousse l'échéance à *maintenant plus la durée de vie*. Pour que cela reste peu coûteux,
@@ -163,8 +104,8 @@ mention *Ce navigateur* sur celui en cours ; **Déconnecter** sur n'importe quel
 **Déconnecter partout ailleurs**. Personne ne peut fermer la session d'un autre compte,
 quel que soit l'identifiant que transporte un formulaire.
 
-Les administrateurs les consultent dans **Data plane, Sessions** pour les applications et
-**Meerkat, Sessions** pour la console : qui, quel navigateur et quelle adresse, depuis
+Les administrateurs les consultent dans **Data plane > Sessions** pour les applications et
+**Meerkat > Sessions** pour la console : qui, quel navigateur et quelle adresse, depuis
 quand - avec un filtre par compte, une pagination, et une mise à jour en direct. Chacun
 voit son propre périmètre. Root voit les deux plans. Un administrateur
 des applications voit les sessions des applications, tous tenants confondus, mais
@@ -174,3 +115,66 @@ qu'il administre, et ne peut mettre fin qu'à celles-là. Mettre fin à une sess
 `session.revoke` dans le [journal d'audit](/docs/operations/audit).
 
 ![Sessions : qui est connecté, depuis quel navigateur et quelle adresse, et depuis quand](img/console/sessions.webp)
+
+## Ce que reçoit l'application
+
+Aucun des cookies de Meerkat. Avant qu'une requête parte vers l'application, la gateway
+retire la session et son échéance, la marque de navigateur de confiance, les cookies
+d'une connexion en cours (code par e-mail, fournisseur externe, passkey), le laissez-passer
+de maintenance et le cookie d'un test d'interface, quel que soit le schéma. Les cookies de
+l'application passent tels que le navigateur les a écrits, de même que les cookies de
+langue et de mode d'affichage, qui sont le choix du visiteur et pas un moyen
+d'authentification. Aucun réglage ne permet de les garder : une application qui doit
+savoir qui l'appelle lit l'identité que sa route lui transmet.
+
+## Le détail des cookies
+
+Il y a une session par plan, parce que la portée d'un cookie ne tient pas compte du port :
+sur un hôte qui sert les deux ports, un nom unique ferait partager la même session à
+l'application et à la console.
+
+| Cookie | Plan | Ce qu'il contient |
+|---|---|---|
+| `MEERKAT_SESSION` | plan de données | la valeur de la session |
+| `MEERKAT_ADMIN_SESSION` | plan de contrôle | la valeur de la session de la console |
+| `MEERKAT_UNTIL` | plan de données | le moment où cette session expire, sous forme d'horodatage |
+| `MEERKAT_ADMIN_UNTIL` | plan de contrôle | la même chose, pour la console |
+
+Chaque nom se termine par l'identifiant de l'installation - `MEERKAT_SESSION_3fa9c1e2` -
+généré à l'installation et jamais exporté avec une configuration. C'est la même raison, un
+niveau plus haut : deux gateways qu'un navigateur atteint sous le même nom d'hôte, par
+exemple une édition Enterprise et une édition Community côte à côte sur `localhost`,
+écraseraient sinon mutuellement leurs sessions. Le cookie des navigateurs de confiance
+porte le même suffixe ; les cookies de langue et de mode d'affichage relèvent du choix de
+la personne et restent partagés.
+
+En HTTPS, les noms commencent par `__Host-` (`__Host-MEERKAT_ADMIN_SESSION_...`). Un
+navigateur interdit à une page servie en clair d'écraser un cookie `Secure` du même nom :
+avec un seul nom pour les deux schémas, il devenait impossible de se connecter en HTTP
+après une session en HTTPS - or l'accès en clair à la console existe justement pour le jour
+où un certificat fait défaut. Ce préfixe oblige aussi le navigateur à garantir que le
+cookie a été posé en HTTPS, par cet hôte, pour tout le site.
+
+Les cookies de session sont `HttpOnly`, `SameSite=Lax`, `Path=/`, avec un `Max-Age` égal à
+la durée de vie de la session. `Secure` est ajouté quand la requête est arrivée en HTTPS -
+soit que la gateway termine elle-même TLS, soit que la requête nomme un nom public que
+le plan déclare servi par un proxy placé devant (Domains & TLS), soit que ce proxy envoie
+`X-Forwarded-Proto: https`, à condition qu'il soit
+[de confiance](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
+
+Les deux cookies `..._UNTIL` ne sont volontairement **pas** `HttpOnly` : une page les lit
+pour s'apercevoir que la session a pris fin, ou qu'elle a été rétablie dans un autre
+onglet, sans interroger régulièrement un endpoint. Ils contiennent une échéance et rien
+d'autre.
+
+> [!NOTE]
+> Aucun attribut `Domain` n'est défini : le cookie est donc limité à l'hôte, et c'est un
+> choix. Un `Domain` enverrait la session à **tous** les sous-domaines, y compris ceux que
+> Meerkat ne sert pas - un site marketing hébergé ailleurs, un SaaS derrière un CNAME, un
+> hôte de préproduction - et il suffirait que l'un d'eux soit compromis pour qu'il reçoive
+> les sessions de tout le monde. On se connecte donc séparément à `app.acme.io` et à
+> `admin.acme.io` ; les applications servies sous un même nom d'hôte partagent la session.
+
+Une session d'un plan n'est jamais acceptée sur l'autre. À un cookie du plan de données
+présenté sur le port d'administration, la réponse n'est pas "interdit" mais "pas de
+session".

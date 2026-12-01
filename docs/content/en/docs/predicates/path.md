@@ -35,9 +35,11 @@ The notation is the **Ant-style** path pattern of the Spring family
 in a strict subset: no `?`, no `*` wildcard, no `{*name}`. A pattern must start
 with `/` and is matched **segment by segment**:
 
-- `{name}` takes exactly one segment, whatever it holds: `/orders/{id}` matches `/orders/8814` and not `/orders/8814/lines`.
-- `**` matches the rest of the path, and is allowed as the **last segment only**. `/orders/**` matches `/orders`, `/orders/8814` and `/orders/8814/lines`.
-- anything else is a literal segment.
+| Pattern | Matches | Does not match |
+|---|---|---|
+| `/orders` (a literal segment) | `/orders`, `/orders/` | `/orders/8814`, `/Orders` |
+| `/orders/{id}` (`{name}` takes exactly one segment, whatever it holds) | `/orders/8814` | `/orders`, `/orders/8814/lines` |
+| `/orders/**` (`**` takes the rest of the path, **last segment only**) | `/orders`, `/orders/8814`, `/orders/8814/lines` | `/ordersx`, `/other/orders` |
 
 Boundaries are real: `/demo/**` matches `/demo` and `/demo/x`, never
 `/demolition`. A single trailing slash is ignored, so `/orders/` and `/orders`

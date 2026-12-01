@@ -87,7 +87,10 @@ const W = {
     intro:
       'This page is assembled from three sources: `e2e/platform/plan.json` (what each feature has to prove, where, how urgent and how hard), ' +
       '`FEATURES.md` (how far the feature is built) and the test sources (which already name it). The platform itself - targets, fixtures, ' +
-      'CI chain - is described on [Test platform](/project/test-platform). Feature titles come from FEATURES.md, which is written in French.',
+      'CI chain - is described on [Test platform](/project/test-platform). Feature titles come from FEATURES.md, which is written in French: ' +
+      'read the "What has to be proved" column first, it is in English. ' +
+      'The last column, "Tests naming it today", counts the source files that name the feature\'s ID: `Go 2, e2e 1` is two Go test files and one ' +
+      'end-to-end test file (or the scenario file). A mention is not a proof, but a feature no test names is one nobody has checked.',
     targets: 'Targets',
     legend: 'Priorities',
     prios: [
@@ -98,9 +101,10 @@ const W = {
       ['-', 'not built, retired, or nothing to test'],
     ],
     totals: 'In numbers',
+    totalsIntro: 'How many entries of the plan, features and platform checks together, fall in each priority and each feasibility: the urgent work that is cheap to do is one look away.',
     platform: 'Platform-wide checks',
     platformIntro: 'What belongs to no single feature: deploying, upgrading, losing a node, running for hours.',
-    cols: ['ID', 'Feature', 'What has to be proved', 'Targets', 'Editions', 'Priority', 'Feasibility', 'Tests naming it today'],
+    cols: ['ID', 'What has to be proved', 'Feature (title in French)', 'Targets', 'Editions', 'Priority', 'Feasibility', 'Tests naming it today'],
     pcols: ['ID', 'Area', 'What has to be proved', 'Targets', 'Editions', 'Priority', 'Feasibility'],
     unit: 'Go',
     it: 'e2e',
@@ -114,7 +118,10 @@ const W = {
     intro:
       "Cette page est assemblée à partir de trois sources : `e2e/platform/plan.json` (ce que chaque fonctionnalité doit prouver, où, avec quelle urgence et quelle difficulté), " +
       "`FEATURES.md` (l'état d'avancement de la fonctionnalité) et les sources des tests (ceux qui la citent déjà). La plateforme elle-même - cibles, services de test, " +
-      'chaîne de CI - est décrite sur la page [Plateforme de test](/project/test-platform). Les titres des fonctionnalités viennent de FEATURES.md.',
+      'chaîne de CI - est décrite sur la page [Plateforme de test](/project/test-platform). Les titres des fonctionnalités viennent de FEATURES.md. ' +
+      "La dernière colonne, \"Tests qui la citent aujourd'hui\", compte les fichiers sources qui nomment l'identifiant de la fonctionnalité : `Go 2, e2e 1`, " +
+      "ce sont deux fichiers de tests Go et un fichier de tests de bout en bout (ou le fichier des scénarios). Une mention n'est pas une preuve, mais une " +
+      "fonctionnalité qu'aucun test ne nomme est une fonctionnalité que personne n'a vérifiée.",
     targets: 'Les cibles',
     legend: 'Les priorités',
     prios: [
@@ -125,9 +132,10 @@ const W = {
       ['-', 'non construite, retirée, ou rien à tester'],
     ],
     totals: 'En chiffres',
+    totalsIntro: "Combien d'entrées du plan, fonctionnalités et contrôles de plateforme ensemble, tombent dans chaque priorité et chaque faisabilité : le travail urgent et peu coûteux se voit d'un coup d'œil.",
     platform: "Contrôles à l'échelle de la plateforme",
     platformIntro: "Ce qui ne relève d'aucune fonctionnalité en particulier : déployer, monter de version, perdre un nœud, tourner pendant des heures.",
-    cols: ['ID', 'Fonctionnalité', 'Ce qui doit être prouvé', 'Cibles', 'Éditions', 'Priorité', 'Faisabilité', "Tests qui la citent aujourd'hui"],
+    cols: ['ID', 'Ce qui doit être prouvé', 'Fonctionnalité', 'Cibles', 'Éditions', 'Priorité', 'Faisabilité', "Tests qui la citent aujourd'hui"],
     pcols: ['ID', 'Domaine', 'Ce qui doit être prouvé', 'Cibles', 'Éditions', 'Priorité', 'Faisabilité'],
     unit: 'Go',
     it: 'e2e',
@@ -169,7 +177,7 @@ for (const lang of ['en', 'fr']) {
   // Totals: priority by feasibility, so the cheap urgent work is one look away.
   const all = [...plan.features, ...plan.platform];
   const feas = ['easy', 'medium', 'hard', 'blocked', 'out'];
-  out.push(`## ${w.totals}`, '');
+  out.push(`## ${w.totals}`, '', w.totalsIntro, '');
   out.push(`| | ${feas.map((f) => FEAS[lang][f]).join(' | ')} | Total |`, `| --- |${feas.map(() => ' --- |').join('')} --- |`);
   for (const p of ordered) {
     const row = all.filter((e) => e.priority === p);
@@ -205,7 +213,7 @@ for (const lang of ['en', 'fr']) {
       const today = go || it ? [go ? `${w.unit} ${go}` : '', it ? `${w.it} ${it}` : ''].filter(Boolean).join(', ') : w.none;
       const title = f ? `${cell(f.title)} _(${STATE[lang][f.state] ?? f.state})_` : '';
       out.push(
-        `| ${e.id} | ${title} | ${cell(e[lang])} | ${e.targets.map((t) => `\`${t}\``).join(' ') || '-'} | ${e.editions.join(', ')} | ${e.priority} | ${FEAS[lang][e.feasibility]} | ${today} |`,
+        `| ${e.id} | ${cell(e[lang])} | ${title} | ${e.targets.map((t) => `\`${t}\``).join(' ') || '-'} | ${e.editions.join(', ')} | ${e.priority} | ${FEAS[lang][e.feasibility]} | ${today} |`,
       );
     }
     out.push('');

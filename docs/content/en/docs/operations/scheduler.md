@@ -14,6 +14,130 @@ with an identity, and records what answered.
 Your service exposes an endpoint - it already exposes some. No library to
 embed, no protocol of ours, no broker to install.
 
+## Your first schedule
+
+You need a route to your service (its id is in the route editor's
+address, `/infra/routes/<id>`), and a role that route lets in.
+
+::: steps
+### Choose who may call the API
+
+Open **Data plane, Scheduler** (`/data-plane/scheduler`) and press **Access**.
+Pick the mode: **None**, **Meerkat token** or **Cluster token** (see
+[Who may call it](#who-may-call-it)). An infrastructure administrator makes
+this choice.
+
+### Create the token, with Meerkat token
+
+In the Access drawer, **Create a token** opens **Infra, Access tokens** on its
+**Internal** filter. Press **New internal token**, name it after the service
+that will hold it, choose the perimeter **Scheduled calls only**, and press
+**Create**. The token is shown once: copy it into the service's secret, as
+`MEERKAT_TOKEN` below.
+
+### Create the schedule, from the service
+
+From a pod of the cluster, on the internal plane:
+
+```bash
+curl -X POST http://meerkat:7070/api/schedules \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "orders hourly close",
+    "routeId": "orders-api",
+    "path": "/jobs/close",
+    "roles": ["orders_batch"],
+    "every": "PT1H"
+  }'
+```
+
+The answer is the schedule, with the id every other call takes:
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "sch_83b4f3a9c1d24e6f9a0b7c5d2e1f4a38", "name": "orders hourly close",
+ "routeId": "orders-api", "route": "Orders API", "roles": ["orders_batch"],
+ "method": "POST", "path": "/jobs/close", "every": "PT1H", "paused": false, ...}
+```
+
+### Check it on the Scheduler screen
+
+The schedule appears at once on **Data plane, Scheduler**. Open it and press
+**Run now**: the call goes out, and the drawer's runs say how it ended, with
+what answered. A `403` there means the route does not let `orders_batch` in.
+:::
+
+## What the operator sees
+
+**Data plane, Scheduler** lists everything scheduled, filtered by
+tenant and service, updated live: a run starting, advancing and finishing
+appears without refreshing anything. The actions there are the ones wanted at
+two in the morning: pause (and resume), bring the next turn forward, cancel the
+run in flight, remove - and write what a schedule is for when its service did
+not say. There is no button to create one or change what it calls, by decision: a
+schedule belongs to the service that needs it, which writes it through the API,
+on the internal plane, from its own screens.
+
+![The Scheduler screen: a cadence, a cron line and one date, each with what it is for under its name, its next run and its last](img/console/scheduler.webp)
+
+One row per schedule, **sorted by name**, so a row stays where it is while it
+runs: its name and what it is for, **When**, **Next run** and **Last run**.
+A bar along the bottom of each row is its state: a quiet track while nothing
+runs, moving while a call waits for its answer, filling with the progress the
+service reports, and running backwards in red for a lost run waiting to be
+sent again. While it runs, the line under the name says in words where the run
+stands, and **Last run** reads *running* and since when: the previous result
+would contradict the bar. It is the first of the drawer's runs meanwhile, and
+the column shows the new one when the run ends. What it calls - method, path and route - is in its drawer, with the
+roles it calls with and **Created by**, the caller that wrote it. The drawer
+opens on its **description**, which an operator writes there when the service
+gave none. **API** explains the calls a
+service makes, **Access** decides who may make them. Deleting a schedule asks
+for its name, typed: the service that wrote it is never told, it is simply not
+called again.
+
+A run in flight says where it stands - **calling**, waiting for the answer,
+**accepted**, the service took the work, or **lost, to be sent again** - which
+attempt it is, and what the service last said about it ("7 233 / 9 882
+records"), live, under the name and in its drawer. Its next turn reads "after
+this run": the close arms it, and "run now" waits for that. **Cancel run**, in
+the drawer's *Run in flight*, stops it: closed at once, the service told at its
+next report.
+
+A schedule's drawer keeps **every turn it ran**: when it ended, how, what
+answered, which node made the call, which attempt it was. Running one again is
+**Run now**: the same call, with today's payload.
+
+A **delayed action** that has gone reads "finished" and keeps its result on
+screen until the sweep. A switch hides them when a service posts enough of
+them to bury the rest, and root chooses beside it how long they are kept.
+
+The hours are written in the **operator's own zone** - the one on their profile,
+set once and read by both planes, UTC when they chose none: "2:24 AM" means
+nothing until it says whose 2:24 it is.
+
+An **API** button opens, in the same drawer, the mechanism and the API: the
+commands and the payload already filled in with **this** installation's address,
+because the screen creates nothing and the next step is a call the service makes
+itself.
+
+A schedule's drawer keeps, folded away, the **payload that recreates it**: the
+fields a row cannot show - the body sent, the three settings - and a worked
+example for whoever has to write the next one.
+
+The **Metadata** filter there takes what the API takes - `station=42`, or
+`station=~^st-` - because an operator looking for one schedule in a fleet looks
+for it by what the service wrote on it.
+
+Creating a schedule is not among them, deliberately: whoever writes a schedule
+chooses the roles its calls carry, and that is the service's business, decided
+by who may call the internal plane - not a form any administrator can fill in.
+The console's plane refuses it too, in as many words: writing a schedule
+belongs to the service, on the internal plane.
+
 ## It runs as `meerkat`, carrying the roles the schedule asks for
 
 That is the whole security model, and it fits in a sentence: **a schedule
@@ -24,8 +148,11 @@ its call must carry (`roles`, or `role` when there is only one), the gateway
 makes the call under the name `meerkat` holding them, and everything standing
 in front of the service reads them as it reads anybody's: the predicates, the
 filters, the route's rule, the per-endpoint rules, the tenant's hours. A
-schedule asking for the wrong role is not a hole: it is a schedule that fails
-every night, and the console keeps the sentence that says so.
+schedule asking for the wrong role is not a hole: it is a schedule that fails.
+At each turn the `403` is tried again twice, since it can be a moment (see
+[Which failures are tried again](#which-failures-are-tried-again)); after the
+third attempt the turn closes as failed, and the console keeps the sentence
+that says so. The next turn does the same, until the role is fixed.
 
 ```json
 { "role": "station_fetch", "routeId": "stations-api", "path": "/fetch/station" }
@@ -78,7 +205,7 @@ When is the same run sent twice? Only when nobody can know whether you got it:
 
 | What happened | What the gateway does |
 |---|---|
-| You answered, whatever the status | The run closes on that answer. That same call is **never** sent again. A few failures get another ATTEMPT, as a new run with a new identifier - see "Which failures are tried again" |
+| You answered, whatever the status | The run closes on that answer. That same call is **never** sent again. A few failures get another attempt, as a new run with a new identifier - see "Which failures are tried again" |
 | You answered `202` | The work is yours. Not sent again, whatever happens to the gateway - unless you go quiet for a lease and the schedule asks for it (`retryLost`, see "When the service goes quiet") |
 | The instance making the call stopped before your answer | Another instance sends it again, **same run identifier**, `Meerkat-Job-Attempt` one higher |
 
@@ -97,6 +224,8 @@ is what makes a three-hour job expressible without a three-hour HTTP request.
 Any other answer closes the run there and then: 2xx succeeded, the rest
 failed, with the status and what the answer said - an error page is cut down
 to the sentence a human reads on it, never to its doctype.
+
+![The drawer of a schedule with a run in flight: Accepted, the service reports its progress, the progress bar and the detail 1 204 / 3 310 invoices locked, Cancel run, and under Runs the attempt before it, failed with the service's 409 and its words](img/console/scheduler-run.webp)
 
 ### The report
 
@@ -326,9 +455,9 @@ What a service presents on this port is a setting: the **Access** button of
 the Scheduler screen, beside **API**, opens it in a drawer. An infrastructure
 administrator changes it; the Scheduler's other readers see it.
 
-![The Access drawer of the Scheduler: the three modes with Meerkat token chosen, its Mint a token button, and Only these services with the orders-api token listed](img/console/scheduler-access.webp)
+![The Access drawer of the Scheduler: the three modes with Meerkat token chosen, its Create a token button, and Only these services with the orders-api token listed](img/console/scheduler-access.webp)
 
-Here the Meerkat token mode, with one internal token let in. **Mint a token**
+Here the Meerkat token mode, with one internal token let in. **Create a token**
 shows under that mode only, since the other two need none, and opens Access
 tokens on its **Internal** filter ([below](#the-token)).
 
@@ -391,8 +520,8 @@ service that needs it.
 
 A token whose **perimeter is `schedules`**, minted on the console (Infra,
 Access tokens, **Internal** filter, **New internal token**, named after the
-service that holds it or `global`; **Mint a token** in the Access drawer leads
-there) and used on the internal plane. It is what the Meerkat token mode asks for, and
+service that holds it or `global`, perimeter **Scheduled calls only**;
+**Create a token** in the Access drawer leads there) and used on the internal plane. It is what the Meerkat token mode asks for, and
 what None reads when it is sent. It opens this API and nothing
 else - not the configuration, not the accounts, not the routes, and nothing at
 all on the console's port. Narrow on purpose: it lives in a deployment manifest, often in another
@@ -687,71 +816,3 @@ thing, you need a broker.
 > while the previous run is still in flight. The gateway keeps the identity,
 > the containment and the record; your cluster keeps the calendar. Meerkat
 > needs no rights on your cluster for that.
-
-## What the operator sees
-
-**Data plane, Scheduler** lists everything scheduled, filtered by
-tenant and service, updated live: a run starting, advancing and finishing
-appears without refreshing anything. The actions there are the ones wanted at
-two in the morning: pause (and resume), bring the next turn forward, cancel the
-run in flight, remove - and write what a schedule is for when its service did
-not say. There is no button to create one or change what it calls, by decision: a
-schedule belongs to the service that needs it, which writes it through the API,
-on the internal plane, from its own screens.
-
-![The Scheduler screen: a cadence, a cron line and one date, each with what it is for under its name, its next run and its last](img/console/scheduler.webp)
-
-One row per schedule, **sorted by name**, so a row stays where it is while it
-runs: its name and what it is for, **When**, **Next run** and **Last run**.
-A bar along the bottom of each row is its state: a quiet track while nothing
-runs, moving while a call waits for its answer, filling with the progress the
-service reports, and running backwards in red for a lost run waiting to be
-sent again. While it runs, the line under the name says in words where the run
-stands, and **Last run** reads *running* and since when: the previous result
-would contradict the bar. It is the first of the drawer's runs meanwhile, and
-the column shows the new one when the run ends. What it calls - method, path and route - is in its drawer, with the
-roles it calls with and **Created by**, the caller that wrote it. The drawer
-opens on its **description**, which an operator writes there when the service
-gave none. **API** explains the calls a
-service makes, **Access** decides who may make them. Deleting a schedule asks
-for its name, typed: the service that wrote it is never told, it is simply not
-called again.
-
-A run in flight says where it stands - **calling**, waiting for the answer,
-**accepted**, the service took the work, or **lost, to be sent again** - which
-attempt it is, and what the service last said about it ("7 233 / 9 882
-records"), live, under the name and in its drawer. Its next turn reads "after
-this run": the close arms it, and "run now" waits for that. **Cancel run**, in
-the drawer's *Run in flight*, stops it: closed at once, the service told at its
-next report.
-
-A schedule's drawer keeps **every turn it ran**: when it ended, how, what
-answered, which node made the call, which attempt it was. Running one again is
-**Run now**: the same call, with today's payload.
-
-A **delayed action** that has gone reads "finished" and keeps its result on
-screen until the sweep. A switch hides them when a service posts enough of
-them to bury the rest, and root chooses beside it how long they are kept.
-
-The hours are written in the **operator's own zone** - the one on their profile,
-set once and read by both planes, UTC when they chose none: "2:24 AM" means
-nothing until it says whose 2:24 it is.
-
-An **API** button opens, in the same drawer, the mechanism and the API: the
-commands and the payload already filled in with **this** installation's address,
-because the screen creates nothing and the next step is a call the service makes
-itself.
-
-A schedule's drawer keeps, folded away, the **payload that recreates it**: the
-fields a row cannot show - the body sent, the three settings - and a worked
-example for whoever has to write the next one.
-
-The **Metadata** filter there takes what the API takes - `station=42`, or
-`station=~^st-` - because an operator looking for one schedule in a fleet looks
-for it by what the service wrote on it.
-
-Creating a schedule is not among them, deliberately: whoever writes a schedule
-chooses the roles its calls carry, and that is the service's business, decided
-by who may call the internal plane - not a form any administrator can fill in.
-The console's plane refuses it too, in as many words: writing a schedule
-belongs to the service, on the internal plane.

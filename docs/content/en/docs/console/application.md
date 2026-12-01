@@ -37,27 +37,29 @@ mode) can replace them in turn, the most precise winning - see
 > [!NOTE]
 > Enterprise edition: working hours.
 
-> **Locales moved.** A gateway-wide pool of languages used to live here, with
-> each route unchecking the ones it did not support. It reads backwards: nobody
-> knows what a gateway speaks, the applications behind it do. A route now
-> declares what it is written in, under **Routes > (a route) > Locales**, and
-> what this installation offers is the union of those - deploy a route that
-> speaks Polish and the sign-in page offers Polish, retire it and the offer
-> shrinks with it. Nothing to keep in step, and no screen to remember to widen.
+Languages are declared per route, under **Routes >** (a route) **> Locales**: the
+sign-in pages offer the union of what the routes declare. Deploy a route that
+speaks Polish and the sign-in page offers Polish; retire it and the offer shrinks
+with it.
 
 ## Security
 
-The policies every account lives under. One Save button at the bottom for the
-whole screen.
+The policies every account lives under. A switch or a choice in a list is saved
+the moment it changes; the password rules and the rate limits, numbers to type,
+each have their own Save, enabled once something in them changed.
 
 ![The Security screen on the password policy: the kinds of characters, history, expiry and how long a temporary password works](img/console/security.webp)
 
-- **Two-factor** - require a second factor for everyone; tenants and
-  members can override it. Beside it, **a one-time code by e-mail** as a
-  fallback for an enrolled user who cannot reach their authenticator: it needs a
+- **Two-factor** - require a second factor for everyone; an account can
+  override it on [Users](/docs/console/users). Beside it, **a one-time code by
+  e-mail** as a fallback for an enrolled user who cannot reach their
+  authenticator: it needs a
   [mail relay](/docs/console/mail-relay) and only shows for accounts that carry
-  an address and have already set up an authenticator.
-- **Session TTL** - how long a session lives before the user must sign in again.
+  an address and have already set up an authenticator. And, in the Enterprise
+  edition, **approving sign-ins on a paired phone**: see
+  [Two-factor](/docs/auth/mfa#approving-on-a-phone), including what turning it off
+  does to the accounts that relied on it.
+- **Session duration** (the session lifetime, or TTL) - how long a session lives before the user must sign in again.
 - **Passwords** - what a new password must contain: length, and how many
   lowercase, uppercase, digits and special characters. **Zero means the rule is
   not asked for**, and a rule that is not asked for is not shown to users either.
@@ -71,8 +73,9 @@ whole screen.
   - **Temporary (hours)** - how long a password an administrator issued
     works before its owner replaces it. Past that, signing in with it is refused.
     The dialog that shows the password says how long it works.
-  - **Force a change for everyone** (root) makes every local account change at
-    its next sign-in, yours excepted. One account at a time is on
+  - **Force a change for everyone** makes every local account change at its next
+    sign-in, yours excepted. The button is shown to root only; the admin API also
+    accepts the call from an app admin. One account at a time is on
     [Users](/docs/console/users).
 - **Rate limiting** - failed sign-ins per address and account within a window,
   and wrong two-factor codes per account. Zero disables a limiter.
@@ -93,5 +96,5 @@ whole screen.
   English only, and what the built-in pages offer comes from the routes.
 - **An empty password policy accepts anything**, however short. The screen says
   so in as many words.
-- **Session TTL is on Security, not General**: how long one stays signed in is a
+- **Session duration is on Security, not General**: how long one stays signed in is a
   security policy, next to the second factor that gates the same session.

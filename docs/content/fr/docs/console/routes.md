@@ -38,9 +38,10 @@ qui correspond l'emporte** - et le tableau est donc ordonné, pas trié.
   route qui répond d'elle-même, ni pour une route désactivée. Une seconde marque
   signale une **route UI** (une route qui sert des pages dans un navigateur).
 - **Les badges d'accès** indiquent ce que Meerkat exige lui-même : `AUTH` pour un
-  utilisateur connecté, `ORG` pour un membre d'un tenant, `ORG-2` pour un
-  membre de l'un des deux tenants désignés, `DENY` pour personne, un tiret
-  quand l'accès est délégué. Un badge qui compte des endpoints apparaît lorsque la
+  utilisateur connecté, `TENANT` pour un membre d'un tenant, `TENANT` suivi d'un
+  nombre pour un membre de l'un des tenants désignés, autant que ce nombre, `CAP`
+  pour un compte doté de capacités, `DENY` pour personne, un tiret quand l'accès
+  est délégué (*Anyone*). Un badge qui compte des endpoints apparaît lorsque la
   route affine l'accès opération par opération ; un clic dessus ouvre
   [Endpoint security](/docs/console/endpoints).
 - **Les actions de ligne** : ouvrir la route dans le plan de données (routes UI
@@ -71,10 +72,30 @@ HTTP n'est envoyée : l'upstream ne voit donc ni appel, ni authentification, ni 
 dans ses journaux. Chaque nœud vérifie depuis l'endroit où il se trouve. Quand un
 cœur change d'état, la liste se met à jour sans rechargement.
 
+## Créer votre première route
+
+Une route qui envoie `/myapp/**` vers un service, et exige une session. Il faut la
+capacité infra admin.
+
+1. Sur **Infra > Routes**, cliquez sur le bouton rond **+** en bas à droite (*New route*). L'éditeur s'ouvre sur **Target**.
+2. Saisissez le **Name** de la route dans l'en-tête, `My app`.
+3. Dans **Target**, laissez **Mode** sur *Proxy - fetch from a service*. Choisissez le service que propose la gateway dans **Upstream**, ou choisissez le schéma et saisissez l'hôte, puis le **Port**.
+4. Dans **Predicates**, **Add predicate**, **Path**, et saisissez le motif `/myapp/**`. Voir [Path](/docs/predicates/path).
+5. Dans **Security**, choisissez le niveau **Signed in**. Laissé sur *Anyone*, c'est le service seul qui décide qui passe. Voir [La règle d'accès d'une route](/docs/access/route-access).
+6. Cliquez sur **Save**. Tant qu'il est grisé, le bouton rouge **N to fix** à côté liste ce qui manque, chaque ligne menant à sa section.
+7. Vérifiez : **Routing test** dans le bandeau, chemin `/myapp/`, **Play** : votre route affiche *takes this request*. Ouvrez ensuite `https://<votre nom public>/myapp/` dans un navigateur : vous êtes envoyé vers la connexion, puis vous atteignez le service.
+
+Si le service n'attend pas le préfixe `/myapp`, ajoutez un filtre
+[strip-prefix](/docs/filters/strip-prefix) dans **Incoming**. Une route arrive en
+dernier dans la liste : faites-la glisser au-dessus d'une route qui répondrait
+avant elle, un fourre-tout sur `/**` par exemple.
+
 ## Trois boutons dans le bandeau
 
-- **Routing test** compose une requête fictive et vous dit quelle route la prend.
-  Servez-vous-en avant de déplacer quoi que ce soit : c'est la réponse à la seule
+- **Routing test** compose une requête fictive (une méthode, un chemin, et des
+  critères ajoutés avec **+** : un hôte, un en-tête, un tenant, des rôles...) et
+  vous dit quelle route la prend, et pourquoi chaque route au-dessus ne l'a pas
+  prise. Rien n'est envoyé aux services. Servez-vous-en avant de déplacer quoi que ce soit : c'est la réponse à la seule
   question que pose l'ordre.
 - **Global** rassemble ce qui vaut pour toutes les routes à la fois :
   l'interrupteur **Unavailable**, qui les ferme toutes (les pages de connexion
@@ -83,24 +104,33 @@ cœur change d'état, la liste se met à jour sans rechargement.
   plafond de ce qu'un filtre de réécriture du corps peut garder en mémoire. Tant
   que l'interrupteur est actif, le bouton lui-même vire à l'ambre et affiche
   *Unavailable* : personne n'a besoin de l'ouvrir pour le savoir.
-- **OIDC / JWT** rassemble les clés qui signent le JWT d'identité que vérifient vos
-  services : en haut les adresses bien connues - le document de découverte
-  interne à fournir à un backend (l'adresse recommandée), la découverte publique
-  du fournisseur OpenID tant qu'il répond, et le JWKS -, puis la **Public
-  address**, l'émetteur que porte chaque jeton, choisi parmi les noms publics du
-  plan Application (`meerkat` tant qu'aucun n'est déclaré, avec un lien pour en
-  déclarer un), la partie publique de chaque algorithme, la
-  rotation, et quelles routes signent avec quelle clé.
-  Un service qui pointe sur le document de découverte n'a besoin de rien
-  d'autre : il y apprend l'émetteur et les clés. Le `kid` du jeton désigne la
-  clé, et la clé porte son algorithme : l'algorithme se choisit donc une seule
-  fois, dans Auth forward, et le service le lit sur la clé, jamais dans
-  l'en-tête du jeton. Les deux adresses sont sur le plan interne, port 7070, et
-  seulement là. Voir
-  [Le JWT d'identité](/docs/auth/service-jwt). Sous les clés, **OIDC clients**
-  liste les applications qui connectent leurs utilisateurs par Meerkat, et les
-  routes liées à chacune (édition Enterprise) : voir
-  [Meerkat fournisseur OpenID](/docs/auth/oidc-provider).
+- **OIDC / JWT** rassemble les clés qui signent le JWT d'identité que vérifient
+  vos services, et les clients OIDC : voir [OIDC / JWT](#oidc-jwt) plus bas.
+
+![Le Routing test après Play : la requête décrite en haut, le tenant sous lequel elle est posée, et une ligne par route qui dit si elle prend la requête, et sinon pourquoi](img/console/routing-test.webp)
+
+### OIDC / JWT
+
+![Le tiroir OIDC / JWT : les adresses bien connues, la Public address, les clés de signature, et les clients OIDC avec les routes liées à chacun](img/console/oidc-clients.webp)
+
+Le tiroir contient, de haut en bas :
+
+- **Les adresses bien connues** : le document de découverte interne à fournir à
+  un backend (l'adresse recommandée), la découverte publique du fournisseur OpenID
+  tant qu'il répond, et le JWKS. Ces adresses sont sur le plan interne, port 7070,
+  et seulement là. Un service qui pointe sur le document de découverte n'a besoin
+  de rien d'autre : il y apprend l'émetteur et les clés.
+- **La Public address** : l'émetteur que porte chaque jeton, choisi parmi les noms
+  publics du plan Application (`meerkat` tant qu'aucun n'est déclaré, avec un lien
+  pour en déclarer un).
+- **Les clés** : la partie publique de chaque algorithme, la rotation, et quelles
+  routes signent avec quelle clé. Le `kid` du jeton désigne la clé, et la clé porte
+  son algorithme : l'algorithme se choisit donc une seule fois, dans Auth forward,
+  et le service le lit sur la clé, jamais dans l'en-tête du jeton. Voir
+  [Le JWT d'identité](/docs/auth/service-jwt).
+- **OIDC clients** (Enterprise) : les applications qui connectent leurs
+  utilisateurs par Meerkat, et les routes liées à chacune. Voir
+  [Meerkat comme fournisseur OpenID](/docs/auth/oidc-provider).
 
 ## L'éditeur
 

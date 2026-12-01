@@ -67,7 +67,45 @@ or `deduced`. Never a user, never an address, never a raw path.
 
 ## Keeping a history: push over OTLP
 
-Switch it on under **Infra, OpenTelemetry**, tab **Metrics**. The counters go to
+You need the Enterprise image, the root or infrastructure administrator
+capability, and a collector that accepts metrics (the console hands out one,
+see below).
+
+::: steps
+### Open the OpenTelemetry screen
+
+**Infra, OpenTelemetry** (`/infra/opentelemetry`).
+
+![Infra, OpenTelemetry: the collector address and its header, Save and Test, the export switch, and the tabs for traces, metrics, audit and logs](img/console/opentelemetry.webp)
+
+### Give the collector's address
+
+Fill **Collector address**, for example `http://opentelemetry:4318`, and
+**Auth header** with **Header value** if your collector asks for one. Press
+**Save**, then turn on **Export to an OpenTelemetry collector**.
+
+### Switch the metrics on
+
+On the **Metrics** tab, turn on **Metrics**.
+
+### Test
+
+Press **Test**. *The collector answered 200 in 12 ms.* means it is reached;
+*The collector could not be reached.* means the address or the network is
+wrong.
+
+### Check in Prometheus
+
+After a minute of traffic, query Prometheus:
+
+```promql
+sum by (name) (rate(meerkat_requests_total[5m]))
+```
+
+One line per route that served requests means the counters arrive.
+:::
+
+The counters go to
 the collector the traces go to, with the same credential: every 30 seconds,
 running totals since the gateway started, one resource per node
 (`service.instance.id`).
@@ -82,9 +120,32 @@ It needs a collector that receives metrics. A backend that takes only traces
 will not do: put an OpenTelemetry Collector in front of it. The Test button
 says so.
 
-> [!NOTE] Enterprise edition
+> [!NOTE] **Enterprise edition.**
 > Pushing the counters is Enterprise. The counters and the Metrics screen are in
 > both editions; what is sold is externalising them into a stack you already run.
+
+## A few queries
+
+The route's name is the `name` label, the status class the `status` label.
+
+The 95th percentile of answer time, per route:
+
+```promql
+histogram_quantile(0.95, sum by (name, le) (rate(meerkat_request_duration_seconds_bucket[5m])))
+```
+
+The share of answers in error, per route:
+
+```promql
+sum by (name) (rate(meerkat_requests_total{status=~"4xx|5xx"}[5m]))
+  / sum by (name) (rate(meerkat_requests_total[5m]))
+```
+
+The requests in flight on the whole gateway, every node summed:
+
+```promql
+sum(meerkat_requests_in_flight)
+```
 
 ## The Grafana dashboard
 

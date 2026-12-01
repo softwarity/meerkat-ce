@@ -17,13 +17,13 @@ route d'API n'est jamais réécrit.
 
 | Quoi | Où cela arrive | Quand |
 |---|---|---|
+| Le bundle de traçage | au début de `<body>`, avant tout le reste | quand la route est tracée (sa section **OpenTelemetry**) |
 | L'agent de page, `/meerkat/page.js` | au début de `<body>` | sur toutes les routes UI |
 | Le bouton utilisateur, ou la barre du [portail](/docs/customise/portal) | au début de `<body>`, avec l'agent | selon la route et le portail |
-| Votre CSS supplémentaire | après `<head>` | quand la route en contient |
-| Votre JavaScript supplémentaire | après `<head>` | quand la route en contient |
+| L'écriture du mode clair ou sombre dans le stockage de l'application | au début de `<body>`, juste avant l'agent | quand la route en déclare une ([Clair et sombre](/docs/customise/color-scheme#les-applications-qui-gardent-leur-propre-thme)) |
+| Vos blocs CSS et JavaScript | là où chaque bloc le dit : début de l'en-tête, fin de l'en-tête ou fin du corps | quand la route en contient |
 | Le point d'accroche de la langue | après `<head>` | quand le mécanisme de langue de la route est un script |
-| Le bandeau de maintenance | après `<head>` | uniquement pour l'administrateur entré par l'accès de maintenance |
-| L'écriture du mode clair ou sombre dans le stockage de l'application | avant l'agent | quand la route en déclare une |
+| Le bandeau de maintenance | après `<head>` | uniquement pour un administrateur qui a choisi de passer pendant que la gateway est en maintenance, pour vérifier une application avant de la rouvrir |
 
 L'agent transporte la langue du visiteur, son choix du clair ou du sombre, et la surveillance
 de la session. **Aucune route ne peut s'en dispenser** : une page sans agent continue de
@@ -42,6 +42,18 @@ URL depuis la racine.
 
 ## Votre propre CSS et votre propre JavaScript
 
+### Ajouter un bloc
+
+1. Ouvrez **Infra, Routes**, ouvrez la route, et vérifiez que sa case **UI** est cochée.
+2. Ouvrez la section **Custom**. Sous **Injections**, cliquez sur **Add** et choisissez
+   **CSS, written here**, **CSS file**, **JavaScript, written here** ou **JavaScript file**.
+3. Écrivez le code (**Write it**), ou téléversez le fichier.
+4. Choisissez **Where** : **Start of the head**, **End of the head** ou **End of the body**. Pour
+   du JavaScript, choisissez comment il s'exécute, **Runs** (ci-dessous).
+5. Cliquez sur **Save**.
+6. Vérifiez : ouvrez l'application à travers la gateway, affichez la source, et trouvez votre
+   bloc à sa place. Un fichier est lié depuis le chemin propre de la gateway.
+
 Sur une route UI, la section **Custom** contient une liste ordonnée de blocs. Chacun est du
 CSS ou du JavaScript, écrit sur place ou téléversé en fichier, et placé au début de l'en-tête,
 à sa fin, ou à la fin du corps ; la liste fait l'ordre à l'intérieur de chaque place. Le CSS
@@ -56,6 +68,16 @@ code ou son fichier gardé - et sort de la page, et son fichier n'est plus servi
 il reprend sa place. C'est le moyen d'écarter un bloc pour trouver ce qui casse une page,
 sans rien supprimer.
 
+Un bloc JavaScript dit aussi comment il s'exécute, **Runs**. Une feuille de style n'a pas ce
+réglage.
+
+| Runs | Écrit comme | Permis sur |
+|---|---|---|
+| **In place** | un `<script>` classique, exécuté là où il se trouve | code écrit et fichiers |
+| **Deferred** | `defer` : exécuté une fois le document analysé, dans l'ordre | fichiers seulement : un navigateur l'ignore sur du code écrit |
+| **Async** | `async` : exécuté dès qu'il est chargé, sans ordre garanti | fichiers seulement |
+| **Module** | `type="module"` | code écrit et fichiers |
+
 | Règle | Pourquoi |
 |---|---|
 | Au plus `64 KiB` chacun | c'est largement assez pour retoucher une page ; au-delà, il s'agit d'un bundle, et un bundle a sa place dans l'application |
@@ -69,16 +91,35 @@ va une surcharge, plutôt que de recourir d'emblée à `!important`.
 ## Adapter le style aux rôles du visiteur
 
 Les **rôles effectifs** de la session peuvent être inscrits dans le HTML servi, **côté
-serveur** : sous forme de classes, d'un attribut sur la balise de votre choix, ou d'une
-balise `<meta>`. Aucun JavaScript côté client, aucun appel de retour vers la gateway.
-Votre CSS peut alors masquer ou afficher des éléments selon le rôle, avec un simple
-sélecteur.
+serveur**. Aucun JavaScript côté client, aucun appel de retour vers la gateway. Votre CSS peut
+alors masquer ou afficher des éléments selon le rôle, avec un simple sélecteur.
 
-Le même mécanisme peut inscrire les informations propres à l'utilisateur - nom d'utilisateur,
-identifiant, nom complet, adresse e-mail, tenant, fuseau horaire, langue - chacune sous
-le nom d'attribut ou de meta que vous choisissez. Une information que la personne n'a pas est
-omise : sans fuseau choisi sur son profil, pas d'attribut de fuseau, et la page prend celui du
-navigateur.
+Cela se règle dans la section **User info** de la route : cochez **Inject the user's roles**, et
+choisissez **As** :
+
+| As | Nom par défaut | Résultat pour une personne qui détient `BILLING` et `OPS` |
+|---|---|---|
+| **classes on a tag** | balise `body` | `<body class="BILLING OPS">` |
+| **an attribute on a tag** | `data-roles` sur `body` | `<body data-roles="BILLING OPS">` |
+| **a meta tag** | `meerkat-roles` | `<meta name="meerkat-roles" content="BILLING OPS">` |
+
+Avec les rôles en classes sur `body`, cette règle masque le bouton de remboursement à qui ne
+détient pas `BILLING_ADMIN` :
+
+```css
+body:not(.BILLING_ADMIN) .refund { display: none; }
+```
+
+La même section inscrit les informations propres à l'utilisateur, avec **Inject the user
+info**, en **attributes on a tag** ou en **meta tags** : `username`, `userid`, `fullname`,
+`email`, `tenant`, `tenantid`, `timezone`, `currency` et `locale`, plus les champs personnalisés
+que déclare votre installation. Chacune s'écrit sous un nom de votre choix, par défaut le champ
+lui-même : `tenantid="acme"`. Une information que la personne n'a pas est omise : sans fuseau
+choisi sur son profil, pas d'attribut de fuseau, et la page prend celui du navigateur.
+
+Une règle CSS qui masque un élément est une commodité, pas une protection : quiconque ouvre la
+page peut l'afficher de nouveau. Ce qu'une personne a le droit de faire se décide dans la
+sécurité de la route et dans l'application.
 
 > [!WARNING]
 > Une page marquée de cette façon appartient à **une seule personne**. La gateway interdit
@@ -93,7 +134,8 @@ Une requête anonyme n'est pas marquée et conserve la politique de cache de l'a
 ## Le coût
 
 Réécrire un corps de réponse oblige à le garder en mémoire. Le plafond se règle dans
-**Routes > Global**, entre un et deux cent cinquante-six MiB ; il vaut vingt par défaut.
+**Infra, Routes**, **Global**, **Body rewriting ceiling** : entre un et deux cent cinquante-six
+MiB ; il vaut vingt par défaut.
 Au-delà, la réponse est transmise **intacte et entière** : rien ne casse, l'injection ne
 s'applique tout simplement pas. Ce coût se paie pour chaque requête en cours de traitement à
 un instant donné : un plafond élevé se multiplie donc par le nombre de requêtes qui arrivent

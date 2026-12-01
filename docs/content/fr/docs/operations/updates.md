@@ -13,7 +13,7 @@ installation sans accès sortant n'a rien à faire.
 
 ## L'activer
 
-Dans **Meerkat > Release notes**, root active **Check for updates**. La gateway lit
+Dans **Meerkat, Release notes** (`/system/release-notes`), root active **Check for updates**. La gateway lit
 la liste tout de suite, puis une fois par jour, sur une seule instance. Un
 redémarrage ne la relit pas. La couper oublie ce qu'elle avait trouvé.
 
@@ -35,7 +35,7 @@ avec `MEERKAT_UPDATE_FEED`.
 
 ## Ce que montre la console
 
-Quand une version plus récente existe, root et les administrateurs de la gateway
+Quand une version plus récente existe, root et les administrateurs infra
 voient un voyant sur l'entrée **Meerkat** du rail et sur **Release notes**, dans
 toutes les consoles ouvertes, sans recharger. Les autres comptes ne voient rien : ils
 ne peuvent rien faire d'une mise à jour.

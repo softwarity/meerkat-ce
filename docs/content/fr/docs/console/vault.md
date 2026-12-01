@@ -77,9 +77,28 @@ L'ordre habituel est donc l'inverse de celui que vous pourriez attendre : vous
 renseignez un relais de messagerie, une autorité ou un certificat, et l'entrée du coffre
 en découle.
 
+Une référence s'écrit `$` suivi du nom de l'entrée, partout où un champ en accepte une.
+Ici, la route *Billing* envoie la valeur `support-email` à son service dans un en-tête
+de requête : le champ contient `$support-email`, et la gateway met
+`support@acme.example` dans l'en-tête à chaque requête.
+
+![La section Incoming de la route Billing : un filtre set-request-header dont la valeur est la référence au coffre $support-email](img/console/route-editor-filters.webp)
+
+### Créer une entrée à la main
+
+Pour une valeur qu'aucun champ ne propose de ranger, une URL que partagent plusieurs
+routes par exemple :
+
+1. Ouvrez **Vault** dans le rail et cliquez sur le bouton **+** (*New entry*).
+2. Saisissez le **Name**, `support-email` : c'est ce que dira `$support-email`.
+3. Choisissez le **Kind** : **Value** pour une donnée lisible, **Secret** pour une donnée qui ne doit jamais revenir.
+4. Saisissez la valeur, et une **Description** pour la personne qui la retrouvera dans six mois.
+5. Cliquez sur **Save**. Vérifiez : l'entrée est dans la liste, et sa colonne **Used by** indique *not used* tant qu'aucun champ n'y fait référence.
+
 ## Le coffre sous forme de fichier
 
-**Export** écrit le coffre dans un seul fichier chiffré, protégé par une phrase secrète
+**Export** et **Import** sont les deux boutons en haut de l'écran, à côté de son
+titre. **Export** écrit le coffre dans un seul fichier chiffré, protégé par une phrase secrète
 que Meerkat ne conserve pas. **Import** relit un tel fichier. C'est la moitié qu'un
 export de configuration ne contient jamais, et c'est elle qui permet d'amorcer un second
 environnement ou de déménager une gateway.
@@ -98,7 +117,7 @@ L'écran est ouvert à quiconque administre un plan qui contient des entrées.
 
 ## Pièges
 
-- **Une référence est publique, un littéral ne l'est jamais.** `$stripe_key` peut
+- **Une référence est publique, un littéral ne l'est jamais.** `$stripe-key` peut
   apparaître dans un export, un diff ou une capture d'écran sans conséquence. C'est
   toute la raison d'être du coffre.
 - **Un secret ne peut pas être relu**, ni par vous ni par l'API. Si vous le perdez, il

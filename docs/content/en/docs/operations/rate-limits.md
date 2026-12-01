@@ -7,16 +7,30 @@ summary: How a bound is written, what a refusal carries, and why the number on t
 
 # Rate limits
 
-The word is **per**, not **for**. Nobody writes a limit *for* alice: a list of names
-is a list nobody maintains, and it answers the wrong question. A rule says what the
-counter is **keyed on**, and the budgets make themselves - one per caller.
+A rate limit protects a service from more calls than it can take, and stops one
+caller from taking the share of everybody else. Past the bound, the gateway
+answers `429` without calling the service. Limits are written in two places:
+
+| Where | What it bounds |
+|---|---|
+| a route's **Rate limits** section (`/infra/routes/<id>/limits`), **Add a limit** | every call through that route |
+| **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | one operation of a route's OpenAPI contract (see [Per endpoint](#per-endpoint)) |
+
+A rule never names a person: it says what the counter is **counted by**, and the
+budgets make themselves, one per caller.
 
 ## The two halves of a rule
 
-| Half | What it says |
-|---|---|
-| **per** | what the counter is keyed on: the whole route, a user, an API token, a tenant, or a client address |
-| **applies to** | who the rule is about, written as an `Access` - the same vocabulary the access rules already use. Empty means everybody. |
+| Half | In the console | What it says |
+|---|---|---|
+| **per** | **Count by**: **The whole route**, **Each user**, **Each API token**, **Each tenant**, **Each address** | what the counter is keyed on |
+| **only for** | **Everybody**, or **Only for some callers** | who the rule is about, with the same vocabulary as the access rules: roles, tenants, users. Everybody when left alone |
+
+As stored in a route, *a hundred a minute per user*:
+
+```json
+{"per": "user", "requests": 100, "window": "PT1M"}
+```
 
 Which is what turns a role into a pricing tier without inventing a concept: *a
 thousand a minute per user, for anyone holding `partner`* and *sixty a minute per
@@ -54,6 +68,18 @@ resolve - paid only by the routes that ask for one. A rule *narrowed* to some ca
 needs an identity too, whatever it counts by.
 
 ## What a refusal carries
+
+```http
+HTTP/1.1 429 Too Many Requests
+RateLimit-Limit: 100
+RateLimit-Remaining: 0
+RateLimit-Reset: 23
+Retry-After: 23
+Content-Type: text/plain; charset=utf-8
+Cache-Control: no-store
+
+too many requests: this route allows 100 per user every 1m0s, try again in 23s
+```
 
 A `429`, with `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and
 `Retry-After`. A refusal without them is a door with no sign on it: a client that
@@ -100,12 +126,12 @@ would inherit the count of a bound that no longer exists.
 ## Per endpoint
 
 An operation of a route's OpenAPI inventory can carry its own bounds, on top of whatever
-the route carries (QUOTA-05). Chosen operation by operation and never as a default over
+the route carries. Chosen operation by operation and never as a default over
 the whole inventory: a bound is a counter per operation **and** per caller, so a spec with
 two hundred operations and ten thousand keys would be two million counters - the
 cardinality lesson, one level down.
 
-The screen is **Infra > Endpoint rate limits**.
+The screen is **Infra, Endpoint rate limits** (`/infra/endpoint-limits`).
 
 ![Endpoint rate limits: three operations with bounds of their own, per user or per address](img/console/endpoint-limits.webp)
 
@@ -127,9 +153,9 @@ lets a throttled attacker back in.
 
 ## What is missing
 
-- **Throttling.** Exceeding a bound blocks; it does not slow down (QUOTA-02).
+- **Throttling.** Exceeding a bound blocks; it does not slow down.
 - **Billable counters.** The half that gets invoiced or shown to a customer is a
- different mechanism, written in batches, and it does not exist yet (QUOTA-03) - with it,
+ different mechanism, written in batches, and it does not exist yet - with it,
  the consumption screen and its alert thresholds.
-- **Shared counters.** Correct counting across a cluster waits on the billable counters
- (QUOTA-04). The path is traced: the sign-in counter is exactly that shape.
+- **Shared counters.** Correct counting across a cluster waits on the billable counters.
+ The path is traced: the sign-in counter is exactly that shape.

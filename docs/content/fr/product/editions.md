@@ -45,7 +45,7 @@ et être protégé.
 Tout ce que décrit la [page des fonctionnalités](/product/features), sauf les
 lignes du tableau ci-dessous : le routage avec ses onze prédicats et ses
 trente-quatre filtres, les pages de connexion à vos couleurs, les comptes
-locaux, OpenID Connect et GitHub, les rôles et les groupes, le menu des
+locaux, OpenID Connect et GitHub, les rôles et les groupes de rôles, le menu des
 applications dans le bouton utilisateur, le coffre, TLS (certificats générés, importés ou signés sur
 demande), les limites de débit, le journal d'audit, les écrans de trafic et de
 métriques, toute la console et le point d'entrée des agents IA. En production,
@@ -68,6 +68,8 @@ en entreprise, pour un usage commercial, gratuitement.
 | **Configurations dans git** | Export et import d'un fichier | Chaque plateforme dans son répertoire d'un dépôt git : pull, comparaison, activation, push - committé au nom de l'exploitant. Voir [Configuration](/docs/console/configuration). |
 | **Navigation entre applications** | Le menu des applications dans le bouton utilisateur, regroupé par conteneur | Une barre de navigation sur chaque page d'application, en en-tête ou en rail. Voir [le catalogue d'applications](/docs/customise/portal). |
 | **Pages intégrées** | Vos couleurs, votre logo, votre nom, la disposition centrée (*Centered*) | Les dispositions *Split*, *Drawer*, *Banner* et *Bare* en plus, et la marque Meerkat retirée des pages que vous servez. |
+| **Notifier vos utilisateurs** | - | Un service dit quelque chose à ses utilisateurs, qui le voient dans l'application qu'ils ont ouverte, sur leur bureau ou par mail, avec acquittement quand il le faut. Voir [Notifier vos utilisateurs](/docs/operations/notifications). |
+| **Téléphones et tablettes** | - | Meerkat Companion, l'application que Softwarity publie sur l'App Store et Google Play : les pages de vos applications sur téléphone et tablette, connectées, avec les notifications natives et l'approbation des connexions. Voir [Meerkat Companion](/product/companion). |
 | **Tunnel développeur** | plug, gratuit, tourne seul à côté de la gateway ; Meerkat n'en sait rien | plug intégré à la gateway : chaque développeur se connecte avec sa propre clé, et chaque substitution est nommée et annoncée aux utilisateurs. Voir [Mode développement](/product/dev-mode). |
 | **Support** | Le dépôt : un ticket est lu, et la réponse reste là où elle servira au suivant | Compris dans l'accord : vous joignez ceux qui ont écrit la gateway, pas un premier niveau de support. |
 
@@ -87,7 +89,7 @@ ajoute en revanche une mention - *Meerkat evaluation version. Not licensed for
 production use.* - sur les pages que sert la gateway, dans le bouton
 utilisateur, dans les e-mails qu'elle envoie, et en filigrane sur toute la
 console. Aucun réglage ne la retire : seule une licence Team ou Enterprise,
-collée dans la console, la fait disparaître.
+[posée dans la console](#poser-une-licence), la fait disparaître.
 
 ```bash
 docker run -p 8080:8080 -p 9090:9090 \
@@ -99,16 +101,19 @@ base de données, même configuration. Seule la licence s'ajoute.
 
 ## Laquelle il vous faut
 
-Trois questions, et un seul oui suffit :
+Quatre questions, et un seul oui suffit :
 
 1. Plusieurs clients, filiales ou services doivent-ils rester **séparés au sein
    d'une même installation** ?
 2. Vos comptes sont-ils dans **LDAP ou Active Directory**, ou derrière **SAML** ?
 3. La gateway doit-elle **survivre à la perte d'une machine** ?
+4. Vous faut-il **une autre ligne du tableau ci-dessus** : certificats ACME,
+   configurations dans git, export OpenTelemetry, notifications, application
+   mobile, fournisseur OpenID, plages horaires d'accès ?
 
-Si c'est non trois fois, Community est tout le produit et il n'y a rien à
-acheter. Si seule la deuxième est oui, Team suffit. Si la première ou la
-troisième l'est, c'est Enterprise. Dans tous les cas, essayez l'édition
+Si c'est non quatre fois, Community est tout le produit et il n'y a rien à
+acheter. Si seule la deuxième ou la quatrième est oui, Team suffit. Si la
+première ou la troisième l'est, c'est Enterprise. Dans tous les cas, essayez l'édition
 d'évaluation sur votre cas avant d'en parler à qui que ce soit.
 
 ## Une licence, rien d'autre à activer
@@ -131,6 +136,29 @@ acquis une fois pour toutes.
 Quand l'image Community rencontre ce qu'elle ne contient pas, elle dit
 clairement ce qu'elle ne peut pas faire, et ne vous laisse jamais en panne :
 tout ce qui est déjà en place continue d'être servi.
+
+## Poser une licence
+
+Il vous faut l'image `softwarity/meerkat` (celle de l'évaluation), un compte
+qui a la capacité root, et le fichier de licence envoyé par Softwarity.
+
+1. Dans la console, ouvrez **Meerkat**, puis **License** (`/system/license`).
+2. Cliquez sur **Change license**.
+3. Collez la licence, déposez le fichier sur la zone ou cliquez sur **Choose a
+   file**, puis sur **Save**. La licence est vérifiée avant d'être gardée : une
+   licence abîmée ou étrangère est refusée, avec la raison.
+4. Vérifiez le résultat : l'écran indique désormais **Team edition** ou
+   **Enterprise edition**, avec le titulaire (**Licensee**) et ce que couvre la
+   licence, et la mention d'évaluation a quitté les pages et la console, sans
+   redémarrage.
+
+![Meerkat, License dans la console : l'édition, le titulaire et le bouton Change license, puis chaque fonctionnalité Enterprise avec son état et l'écran où elle se règle](img/console/license.webp)
+
+Un déploiement peut plutôt monter la licence depuis un secret :
+`MEERKAT_LICENSE_FILE`, ou `license.existingSecret` dans le chart Helm. Chaque
+instance la lit là, un secret mis à jour sur place ne demande aucun
+redémarrage, et l'écran License l'affiche sans proposer de la changer. Voir
+[Une gateway](/docs/deploy/one-gateway) et [Installation](/docs/start/install).
 
 ## Les licences
 

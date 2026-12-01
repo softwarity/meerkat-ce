@@ -15,7 +15,7 @@ Three screens, one subject: working on this gateway from outside the console.
   app admin sees everyone's and can revoke them.
 - **Infra > MCP** (infra admins) connects an assistant, and produces no key at
   all.
-- **Meerkat, API reference** is the reference for the calls both of them make.
+- **Meerkat > API reference** is the reference for the calls both of them make.
 
 ## Access tokens
 
@@ -46,9 +46,40 @@ Creating one asks four things:
 | Field | What it decides |
 |---|---|
 | **Token name** | What you will recognise in the list and in the audit trail |
-| **Perimeter** | *Scheduled calls only* opens `/api/schedules` and nothing else, on the internal plane, and lists the token under Internal; *Read only* reads and runs the testers; *Full access* is everything you can do |
+| **Perimeter** | What the token may do: see the table below |
 | **Used from** | Comma-separated addresses or CIDR ranges. Judged on the connecting address, never on a forwarded header |
 | **Expiry** | Never, 30 days, 90 days, or 1 year |
+
+| Perimeter | Offered by | What it opens |
+|---|---|---|
+| **Scheduled calls only** | **New console token** and **New internal token** | `/api/schedules` on the internal plane, nothing else; the token is listed under Internal |
+| **Notifications only** | **New internal token** | publishing on `/api/notifications` on the internal plane, nothing else |
+| **Read only** | **New console token** (the default) | reads the console's API and runs the testers; changes nothing |
+| **Full access** | **New console token** | everything you can do in the console |
+
+### Mint a console token
+
+1. Open **Infra > Access tokens** (or **Application > Access tokens**), with **Console** or **All** selected above the list.
+2. Click **New console token**.
+3. Type the **Token name**, `ci-deploy` for instance.
+4. Pick the **Perimeter**: **Read only** unless the script must change something.
+5. Fill **Used from** with the addresses the script calls from, `10.0.0.0/8`, or leave it empty.
+6. Pick the **Expiry**, then **Create**.
+7. The **Token created** dialog shows the secret, `mk_...`, once. Copy it into the script's secret store, then **Done**.
+
+Check that it answers, from the machine the script runs on:
+
+```text
+$ curl -s -H "Authorization: Bearer $MEERKAT_TOKEN" https://console.acme.example/api/routes | jq -r '.[].name'
+Billing
+Docs portal
+Orders API
+Inventory
+Catch-all
+```
+
+A token refused answers `401`; a call outside its perimeter, `403` with the
+sentence naming what is required.
 
 **A perimeter only takes away**: at most what you are. A read-only token minted
 by root reads everything root sees and changes nothing.
@@ -115,7 +146,7 @@ other change.
 
 ![API reference: the control plane's REST reference, its calls tried with the console session](img/console/api-reference.webp)
 
-**Meerkat, API reference** shows the control plane's own REST reference - the
+**Meerkat > API reference** shows the control plane's own REST reference - the
 swagger-ui page the gateway serves - and the calls are tried **with your real
 session**: being in the console is the authorisation. It is the same surface a
 token drives.

@@ -22,11 +22,12 @@ routes them on the `type` field, to two destinations and two retentions.
 
 ## The operational log
 
-```
-MEERKAT_LOG_LEVEL    debug | info | warn | error      info by default
-MEERKAT_LOG_FORMAT   json | text                      text by default; JSON for an agent is
-                                                      Infra, OpenTelemetry (written for an agent)
-```
+Two environment variables, read at startup:
+
+| Variable | Values | Default | Note |
+|---|---|---|---|
+| `MEERKAT_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | the console can change it live, see below |
+| `MEERKAT_LOG_FORMAT` | `json`, `text` | `text` | OpenTelemetry JSON for a node agent is chosen in the console instead (see [In OpenTelemetry's format](#in-opentelemetrys-format)) |
 
 A typo in the level falls back to `info` rather than stopping a start.
 
@@ -34,7 +35,7 @@ A typo in the level falls back to `info` rather than stopping a start.
 
 ![The Logs screen: the level at the top right, the level filters and the search, then the lines, one of them open](img/console/logs.webp)
 
-**Meerkat, Logs** (root and infra admin) shows the last 5,000
+**Meerkat, Logs** (`/system/logs`, root and infrastructure administrators) shows the last 5,000
 lines live. The gateway keeps them structured, so the screen lays them out
 whatever the output format: time, level, message, attributes. Click a line to
 open it. Filter by level, search the text, and export what is shown as `.jsonl`.
@@ -45,7 +46,7 @@ talkative than the startup one goes back on its own after 30 minutes, and the
 screen counts down. It is not stored: a restart comes back at
 `MEERKAT_LOG_LEVEL`.
 
-> [!NOTE] One node
+> [!NOTE] **One node.**
 > In a cluster, the lines are those of the node that answered, and the screen
 > names it. The whole cluster's log is the collector's.
 
@@ -55,9 +56,19 @@ few seconds. [Metrics](/docs/console/traffic) and the traces answer it.
 ## The access log
 
 Off by default: at four hundred requests a second, that is thirty-five million lines
-a day. It is switched in the console, **Infra, OpenTelemetry**, Logs tab,
-**Access log** - live, on every node. (`MEERKAT_ACCESS_LOG`, which used to turn
-it on, is no longer read.)
+a day. It is switched in the console, live, on every node.
+(`MEERKAT_ACCESS_LOG`, which used to turn it on, is no longer read.)
+
+1. Open **Infra, OpenTelemetry** (`/infra/opentelemetry`).
+2. Select the **Logs** tab.
+3. Turn on **Access log**.
+4. Call a route, then read the gateway's standard output: the line of that request is there, with `"type":"access"`.
+
+```bash
+docker logs meerkat 2>/dev/null | grep '"type":"access"' | tail -1
+# on Kubernetes
+kubectl logs deploy/meerkat | grep '"type":"access"' | tail -1
+```
 
 One line, as it comes out:
 
@@ -85,7 +96,7 @@ the first in the second on the morning an upstream lets go.
 Turning the operational level down does not silence this log: cutting the noise
 must not carry the audit trail away.
 
-> [!NOTE] The line no service can write in your place
+> [!NOTE] **The line no service can write in your place.**
 > A service that was refused **never saw the call**, and of the caller it knows
 > only what the gateway told it. The gateway is what authenticated, so the
 > register that holds up is the one it keeps - including for an application
@@ -107,19 +118,19 @@ SERVICE    what the operation meant, on which data, with which values
 Nothing is written to a file: the runtime already rotates what a container
 writes on its standard output.
 
-> [!WARNING] Remember to bound Docker's logs
+> [!WARNING] **Remember to bound Docker's logs.**
 > The `json-file` driver has no limit by default, and thirty-five million lines
-> a day fill a disk.
->
-> ```
-> docker run --log-opt max-size=50m --log-opt max-file=5
-> ```
->
-> Kubernetes does it on its own: 10 Mi, 5 files.
+> a day fill a disk. Kubernetes does it on its own: 10 Mi, 5 files.
+
+On Docker, give the container a bound:
+
+```bash
+docker run --log-opt max-size=50m --log-opt max-file=5 ...
+```
 
 ## In OpenTelemetry's format
 
-**Infra, OpenTelemetry**, tab **Logs**, mode **Written for an agent**. Both
+**Infra, OpenTelemetry**, tab **Logs**, mode **Written for a node agent**. Both
 logs keep their outputs and change their shape, live, on every node. One object
 per line, with the field names of OpenTelemetry's log data model:
 

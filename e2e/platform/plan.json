@@ -2844,36 +2844,42 @@
   },
   {
    "id": "MOBILE-01",
-   "priority": "-",
-   "feasibility": "blocked",
-   "targets": [],
+   "priority": "P2",
+   "feasibility": "medium",
+   "targets": [
+    "U"
+   ],
    "editions": [
     "EE"
    ],
-   "en": "Not built (the mobile companion app).",
-   "fr": "Non construite (l'application mobile compagnon)."
+   "en": "With a test client playing the app: the app is the same for every gateway and shows nothing before a pairing; the web view of a paired device is recognised by its user agent and the gateway bar and account button stand out of the page. By hand at each app version: install from the store, open an application, the shortcut on the home screen.",
+   "fr": "Avec un client de test qui joue l'application : l'application est la même pour toutes les gateways et n'affiche rien avant un appairage ; la webview d'un appareil appairé est reconnue à son user agent, et la barre et le bouton de compte de la gateway s'effacent. À la main à chaque version de l'application : installation depuis le store, ouverture d'une application, raccourci sur l'écran d'accueil."
   },
   {
    "id": "MOBILE-02",
-   "priority": "-",
-   "feasibility": "blocked",
-   "targets": [],
+   "priority": "P2",
+   "feasibility": "medium",
+   "targets": [
+    "U"
+   ],
    "editions": [
     "EE"
    ],
-   "en": "Not built (pairing a device from the profile).",
-   "fr": "Non construite (appairage d'un appareil depuis le profil)."
+   "en": "With a test client playing the phone: the profile shows the QR only after a fresh proof; the scan with a P-256 key gives a code; the code typed in the profile confirms the pairing, five wrong codes cancel it; signed requests are accepted once; removing the pairing from the profile or the console, a disabled account, a removed membership or a password reset end its sessions and answer 410.",
+   "fr": "Avec un client de test qui joue le téléphone : le profil ne montre le QR qu'après une preuve fraîche ; le scan avec une clé P-256 donne un code ; le code tapé dans le profil confirme l'appairage, cinq mauvais codes l'annulent ; une requête signée n'est acceptée qu'une fois ; retirer l'appairage du profil ou de la console, un compte désactivé, une adhésion retirée ou un mot de passe réinitialisé ferment ses sessions et répondent 410."
   },
   {
    "id": "MOBILE-03",
-   "priority": "-",
-   "feasibility": "blocked",
-   "targets": [],
+   "priority": "P2",
+   "feasibility": "medium",
+   "targets": [
+    "U"
+   ],
    "editions": [
     "EE"
    ],
-   "en": "Not built (the mobile portal).",
-   "fr": "Non construite (le portail mobile)."
+   "en": "With a test client playing the phone: the portal answers the menu of the pairing's format, only the entries the person's roles open, an application turned off greyed, Notifications always there; a tablet without its own menu gets the phone's; the portal is refused when the pairing's format is no longer offered; a session opened for an entry lands on its page in the app's web view only.",
+   "fr": "Avec un client de test qui joue le téléphone : le portail répond le menu du format de l'appairage, seulement les entrées que les rôles de la personne ouvrent, une application coupée grisée, Notifications toujours présente ; une tablette sans menu propre reçoit celui du téléphone ; le portail est refusé quand le format de l'appairage n'est plus offert ; une session ouverte pour une entrée arrive sur sa page dans la seule webview de l'application."
   },
   {
    "id": "MOBILE-04",

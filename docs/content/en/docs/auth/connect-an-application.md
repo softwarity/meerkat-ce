@@ -14,16 +14,19 @@ takes it its own way. These recipes cover a few common ones, one per family:
 read the one closest to yours.
 :::
 
-Two families cover nearly everything:
+First pick the mechanism, from what the application can do:
 
-- **Headers.** The application trusts an authentication header set by its proxy.
-  Nothing to declare beyond the route: in **Identity**, pick the facts and give
-  each the header name the application reads; in **Auth forward**, mechanism
-  **Headers**. Meerkat removes any copy of those headers a caller sent, so
-  through the gateway they cannot be forged.
-- **OpenID Connect.** The application signs its users in itself, against a
-  provider. Meerkat is that provider (Enterprise edition): declare a client, bind
-  the route to it. See [Meerkat as an OpenID provider](/docs/auth/oidc-provider).
+| Mechanism | What the application gets | Choose it when | Recipes |
+|---|---|---|---|
+| **Headers** | one header per fact, on every request | the application has a "trust the proxy" mode (an authentication header) | [Grafana](#grafana-by-headers), [GeoServer](#geoserver-by-headers) |
+| **Signed JWT** | a short signed token on every request | the service verifies a bearer token against a JWKS | [The identity JWT](/docs/auth/service-jwt) |
+| **OIDC** (Enterprise) | nothing on the request: the application signs in itself, through Meerkat | the application only accepts an OpenID Connect provider | [RabbitMQ](#rabbitmq-management-through-the-openid-provider), [DbGate](#dbgate-through-the-openid-provider) |
+
+With **Headers**, nothing is declared beyond the route: in **Identity**, pick the
+facts and give each the header name the application reads; in **Auth forward**,
+mechanism **Headers**. Meerkat removes any copy of those headers a caller sent,
+so through the gateway they cannot be forged. With **OIDC**, declare a client and
+bind the route to it: see [Meerkat as an OpenID provider](/docs/auth/oidc-provider).
 
 The examples below use `https://apps.example.com` for the gateway's public
 address, a route per application under its own path, and `meerkat` for the
@@ -52,7 +55,7 @@ GF_AUTH_PROXY_HEADER_NAME=X-WEBAUTH-USER
 GF_AUTH_PROXY_HEADER_PROPERTY=username
 GF_AUTH_PROXY_AUTO_SIGN_UP=true
 GF_AUTH_PROXY_HEADERS=Email:X-WEBAUTH-EMAIL Name:X-WEBAUTH-NAME Role:X-WEBAUTH-ROLE
-GF_AUTH_PROXY_WHITELIST=<the addresses the gateway calls from>
+GF_AUTH_PROXY_WHITELIST=10.42.0.0/16
 GF_AUTH_SIGNOUT_REDIRECT_URL=https://apps.example.com/logout
 ```
 
@@ -63,24 +66,34 @@ GF_AUTH_SIGNOUT_REDIRECT_URL=https://apps.example.com/logout
 2. **Identity**: `username` as `X-WEBAUTH-USER`, `email` as `X-WEBAUTH-EMAIL`,
    `fullname` as `X-WEBAUTH-NAME`.
 3. **Auth forward**: mechanism **Headers**.
-4. The role. Grafana wants one of `Viewer`, `Editor`, `Admin`. Declare three
-   catalogue roles tagged `grafana` (`grafana-admin`, `grafana-editor`,
-   `grafana-viewer`), put them in the route's access rule beside `ROLE_ADMIN`, and
-   add to **Identity** the attribute `roles` as `X-WEBAUTH-ROLE`, with the
-   expression:
+4. The role. Grafana wants one of `Viewer`, `Editor`, `Admin`. In **Application > Roles**, declare three
+   roles tagged `grafana` (`grafana-admin`, `grafana-editor`, `grafana-viewer`).
+   In the route's **Security** section, put them in its access rule beside
+   `ROLE_ADMIN`. Then add to **Identity** the attribute `roles` as
+   `X-WEBAUTH-ROLE`, with the expression:
 
-   ```text
-   {{if .Roles | .Keep "ROLE_ADMIN" "grafana-admin"}}Admin{{else if .Roles | .Keep "grafana-editor"}}Editor{{else}}Viewer{{end}}
-   ```
+```text
+{{if .Roles | .Keep "ROLE_ADMIN" "grafana-admin"}}Admin{{else if .Roles | .Keep "grafana-editor"}}Editor{{else}}Viewer{{end}}
+```
 
-   One route serves everybody, each with their level. See
-   [The shape of the roles](/docs/auth/service-jwt#the-shape-of-the-roles).
+One route serves everybody, each with their level. See
+[The shape of the roles](/docs/auth/service-jwt#the-shape-of-the-roles).
+
+![The Grafana route's Identity section: username as X-WEBAUTH-USER, with REMOTE_USER and X-Remote-User sent beside it, fullname as X-WEBAUTH-NAME, email as X-WEBAUTH-EMAIL, and roles as X-WEBAUTH-ROLE through the expression, each with the value a sample caller gets](img/console/route-editor-identity.webp)
+
+**Check it**: click **Preview** in the route's **Auth forward**: it lists the
+headers a sample caller would send (`X-WEBAUTH-USER: jdoe`...). Then open
+`https://apps.example.com/grafana/` signed in: Grafana shows your name in its
+profile menu, with no Grafana sign-in page.
 
 **Traps**:
 
 - Without `GF_AUTH_PROXY_WHITELIST`, Grafana takes the header from anyone who
-  reaches it. Set it to the gateway's addresses, and still keep Grafana off any
-  other path.
+  reaches it. Set it to the addresses the gateway calls from, and still keep
+  Grafana off any other path. On Kubernetes the gateway's pod addresses change at
+  each restart, so give the cluster's pod range (`10.42.0.0/16` by default on
+  k3s). `kubectl get pods -o wide`, in the gateway's namespace, shows the
+  addresses its pods have now.
 - `GF_SERVER_ROOT_URL` must be the public address with the route's path, or
   Grafana writes links and redirects that leave the route.
 - Grafana applies the role it receives on every request (checked with Grafana
@@ -114,6 +127,10 @@ GF_AUTH_SIGNOUT_REDIRECT_URL=https://apps.example.com/logout
    `{{.Roles | .Keep "tag:GEOSERVER" | join ";"}}` for the roles you tagged for it,
    named as GeoServer names them (`ROLE_ADMINISTRATOR`...).
 3. **Auth forward**: mechanism **Headers**.
+
+**Check it**: **Preview** in **Auth forward** shows the header and its value for a
+sample caller. Then open `https://apps.example.com/geoserver/web/` signed in:
+GeoServer shows you as logged in, under your username.
 
 **Traps**:
 
@@ -166,6 +183,12 @@ management.oauth_scopes = openid profile
 # during the switch only: keeps the username and password form
 management.oauth_disable_basic_auth = false
 ```
+
+**Check it**: **Try a sign-in** on the `rabbitmq-ui` client's row, for one of
+your RabbitMQ administrators, shows the first route letting them in and
+`roles: admin` in the access token. Then open
+`https://apps.example.com/rabbitmq/` and click **Click here to log in**: you are
+signed in without a password.
 
 **Traps**:
 
@@ -245,6 +268,8 @@ LOGIN_PERMISSIONS_bob=~*, widgets/database
 - Without `OAUTH_LOGIN_FIELD`, DbGate gives every user the same login.
 - Before anyone signs in, **Try a sign-in** on the client's row says, for a given
   person, which route lets them in and the `preferred_username` DbGate will read.
+  That is the check: then open `https://apps.example.com/dbgate/`, and DbGate
+  opens under that login, without a sign-in form of its own.
 
 ## Read more
 

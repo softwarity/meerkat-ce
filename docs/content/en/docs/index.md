@@ -16,6 +16,8 @@ routing and observation, so your services do not have to.
 - **[What Meerkat does](/docs/capabilities)** - every capability, what it takes without Meerkat, and what comes next.
 - **[What Meerkat is](/product/what-is-meerkat)** - what the product does, in two minutes.
 - **[Quick start](/docs/start/quick-start)** - a gateway running and a first application behind it.
+- **[Your first route](/docs/start/first-route)** - one of your own services behind the gateway, with an access rule, checked before your users see it.
+- **[Install](/docs/start/install)** - the images, building it yourself, and every setting it reads at startup.
 - **[Concepts](/docs/concepts/architecture)** - the three planes, routes, identity, access.
 
 ## Who administers what

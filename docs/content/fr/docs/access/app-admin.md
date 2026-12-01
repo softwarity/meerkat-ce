@@ -26,7 +26,7 @@ La console s'ouvre sur **Application > General**. Le rail compte quatre entrées
 
 | Section | Écrans |
 |---|---|
-| Application | General, Roles, Users, Built-in pages, Portal, Security, Access tokens - et Plug tant que le tunnel des développeurs est ouvert |
+| Application | General, Roles, Users, Built-in pages, Portal, Mobile (Enterprise), Security, Access tokens - et Plug tant que le tunnel des développeurs est ouvert |
 | Vault | les entrées de l'application |
 | Data plane | Audit, Sessions, Scheduler, Notifications, Issues |
 | Meerkat | Audit, API reference, Release notes, License |
@@ -38,15 +38,19 @@ n'a à le choisir. Avec plusieurs, ils appartiennent à chaque tenant, sous
 
 ## Ce que vous y faites
 
-- **[General et Security](/docs/console/application)** : ce qu'est l'installation, les
-  langues qu'elle parle, la politique de mots de passe, la double authentification,
-  les passkeys, la durée des sessions.
+- **[General et Security](/docs/console/application)** : ce qu'est l'installation, la
+  politique de mots de passe, la double authentification, les passkeys, la durée
+  des sessions.
 - **[Users](/docs/console/users)** : les comptes, et les capacités que vous détenez vous-même -
-  jamais les vôtres, ni root, que seul root accorde.
+  jamais les vôtres, ni root, que seul root accorde. Vous n'accordez *infra admin*
+  que si vous la détenez aussi : un app admin gère des comptes, il ne fabrique pas
+  d'administrateurs d'infrastructure.
 - **[Roles](/docs/console/roles)** : le catalogue global des rôles que demandent les routes.
 - **[Built-in pages](/docs/console/built-in-pages)** et **[Portal](/docs/console/portal)** :
   l'allure des pages de connexion et de compte, et la barre qui fait passer d'une
   application à l'autre.
+- **[Mobile](/docs/mobile/offering)** (Enterprise) : l'application Meerkat
+  Companion, ses menus sur téléphones et tablettes.
 - **[Access tokens](/docs/console/access-and-agents)** : un jeton pour un script, dans
   les limites de votre capacité.
 - **[Vault](/docs/console/vault)** : les valeurs et secrets auxquels l'application fait

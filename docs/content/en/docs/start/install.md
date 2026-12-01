@@ -24,15 +24,27 @@ Each carries the same tags: `X.Y.Z` for a release, `X.Y` and `X` for the
 latest of a line, and `latest` for the build of the day on `main`. Pin a
 release on anything that holds your front door.
 
-Up to 1.22, the community edition was published as `softwarity/meerkat`, and
-the evaluation as `softwarity/meerkat:eval` and `X.Y.Z-eval`. Every community
-version is now at `softwarity/meerkat-ce`, under the same numbers; the `eval`
-tags stay as they were and get no new version.
+> [!NOTE] **Image names up to 1.22.**
+> Up to 1.22, the community edition was published as `softwarity/meerkat`, and
+> the evaluation as `softwarity/meerkat:eval` and `X.Y.Z-eval`. Every community
+> version is now at `softwarity/meerkat-ce`, under the same numbers; the `eval`
+> tags stay as they were and get no new version.
+
+The image sets `MEERKAT_DATA=/data` and declares that volume. It runs as a
+non-root user (uid 65532), and the entry point is the binary itself, so
+anything after the image name is a flag. It is distroless: no shell, no `wget`,
+so `docker exec ... sh` has nothing to open, and a healthcheck runs
+`/meerkat health` ([Health](/docs/operations/health#from-inside-the-container)).
+
+### Run it with Compose
+
+A minimal `docker-compose.yml`, pinned on a release line:
 
 ```yaml
 services:
   meerkat:
-    image: docker.io/softwarity/meerkat-ce:latest
+    # a release line; latest is the build of the day on main, not a release
+    image: docker.io/softwarity/meerkat-ce:1.27
     ports:
       - "8080:8080" # data plane
       - "9090:9090" # control plane - keep this one internal
@@ -46,72 +58,18 @@ volumes:
   meerkat-data:
 ```
 
-The image sets `MEERKAT_DATA=/data` and declares that volume. It runs as a
-non-root user (uid 65532), and the entry point is the binary itself, so
-anything after the image name is a flag. It is distroless: no shell, no `wget`,
-so `docker exec ... sh` has nothing to open, and a healthcheck runs
-`/meerkat health` ([Health](/docs/operations/health#from-inside-the-container)).
-
-## Verify the signature
-
-Both images are signed when they are built, with
-[cosign](https://docs.sigstore.dev/) and no key. There is no public key to go
-and fetch: the signature carries the identity of the GitHub Actions workflow
-that produced the image, and that identity is what you check.
+Start it with the first administrator's password, then ask the gateway whether
+it is ready:
 
 ```bash
-cosign verify \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/softwarity/meerkat-ce/\.github/workflows/(ci-ee|_docker)\.yml@refs/heads/main$' \
-  docker.io/softwarity/meerkat:latest
+MEERKAT_ADMIN_PASSWORD='choose-one-now' docker compose up -d
+curl -i http://localhost:8080/readyz
 ```
 
-The same command verifies `docker.io/softwarity/meerkat-ce`. Both are built
-by workflows living in the public mirror, `softwarity/meerkat-ce`, which is
-the repository the identity names - the Enterprise sources are private, the
-pipeline that builds them is not. The identity names two files of that
-repository, on `main` and nowhere else: `_docker.yml` builds the community
-`latest`, `ci-ee.yml` the other image and every release tag. A workflow on another
-branch, or another file, does not pass. Versions up to 1.6.0 carry no
-signature: only `latest` and `eval` were signed then.
-
-What is signed is the **digest**, and recursively: the manifest list plus each
-per-architecture image under it. Two consequences worth knowing. A client that
-pulled the arm64 image verifies what it is actually running, not its sibling.
-And a release, which puts its version on an already tested image without
-rebuilding it - an environment variable and a label over the very same
-layers - makes a new manifest, so it signs that one in turn, and fails if any
-tag it pushed does not verify.
-
-To refuse an unsigned image across a cluster rather than check one by hand, the
-same two values go into a Kyverno policy:
-
-```yaml
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
-metadata:
-  name: meerkat-signed
-spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: verify-meerkat
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      verifyImages:
-        - imageReferences:
-            - "docker.io/softwarity/meerkat*"
-          attestors:
-            - entries:
-                - keyless:
-                    issuer: https://token.actions.githubusercontent.com
-                    subjectRegExp: '^https://github\.com/softwarity/meerkat-ce/\.github/workflows/(ci-ee|_docker)\.yml@refs/heads/main$'
-```
-
-Check `validationFailureAction` against your own Kyverno version: recent ones
-moved that switch into the rule, and a policy that lands in audit mode reports
-instead of refusing.
+A ready gateway answers `200` with `{"status":"UP","version":"..."}`; a `503`
+names what it is still waiting for. Then open `http://localhost:9090` and sign
+in as `admin` with that password. The [Quick start](/docs/start/quick-start)
+goes on from there.
 
 ## Build it yourself
 
@@ -241,3 +199,66 @@ The data and control planes answer both probes; the internal plane answers `/hea
 
 - `SIGHUP` reloads the routes.
 - `SIGINT` and `SIGTERM` stop the gateway, draining for up to ten seconds.
+
+## Verify the signature
+
+Both images are signed when they are built, with
+[cosign](https://docs.sigstore.dev/) and no key. There is no public key to go
+and fetch: the signature carries the identity of the GitHub Actions workflow
+that produced the image, and that identity is what you check.
+
+```bash
+cosign verify \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/softwarity/meerkat-ce/\.github/workflows/(ci-ee|_docker)\.yml@refs/heads/main$' \
+  docker.io/softwarity/meerkat:latest
+```
+
+The same command verifies `docker.io/softwarity/meerkat-ce`. Both are built
+by workflows living in the public mirror, `softwarity/meerkat-ce`, which is
+the repository the identity names - the Enterprise sources are private, the
+pipeline that builds them is not. The identity names two files of that
+repository, on `main` and nowhere else: `_docker.yml` builds the community
+`latest`, `ci-ee.yml` the other image and every release tag. A workflow on another
+branch, or another file, does not pass. Versions up to 1.6.0 carry no
+signature: only `latest` and `eval` were signed then.
+
+What is signed is the **digest**, and recursively: the manifest list plus each
+per-architecture image under it. Two consequences worth knowing. A client that
+pulled the arm64 image verifies what it is actually running, not its sibling.
+And a release, which puts its version on an already tested image without
+rebuilding it - an environment variable and a label over the very same
+layers - makes a new manifest, so it signs that one in turn, and fails if any
+tag it pushed does not verify.
+
+To refuse an unsigned image across a cluster rather than check one by hand, the
+same two values go into a Kyverno policy:
+
+::: details The Kyverno policy
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: meerkat-signed
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: verify-meerkat
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences:
+            - "docker.io/softwarity/meerkat*"
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subjectRegExp: '^https://github\.com/softwarity/meerkat-ce/\.github/workflows/(ci-ee|_docker)\.yml@refs/heads/main$'
+```
+
+Check `validationFailureAction` against your own Kyverno version: recent ones
+moved that switch into the rule, and a policy that lands in audit mode reports
+instead of refusing.
+:::

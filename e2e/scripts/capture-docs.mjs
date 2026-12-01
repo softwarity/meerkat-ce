@@ -19,6 +19,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, readdirSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { homedir, hostname } from 'node:os';
+import { createServer } from 'node:http';
+import { createHash, generateKeyPairSync, sign as signWith } from 'node:crypto';
 import { chromium, request } from '@playwright/test';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
@@ -648,6 +650,127 @@ async function seedFonts(page) {
   }
 }
 
+// Dev mode, for the product page: the tunnel switched on with the address
+// developers type, alice's workstation key deposited, and what everybody is
+// told during a substitution. Laid down for these shots and the switch put
+// back after the last: with the tunnel open, Application grows a Plug entry
+// the other screens' captions do not show.
+//
+// The capture gateway runs on a workstation, not in a container, so the
+// tunnel itself never starts here (ee/devplug available()) and no plug client
+// can connect: what these shots show is the configuration, the deposit and
+// the pages, never a running tunnel.
+const PLUG_ADDRESS = { host: 'dev.acme.example', port: 30222 };
+let plugBefore = null;
+async function openPlug(page) {
+  if (plugBefore) return;
+  const cur = await (await page.request.get(`${ADMIN}/api/settings/plug`)).json();
+  plugBefore = { enabled: !!cur.enabled, ...(cur.host ? { host: cur.host } : {}), ...(cur.port ? { port: cur.port } : {}) };
+  const r = await page.request.put(`${ADMIN}/api/settings/plug`, { data: { enabled: true, ...PLUG_ADDRESS } });
+  if (!r.ok()) throw new Error(`plug: ${r.status()} ${await r.text()}`);
+}
+async function closePlug(page) {
+  if (!plugBefore) return;
+  await page.request.put(`${ADMIN}/api/settings/plug`, { data: plugBefore });
+  plugBefore = null;
+}
+// alice's workstation key, made here with ssh-keygen and deposited the way
+// she would: the form of her profile page, in her own session. The profile
+// page then prints its fingerprint exactly as OpenSSH does.
+let keyDeposited = false;
+async function depositAliceKey(page) {
+  await openPlug(page);
+  if (keyDeposited) return;
+  const dir = `${tmp}/plug-key`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const gen = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'alice@laptop', '-f', `${dir}/id`]);
+  if (gen.status !== 0) throw new Error(`ssh-keygen: ${gen.stderr}`);
+  const plane = await request.newContext({ baseURL: DATA, storageState: `${tmp}/data-alice.json` });
+  const r = await plane.post('/profile/dev-key', { form: { key: readFileSync(`${dir}/id.pub`, 'utf8').trim() }, maxRedirects: 0 });
+  await plane.dispose();
+  if (r.status() !== 303) throw new Error(`key deposit: ${r.status()} ${(await r.text()).slice(0, 160)}`);
+  keyDeposited = true;
+}
+// The page somebody meets after signing in while a service is plugged, as
+// the theme preview renders it: the real template, with its sample data. No
+// real substitution can be made here (see above), so the preview is the
+// honest way to show it.
+let pluggedPreview = '';
+async function previewPlugged(page) {
+  const themes = await (await page.request.get(`${ADMIN}/api/themes`)).json();
+  const list = Array.isArray(themes) ? themes : themes.themes ?? [];
+  const active = list.find((t) => t.active) ?? list[0];
+  pluggedPreview = active ? `/api/themes/${active.id}/preview?template=plugged&scheme=light` : '';
+}
+// The strip every page draws while a service is plugged. It is drawn by the
+// page agent from the payload the gateway sends every page
+// (/meerkat/user-button.json, its `served` list); with no tunnel able to run
+// here, that list is given the same names as the preview's sample, the way
+// the topology and services shots give the runtime's answer. The page, the
+// agent and the strip are the real ones.
+const SAMPLE_SERVED = [
+  { name: 'orders-api', who: 'alice' },
+  { name: 'orders-ui', who: 'alice' },
+  { name: 'billing-ui', who: 'bruno' },
+];
+const ORDERS_UI = {
+  // Ahead of the catch-all, which takes every path after it.
+  id: 'orders-ui', name: 'Orders', order: 0, enabled: true, isUi: true,
+  access: { level: 'auth' },
+  predicates: [{ type: 'path', args: { patterns: ['/orders/**'] } }],
+  filters: [{ type: 'files', args: { index: 'index.html', cors: false, maxAge: 0 } }],
+  ui: { userButton: { enabled: true } },
+};
+const ORDERS_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Orders</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; color: #1d2433; background: #f6f7f9; }
+  main { max-width: 980px; margin: 104px auto 40px; padding: 0 24px; }
+  h1 { font-size: 1.5rem; margin: 0 0 20px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dde1e7; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #eceff3; font-size: .9rem; }
+  th { color: #5b6475; font-weight: 600; }
+</style></head>
+<body><main>
+<h1>Orders</h1>
+<table>
+<tr><th>Order</th><th>Customer</th><th>Placed</th><th>Total</th><th>Status</th></tr>
+<tr><td>SO-10482</td><td>Northwind Traders</td><td>2026-11-30</td><td>1 240.00 EUR</td><td>To ship</td></tr>
+<tr><td>SO-10481</td><td>Contoso Retail</td><td>2026-11-30</td><td>385.50 EUR</td><td>Packed</td></tr>
+<tr><td>SO-10479</td><td>Fabrikam Outdoor</td><td>2026-11-29</td><td>2 910.00 EUR</td><td>Shipped</td></tr>
+<tr><td>SO-10476</td><td>Tailspin Toys</td><td>2026-11-29</td><td>96.20 EUR</td><td>Shipped</td></tr>
+<tr><td>SO-10470</td><td>Northwind Traders</td><td>2026-11-28</td><td>4 820.00 EUR</td><td>Delivered</td></tr>
+</table>
+</main></body></html>
+`;
+async function seedOrdersUi(page) {
+  await page.request.put(`${ADMIN}/api/routes/orders-ui`, { data: ORDERS_UI });
+  await page.request.put(`${ADMIN}/api/routes/orders-ui/files/index.html`, {
+    headers: { 'Content-Type': 'text/html' }, data: ORDERS_HTML,
+  });
+}
+const servedStrip = async (page) => {
+  await page.route('**/meerkat/user-button.json', async (route) => {
+    const res = await route.fetch();
+    const real = await res.json();
+    await route.fulfill({ response: res, json: { ...real, served: SAMPLE_SERVED } });
+  });
+  // Opened, as somebody who clicked its tab: folded, it is a tab only.
+  await page.evaluate(() => sessionStorage.setItem('mk-plugbar-min', '0'));
+  await page.reload();
+  await page.waitForTimeout(2000);
+};
+async function dropDevMode(page) {
+  await page.unroute('**/meerkat/user-button.json').catch(() => {});
+  // The shot's page is alice's, on the data plane: root's own session puts
+  // things back.
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  await root.delete(`${ADMIN}/api/routes/orders-ui`).catch(() => {});
+  await closePlug({ request: root });
+  await root.dispose();
+}
+
 // A members screen kept for those who administer a tenant, whatever roles
 // they hold: the level With capabilities. Laid down for its shot and taken
 // away after it, for the same reason as the fonts route.
@@ -744,6 +867,46 @@ async function seedPicker(page) {
 async function seedPickerOrdersDown(page) {
   await seedPicker(page);
   servicesDown = new Set(['orders']);
+}
+
+// The companion app's menus (Enterprise): a short one on phones, one entry on
+// a page inside its application, and a richer one on tablets. Laid down for
+// their shots and put back after them: with the app offered, the notification
+// builder says its messages go to the phones too, which its captions do not.
+const MOBILE = {
+  phone: {
+    enabled: true,
+    entries: [
+      { routeId: 'billing', label: 'Invoices', icon: 'receipt_long' },
+      { routeId: 'billing', path: 'dashboard', label: 'Billing dashboard', icon: 'dashboard' },
+      { routeId: 'inventory', label: 'Stock', icon: 'inventory_2' },
+      { routeId: 'docs-portal', label: 'Docs', icon: 'menu_book' },
+    ],
+  },
+  tablet: {
+    enabled: true,
+    entries: [
+      { routeId: 'billing', path: 'dashboard', label: 'Billing dashboard', icon: 'dashboard' },
+      { routeId: 'billing', label: 'Invoices', icon: 'receipt_long' },
+      { routeId: 'billing', path: 'payments', label: 'Payments', icon: 'payments' },
+      { routeId: 'inventory', label: 'Stock', icon: 'inventory_2' },
+      { routeId: 'inventory', path: 'shipping', label: 'Shipping', icon: 'local_shipping' },
+      { routeId: 'docs-portal', label: 'Docs', icon: 'menu_book' },
+      { routeId: 'docs-portal', path: 'support', label: 'Support', icon: 'support_agent' },
+    ],
+  },
+};
+let mobileBefore = null;
+async function seedMobile(page) {
+  const api = page.request;
+  const before = await api.get(`${ADMIN}/api/mobile/portal`);
+  if (before.ok()) mobileBefore = await before.json();
+  const put = await api.put(`${ADMIN}/api/mobile/portal`, { data: MOBILE });
+  if (!put.ok()) throw new Error(`mobile menus: ${put.status()} ${await put.text()}`);
+}
+async function dropMobile(page) {
+  if (mobileBefore) await page.request.put(`${ADMIN}/api/mobile/portal`, { data: mobileBefore });
+  mobileBefore = null;
 }
 
 // The notifications (NOTIF-05, Enterprise), laid down once before their
@@ -964,9 +1127,81 @@ async function composeInvoice(page) {
   await page.waitForTimeout(600);
 }
 
+// The Application door named the way seedOidc names it: the addresses an
+// authority is handed are then the public ones, not the capture's localhost
+// with the warning a laptop setup earns.
+async function publicDoor(page) {
+  await page.request.put(`${ADMIN}/api/settings/tls/doors/app`, {
+    data: { proxied: true, names: ['shop.example.com', 'apps.example.com'], proxyAddresses: [] },
+  });
+}
+
+// A new authority started the way the auth pages tell it: the kind picked,
+// then its fields, the values to copy at the top.
+async function newAuthority(page, kind) {
+  await page.locator('mat-button-toggle', { hasText: kind }).locator('button').click();
+  await page.waitForTimeout(500);
+}
+const fillField = async (page, label, value) => {
+  const field = page.locator('app-form-field, mat-form-field', { has: page.locator('mat-label', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) }).first();
+  await field.locator('textarea, input').first().fill(value);
+};
+
+// The GitHub authority of the seed, its secret in an entry of its own and a
+// client id shaped like GitHub's.
+async function seedGithubSecret(page) {
+  await publicDoor(page);
+  await page.request.put(`${ADMIN}/api/vault/infra/github-oauth-secret`, {
+    data: { kind: 'secret', value: 'capture-only', description: 'Client secret of the GitHub OAuth app' } });
+  await page.request.put(`${ADMIN}/api/auth-providers/github`, {
+    data: { id: 'github', kind: 'github', name: 'GitHub', enabled: true,
+      config: { clientId: 'Ov23liQ8acme4docs2Xk', clientSecret: '${github-oauth-secret}', allowedOrgs: 'acme' } } });
+}
+
+// And put back as the seed left it, after its shot: the vault's shots count
+// their entries, and the list of authorities shows this one switched off.
+async function dropGithubSecret(page) {
+  await page.request.put(`${ADMIN}/api/auth-providers/github`, {
+    data: { id: 'github', kind: 'github', name: 'GitHub', enabled: false,
+      config: { clientId: 'Iv1.capture', clientSecret: '$stripe-key', allowedOrgs: 'acme' } } });
+  await page.request.delete(`${ADMIN}/api/vault/infra/github-oauth-secret`);
+}
+
 const SHOTS = [
   // ── Infra ──
   { file: 'routes-list', path: '/infra/routes' },
+  // The Routing test after Play, for /billing/invoices asked as a member of
+  // Acme Logistics holding no role: a route for the billing administrators,
+  // laid above Billing for this shot, matches but its rule turns the caller
+  // away; Billing takes it; the routes below are refused by their paths, and
+  // the catch-all, which would match, is never reached.
+  {
+    file: 'routing-test', path: '/infra/routes', settle: 1600,
+    prepare: async (page) => {
+      await page.request.put(`${ADMIN}/api/routes/billing-admin`, {
+        data: {
+          id: 'billing-admin', name: 'Billing (administrators)', order: 0, enabled: true, isUi: true,
+          upstream: 'http://billing-admin.svc.acme.internal:8080',
+          access: { level: 'auth', roles: ['BILLING_ADMIN'] },
+          predicates: [{ type: 'path', args: { patterns: ['/billing/**'] } }],
+        },
+      });
+    },
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Routing test' }).first().click();
+      const dialog = page.locator('mat-dialog-container');
+      await dialog.waitFor();
+      await dialog.getByLabel('Path').fill('/billing/invoices');
+      await dialog.locator('mat-select').nth(1).click();
+      await page.getByRole('option', { name: 'Acme Logistics' }).click();
+      await page.waitForTimeout(400);
+      await dialog.getByRole('button', { name: 'Play' }).click();
+      await dialog.locator('.steps .step').first().waitFor();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(900);
+    },
+    cleanup: (page) => page.request.delete(`${ADMIN}/api/routes/billing-admin`),
+  },
   { file: 'route-editor-target', path: '/infra/routes/orders-api/target', prepare: seedPicker, settle: 1600 },
   // The same route while its service is not running: kept, muted in the
   // picker, with the warning under the field.
@@ -1077,6 +1312,108 @@ const SHOTS = [
   },
   // A route signing its people into a client, with the claims it sends.
   { file: 'route-editor-oidc', path: '/infra/routes/wiki/authforward', settle: 1600 },
+  // Grafana by headers, as Connecting an application sets it up: three facts
+  // under Grafana's header names, and the roles reduced by an expression to
+  // the one value Grafana reads. Laid down for its shot, taken away after.
+  {
+    file: 'route-editor-identity', path: '/infra/routes/grafana/identity', settle: 1600,
+    prepare: async (page) => {
+      await page.request.put(`${ADMIN}/api/routes/grafana`, { data: {
+        id: 'grafana', name: 'Grafana', order: 9, enabled: true, isUi: true,
+        upstream: 'http://grafana.monitoring.svc:3000',
+        access: { level: 'auth' },
+        predicates: [{ type: 'path', args: { patterns: ['/grafana/**'] } }],
+        identity: {
+          mechanism: 'headers',
+          attributes: [
+            { field: 'username', as: 'X-WEBAUTH-USER' },
+            { field: 'fullname', as: 'X-WEBAUTH-NAME' },
+            { field: 'email', as: 'X-WEBAUTH-EMAIL' },
+            { field: 'roles', as: 'X-WEBAUTH-ROLE',
+              expr: '{{if .Roles | .Keep "ROLE_ADMIN" "grafana-admin"}}Admin{{else if .Roles | .Keep "grafana-editor"}}Editor{{else}}Viewer{{end}}' },
+          ],
+        },
+      } });
+    },
+    cleanup: (page) => page.request.delete(`${ADMIN}/api/routes/grafana`),
+  },
+  // Orders API handing the person over as a Signed JWT: the section, and its
+  // Preview open on a real token signed by the gateway's key, its claims
+  // decoded.
+  {
+    file: 'route-editor-signed-jwt', path: '/infra/routes/orders-api/authforward', settle: 1600,
+    prepare: async (page) => {
+      // The public names of the OIDC shots above, which the token's issuer
+      // follows: the same picture whether this shot runs alone or with them.
+      await publicDoor(page);
+      const orders = await (await page.request.get(`${ADMIN}/api/routes/orders-api`)).json();
+      await page.request.put(`${ADMIN}/api/routes/orders-api`, { data: { ...orders, identity: {
+        mechanism: 'signed-jwt', algorithm: 'ES256', ttl: 'PT2M',
+        attributes: [{ field: 'username' }, { field: 'fullname' }, { field: 'email' }, { field: 'roles' }, { field: 'tenant' }],
+      } } });
+    },
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Preview' }).first().click();
+      const dialog = page.locator('mat-dialog-container');
+      await dialog.locator('pre').first().waitFor();
+      await dialog.locator('mat-expansion-panel-header', { hasText: 'Decoded claims' }).click();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(900);
+    },
+    cleanup: async (page) => {
+      const orders = await (await page.request.get(`${ADMIN}/api/routes/orders-api`)).json();
+      delete orders.identity;
+      await page.request.put(`${ADMIN}/api/routes/orders-api`, { data: orders });
+    },
+  },
+  // The authorities' values to copy, on the public names the OIDC shots
+  // above gave the Application door.
+  // A new OpenID Connect authority, filled in: the Redirect URI to give the
+  // provider first, then what the provider gives back. The secret is already
+  // in the vault, as the field asks.
+  {
+    file: 'auth-provider-oidc', path: '/infra/auth-providers/new', settle: 1600,
+    prepare: async (page) => {
+      await publicDoor(page);
+      await page.request.put(`${ADMIN}/api/vault/infra/acme-sso-client-secret`, {
+        data: { kind: 'secret', value: 'capture-only', description: 'Client secret of the Acme SSO client' } });
+    },
+    act: async (page) => {
+      await newAuthority(page, 'OpenID Connect');
+      await fillField(page, 'Name', 'Acme SSO');
+      await fillField(page, 'Issuer', 'https://sso.acme.example/realms/main');
+      await fillField(page, 'Client ID', 'meerkat-gateway');
+      await fillField(page, 'Client secret', '${acme-sso-client-secret}');
+      await fillField(page, 'Allowed e-mail domains', 'acme.example');
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(800);
+    },
+    // The entry goes with the shot: the vault's own shots count theirs.
+    cleanup: (page) => page.request.delete(`${ADMIN}/api/vault/infra/acme-sso-client-secret`),
+  },
+  // A new SAML authority (Enterprise): the three values the identity
+  // provider's administrator needs, then its metadata address.
+  {
+    file: 'auth-provider-saml', path: '/infra/auth-providers/new', settle: 1600, prepare: publicDoor,
+    act: async (page) => {
+      await newAuthority(page, 'SAML');
+      await fillField(page, 'Name', 'Corporate SAML');
+      await fillField(page, 'Identity provider metadata URL', 'https://login.acme.example/saml/metadata');
+      await fillField(page, 'Allowed e-mail domains', 'acme.example');
+      // Back up to the values to copy, which the last field scrolled away.
+      await page.locator('mat-button-toggle-group.kinds').evaluate((el) => {
+        for (let n = el.parentElement; n; n = n.parentElement) n.scrollTop = 0;
+      });
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(800);
+    },
+  },
+  // The seed's GitHub authority: the two addresses GitHub asks for, the way
+  // to its form, and the organisations let in.
+  {
+    file: 'auth-provider-github', path: '/infra/auth-providers/github', settle: 1600,
+    prepare: seedGithubSecret, cleanup: dropGithubSecret,
+  },
   { file: 'access-tokens', path: '/infra/access-tokens' },
   { file: 'mcp', path: '/infra/mcp' },
   { file: 'model', path: '/infra/model' },
@@ -1092,6 +1429,24 @@ const SHOTS = [
   },
   { file: 'plug', path: '/infra/plug' },
   { file: 'plug-machine', path: '/infra/plug', act: click("On a developer's machine") },
+  // Dev mode, for the product page (see openPlug): what a developer runs,
+  // with the address developers type. The drawer alone: the screen behind it
+  // says the tunnel cannot run on the capture's workstation.
+  {
+    file: 'dev-plug-machine', path: '/infra/plug', prepare: openPlug, element: 'mat-drawer', until: 'mat-drawer ol.steps',
+    act: click("On a developer's machine"),
+  },
+  // alice's key page, one workstation key deposited.
+  { file: 'dev-key', as: 'alice', path: '/profile/dev/key', prepare: depositAliceKey, settle: 1600 },
+  // The page met after signing in while services are plugged.
+  { file: 'dev-plugged', path: () => pluggedPreview, prepare: previewPlugged, settle: 1600 },
+  // The strip on an application page, opened. The last of the four: it puts
+  // the tunnel switch back.
+  {
+    file: 'dev-strip', as: 'alice', path: '/orders/', settle: 1600,
+    prepare: async (page) => { await openPlug(page); await seedOrdersUi(page); },
+    act: servedStrip, cleanup: dropDevMode,
+  },
   // ── Application ──
   { file: 'general', path: '/application/general' },
   { file: 'roles', path: '/application/roles' },
@@ -1126,6 +1481,22 @@ const SHOTS = [
       await page.waitForTimeout(800);
     },
   },
+  // The companion app's menu on phones: its entries, one on a page inside
+  // Billing, the Notifications row always in it, and the app drawn in light.
+  {
+    file: 'mobile-phone', path: '/application/mobile', prepare: seedMobile, cleanup: dropMobile, settle: 2000,
+  },
+  // The tablet's own menu, its preview in dark.
+  {
+    file: 'mobile-tablet', path: '/application/mobile', prepare: seedMobile, cleanup: dropMobile, settle: 2000,
+    act: async (page) => {
+      await page.locator('mat-button-toggle[value="tablet"] button').click();
+      await page.locator('mat-button-toggle[value="dark"] button').click();
+      // Off the toggle, or its tooltip is in the picture.
+      await page.locator('h2.title').hover();
+      await page.waitForTimeout(900);
+    },
+  },
   { file: 'security', path: '/application/security' },
   // ── Tenants ──
   { file: 'tenants', path: '/tenants' },
@@ -1147,6 +1518,17 @@ const SHOTS = [
   },
   { file: 'sessions', path: '/data-plane/sessions' },
   { file: 'scheduler', path: '/data-plane/scheduler' },
+  {
+    // A run in flight, its progress reported by the service, over the run
+    // that failed just before it.
+    file: 'scheduler-run', path: '/data-plane/scheduler', prepare: seedRunInFlight, cleanup: dropRunInFlight, settle: 1600,
+    act: async (page) => {
+      await page.getByText('Close the quarter').first().click();
+      await page.locator('mat-drawer mat-progress-bar').first().waitFor();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(1200);
+    },
+  },
   {
     // The Access drawer: the Meerkat token mode, its Mint a token, and the
     // one service let in. A fresh installation starts in None; this is the
@@ -1220,6 +1602,15 @@ const SHOTS = [
       await page.waitForTimeout(500);
     },
   },
+  // The tape: a restore point per change, the seed's day of them.
+  {
+    // The pointer on dmitri's point: its actions show at the line's end.
+    file: 'configuration-history', path: '/system/configuration/history', prepare: seedHistory, settle: 1600,
+    act: async (page) => {
+      await page.locator('mat-row', { hasText: 'dmitri' }).first().hover();
+      await page.waitForTimeout(600);
+    },
+  },
   { file: 'database', path: '/system/configuration/database' },
   {
     // The move to PostgreSQL, as the procedure reads before the copy: the
@@ -1256,6 +1647,15 @@ const SHOTS = [
     // Root's drawer: the gateway's switch, a checkbox per tenant, the cap.
     file: 'notifications-settings', path: '/data-plane/notifications', prepare: seedNotifications, settle: 1600,
     act: click('Settings'),
+  },
+  {
+    // The Access drawer: who may call the publishing API on the internal
+    // plane, the same three modes as the scheduler's.
+    file: 'notifications-access', path: '/data-plane/notifications', prepare: seedNotifications, settle: 1600,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Access', exact: true }).first().click();
+      await page.waitForTimeout(1200);
+    },
   },
   {
     // The API panel beside Settings and Access, for a service's developer.
@@ -1336,6 +1736,126 @@ const SHOTS = [
       await page.waitForTimeout(700);
     },
   },
+  // The refusal page: bob, a member with no role, opening an application
+  // that asks for one.
+  {
+    file: 'refused', as: 'bob', path: '/payroll/', settle: 1600,
+    prepare: async (page) => { await seedNotifications(page); await seedRefusals(page); },
+  },
+  // The tenant chooser: alice, in Acme Logistics, opening an application of
+  // Acme Retail, where she is a member too.
+  {
+    file: 'select-tenant', as: 'alice', path: '/tills/', settle: 1600,
+    prepare: async (page) => { await seedNotifications(page); await seedRefusals(page); },
+    cleanup: dropRefusals,
+  },
+  // An application page with the account button's menu open, its
+  // Applications submenu unfolded.
+  {
+    file: 'user-button-menu', as: 'alice', path: '/orders/', settle: 2000,
+    prepare: async (page) => { await seedNotifications(page); await seedOrdersApp(page); },
+    act: async (page) => {
+      await userMenu(page);
+      await page.locator('meerkat-user-button .has-sub[data-sub="apps"] > button').hover();
+      await page.waitForTimeout(700);
+    },
+    cleanup: dropOrdersApp,
+  },
+  // Report an issue: a description, the screen captured and cropped to the
+  // part that is wrong.
+  {
+    file: 'issue-report', on: issueBrowser, path: '/orders/', settle: 2000,
+    prepare: async (page) => { await seedNotifications(page); await seedOrdersApp(page); },
+    act: async (page) => {
+      await userMenu(page);
+      await page.locator('meerkat-user-button #issue').click();
+      const panel = page.locator('.ip');
+      await panel.waitFor();
+      await panel.locator('.ip-desc').fill('The total of SO-10481 is wrong: the invoice says 395.50 EUR.');
+      await panel.locator('.ip-screen').click();
+      await panel.locator('.ip-crop').waitFor();
+      await panel.locator('.ip-crop').click();
+      const ov = await panel.locator('.ip-ov').boundingBox();
+      // The table, cut out of the whole tab.
+      await page.mouse.move(ov.x + ov.width * 0.19, ov.y + ov.height * 0.15);
+      await page.mouse.down();
+      await page.mouse.move(ov.x + ov.width * 0.66, ov.y + ov.height * 0.31, { steps: 8 });
+      await page.mouse.up();
+      await panel.locator('.ip-apply').click();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(800);
+    },
+    cleanup: async (page) => {
+      await dropOrdersApp(page);
+      await fullBrowser?.close();
+      fullBrowser = null;
+    },
+  },
+  // The UI test mode: Developer, UI test mode, a user and two roles, Apply -
+  // the page seen as that user, in its amber frame.
+  {
+    file: 'ui-test-mode', as: 'alice', path: '/orders/', settle: 2000,
+    prepare: async (page) => { await seedNotifications(page); await seedOrdersApp(page); },
+    act: async (page) => {
+      await userMenu(page);
+      await page.locator('meerkat-user-button .has-sub > button', { hasText: 'Developer' }).hover();
+      await page.waitForTimeout(400);
+      await page.locator('meerkat-user-button #devtools').click();
+      await page.locator('.db-user').waitFor();
+      await page.locator('.db-user').fill('bob');
+      await page.locator('.db-roles-btn').click();
+      // The list starts on the developer's own roles: the test's are these two.
+      for (const box of await page.locator('.db-pop input:checked').all()) await box.uncheck();
+      for (const role of ['BILLING', 'OPS']) {
+        await page.locator('.db-pop label', { has: page.locator('span', { hasText: new RegExp(`^${role}$`) }) }).locator('input').check();
+      }
+      await page.locator('.db-apply').click();
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(2000);
+      // The page reloaded as bob: the roles list opened again, to show them.
+      await page.locator('.db-roles-btn').click();
+      await page.mouse.move(5, 500);
+      await page.waitForTimeout(500);
+    },
+    cleanup: dropOrdersApp,
+  },
+  // The developers' Swagger: an operation opened in Try it out, the calls
+  // made as a role picked in the bar.
+  {
+    file: 'dev-apidocs', as: 'alice', path: '/meerkat/apidocs/', settle: 2500,
+    act: async (page) => {
+      const step = async (what, fn) => {
+        try {
+          await fn();
+        } catch (e) {
+          throw new Error(`${what}: ${e.message.split('\n')[0]}`);
+        }
+      };
+      // The identity first: picking it draws the page again, which would
+      // fold an operation opened before.
+      await step('By roles', () => page.locator('#roles-btn').click({ timeout: 8000, force: true }));
+      await step('the role', () => page.locator('#pop-roles label').filter({ hasText: /^BILLING_ADMIN$/ }).click({ timeout: 8000 }));
+      await page.waitForTimeout(800);
+      // The page opens its operations in Try it out already: Execute is there.
+      await step('the operation', () => page.locator('.opblock-delete .opblock-summary-path').first().click({ timeout: 8000 }));
+      await page.locator('.opblock-delete .execute').first().waitFor({ timeout: 8000 });
+      await page.waitForTimeout(400);
+      // The roles list opened again over it, to show what Try it out sends.
+      await step('By roles again', () => page.locator('#roles-btn').click({ timeout: 8000, force: true }));
+      await page.mouse.move(5, 900);
+      await page.waitForTimeout(800);
+    },
+  },
+  // The companion app, paired from the profile: the QR after Confirm it is
+  // you, scanned, and the boxes for the code the phone now shows.
+  {
+    file: 'mobile-pair', on: phoneBrowser, path: '/profile/mobile', prepare: seedMobile, settle: 1200,
+    act: scanFromPhone,
+  },
+  // The next sign-in, stopped on the phone: the two digits to find on it.
+  {
+    file: 'phone-approval', on: phoneBrowser, prepare: seedMobile, act: approveFromPhone, cleanup: dropPhone,
+  },
   // The page a browser gets where no route serves - last, since the
   // catch-all has to go for any path to be unserved, and the portal for the
   // second shape. Behind the portal, as alice: her bar, and the way on is its
@@ -1354,6 +1874,300 @@ const SHOTS = [
     },
   },
 ];
+
+// ─── the applications' side, as their users meet it ─────────────────────────
+//
+// The Orders page of the dev shots (seedOrdersUi), served by the gateway
+// itself, made a full application page: the colour switch, three languages,
+// and the account button floating over it - the portal in Links mode, so the
+// button carries the Applications menu the bar would otherwise hold. Laid
+// down for its shots, taken away after each.
+let portalModeBefore = '';
+async function seedOrdersApp(page) {
+  await seedOrdersUi(page);
+  await page.request.put(`${ADMIN}/api/routes/orders-ui`, {
+    data: {
+      ...ORDERS_UI,
+      ui: {
+        userButton: { enabled: true },
+        scheme: { select: true, mechanism: 'class', tag: 'html', light: 'orders-light', dark: 'orders-dark' },
+      },
+      locales: { speaks: ['en', 'fr', 'de'] },
+    },
+  });
+  const settings = await (await page.request.get(`${ADMIN}/api/settings`)).json();
+  if (settings.portal.mode !== 'links') {
+    portalModeBefore = settings.portal.mode;
+    await page.request.put(`${ADMIN}/api/settings`, { data: { ...settings, portal: { ...settings.portal, mode: 'links' } } });
+  }
+}
+async function dropOrdersApp(page) {
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  await root.delete(`${ADMIN}/api/routes/orders-ui`).catch(() => {});
+  if (portalModeBefore) {
+    const settings = await (await root.get(`${ADMIN}/api/settings`)).json();
+    await root.put(`${ADMIN}/api/settings`, { data: { ...settings, portal: { ...settings.portal, mode: portalModeBefore } } });
+    portalModeBefore = '';
+  }
+  await root.dispose();
+  void page;
+}
+// The issue panel's screenshot is the browser's own screen capture, which
+// the headless shell the other shots run in does not have: this one runs in
+// the full Chromium, headless, where the tab is accepted at once instead of
+// the person picking it in the browser's dialog.
+let fullBrowser = null;
+async function issueBrowser() {
+  fullBrowser ??= await chromium.launch({ channel: 'chromium', args: ['--auto-accept-this-tab-capture'] });
+  const ctx = await fullBrowser.newContext({
+    viewport: VIEW, colorScheme: 'light', deviceScaleFactor: 1, timezoneId: 'Europe/Amsterdam', locale: 'en-US',
+    storageState: `${tmp}/data-alice.json`,
+  });
+  return ctx.newPage();
+}
+const userMenu = async (page) => {
+  await page.locator('meerkat-user-button #toggle').click();
+  await page.locator('meerkat-user-button #menu').waitFor();
+  await page.waitForTimeout(500);
+};
+
+// A UI route that asks for a role bob does not hold, and one that belongs to
+// the other tenant: the refusal page, and the tenant chooser, met the way a
+// person meets them - by opening the address.
+async function seedRefusals(page) {
+  await page.request.put(`${ADMIN}/api/routes/payroll`, {
+    data: {
+      id: 'payroll', name: 'Payroll', order: 0, enabled: true, isUi: true,
+      upstream: 'http://payroll.svc.acme.internal:8080',
+      access: { level: 'auth', roles: ['BILLING_ADMIN'] },
+      predicates: [{ type: 'path', args: { patterns: ['/payroll/**'] } }],
+      ui: { userButton: { enabled: true } },
+    },
+  });
+  if (RETAIL) {
+    await page.request.put(`${ADMIN}/api/routes/tills`, {
+      data: {
+        id: 'tills', name: 'Store tills', order: 0, enabled: true, isUi: true,
+        upstream: 'http://tills.svc.acme.internal:8080',
+        access: { level: 'tenants', tenants: [RETAIL] },
+        predicates: [{ type: 'path', args: { patterns: ['/tills/**'] } }],
+        ui: { userButton: { enabled: true } },
+      },
+    });
+  }
+}
+async function dropRefusals() {
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  for (const id of ['payroll', 'tills']) await root.delete(`${ADMIN}/api/routes/${id}`).catch(() => {});
+  await root.dispose();
+}
+
+// The companion app's pairing and the sign-in it then approves (Enterprise).
+// A phone is what is missing on a workstation, so it is played here the way
+// the app speaks (PROTOCOL.md): a P-256 device key, the QR's token posted to
+// pair, requests signed by that key, an approval key of its own. Everything
+// the browser shows is the gateway's real answer to those calls.
+//
+// The page warns a visitor on plain http that a phone will not pair; a real
+// installation is reached over HTTPS, so the browser here comes through the
+// way a TLS proxy sends it, X-Forwarded-Proto: https from a local address.
+const phone = { key: null, approval: null, id: '', code: '', ctx: null, page: null };
+const deviceKey = () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  return { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), priv: privateKey };
+};
+async function phoneCall(method, path, data) {
+  const body = data === undefined ? '' : JSON.stringify(data);
+  const unix = String(Math.floor(Date.now() / 1000));
+  const sum = createHash('sha256').update(body).digest('hex');
+  const sig = signWith('sha256', Buffer.from(`${method}\n${path}\n${unix}\n${sum}`), phone.key.priv).toString('base64');
+  const api = await request.newContext({ baseURL: DATA });
+  const r = await api.fetch(path, {
+    method, data: body || undefined,
+    headers: { 'X-Meerkat-Pairing': phone.id, 'X-Meerkat-Time': unix, 'X-Meerkat-Signature': sig,
+      ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  const out = { status: r.status(), text: await r.text() };
+  await api.dispose();
+  return out;
+}
+// alice, signed in through the sign-in page in a browser of her own.
+async function signInOverHttps(page) {
+  await page.goto(`${DATA}/login`);
+  await page.locator('input[name=username]').fill('alice');
+  await page.locator('input[name=password]').fill('Capture-User-Password-1');
+  await page.locator('input[name=password]').press('Enter');
+  await page.waitForLoadState('networkidle');
+  if (page.url().includes('/select-tenant')) {
+    await page.getByText('Acme Logistics').first().click();
+    await page.waitForLoadState('networkidle');
+  }
+}
+async function phoneBrowser(browser) {
+  if (!phone.page) {
+    phone.ctx = await browser.newContext({
+      viewport: VIEW, colorScheme: 'light', deviceScaleFactor: 1, timezoneId: 'Europe/Amsterdam',
+      extraHTTPHeaders: { 'X-Forwarded-Proto': 'https' },
+    });
+    phone.page = await phone.ctx.newPage();
+    await signInOverHttps(phone.page);
+  }
+  return phone.page;
+}
+// The QR shown after the person proved it is them, then scanned: the page
+// asks for the six digits the phone now displays.
+async function scanFromPhone(page) {
+  const tokens = page.waitForResponse((r) => r.url().endsWith('/meerkat/mobile/v1/pairing-tokens')).catch(() => null);
+  await page.locator('a.mb-prove').click();
+  // Confirm it is you: the proof chosen is the password.
+  await page.getByText('My password', { exact: true }).click();
+  await page.locator('input[name=password]').fill('Capture-User-Password-1');
+  await page.locator('input[name=password]').press('Enter');
+  const answer = await tokens;
+  if (!answer) throw new Error(`no pairing code was drawn on ${page.url()}`);
+  const token = new URL((await answer.json()).url).searchParams.get('t');
+  await page.locator('#mb-qr[src^="data:"]').waitFor();
+  phone.key = deviceKey();
+  const api = await request.newContext({ baseURL: DATA });
+  const r = await api.post('/meerkat/mobile/v1/pair', { data: {
+    token, platform: 'android', format: 'phone', name: 'Pixel 8', model: 'Pixel 8', publicKey: phone.key.pub, app: '1.0.0',
+  } });
+  if (r.status() !== 201) throw new Error(`pair: ${r.status()} ${await r.text()}`);
+  ({ id: phone.id, code: phone.code } = await r.json());
+  await api.dispose();
+  await page.locator('#mb-codebox:not([hidden])').waitFor();
+  await page.waitForTimeout(600);
+}
+// The code typed, the phone given its approval key, the approval switched
+// on; then a fresh sign-in, which stops on the phone.
+async function approveFromPhone(page) {
+  if (!phone.id) throw new Error('no phone paired: run mobile-pair first');
+  const confirmed = page.waitForResponse((r) => r.url().includes('/confirm')).catch(() => null);
+  // Typed as a person does: each digit moves to the next box, the sixth sends.
+  await page.locator('#mb-digits input').first().click();
+  await page.keyboard.type(phone.code, { delay: 60 });
+  const answer = await confirmed;
+  if (answer?.status() !== 204) throw new Error(`the code was not taken: ${answer?.status()}`);
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  const settings = await (await root.get(`${ADMIN}/api/settings`)).json();
+  const on = await root.put(`${ADMIN}/api/settings`, { data: { ...settings, mfaPhoneApproval: true } });
+  if (!on.ok()) throw new Error(`phone approval: ${on.status()} ${await on.text()}`);
+  await root.dispose();
+  phone.approval = deviceKey();
+  const proof = signWith('sha256', Buffer.from(`meerkat-approval-key/v1\n${phone.id}\n${phone.approval.pub}`),
+    phone.approval.priv).toString('base64');
+  const k = await phoneCall('PUT', '/meerkat/mobile/v1/pairings/self/approval-key', { publicKey: phone.approval.pub, signature: proof });
+  if (k.status !== 204) throw new Error(`approval key: ${k.status} ${k.text}`);
+  await phone.ctx.clearCookies();
+  await page.goto(`${DATA}/login`);
+  await page.locator('input[name=username]').fill('alice');
+  await page.locator('input[name=password]').fill('Capture-User-Password-1');
+  await page.locator('input[name=password]').press('Enter');
+  await page.waitForURL(/phone-approval/);
+  await page.waitForTimeout(1500);
+}
+async function dropPhone(page) {
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  const settings = await (await root.get(`${ADMIN}/api/settings`)).json();
+  await root.put(`${ADMIN}/api/settings`, { data: { ...settings, mfaPhoneApproval: false } });
+  await dropMobile({ request: root });
+  await root.dispose();
+}
+
+// A long task as the scheduler runs it (SCHED): a stand-in for the orders
+// service, in this process, answering the way the API page tells a service
+// to - a refusal the first time, then 202 and a progress report on the
+// internal plane. The drawer shows the run in flight over the failed one.
+//
+// A schedule's call is a request on the application port, through the
+// route's rules: the fixture's orders route also wants an API version
+// header the schedules do not send, so for this shot it matches on path and
+// method alone, and points at the stand-in. Both are put back after.
+let jobService = null;
+let ordersBefore = null;
+let quarterId = '';
+async function seedRunInFlight(page) {
+  const api = page.request;
+  let calls = 0;
+  let run = '';
+  jobService = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      calls += 1;
+      if (calls === 1) {
+        res.writeHead(409, { 'Content-Type': 'text/plain' });
+        res.end('the ledger is still importing the last day of the quarter');
+        return;
+      }
+      run = String(req.headers['meerkat-job-run'] ?? '');
+      res.writeHead(202);
+      res.end();
+    });
+  });
+  await new Promise((r) => jobService.listen(0, '127.0.0.1', r));
+  ordersBefore = await (await api.get(`${ADMIN}/api/routes/orders-api`)).json();
+  await api.put(`${ADMIN}/api/routes/orders-api`, { data: {
+    ...ordersBefore,
+    upstream: `http://127.0.0.1:${jobService.address().port}`,
+    predicates: ordersBefore.predicates.filter((p) => p.type !== 'header'),
+  } });
+  const list = await (await api.get(`${ADMIN}/api/schedules`)).json();
+  quarterId = (Array.isArray(list) ? list : list.schedules ?? []).find((s) => s.name === 'Close the quarter')?.id ?? '';
+  if (!quarterId) throw new Error('no Close the quarter schedule');
+  const runNow = () => api.post(`${ADMIN}/api/schedules/${quarterId}/run`);
+  const until = async (test) => {
+    for (let i = 0; i < 40 && !test(); i++) await new Promise((r) => setTimeout(r, 250));
+  };
+  await runNow();
+  await until(() => calls >= 1);
+  // The failed run closed before the next one starts.
+  await new Promise((r) => setTimeout(r, 1500));
+  await runNow();
+  await until(() => !!run);
+  if (!run) throw new Error(`the stand-in was called ${calls} time(s), never with a run to report on`);
+  const internal = await request.newContext({ baseURL: INTERNAL });
+  const rep = await internal.patch(`/api/schedules/${quarterId}/run`, {
+    data: { run, progress: 36, detail: '1 204 / 3 310 invoices locked' } });
+  if (rep.status() !== 204) log(`! progress report: ${rep.status()} ${await rep.text()}`);
+  await internal.dispose();
+}
+async function dropRunInFlight(page) {
+  const api = page.request;
+  if (quarterId) await api.delete(`${ADMIN}/api/schedules/${quarterId}/run`).catch(() => {});
+  if (ordersBefore) {
+    const now = await (await api.get(`${ADMIN}/api/routes/orders-api`)).json();
+    await api.put(`${ADMIN}/api/routes/orders-api`, { data: { ...now, upstream: ordersBefore.upstream, predicates: ordersBefore.predicates } });
+    ordersBefore = null;
+  }
+  if (jobService) await new Promise((r) => jobService.close(r));
+  jobService = null;
+}
+
+// A day of the configuration's tape: besides the seed's, a change from each
+// of the people who administer something, each a restore point of its own.
+let historyDone = false;
+async function seedHistory() {
+  if (historyDone) return;
+  historyDone = true;
+  const as = async (who, call) => {
+    const ctx = await request.newContext({ baseURL: ADMIN, storageState: `${tmp}/console-${who}.json` });
+    try {
+      const r = await call(ctx);
+      if (r.status() >= 300) log(`! history ${who}: ${r.status()} ${(await r.text()).slice(0, 160)}`);
+    } finally {
+      await ctx.dispose();
+    }
+  };
+  await as('dmitri', async (api) => {
+    const orders = await (await api.get('/api/routes/orders-api')).json();
+    return api.put('/api/routes/orders-api', { data: { ...orders, timeouts: { ...orders.timeouts, response: 'PT30S' } } });
+  });
+  await as('carla', (api) => api.post('/api/roles', { data: { name: 'SUPPORT', description: 'Answers customers', tags: ['support'] } }));
+  if (TENANT) {
+    await as('alice', (api) => api.post(`/api/tenants/${TENANT}/groups`, {
+      data: { name: 'Auditors', description: 'Reads the books at closing', roles: ['BILLING'] } }));
+  }
+}
 
 // The catch-all disabled: a disabled route is not loaded, so the paths it
 // took are served by nobody.
@@ -1380,15 +2194,24 @@ async function shoot(storageState) {
         log('! could not lay down what', s.file, 'shows:', e.message.split('\n')[0]);
       }
     }
-    const path = typeof s.path === 'function' ? s.path() : s.path;
+    const path = s.on && !s.path ? true : typeof s.path === 'function' ? s.path() : s.path;
     if (!path) {
       log('! skipped', s.file, '- the seed did not create what it shows');
       continue;
     }
     // A shot `as` a reader is a page of the applications' side, on the data
     // plane, in that reader's session; the others are the console's.
-    const shotPage = s.as ? await readerPage(browser, s.as) : s.console ? await consolePage(browser, s.console) : page;
-    if (s.as) {
+    let shotPage = page;
+    try {
+      shotPage = s.on ? await s.on(browser)
+        : s.as ? await readerPage(browser, s.as) : s.console ? await consolePage(browser, s.console) : page;
+    } catch (e) {
+      log('! skipped', s.file, '- its browser could not be opened:', e.message.split('\n')[0]);
+      continue;
+    }
+    if (s.on) {
+      if (path !== true) await shotPage.goto(DATA + path);
+    } else if (s.as) {
       await shotPage.goto(DATA + path);
     } else if (s.console) {
       await shotPage.goto(ADMIN + path);
@@ -1437,7 +2260,17 @@ async function shoot(storageState) {
     }
     await shotPage.waitForTimeout(150);
     const png = `${tmp}/png/${s.file}.png`;
-    await shotPage.screenshot({ path: png });
+    // `element` frames one part of the page: a drawer on its own, without
+    // the screen it opened over - down to the end of `until` when it is
+    // given, not over the empty height below.
+    const frame = s.element ? await shotPage.locator(s.element).first().boundingBox() : null;
+    if (frame) {
+      const end = s.until ? await shotPage.locator(s.until).last().boundingBox() : null;
+      const height = end ? Math.min(frame.height, end.y + end.height + 24 - frame.y) : frame.height;
+      await shotPage.screenshot({ path: png, clip: { x: frame.x, y: frame.y, width: frame.width, height } });
+    } else {
+      await shotPage.screenshot({ path: png });
+    }
     if (s.cleanup) await s.cleanup(shotPage);
     const conv = spawnSync('cwebp', ['-quiet', '-q', '82', png, '-o', `${out}/${s.file}.webp`]);
     if (conv.status !== 0) throw new Error(`cwebp failed for ${s.file}`);
@@ -1466,6 +2299,11 @@ function killStale(port) {
     }
   }
 }
+
+// A promise nobody waited for any more (a shot that gave up half way) must
+// not take the process down past its `finally`: that is how a gateway is
+// left running with nobody to stop it.
+process.on('unhandledRejection', (e) => log('! unhandled:', String(e?.message ?? e).split('\n')[0]));
 
 killStale(18084);
 killStale(19094);

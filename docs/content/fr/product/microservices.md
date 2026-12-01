@@ -103,23 +103,31 @@ entre eux, l'autre du monde qui frappe à la porte.
 ::: steps
 ### Déclarez la route
 
-Un chemin, une cible, et la gateway route. Depuis la console, depuis l'API
-d'administration, ou en laissant un agent s'en charger.
+Dans la console, **Infra, Routes** (`/infra/routes`), **New route** : un nom,
+l'adresse du service sous **Target**, un chemin sous **Predicates**, et la
+gateway route. L'API d'administration ou un agent peuvent faire de même.
 
 ### Dites si c'est une interface ou une API
 
-C'est ce qui détermine si la réponse est habillée ou si la requête part avec
-un jeton signé.
+Cochez la case **UI** dans la liste des sections de l'éditeur de route pour
+une application qui sert des pages : elles reçoivent le bouton de compte, le
+thème et, en Enterprise, la barre de navigation. Laissez-la décochée pour une
+API : la requête part avec l'identité réglée sous **Identity** et **Auth
+forward**, en en-têtes ou en jeton signé.
 
 ### Définissez la règle d'accès
 
-Un niveau, des rôles, des comptes nommés et, si nécessaire, une règle par
-opération tirée de la spécification du service.
+Dans la section **Security** : **Who may call it** (connecté, un rôle, des
+comptes nommés), les rôles, les exceptions et, si nécessaire, une règle par
+opération tirée de la spécification du service, sous **Endpoint security**.
+
+![L'éditeur de route sur la section Security : qui peut appeler la route, les rôles qui donnent accès, et les utilisateurs toujours admis](img/console/route-editor-security.webp)
 :::
 
 Le service, lui, ne bouge pas : il n'embarque aucune de nos bibliothèques, ne
 parle aucun de nos protocoles, et ignore qu'il se trouve derrière une
-gateway.
+gateway. Les mêmes étapes, champ par champ, sont dans
+[votre première route](/docs/start/first-route).
 
 ::: cta
 ### Le détail

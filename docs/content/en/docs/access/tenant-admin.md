@@ -31,23 +31,29 @@ The console opens on your tenant. The rail holds three entries: **Tenants**,
 
 ## What you do there
 
-- **[General](/docs/console/tenants)**: the tenant's name, its working hours, the
-  session lifetime its members get.
+- **[General](/docs/console/tenants)**: the tenant's name, its description and its
+  working hours. How long a session lasts is set for the whole installation, on
+  Application > Security.
 - **[Groups, Members and Group rules](/docs/console/organisation)**: who belongs to
   the tenant, the groups that carry their roles, and the rules that fill those
   groups from a directory.
 - **[Notifications](/docs/console/notifications)**: whether the tenant's people
   receive them, and what was sent to them.
-- **Danger zone**: the acts that cannot be taken back.
-- **[Audit and Issues](/docs/console/audit-and-issues)** and **Sessions**: who
-  signed in to your tenant, what changed in it, what its people reported, who
-  is signed in now.
+- **[Danger zone](/docs/console/tenants#danger-zone)**: **Transfer ownership** and
+  **Delete this tenant**, the acts that cannot be taken back.
+- **[Audit and Issues](/docs/console/audit-and-issues)**: who signed in to your
+  tenant, what changed in it, what its people reported.
+- **[Sessions](/docs/auth/sessions#seeing-the-sessions)**: who is signed in to your
+  tenant now, and ending a session.
+
+![Data plane > Sessions: who is signed in, with the tenant they work in, their browser and when they signed in](img/console/sessions.webp)
 
 ## What is not yours
 
 | You do not see | It belongs to |
 |---|---|
 | Another tenant, even by its address | its own administrators |
+| Switching your tenant on or off | root and the application administrator |
 | The roles a group may hold: the global catalogue | the [application administrator](/docs/access/app-admin) |
 | Users as accounts, the served pages, the security policies | the application administrator |
 | Routes, authorities, TLS, metrics, logs | the [infrastructure administrator](/docs/access/infra-admin) |

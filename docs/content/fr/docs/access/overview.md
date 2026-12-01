@@ -50,7 +50,35 @@ dont la personne est membre par ailleurs.
 Que l'étape 2 fasse partie de la sélection a deux conséquences :
 
 - **C'est la première route reconnaissant la requête, et dont la règle accepte l'appelant, qui l'emporte.** Une route dont la règle écarte cet appelant est sautée, et la route suivante qui reconnaît la requête est essayée. Le refus de la première est gardé en mémoire : c'est lui que reçoit l'appelant si aucune autre route ne répond.
-- **Une règle `deny` ne laisse jamais retomber.** Elle refuse sur-le-champ.
+- **Une règle au niveau *Nobody* ne laisse jamais retomber.** Elle refuse sur-le-champ.
+
+## Un exemple complet : seul le groupe Finance ouvre /billing
+
+Les quatre endroits du tableau ci-dessus, utilisés une fois chacun, dans l'ordre
+où ils dépendent les uns des autres. L'installation sert un seul tenant : ses
+groupes et ses membres sont donc sous **Application** ; avec plusieurs tenants,
+les mêmes écrans sont sous **Tenants**, le tenant. La route *Billing* existe déjà
+et reconnaît `/billing/**`.
+
+1. **Créer le rôle.** Dans **Application > Roles**, le + de la ligne *All roles*,
+   **Role name** `BILLING`, une description comme *Consulte et émet les factures*,
+   puis **Create**. Voir [Rôles](/docs/console/roles).
+2. **Mettre le rôle dans un groupe.** Dans **Application > Groups**, cochez
+   `BILLING` dans la colonne *Finance*. L'enregistrement se fait au clic. Voir
+   [Groupes](/docs/console/organisation#groups).
+3. **Mettre la personne dans le groupe.** Dans **Application > Members**, cochez
+   *Finance* sur la ligne d'alice. Voir [Membres](/docs/console/organisation#members).
+4. **Écrire la règle de la route.** Dans **Infra > Routes**, ouvrez *Billing*,
+   section **Security** : niveau **In a tenant**, rôles `BILLING`, puis **Save**.
+   Voir [La règle d'accès d'une route](/docs/access/route-access).
+5. **Vérifier.** Sur **Infra > Routes**, **Routing test** : chemin `/billing/`,
+   **As tenant** le tenant, **With roles** `BILLING`, puis **Play** : *Billing*
+   affiche *takes this request*. Sans le rôle, la ligne affiche *matched, but its
+   security refuses this caller*. Connectez-vous ensuite comme alice dans une
+   fenêtre privée et ouvrez `/billing/` : la page répond. Un autre membre, absent
+   de *Finance*, arrive sur `/refused`.
+
+Un rôle accordé prend effet en quelques secondes, sans déconnecter personne.
 
 ## Le comportement par défaut, à ne pas mal comprendre
 
@@ -62,7 +90,7 @@ requête à l'upstream, qui applique ses propres règles s'il en a.
 > L'absence de règle signifie **aucun filtrage**. Elle ne signifie ni
 > "authentifié" ni "public" - il n'y a pas de niveau *public* à choisir,
 > puisque déléguer en est déjà un. Si une route doit exiger une session,
-> dites-le : `auth` au minimum.
+> dites-le : choisissez au minimum le niveau *Signed in*.
 
 ## À quoi ressemble un refus
 
@@ -72,10 +100,37 @@ salle d'attente quand le compte n'appartient à aucun tenant, et sinon
 `/refused`, qui nomme la règle à l'origine du refus et propose ce que cette
 session *peut* ouvrir.
 
+![La page de refus que rencontre un membre connecté à qui manque le rôle demandé par une application : This page is not open to you, la raison, et sous Open to you meanwhile les applications que cette session peut ouvrir](img/console/refused.webp)
+
 Sur une **route de service**, un refus est un `403` accompagné d'une phrase :
 personne ne lit une page dans un `curl`. Un appelant sans aucune session reçoit
 un `401` ou, s'il s'agit d'une navigation, une redirection vers la page de
 connexion.
+
+Sans session ni jeton, sur une route dont la règle demande un rôle :
+
+```text
+$ curl -i https://apps.acme.example/billing/api/invoices
+HTTP/2 401
+www-authenticate: Session
+content-type: text/plain; charset=utf-8
+
+authentication required
+```
+
+Avec le jeton d'API personnel de quelqu'un qui ne détient pas le rôle `BILLING`
+dans son tenant :
+
+```text
+$ curl -i -H "Authorization: Bearer mk_..." https://apps.acme.example/billing/api/invoices
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint requires one of the roles BILLING
+```
+
+La phrase nomme ce qui manque : le tenant, l'un des rôles, l'une des capacités,
+ou *this endpoint is closed* pour une règle au niveau *Nobody*.
 
 ## Ce qui n'existe pas
 

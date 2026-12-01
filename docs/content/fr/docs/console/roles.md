@@ -42,6 +42,12 @@ La hiérarchie n'est pas là pour faire joli : **un parent implique ses enfants*
 Cocher un parent dans la matrice des groupes coche tout ce qui en dépend. Un catalogue
 calqué sur votre entreprise s'attribue donc en un clic.
 
+### Créer un rôle
+
+1. Cliquez sur le **+** de la ligne *All roles* (*New top-level role*), ou sur celui de la ligne d'un rôle pour lui créer un enfant.
+2. Saisissez le **Role name**, `BILLING`, et une **Description**, *Consulte et émet les factures*.
+3. Ajoutez des **Tags** si le catalogue en utilise, `billing`, puis **Create**. Le rôle apparaît dans l'arbre, prêt à être coché dans un groupe.
+
 ## L'éditeur
 
 - **Role name** - le nom technique, celui que lit une règle ou un service. Il est fixé

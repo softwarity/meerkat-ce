@@ -11,10 +11,12 @@ summary: The look of the pages Meerkat serves itself - colours, arrangement and 
 sign-in, sign-up, the second-factor challenge, the unavailable page, the page
 where no route serves, the error pages.
 
-One screen, one preview, three tabs on the left: **Theme**, **Layout**,
-**Branding**. They describe the same page, so the preview never moves, and the
-theme picker stays under it on all three - trying a colour while judging an
-arrangement is the normal way round.
+![The page where no route serves, without the portal: the brand, the path asked for, the applications open to the visitor, and Sign in](img/console/not-found.webp)
+
+One screen, one preview, four tabs above the left panel: **Theme**, **Layout**,
+**Branding** and **Locale**. They describe the same page, so the preview never
+moves, and the theme picker stays under it on all four - trying a colour while
+judging an arrangement is the normal way round.
 
 The tabs are real routes: a bookmark on the layout gallery comes back to the
 layout gallery.
@@ -27,7 +29,10 @@ carousel in the gap. On the left, the colours the theme is made from.
 ## The theme picker
 
 The carousel in the middle of the preview is the list of themes. Click a palette
-to look at it; click **the palette on the nav block** to make that theme **live**.
+to look at it; click **the centre pill**, the four swatches between the two arrows
+of the carousel, to make that theme **live**. Its tooltip says *Not active. Click
+to activate.* while the theme you look at is not the one served, and *Active
+theme* once it is.
 Selected and active are two different things, which is what lets you try a theme
 without serving it.
 
@@ -91,7 +96,7 @@ form sit. Picking one updates the preview at once.
 > [!NOTE]
 > Enterprise edition: **keeping** an arrangement other than the centred one. The
 > gallery stays clickable and the preview follows, because seeing an arrangement
-> is what this screen is for; what the licence buys is keeping it.
+> is what this screen is for; what the license buys is keeping it.
 
 - **Logo size** - the box the logo is drawn in. A wide wordmark laid in the normal
   box comes out a quarter of its height; *banner* draws the mark at its own size.
@@ -113,17 +118,36 @@ The application's identity: **name**, **tagline**, **logo**, **tab icon**
 (favicon), and the **background picture** with its fit (cover, contain, tile) and
 its dimming. The dark scheme can carry its own picture, or share the light one.
 
-The **Meerkat mark** has a card of its own, because it is a licence question
+The **Meerkat mark** has a card of its own, because it is a license question
 rather than an identity one: the served pages carry a *powered by
 softwarity/meerkat* line at the foot, and removing it is Enterprise.
 
 > [!NOTE]
 > Enterprise edition: removing the Meerkat mark.
 
+## Locale
+
+![The Locale tab: the texts of the sign-in page in English, each one editable, beside the preview](img/console/built-in-pages-locale.webp)
+
+The words of the pages, language by language: every text of the page the preview
+shows, each one changeable where it is shown, with the shipped text under it.
+**Add a language** adds one from its BCP 47 tag, started from another language or
+empty (the pages then show English). Each language can be exported for this screen
+or whole, imported from a file, reset or deleted. Which languages the sign-in page
+*offers* comes from the routes, each declaring what it is written in. See
+[Languages](/docs/customise/built-in-pages#languages).
+
+## Check what your users see
+
+The preview draws the pages as they are served, but only the live theme reaches
+your users. Open `https://<your public name>/login` in a private window: the page
+wears the active theme, the arrangement kept on Layout, and the identity of
+Branding.
+
 ## Traps
 
 - **Selected is not active.** Editing a palette changes the theme you are looking
-  at; serving it is the click on the nav block's palette.
+  at; serving it is the click on the carousel's centre pill.
 - **The console does not wear this theme.** These are the pages the **data plane**
   serves to your users. The console has its own look.
 - **The logo size does nothing without a logo**, and the side does nothing on an

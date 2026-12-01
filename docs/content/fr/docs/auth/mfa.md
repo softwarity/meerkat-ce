@@ -12,7 +12,11 @@ application d'authentification. Deux compléments l'entourent : un code par e-ma
 jour où l'application d'authentification n'est pas à portée de main, et les navigateurs de
 confiance pour que le code ne soit pas demandé à chaque connexion.
 
-L'ensemble est présent dans les deux images.
+Le code, sa solution de secours par e-mail et les navigateurs de confiance sont
+disponibles dans les éditions Community et Enterprise ;
+[l'approbation sur un téléphone](#approuver-sur-un-tlphone) relève de l'édition Enterprise.
+
+![Application > Security : la carte Two-factor, avec Require two-factor for everyone et Allow a one-time code by e-mail, au-dessus de Sign in by e-mail et de la durée de session](img/console/security.webp)
 
 ## Les codes d'une application d'authentification
 
@@ -24,6 +28,19 @@ l'horloge est légèrement décalée fonctionne quand même. Le secret fait `160
 dessiné par la gateway elle-même, sans rien aller chercher ailleurs - ainsi que le même
 secret sous forme de texte, pour saisir la clé à la main. Rien n'est activé tant que vous
 n'avez pas prouvé, avec un code valide, que cela fonctionne.
+
+### S'enrôler, côté utilisateur
+
+Prérequis : une application d'authentification sur votre téléphone (Google Authenticator,
+Microsoft Authenticator, 1Password, Bitwarden...).
+
+1. Connecté, ouvrez votre profil (`/profile`), **Sécurité**, puis **Double authentification**. La page est `/profile/mfa`.
+2. **Activer la double authentification** affiche un QR code. Scannez-le avec l'application, ou saisissez à la main la **Clé de configuration** affichée dessous.
+3. Saisissez le code à 6 chiffres qu'affiche l'application, et cliquez sur **Vérifier**.
+4. **Conservez vos codes de secours** : dix codes, affichés cette seule fois. Imprimez-les ou rangez-les dans un gestionnaire de mots de passe, puis cliquez sur **C'est noté, continuer**.
+
+La ligne **Double authentification** du profil indique alors qu'elle est activée, et la
+connexion suivante demande un code après le mot de passe.
 
 Le QR code porte le nom de votre application : l'émetteur qu'il contient est le nom de
 l'application défini dans **Application > Built-in pages > Branding**. Si vous changez ce
@@ -88,8 +105,10 @@ Après une vérification réussie, la personne peut cocher *faire confiance à c
 > user agent pour vous aider à vous y retrouver ; il n'est jamais vérifié. Quiconque
 > détient le cookie échappe à la vérification, d'où l'intérêt de garder une durée courte.
 
-Seule l'empreinte du jeton est enregistrée. Le profil liste les navigateurs de confiance,
-signale celui que vous utilisez et permet de les révoquer un par un ou tous à la fois.
+Seule l'empreinte du jeton est enregistrée. La personne voit ses navigateurs de confiance
+sur `/profile/mfa` (profil, **Sécurité**, **Double authentification**), sous **Navigateurs
+de confiance** : celui qu'elle utilise est signalé, et elle les révoque un par un ou avec
+**Révoquer tous les navigateurs de confiance**.
 Désactiver le réglage rétablit immédiatement la vérification pour tout le monde : la
 politique est relue à chaque connexion.
 
@@ -114,12 +133,55 @@ pourquoi.
 > Il n'existe volontairement **aucun niveau par tenant** : le second facteur est
 > demandé avant que le tenant soit connu, et une règle par tenant ne pourrait
 > donc pas être lue à temps. Il n'existe **pas non plus de niveau par rôle**, pour la même
-> raison ; c'est l'élément que FEATURES.md signale encore comme manquant sur cette
-> fonctionnalité.
+> raison.
 
 Une autorité peut **dispenser** de cette vérification les personnes qui arrivent par elle :
-c'est *Two-factor: Left to the authority* sur une autorité OIDC, annuaire ou GitHub. Voir
-[OpenID Connect](/docs/auth/oidc) pour ce que fait ce réglage, et ce qu'il ne fait pas.
+c'est la case *Exempt from Meerkat's two-factor* sur une autorité OIDC, SAML, annuaire ou
+GitHub, cochée sur une nouvelle autorité. Décochée, les règles de Meerkat ci-dessus
+s'appliquent à ces personnes comme à n'importe qui. Pour que Meerkat demande son propre
+code à tous ceux qui arrivent par GitHub, par exemple, exigez le second facteur pour tout le
+monde et laissez cette autorité décochée. Voir [OpenID Connect](/docs/auth/oidc) pour ce
+que fait cette case, et ce qu'elle ne fait pas.
+
+## Exiger le second facteur pour tout le monde
+
+Faites d'abord l'étape de sécurité : une personne qui perd son téléphone a besoin d'un
+moyen de revenir, et un administrateur ne peut pas réinitialiser un second facteur
+([plus bas](#le-seul-manque-anticiper)).
+
+1. Configurez un relais de messagerie dans **Infra > Mail relay**, et envoyez son e-mail de test.
+2. Dans **Application > Security**, carte **Two-factor**, activez **Allow a one-time code by e-mail**.
+3. Dans la même carte, activez **Require two-factor for everyone**.
+4. Dispensez les comptes qui ne doivent pas être sollicités, s'il y en a : **Application > Users**, le compte, **Security**, **Two-factor** sur *Optional*.
+
+À leur prochaine connexion, tous ceux qui n'ont pas encore de second facteur arrivent sur
+`/totp-enroll` après leur mot de passe : le même QR code et les mêmes codes de secours que
+sur le profil, avant d'atteindre quoi que ce soit. Les sessions déjà ouvertes ne sont pas
+interrompues. Les personnes qui arrivent par une autorité où *Exempt from Meerkat's
+two-factor* est cochée ne sont pas sollicitées (voir plus haut).
+
+## Approuver sur un téléphone
+
+**Édition Enterprise.** À côté du code, une connexion peut être approuvée sur le téléphone
+appairé au compte par l'application Meerkat : la page de connexion affiche deux chiffres,
+l'application les demande, et la biométrie du téléphone signe la réponse. Cela compte comme
+second facteur. **Application > Security**, *Allow approving sign-ins on a paired phone*,
+puis chacun l'active dans l'application, sur un téléphone déjà appairé
+([L'appairer](/docs/mobile/using#lappairer)).
+
+![La page de connexion après le mot de passe, pour un compte dont le téléphone approuve les connexions : Approve on your phone, avec les deux chiffres que demande l'application](img/console/phone-approval.webp)
+
+*Not me*, sur le téléphone, refuse la connexion et prévient le compte par e-mail. Trois
+refus d'affilée suspendent l'approbation pendant un quart d'heure ; le code reste ouvert
+pendant ce temps. Ce que la personne voit sur le téléphone est sur
+[Utiliser l'application Meerkat](/docs/mobile/using#approuver-vos-connexions).
+
+**La désactiver** - l'interrupteur, ou l'application mobile tout entière - ne laisse
+personne avec son seul mot de passe. Un compte dont le téléphone était le seul second
+facteur est dirigé vers la configuration d'une application d'authentification à sa
+prochaine connexion, que le second facteur soit exigé pour lui ou non, et en est prévenu
+par e-mail quand un relais est configuré. Ses téléphones gardent leur clé d'approbation :
+réactiver l'approbation les lui rend tels quels.
 
 ## Le seul manque à anticiper
 

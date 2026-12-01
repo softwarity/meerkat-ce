@@ -18,38 +18,95 @@ per provider. An assertion the provider sends on its own, without a request
 from this gateway, is refused - nothing would tie it to the browser presenting
 it.
 
-## Declare it in Meerkat
+## Set it up
 
-**Infra > Authentication**, a new authority, kind **SAML**:
+Prerequisites: the Enterprise edition, an administrator at the identity
+provider, and the public name people reach the data plane by, for instance
+`https://apps.acme.io`.
 
-- **Identity provider metadata URL** - where the provider publishes its
-  metadata (ADFS: `/FederationMetadata/2007-06/FederationMetadata.xml`). It is
-  read again every hour, so a new signing certificate published ahead of a
-  rollover is picked up on its own. A provider that publishes no URL: paste its
-  metadata instead.
-- **NameID format** - how the provider names the person. Leave it to the
-  provider, or ask for `persistent` or `emailAddress`.
-- **Attributes** - which attribute carries the address, the name and the
-  groups. Empty, the usual names are tried: the claim URIs of ADFS and Entra
-  ID, the short names of Okta and Shibboleth.
-- **Allowed e-mail domains**, as for OIDC.
+### 1. Start the authority
 
-**Test** reads the provider's metadata and says what is missing: no signing
-certificate, or no sign-in endpoint for the HTTP-Redirect binding this gateway
-sends its requests by.
+Open **Infra > Authentication**, click the **+** button (**New authority**),
+choose **SAML** and type a **Name**: the button on the sign-in page will say it,
+for instance `Acme ADFS`.
 
-## Declare Meerkat at the provider
+### 2. Declare Meerkat at the provider
 
-The screen hands over three values, each with its copy button:
+The top of the drawer, **Register these on the authority**, hands over three
+values, each with its copy button:
 
-| What the provider calls it | What it is |
+| Console label | What the provider calls it | Value |
+|---|---|---|
+| **Entity ID (audience)** | Entity ID, identifier, relying party identifier, audience | `https://apps.acme.io/login/<id>/metadata` |
+| **Assertion consumer service (reply URL)** | ACS URL, reply URL, endpoint | `https://apps.acme.io/login/<id>/callback` |
+| **This gateway's metadata** | service provider metadata | the same `/metadata` address |
+
+Most providers import the metadata address rather than have the two others
+typed. The gateway's metadata says what it expects: signed assertions, posted
+back (HTTP-POST). See the [ADFS](#example-adfs) and
+[Entra ID](#example-microsoft-entra-id) examples below.
+
+![A new SAML authority: Register these on the authority hands over the Entity ID, the assertion consumer service and the gateway's metadata, each with its copy button, above the identity provider's metadata URL](img/console/auth-provider-saml.webp)
+
+### 3. Give Meerkat the provider's metadata
+
+| Field | What to put in it |
 |---|---|
-| Entity ID, identifier, audience | `https://<gateway>/login/<id>/metadata` |
-| Assertion consumer service, reply URL | `https://<gateway>/login/<id>/callback` |
-| Service provider metadata | the same `/metadata` address: most providers import it rather than have the two above typed |
+| **Identity provider metadata URL** | where the provider publishes its metadata, for ADFS `https://<adfs host>/FederationMetadata/2007-06/FederationMetadata.xml`. Read again every hour, so a new signing certificate published ahead of a rollover is picked up on its own. A plain `http` address is accepted, with a warning under the field: the metadata can be altered on the way |
+| **Or its metadata, pasted** | for a provider that publishes no URL: the XML itself |
+| **NameID format** | how the provider names the person: *The identity provider's choice*, `persistent`, `emailAddress` or `unspecified` |
+| **Allowed e-mail domains** | comma separated, as for OIDC. Empty accepts every address |
 
-The gateway's metadata says what it expects: signed assertions, posted back
-(HTTP-POST).
+The attributes are four fields. Left empty, the usual names are tried: the
+claim URIs of ADFS and Entra ID, the short names of Okta and Shibboleth.
+
+| Field | What it carries | Example |
+|---|---|---|
+| **E-mail attribute** | the address | `email` |
+| **Name attribute** | the full name | `displayName` |
+| **Groups attribute** | the groups, which a tenant's group rules map to roles | `groups` |
+| **Subject attribute** | only when the NameID is transient: a stable attribute to link the account by | `objectGUID` |
+
+Click **Create**: the authority is created switched off.
+
+### 4. Test
+
+Open the authority again and click **Test the connection**. It reads the
+provider's metadata and says what is missing: no signing certificate, or no
+sign-in endpoint for the HTTP-Redirect binding this gateway sends its requests
+by.
+
+### 5. Switch it on and sign in once
+
+Turn on the switch on the authority's row, then open
+`https://apps.acme.io/login` in a private window and click the authority's
+button. After the provider's page you come back to Meerkat, on the waiting page
+for a first arrival. Place the account in a tenant and grant it roles, as for
+[OpenID Connect](/docs/auth/oidc#6-place-the-new-account).
+
+## Example: ADFS
+
+In the AD FS management console:
+
+1. **Relying Party Trusts**, **Add Relying Party Trust**, *Claims aware*.
+2. **Import data about the relying party published online**: paste **This gateway's metadata**. (Without access from ADFS to the gateway, enter the data manually: the **Entity ID (audience)** as the relying party identifier, and the **Assertion consumer service (reply URL)** as a *SAML 2.0 WebSSO* endpoint.)
+3. Finish the wizard with the access control policy you use.
+4. **Edit Claim Issuance Policy**, **Add Rule**, *Send LDAP Attributes as Claims*: *E-Mail-Addresses* to *E-Mail Address*, *Display-Name* to *Name*, *Token-Groups - Unqualified Names* to *Group*.
+5. Add a second rule, *Transform an Incoming Claim*: *E-Mail Address* to *Name ID*, format *Persistent Identifier* (or *Email*).
+
+In Meerkat, the metadata URL is
+`https://<adfs host>/FederationMetadata/2007-06/FederationMetadata.xml`, and the
+four attribute fields can stay empty: the ADFS claim URIs are tried.
+
+## Example: Microsoft Entra ID
+
+In the Microsoft Entra admin center:
+
+1. **Enterprise applications**, **New application**, **Create your own application**, *Integrate any other application you don't find in the gallery (Non-gallery)*.
+2. **Single sign-on**, **SAML**. Under **Basic SAML Configuration**, **Edit**: **Identifier (Entity ID)** = the **Entity ID (audience)**, **Reply URL (Assertion Consumer Service URL)** = the **Assertion consumer service (reply URL)**. Save.
+3. Under **Attributes & Claims**, keep **Unique User Identifier (Name ID)** on `user.userprincipalname` with a *Persistent* format, or `user.objectid`. To receive groups, **Add a group claim**.
+4. Under **SAML Certificates**, copy the **App Federation Metadata Url**: it goes into **Identity provider metadata URL**.
+5. **Users and groups**: assign the people who may sign in.
 
 ## What the answer is checked against
 
@@ -95,6 +152,7 @@ need its own key pair:
 - **Sign the requests**, for a provider that requires it;
 - **encrypted assertions**, which the gateway reads with the same key.
 
-Paste the gateway's certificate, and its private key - a secret field, kept in
-the [vault](/docs/console/vault). The certificate then appears in the gateway's
+Paste the gateway's certificate in **This gateway's certificate (PEM)**, and its
+private key in **This gateway's private key (PEM)** - a secret field, kept in the
+[vault](/docs/console/vault). The certificate then appears in the gateway's
 metadata, for the provider to pick up.

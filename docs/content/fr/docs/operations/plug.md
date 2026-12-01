@@ -17,7 +17,7 @@ tunnel et comment installer plug ; tout ce que plug fait par ailleurs - les prof
 plusieurs clusters à la fois, les volumes, les environnements - se trouve dans
 [la documentation de plug](https://softwarity.github.io/plug/).
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > Le tunnel est intégré à l'image Enterprise, de même que le client plug qu'il distribue :
 > plug **{{plug.version}}**.
 
@@ -117,6 +117,8 @@ plug pubkey -p <profile> | clip                          # Windows, Git Bash
 plug key. La page affiche l'empreinte SHA256, à comparer avec celle que `plug pubkey` a
 affichée. Elle accepte une clé publique, jamais un certificat.
 
+![La page de clé plug d'un développeur : une clé de poste déposée, montrée par son empreinte et son commentaire, à côté des commandes qui installent plug et créent la paire de clés](img/console/dev-key.webp)
+
 Une clé par poste de travail : plug conserve une paire par profil. Sur une deuxième machine,
 il faut donc lancer `plug keygen` sur place et déposer une deuxième clé à côté de la
 première. Chaque clé est listée avec son empreinte et le commentaire qu'elle porte, et en
@@ -131,6 +133,13 @@ plug -p <profile> -s my-service:8080:3000 npm run start
 
 Le cluster le joint à l'adresse `my-service:8080`, redirigée vers votre port local `3000`,
 aussi longtemps que la commande tourne.
+
+**5. Vérifiez que cela fonctionne.** Ouvrez une application qui appelle `my-service` : le
+bandeau développeur, en bas de ses pages, dit quels services sont servis depuis un poste,
+et par qui. Dans la console, l'exécution figure sur **Application, Plug** avec le nom
+qu'elle sert (voir [Qui est branché](#qui-est-branch)).
+
+![Une page d'application avec le bandeau développeur ouvert en bas : chaque service servi depuis la machine d'un développeur, et par qui](img/console/dev-strip.webp)
 
 ## À côté d'Argo CD, de Flux et des autres contrôleurs GitOps
 
@@ -199,7 +208,7 @@ retirant `/spec/selector` et `/spec/ports`. **Crossplane** : un Object passé en
 `managementPolicies: ["Observe"]` n'est plus réappliqué. Un opérateur maison offre rarement
 un équivalent : suspendez-le le temps de la session, ou branchez un nom qu'il ne gère pas.
 
-> [!WARNING] Terminez une session par Ctrl-C
+> [!WARNING] **Terminez une session par Ctrl-C.**
 > C'est Ctrl-C qui rétablit le Service, à partir d'un reçu que plug a déposé dessus. Une
 > session tuée par `kill -9` le laisse de côté jusqu'au balayage de l'agent, une fois par
 > minute, qui constate que la session a disparu et le rétablit : le chart Helm accorde le

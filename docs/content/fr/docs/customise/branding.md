@@ -15,12 +15,23 @@ Elle est **globale** - une identité par gateway, quel que soit le thème actif.
 sont des essais de couleurs ; l'identité ne se dédouble pas avec eux. Elle se modifie dans
 l'onglet **Branding** de **Application > Built-in pages**.
 
-![L'onglet de la marque](img/console/built-in-pages-branding.webp)
+## Poser votre marque
 
-## Nom et description
+1. Ouvrez **Application, Built-in pages**, onglet **Branding**.
+2. Saisissez l'**Application name** et la **Tagline**.
+3. Déposez votre logo sur la zone du logo, ou cliquez dessus pour choisir un fichier.
+4. Si vous le souhaitez, déposez une image dans **Page background**, et une seconde pour le
+   mode sombre (voir [plus bas](#un-fond-diffrent-en-clair-et-en-sombre)).
+5. Regardez l'aperçu à droite : chaque modification s'enregistre d'elle-même, un instant après
+   avoir été faite. Cet onglet n'a pas de bouton Save.
+6. Pour changer la taille du logo, passez à l'onglet **Layout**, **Logo size**.
 
-Le nom de l'application et une description d'une ligne. Une installation neuve est livrée
-avec des valeurs manifestement provisoires - `MY APP` et `My application description` - pour
+![L'onglet Branding : le nom de l'application, la tagline, le logo, l'icône d'onglet et le fond de page, à côté de l'aperçu](img/console/built-in-pages-branding.webp)
+
+## Nom de l'application et tagline
+
+L'**Application name** se lit au-dessus de la carte de connexion, et la **Tagline** sur une
+ligne en dessous. Une installation neuve est livrée avec des valeurs manifestement provisoires - `MY APP` et `My application description` - pour
 qu'il soit évident que ces deux champs sont à remplir par vous, et non à contourner.
 
 ## Le logo
@@ -29,16 +40,15 @@ Une image que vous envoyez, stockée sous forme de data URI. Formats acceptés :
 WebP, SVG et ICO. Au-delà d'environ `195 KiB`, l'enregistrement est refusé, en nommant le
 champ en cause, plutôt que de tronquer l'image sans rien dire.
 
-Sa **taille** se choisit, elle ne se devine pas : normale, grande ou très grande. Un logo n'a
-pas de forme fixe - une sentinelle carrée et un logotype tout en largeur ne remplissent pas
-le même cadre, et le logotype placé dans le cadre carré n'atteint qu'un tiers de sa hauteur.
-L'autre solution consistait à déduire la taille des proportions de l'image, c'est-à-dire à
-décider à votre place sur une page qui est la vôtre. Trois tailles, donc, choisies une fois
-pour toutes, à côté de l'image.
+Sa **taille** se choisit, elle ne se devine pas : **Normal**, **Large** ou **Extra large**,
+sous **Logo size** dans l'onglet **Layout**. Un logo n'a pas de forme fixe - une marque carrée
+et un logotype tout en largeur ne remplissent pas le même cadre, et le logotype placé dans le
+cadre carré n'atteint qu'un tiers de sa hauteur. La disposition **Banner** n'utilise pas cette
+taille, et le réglage demande qu'un logo soit posé.
 
-## Le favicon
+## L'icône d'onglet
 
-Il est facultatif, et c'est voulu : si vous le laissez vide, **le logo sert d'icône
+La **Browser tab icon** (le favicon) est facultative, et c'est voulu : si vous le laissez vide, **le logo sert d'icône
 d'onglet**. Un logo fait presque toujours une icône acceptable, et réclamer une seconde image
 pour voir sa propre marque dans l'onglet est une étape que la plupart des gens sautent - à la
 suite de quoi la page de connexion de leur application affiche la sentinelle de Meerkat, au
@@ -68,7 +78,8 @@ qui puisse peser un mégaoctet, et une data URI le placerait dans chaque page du
 lieu de le ranger une seule fois dans le cache du navigateur.
 
 Il est dessiné derrière le parcours de connexion et les pages qui partagent son cadre. Une page
-qui se tient là où se tiendrait une application ne le porte pas : la page des notifications, et
+qui se tient là où se tiendrait une application ne le porte pas : la page des notifications
+(`/meerkat/notifications`), et
 la page introuvable derrière le portail, ne le laisseraient voir qu'entre les interstices d'une
 liste.
 
@@ -77,37 +88,47 @@ liste.
 Une photographie passe souvent bien dans un mode et mal dans l'autre. Le mode sombre dispose
 donc de sa **propre** image, de son propre cadrage et de son propre voile.
 
-Un seul interrupteur décide du fonctionnement :
+La case **Same picture in light and dark** décide du fonctionnement. Elle apparaît dès qu'un
+fond est posé :
 
-- **une image pour les deux modes** - l'image du mode clair sert aussi en sombre, et les
- champs du mode sombre sont ignorés (la console les désactive) ;
-- **une image par mode** - deux images, deux cadrages, deux voiles.
+- **cochée** - une image pour les deux modes : l'image du mode clair sert aussi en sombre ;
+- **décochée** - une image par mode : un bloc **Light scheme** et un bloc **Dark scheme**, deux
+ images, deux cadrages, deux voiles.
 
 Envoyer une image pour le clair et aucune pour le sombre signifie "utilisez-la dans les deux
 modes" : c'est ce que l'on attend naturellement d'une image unique. Retirer les deux images
 remet le fond à l'état *désactivé*, un état unique plutôt qu'un fond "désactivé, mais qui
 garde encore des réglages".
 
-En coulisses, CSS ne sait pas faire varier une `url()` avec `light-dark()`. L'image suit donc
-le mode de deux manières : par la préférence du système, et par une classe que le serveur
-appose quand un mode est imposé - celle-ci l'emporte sur la préférence, si bien que le choix
-du visiteur tient même contre celui de son système.
+::: details Comment l'image suit le mode
+CSS ne sait pas faire varier une `url()` avec `light-dark()`. L'image suit donc le mode de deux
+manières : par la préférence du système, et par une classe que le serveur appose quand un mode
+est imposé - celle-ci l'emporte sur la préférence, si bien que le choix du visiteur tient même
+contre celui de son système.
+:::
 
 ## Le contact de l'administrateur
 
-**Administrator contact** prend une adresse e-mail ou une adresse web. Les pages qui disent à
-quelqu'un de s'adresser à un administrateur - une page qui lui est refusée, la salle d'attente d'un
-compte pas encore admis, la connexion refusée d'une application - proposent alors **Contact your
-administrator**, qui y mène. Une adresse e-mail est enregistrée en lien `mailto:`, une adresse
-sans schéma en `https://` ; tout autre schéma est refusé, puisque le lien est dessiné sur des pages
-servies à tout le monde. Vide, les pages ne proposent rien.
+**Administrator contact**, sur le même onglet, prend une adresse e-mail ou une adresse web. Les
+pages qui disent à quelqu'un de s'adresser à un administrateur - une page qui lui est refusée
+(`/refused`), la salle d'attente d'un compte pas encore admis (`/account-pending`), la connexion
+refusée d'une application - proposent alors **Contact your administrator**, qui y mène. Vide,
+les pages ne proposent rien.
+
+| Vous saisissez | Le lien devient |
+|---|---|
+| `it-support@acme.example` | `mailto:it-support@acme.example` |
+| `help.acme.example` | `https://help.acme.example` |
+| `https://help.acme.example/ticket` | conservé tel quel |
+
+Tout autre schéma est refusé, puisque le lien est dessiné sur des pages servies à tout le monde.
 
 ## La mention "powered by"
 
-Les pages servies portent une discrète ligne `powered by softwarity/meerkat`. Un interrupteur
-de cet écran permet de la retirer.
+Les pages servies portent une discrète ligne `powered by softwarity/meerkat`. L'interrupteur
+**Remove the mark**, sous **Meerkat mark** dans cet onglet, la retire.
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > Masquer la mention est précisément ce qu'apporte la fonction de marque blanche. C'est un
 > **choix**, et non un effet secondaire de la possession d'une licence : une installation qui
 > ne l'a jamais demandé garde la mention. Sans l'image Enterprise, l'enregistrement refuse
@@ -116,8 +137,3 @@ de cet écran permet de la retirer.
 
 Le choix de la disposition des pages est vendu avec la même clé - voir
 [les pages intégrées](/docs/customise/built-in-pages).
-
-## Ce qui manque
-
-La couleur de fond propre au logo a été abandonnée plutôt que réalisée : l'image de fond en a
-supprimé le besoin.

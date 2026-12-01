@@ -32,8 +32,25 @@ identifiant* : Meerkat demande une clé découvrable (discoverable credential), 
 clé qui désigne le compte. Les clés découvrables sont exigées à l'enregistrement, ce qui
 rend la chose possible.
 
+**La clé doit vérifier son utilisateur**, à l'enregistrement et à chaque connexion : un
+code PIN, une empreinte digitale, un visage. Une clé de sécurité sans code PIN ne peut pas
+être enregistrée, et une passkey déjà enregistrée sur une telle clé échoue à la connexion : son
+titulaire se connecte autrement et enregistre une clé qui le vérifie. Une clé qui prouve seulement que quelqu'un l'a touchée ne suffit pas pour une porte qui
+vaut pour les deux facteurs.
+
 La clé vous amène directement dans votre tenant, ou sur la page de choix si vous
 appartenez à plusieurs - exactement comme le ferait une connexion par mot de passe.
+
+### Ajouter une passkey, côté utilisateur
+
+1. Connectez-vous de la façon habituelle, ouvrez votre profil (`/profile`), **Sécurité**, puis **Passkeys**. La page est `/profile/passkeys`.
+2. Cliquez sur **Ajouter une passkey**.
+3. Le navigateur demande où la garder - cet appareil (Touch ID, Windows Hello, le verrouillage du téléphone) ou une clé de sécurité - et demande votre code PIN, votre empreinte ou votre visage. Confirmez.
+4. La clé apparaît dans la liste, avec son libellé et sa date de création.
+
+Dès lors, `/login` propose **Se connecter avec une passkey** : cliquez, choisissez la clé
+que propose le navigateur, déverrouillez-la, et vous êtes connecté, sans saisir
+d'identifiant.
 
 ## Une passkey vaut pour les deux facteurs
 
@@ -43,12 +60,13 @@ fonctionnalité :
 > [!WARNING]
 > Une connexion par passkey **ne demande jamais de second facteur**, même pour un compte
 > où il est *exigé*. Elle passe directement au choix du tenant. Si votre politique
-> est "tout le monde doit avoir deux facteurs", une passkey y répond par hypothèse et non
-> par vérification - voir ci-dessous.
+> est "tout le monde doit avoir deux facteurs", une passkey y répond comme un appareil que
+> la personne détient, déverrouillé par un code PIN ou par sa biométrie.
 
-Pourquoi cette hypothèse n'est pas sans faille dans la version actuelle :
+Ce qui tient cette hypothèse, et ce qui ne la tient pas :
 
-- **La vérification de l'utilisateur n'est pas exigée.** Meerkat ne demande pas à l'authentificateur de prouver un code PIN, une empreinte digitale ou un visage. Une clé qui prouve seulement que quelqu'un l'a touchée est acceptée. Sur la plupart des téléphones et des ordinateurs portables, la plateforme vérifie de toute façon la personne, parce qu'elle est conçue ainsi - mais une simple clé de sécurité laissée sur un portable suffit à elle seule.
+- **La vérification de l'utilisateur est exigée.** L'authentificateur prouve à chaque fois un code PIN, une empreinte digitale ou un visage : une clé de sécurité laissée sur un portable ne suffit donc pas à elle seule.
+- **Une clé copiée est refusée.** Une passkey dont le compteur de signatures recule est refusée, et la tentative est inscrite au journal de sécurité. Une passkey synchronisée, dont le compteur reste à zéro, n'est jamais concernée.
 - **L'attestation n'est pas contrôlée.** Il n'y a ni ancre de confiance, ni service de métadonnées FIDO, ni liste de modèles d'authentificateurs autorisés. Tout authentificateur que propose le navigateur est accepté.
 
 ## Le nom d'hôte compte
@@ -71,12 +89,21 @@ déconnecte personne.
 Les fournisseurs d'identité atteints par redirection - OIDC, GitHub - n'offrent aucun moyen
 de poser cette question : une connexion par passkey à un compte qui en dépend n'est donc
 jamais revalidée auprès du fournisseur. Par ailleurs, toute autorité liée et activée peut
-interdire purement et simplement les passkeys aux comptes qu'elle connaît (politique
-`passkeys` de l'autorité réglée sur *no*), ce qui bloque à la fois l'enregistrement et
-l'utilisation.
+interdire purement et simplement les passkeys aux comptes qu'elle connaît, ce qui bloque à
+la fois l'enregistrement et l'utilisation. La console n'a pas de champ pour cela : c'est le
+champ `passkeys` de l'autorité, `"no"` pour interdire, `"yes"` pour autoriser, vide pour
+suivre **Allow passkeys**, réglé par l'API d'administration (`PUT /api/auth-providers/<id>`)
+ou par un [fichier de configuration](/docs/console/configuration) :
+
+```json
+{ "id": "corp-ad", "kind": "ldap", "name": "Corporate directory", "passkeys": "no" }
+```
+
+Envoyez l'autorité entière dans le `PUT`, telle que la renvoie `GET /api/auth-providers`,
+avec seulement ce champ modifié.
 
 ## Ce qui n'existe pas encore
 
 - **Pas de récupération.** Perdre son unique passkey n'est pas un problème que les passkeys ont à résoudre : vous vous connectez avec votre mot de passe, ou par le lien de mot de passe oublié, et vous en enregistrez une autre. Ici, une passkey **complète** le mot de passe, elle ne le remplace pas - un compte local en garde toujours un.
 - **Pas de vue pour l'administrateur.** Il n'existe ni écran ni endpoint pour lister, nommer ou révoquer les passkeys de quelqu'un d'autre. Elles appartiennent au compte. L'administrateur ne dispose que de la manière forte : supprimer le compte emporte ses clés.
-- **Pas de politique par clé** - aucun moyen d'exiger la vérification de l'utilisateur, ou un type d'authentificateur particulier.
+- **Pas de politique par clé** - aucun moyen d'exiger un type d'authentificateur particulier.

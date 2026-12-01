@@ -37,16 +37,36 @@ coffre, les certificats. Sauvegarder ce volume, c'est sauvegarder la gateway.
 > N'exposez jamais le plan de contrôle sur Internet. Il porte la console et
 > l'API d'administration ; rien de tout cela n'a vocation à être public.
 
+## Vérifier qu'elle répond
+
+Avant d'ouvrir la console, demandez à la gateway si elle est prête :
+
+```bash
+curl -i http://localhost:8080/readyz
+```
+
+Une gateway prête répond `200` avec `{"status":"UP","version":"..."}`. Un `503`
+nomme ce qui manque encore. Une connexion refusée signifie que le conteneur ne
+tourne pas : `docker ps` dit s'il est lancé, et son journal, lu comme
+ci-dessous, dit pourquoi.
+
 ## Le premier administrateur
 
 À son tout premier démarrage - et uniquement si la table des comptes est
 vide - la gateway crée un compte, `admin`, doté des droits globaux.
 
-- Si `MEERKAT_ADMIN_PASSWORD` est définie, sa valeur devient le mot de passe de ce compte.
+- Si `MEERKAT_ADMIN_PASSWORD` est définie, sa valeur devient le mot de passe de ce compte. Les deux commandes de l'encadré d'installation ci-dessus la définissent.
 - Sinon, un mot de passe est généré et écrit **une seule fois** dans le journal, sur une ligne d'avertissement. Le compte devra alors changer de mot de passe à sa première connexion.
 
+Le journal ne sert que dans le second cas. Lisez-le avec la commande qui
+correspond à la façon dont vous avez lancé la gateway :
+
 ```bash
+# lancée avec docker run --name meerkat
 docker logs meerkat | grep 'admin account created'
+
+# lancée avec Docker Compose, depuis le répertoire du fichier compose
+docker compose logs meerkat | grep 'admin account created'
 ```
 
 > [!NOTE]
@@ -67,22 +87,48 @@ du port 8080 répondent 404 - dans un navigateur, une page qui nomme l'adresse e
 propose la connexion. Donnez-lui en une, qui pointe vers un service de test
 public :
 
-1. Dans la console, ouvrez **Infra > Routes** et cliquez sur **New route**.
-   Nommez-la `demo`.
-2. Dans **Target**, gardez **Proxy** et saisissez l'upstream :
-   `https://httpbin.org`.
-3. Dans **Predicates**, ajoutez un prédicat **path** avec le motif `/demo/**`.
-4. Dans **Incoming**, ajoutez un filtre **strip-prefix** avec `1` segment : le
-   service de test connaît `/get`, pas `/demo/get`.
+1. Dans la console, ouvrez **Infra > Routes** et cliquez sur le bouton rond **+** en bas à droite (son infobulle dit **New route**). L'éditeur de route s'ouvre dans un tiroir ; saisissez `demo` dans le champ **Name**, en haut.
+2. Dans **Target**, gardez le mode **Proxy**. Dans **Upstream**, choisissez **https** dans la petite liste devant le champ et saisissez `httpbin.org` (coller `https://httpbin.org` en entier revient au même).
+3. Ouvrez **Predicates**, cliquez sur **Add**, choisissez **Path** et saisissez le motif `/demo/**`.
+4. Ouvrez **Incoming**, cliquez sur **Add**, choisissez **Strip prefix** et laissez **Segments to strip** à `1` : le service de test connaît `/get`, pas `/demo/get`.
 5. Cliquez sur **Save**. La route sert aussitôt, sans rien redémarrer.
 
+La liste qui s'ouvre sous **Add** nomme chaque brique en toutes lettres
+(**Path**, **Strip prefix**) ; les pages de référence donnent la même brique
+sous son type, `path` ou `strip-prefix`.
+
+![L'éditeur de route ouvert sur Target : le mode, l'upstream et son port, les sections de la route à gauche](img/console/route-editor-target.webp)
+
 Ouvrez ensuite **[http://localhost:8080/demo/get](http://localhost:8080/demo/get)**
-dans votre navigateur.
+dans votre navigateur, ou appelez-la depuis un terminal :
+
+```bash
+curl http://localhost:8080/demo/get
+```
 
 Ce que vous voyez est la réponse de httpbin : la requête telle que le service
-l'a reçue, avec les en-têtes que la gateway a ajoutés au passage. L'appel est
-entré par la gateway et ressorti vers le service. Ouvrez **Metrics** dans la
-console pour le voir compté, sur la route `demo`.
+l'a reçue, avec les en-têtes que la gateway a ajoutés au passage. Un extrait :
+
+```json
+{
+  "headers": {
+    "Host": "httpbin.org",
+    "X-Forwarded-Host": "localhost:8080",
+    "X-Forwarded-Prefix": "/demo",
+    ...
+  },
+  "url": "https://httpbin.org/get"
+}
+```
+
+Le service a reçu `/get`, et `X-Forwarded-Prefix: /demo` lui dit quel préfixe
+la gateway a retiré. L'appel est entré par la gateway et ressorti vers le
+service.
+
+Ouvrez **Data plane > Metrics** dans la console pour le voir compté, sur la
+route `demo`.
+
+![Data plane > Metrics : requêtes par seconde, refus et temps de réponse sur la dernière minute, puis les routes](img/console/traffic.webp)
 
 ## Ensuite
 

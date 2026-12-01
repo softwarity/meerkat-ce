@@ -45,3 +45,8 @@ proxy de la chaîne - la seule qu'un appelant ne peut pas choisir. Une requête 
 > Un client peut envoyer le `X-Forwarded-For` qu'il veut. N'utilisez ce prédicat
 > que si c'est un proxy de confiance qui écrit cet en-tête ; si rien n'est placé
 > devant la gateway, utilisez [remote-addr](/docs/predicates/remote-addr).
+
+Les proxies de confiance du plan, déclarés dans **Infra > Domains & TLS**, ne
+s'appliquent pas non plus ici : l'entrée la plus à droite est lue quel que soit
+l'émetteur de la requête. Voir
+[Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).

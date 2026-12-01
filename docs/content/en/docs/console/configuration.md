@@ -7,8 +7,7 @@ summary: Moving a gateway's setup around: named configurations, restore points, 
 
 # Configuration
 
-**Meerkat > Configuration**, root only. Three tabs, because three different
-questions were sharing one page.
+**Meerkat > Configuration**, root only. Three tabs, one question each.
 
 What travels in a configuration: **routes, roles, tenants and their groups,
 authorities, OIDC clients, mail relay, themes and gateway settings**. An OIDC
@@ -221,10 +220,19 @@ nothing six months later. Nothing is lost either: what a push replaced is the pr
 commit of the history. Only the location's directory is written; another platform's
 directory in the same repository is left alone.
 
+### Creating a location
+
+**Git locations**, the button in the page header above the tabs (Enterprise),
+lists the locations of this installation and adds one: a name, the forge, the
+repository, the branch, the directory, and the token below. **Check** proves it
+before **Save**.
+
 ### The token
 
 HTTPS with a token. The token is a [vault](/docs/console/vault) reference, never
-a literal - a location is a row the console reads and a snapshot carries.
+a literal - a location is a row the console reads and a snapshot carries. A plain
+`http` address is accepted with a warning under it: the token and the
+configuration would travel in clear.
 
 What to grant, and the **username to send beside the token**, differ per forge -
 and they all report a wrong username as the same *authentication failed* a wrong
@@ -263,6 +271,8 @@ configuration's fingerprint, newest first, grouped by day. Rows read as time and
 person first, then the words the [audit trail](/docs/console/audit-and-issues)
 used for the same change at the same second.
 
+![The History tab: a day of restore points, newest first, each with its time, who made the change and the audit's words for it, Current on the newest, and the pointer on one row showing its Restore and Save actions](img/console/configuration-history.webp)
+
 Open a point to read its file. **Restore** shows its plan, like any other change,
 before going back, and leaves a point of its own: the tape never loses the state
 it was asked to leave. A point can also be saved onto the shelf under a name,
@@ -272,6 +282,27 @@ A saved configuration and a restore point are different objects on purpose: one
 is intentional and named (*the Acme setup*), the other automatic and timestamped
 (*what it looked like at 14:32*).
 
+### Undo the last change
+
+1. Open **Meerkat > Configuration > History**.
+2. Find the change in the newest day: each row reads its time, who made it, and the words of the audit trail.
+3. On the row just under it, the state before that change, click **Restore** (the clock icon at the end of the row).
+4. Read the plan: what would be added, changed and removed. Confirm.
+5. Check: a new row at the top of History says the restore happened, and the screen the change touched shows it as it was.
+
+## Copy this setup to another gateway
+
+The configuration travels; the values of the vault and the accounts do not.
+
+1. On this gateway, open **Meerkat > Configuration > Compose**. It opens with what runs on both sides.
+2. In the header of the result, **Save > On the filesystem**, then **As a package with its assets**. The window lists what the file leaves behind: the vault values above all.
+3. Take the vault too: **Vault > Export**, under a passphrase you keep apart from the file.
+4. On the other gateway, open **Meerkat > Configuration > Compose**, and drop the package on the page (or choose **A file...** in the header of the right column). It lands on the right.
+5. Decide what differs: the double tick in the right column's header takes the file for everything still undecided.
+6. **Save > Apply as current**, read the plan, and confirm.
+7. Fill the vault entries the banner listed: **Vault > Import** with the vault file, or type each value on the Vault screen.
+8. Check: the routes are on **Infra > Routes**, and **Vault** shows no entry marked *no value*.
+
 ## Database
 
 ![The Database tab: the pause, the database this gateway runs on and the platform it is deployed with, the download and the steps to restore](img/console/database.webp)
@@ -279,8 +310,7 @@ is intentional and named (*the Acme setup*), the other automatic and timestamped
 A coherent copy of the **whole database**, taken while the gateway runs: routes
 and vault, but also users, tenants, sessions and the audit trail. This is
 what a backup restores; a configuration export is what a second gateway
-reproduces. The tab was called *Snapshot* until it also moved the database; the
-old address still leads here.
+reproduces.
 
 Meerkat takes the snapshot itself, because copying a live database with `cp` can
 catch it mid-write and nothing says so until the day you restore it. Scheduling,

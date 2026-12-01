@@ -12,7 +12,29 @@ où un [prédicat](/docs/predicates/overview) décide si une requête concerne c
 route, un filtre décide de ce qu'elle devient : la refuser, la modifier à l'aller,
 modifier la réponse au retour, ou y répondre directement.
 
-Tous s'écrivent de la même façon, un `type` et ses `args` :
+## Dans la console
+
+Ouvrez la route dans **Infra > Routes** et choisissez la section de la phase du
+filtre (tableau ci-dessous) : **Gates**, **Incoming** ou **Outgoing**. Cliquez
+sur **Add** et choisissez le filtre dans la liste. La liste nomme chacun en
+toutes lettres - **Strip prefix**, **Set request header**, **Security headers** -
+là où ces pages donnent son type, `strip-prefix`, `set-request-header`,
+`security-headers`. Les champs qui s'ouvrent sont ses arguments, les `args` de
+chaque page de référence ; les flèches à côté d'un filtre le montent ou le
+descendent, la croix le retire. Un filtre terminal ne s'ajoute pas ainsi : c'est
+le **Mode** de la section **Target**.
+
+![La section Incoming d'une route, qui porte ses filtres de requête dans l'ordre](img/console/route-editor-filters.webp)
+
+## Dans un fichier de configuration
+
+Dans un fichier, tous les filtres s'écrivent de la même façon, un `type` et ses
+`args`. C'est la forme que prend une route dans une configuration donnée à une
+gateway vide à son premier démarrage (`MEERKAT_CONFIG_FILE`, voir
+[Installation](/docs/start/install#au-premier-dmarrage-uniquement)), ou dans un
+fichier ouvert dans **Meerkat > Configuration**
+([Configuration](/docs/console/configuration)). L'éditeur de route n'a pas de
+zone YAML.
 
 ```yaml
 filters:
@@ -37,12 +59,12 @@ autorisé.
 La phase d'un filtre ne se choisit pas : elle découle de son type, et elle dit
 **quand** la brique s'exécute.
 
-| Phase | Ce qu'elle fait |
-| --- | --- |
-| **gate** | Accepte ou refuse, avant toute transformation. Elle répond elle-même à l'appelant. |
-| **request** | Modifie la requête sur le chemin du service. |
-| **response** | Modifie la réponse sur le chemin du retour vers l'appelant. |
-| **terminal** | La route répond elle-même, et rien n'est transmis à l'upstream. |
+| Phase | Ce qu'elle fait | Où dans la console |
+| --- | --- | --- |
+| **gate** | Accepte ou refuse, avant toute transformation. Elle répond elle-même à l'appelant. | section **Gates** |
+| **request** | Modifie la requête sur le chemin du service. | section **Incoming** |
+| **response** | Modifie la réponse sur le chemin du retour vers l'appelant. | section **Outgoing** |
+| **terminal** | La route répond elle-même, et rien n'est transmis à l'upstream. | section **Target**, son **Mode** : Redirect, Maintenance, Respond ou Files |
 
 Pour une requête, dans l'ordre :
 

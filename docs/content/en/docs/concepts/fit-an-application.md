@@ -132,6 +132,8 @@ sent as `X-WEBAUTH-ROLE`, with the route's access rule on `ROLE_ADMIN`,
 receives on every request: a role changed in Meerkat is the role in Grafana at
 the next page.
 
+![The Identity section of a Grafana route: username, fullname and email sent as X-WEBAUTH-USER, X-WEBAUTH-NAME and X-WEBAUTH-EMAIL, and roles as X-WEBAUTH-ROLE, whose expression gives Admin for a sample administrator](img/console/route-editor-identity.webp)
+
 RabbitMQ is the other common shape: a claim with a fixed value, `["admin"]`, on a
 route reserved to the administrators.
 

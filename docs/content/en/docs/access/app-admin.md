@@ -25,7 +25,7 @@ The console opens on **Application > General**. The rail holds four entries:
 
 | Section | Screens |
 |---|---|
-| Application | General, Roles, Users, Built-in pages, Portal, Security, Access tokens - and Plug while the developer tunnel is open |
+| Application | General, Roles, Users, Built-in pages, Portal, Mobile (Enterprise), Security, Access tokens - and Plug while the developer tunnel is open |
 | Vault | the entries of the application |
 | Data plane | Audit, Sessions, Scheduler, Notifications, Issues |
 | Meerkat | Audit, API reference, Release notes, License |
@@ -37,14 +37,17 @@ has to choose it. With several, they are each tenant's, under **Tenants**.
 ## What you do there
 
 - **[General and Security](/docs/console/application)**: what the installation is,
-  the languages it speaks, the password policy, two-factor, passkeys, the
-  session lifetime.
+  the password policy, two-factor, passkeys, the session duration.
 - **[Users](/docs/console/users)**: the accounts, and the capabilities you hold yourself -
-  never your own, and never root, which only root grants.
+  never your own, and never root, which only root grants. You grant *infra admin*
+  only if you hold it too: an app admin manages accounts, it does not make
+  infrastructure administrators.
 - **[Roles](/docs/console/roles)**: the global role catalogue routes ask for.
 - **[Built-in pages](/docs/console/built-in-pages)** and **[Portal](/docs/console/portal)**:
   the look of the sign-in and account pages, and the bar that moves people
   between applications.
+- **[Mobile](/docs/mobile/offering)** (Enterprise): the Meerkat Companion app,
+  its menus on phones and tablets.
 - **[Access tokens](/docs/console/access-and-agents)**: a token for a script,
   within your own capability.
 - **[Vault](/docs/console/vault)**: the values and secrets the application refers to.

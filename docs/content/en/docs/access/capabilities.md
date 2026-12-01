@@ -20,7 +20,7 @@ They are flags on the account, toggled from the row in **Application > Users**.
 | **root** | the whole gateway. Implies the two below |
 | **infra admin** | the routing plane: routes, upstreams, authorities, TLS, the mail relay |
 | **app admin** | the application's identity: users, roles, settings, the served pages |
-| **dev** | the developer tooling: dev keys, substituting a service |
+| **dev** | the developer tooling: dev keys, and running a service from a developer's machine in place of the one deployed (see [Plug](/docs/operations/plug)) |
 | **tenant creator** | may create tenants, and owns the ones they create |
 
 *Tenant creator* only appears on installations with more than one tenant:
@@ -33,36 +33,38 @@ and leaves to others - in [Infrastructure administrator](/docs/access/infra-admi
 
 ## What each one opens in the console
 
-**infra admin** - the *Infra* plane:
+**infra admin**, the *Infra* plane, and opens on **Infra > Routes**:
 
-- Routes, with the whole route editor, the routing tester and upstream health
-- Endpoint security and endpoint rate limits
-- Authentication: the authorities and their configuration
-- Mail relay, TLS and certificates
-- The account model: which extra fields an account carries
-- Metrics
+- Topology, Routes (with the route editor, the routing test and upstream health)
+- Endpoint security, Endpoint rate limits, Endpoint audit
+- Authentication, Mail relay, Domains & TLS
+- Access tokens and MCP
+- Model (the extra fields an account carries), OpenTelemetry, Plug
+- Under Data plane, Metrics and Issues; under Meerkat, Audit, Logs and API reference
 
-**app admin** - the *Application* plane:
+**app admin**, the *Application* plane, and opens on **Application > General**:
 
-- General settings
-- Users, and the global role catalogue
-- Security: the password policy, the throttle, two-factor, passkeys, tokens, the session lifetime
-- Built-in pages: theme, layout, branding - and the navigation portal
-- On a single-tenant installation, that tenant's groups, members and group rules
-- The switch between one tenant and several
-- Forcing a password change on every account at once
-- Switching a tenant on or off
+- General, Roles, Users, Built-in pages, Portal, Mobile (Enterprise), Security,
+  Access tokens, and Plug while the developer tunnel is open
+- On a single-tenant installation, that tenant's Groups, Members and Group rules
+- Under Data plane, Audit, Sessions, Scheduler, Notifications and Issues; under
+  Meerkat, Audit and API reference
+- The switch between one tenant and several, and switching a tenant on or off
 
-**infra admin or app admin**, each for their own plane:
+**root**, on top of both:
 
-- Access tokens for the control plane, and connecting an agent
-
-**root only**, on top of both:
-
-- The configuration: export, import, restore points, history, backup
+- Meerkat > Configuration: export, import, restore points, history, backup
+- Meerkat > Sessions: who is signed in to the console
 - Granting or revoking **root**, and editing a root account at all
 - Resetting a password to a temporary one, shown once: anybody else's reset
   mails the person a link to choose a new one, and needs a mail relay
+- **Force a change for everyone**, on Application > Security. The button is
+  shown to root only; the admin API also accepts the call from an app admin
+
+The lists above are the navigation; the pages
+[Infrastructure administrator](/docs/access/infra-admin),
+[Application administrator](/docs/access/app-admin) and
+[Tenant administrator](/docs/access/tenant-admin) say what each screen is for.
 
 The last enabled root cannot be demoted or disabled. The gateway keeps one door
 open for itself.
@@ -89,7 +91,7 @@ server-side rather than the page being hidden:
 | API docs | root, infra admin, app admin | the specs they may read |
 | Metrics | root, infra admin | everything that passed through |
 | Tenants | root, a tenant's admin, a tenant creator | the tenants they administer |
-| Licence | everybody - and all an account that administers nothing sees | the edition, and what it unlocks |
+| License | everybody - and all an account that administers nothing sees | the edition, and what it unlocks |
 
 ## Administering one tenant is not a capability
 
@@ -116,7 +118,17 @@ gains nothing.
 
 ## Tokens narrow, they never widen
 
-A control-plane token acts with its owner's capabilities, restricted by its own
-perimeter: a token scoped to the routing plane keeps only *infra admin* and
-**drops root**, even when root minted it. A domain that left root standing would
-confine nothing. See [API tokens](/docs/auth/api-tokens).
+A console token acts with its owner's capabilities, narrowed by its
+**perimeter**, chosen when it is minted on **Access tokens**:
+
+| Perimeter | What the token may do |
+|---|---|
+| **Scheduled calls only** | call `/api/schedules` on the internal plane, nothing else |
+| **Notifications only** | publish on `/api/notifications` on the internal plane, nothing else |
+| **Read only** | read what its owner may read, and run the testers; change nothing |
+| **Full access** | everything its owner may do in the console |
+
+A perimeter only takes away. A read-only token minted by root reads everything
+root sees and changes nothing; a full-access token minted by an infra admin
+still cannot open Users. See
+[Access tokens, MCP and API](/docs/console/access-and-agents#access-tokens).

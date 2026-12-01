@@ -13,17 +13,29 @@ rather than ours.
 
 ## What is customisable, and where
 
-| What | Where it is set | Scope |
-|---|---|---|
-| [The palette](/docs/customise/theme) | Application > Built-in pages, **Theme** tab | global |
-| [The arrangement of the pages](/docs/customise/built-in-pages) | same screen, **Layout** tab | global, Enterprise |
-| [Name, logo, favicon, background](/docs/customise/branding) | same screen, **Branding** tab | global |
-| Imposed light or dark on those pages | same screen, on the preview | global |
-| [The application catalogue](/docs/customise/portal) | Application > Portal | global |
-| The offered languages | Routes > a route > Locales | declared per route, the offer is their union |
-| [How an application consumes light and dark](/docs/customise/color-scheme) | the route | per route |
-| [Extra CSS and JavaScript](/docs/customise/injections) | the route | per route |
-| The user button, its corner and its menu | the route | per route |
+| What | Where it is set | Scope | Edition |
+|---|---|---|---|
+| [The palette](/docs/customise/theme) | **Application, Built-in pages**, **Theme** tab | global | all |
+| [Light only, dark only, or both](/docs/customise/built-in-pages#light-dark-or-the-visitors-choice) | same tab, **Schemes offered**: the **Dark** and **Light** checkboxes under the theme's name | global | all |
+| [The arrangement of the pages](/docs/customise/built-in-pages#the-arrangement) | same screen, **Layout** tab | global | Enterprise |
+| [Name, logo, favicon, background](/docs/customise/branding) | same screen, **Branding** tab | global | all |
+| [The texts of the pages](/docs/customise/built-in-pages#languages) | same screen, **Locale** tab | global | all |
+| [The application catalogue](/docs/customise/portal) | **Application, Portal** | global | Links: all. Portal bar: Enterprise |
+| [The offered languages](/docs/customise/built-in-pages#languages) | **Infra, Routes**, a route, **Locales** section | declared per route, the offer is their union | all |
+| [How an application consumes light and dark](/docs/customise/color-scheme) | **Infra, Routes**, a route, **Color scheme** section | per route | all |
+| [Extra CSS and JavaScript](/docs/customise/injections) | **Infra, Routes**, a route, **Custom** section | per route | all |
+| [The user button, its corner and its menu](/docs/concepts/data-plane-chrome) | **Infra, Routes**, a route, **User button** section | per route | all |
+
+## Where to start
+
+To make the sign-in page look like your product:
+
+1. **Branding** tab: type the **Application name** and the **Tagline**, and drop your logo.
+2. **Theme** tab: duplicate a built-in theme and set its **primary** colour to your brand's.
+3. **Layout** tab (Enterprise): pick the arrangement, and the logo's size.
+4. Walk through the pages with the carousel above the preview: the sign-in page, the not-found
+   page, the mails, the portal bar.
+5. With several applications behind the gateway, offer them in **Application, Portal**.
 
 ## Six brands, the same pages
 

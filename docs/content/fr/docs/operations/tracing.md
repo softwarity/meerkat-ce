@@ -61,14 +61,16 @@ l'audit métier de votre service. Cet identifiant existe sur 100 % des requêtes
 vit aussi longtemps que vos journaux - une trace, à l'inverse, est échantillonnée
 et conservée quelques jours.
 
-Un identifiant créé ici voyage avec le bit d'échantillonnage à `00`, ce qui
-signifie "voici le nom de ce parcours, personne n'est tenu de le remonter" : sans
+Un identifiant créé ici voyage avec son indicateur d'échantillonnage à `00`. Cet
+indicateur est le dernier champ de l'en-tête `traceparent`
+(`00-<trace id>-<span id>-00`), et `00` signifie "non échantillonné" : voici le nom
+de ce parcours, personne n'est tenu de le remonter. Sans
 export activé, vous verrez l'identifiant partout et aucune trace dans votre
 backend. C'est le comportement attendu.
 
 ## Exporter vers votre collecteur
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > Le contexte circule dans les deux éditions. L'export relève de l'édition
 > Enterprise.
 
@@ -79,8 +81,21 @@ les traces vers Tempo, les métriques vers Prometheus, les journaux et l'audit v
 Loki. Il échantillonne aussi sur des traces complètes (tail sampling) : la
 gateway peut donc enregistrer **100 %** des traces et le laisser choisir.
 
-Le réglage se trouve dans **Infra, OpenTelemetry**. Il s'applique à chaud, sur tous
-les nœuds.
+Le réglage se trouve dans **Infra, OpenTelemetry** (`/infra/opentelemetry`). Il
+s'applique à chaud, sur tous les nœuds.
+
+### La mise en place
+
+1. Déployez un collecteur si vous n'en avez pas encore : voir [Pas encore de collecteur ?](#pas-encore-de-collecteur) plus bas.
+2. Ouvrez **Infra, OpenTelemetry**, remplissez **Collector address** (par exemple `http://opentelemetry:4318`), appuyez sur **Test**, puis sur **Save**, et activez **Export to an OpenTelemetry collector**.
+3. Dans l'onglet **Traces**, activez **Traces** et réglez **Traces recorded (%)**. Enregistrez 100 % le temps de vérifier, et laissez le tail sampling du collecteur choisir.
+4. Appuyez sur **Save**.
+5. Appelez une route, lisez l'identifiant que porte la réponse, et cherchez-le dans votre outil de traces (Tempo, dans l'Explore de Grafana).
+
+```bash
+curl -sI https://apps.example.com/orders/ | grep -i meerkat-trace-id
+# Meerkat-Trace-Id: 4bf92f3577b34da6a3ce929d0e0e4736
+```
 
 ![L'écran OpenTelemetry : l'interrupteur d'export, l'adresse du collecteur, et l'onglet Traces avec son échantillonnage et son plafond](img/console/opentelemetry.webp)
 
@@ -97,7 +112,7 @@ Quatre onglets précisent ensuite ce qui est envoyé :
 L'onglet **Logs** propose trois modes (voir les [journaux](/docs/operations/logs)) :
 
 - **Not sent** : les journaux gardent leur format habituel.
-- **Written for an agent** : les journaux sont écrits en JSON OpenTelemetry sur la
+- **Written for a node agent** : les journaux sont écrits en JSON OpenTelemetry sur la
   sortie standard. Un Collector présent sur chaque nœud (un DaemonSet) les lit. Ce
   mode fonctionne sans l'export, dans les deux éditions.
 - **Pushed to the collector** : les journaux sont envoyés en OTLP à l'adresse du
@@ -108,9 +123,9 @@ L'onglet **Logs** propose trois modes (voir les [journaux](/docs/operations/logs
 |---|---|---|
 | Collector address | l'adresse **de base** : `/v1/traces` et `/v1/metrics` y sont ajoutés, et un chemin collé avec l'adresse est retiré | - |
 | Auth header | le nom de l'en-tête, par exemple `Authorization`. En général, seul un collecteur hébergé en a besoin | - |
-| Its value | stockée dans le coffre : la configuration ne garde que la référence (`Bearer $otlp-token`) | - |
-| Journeys recorded (%) | la part des traces **démarrées ici**. La décision d'échantillonnage prise par un appelant est respectée | **10 %** |
-| Ceiling (per second) | le nombre maximal de traces enregistrées par seconde, quel que soit celui qui a décidé. 0 pour ne pas limiter | **200/s** |
+| Header value | stockée dans le coffre : la configuration ne garde que la référence (`Bearer $otlp-token`) | - |
+| Traces recorded (%) | la part des traces **démarrées ici**. La décision d'échantillonnage prise par un appelant est respectée | **10 %** |
+| Max traces per second | le nombre maximal de traces enregistrées par seconde, quel que soit celui qui a décidé. 0 pour ne pas limiter | **200/s** |
 
 Le bouton **Test** envoie un lot **vide** à `/v1/traces` avant que vous
 n'enregistriez. Il éprouve tout le chemin : résolution du nom, réseau, TLS,
@@ -204,9 +219,12 @@ quand le premier est activé et que la route est une route d'interface) : le bun
 OpenTelemetry est injecté dans les pages de cette application, et le parcours
 commence au **clic** plutôt qu'à la gateway.
 
-- Le premier seul : le span `00` est celui de Meerkat, et votre service est son
-  enfant.
-- Les deux : le span `00` est celui de la page, et la traversée de Meerkat
+Le **span racine** d'une trace est son premier span, celui dont tous les autres
+descendent :
+
+- Le premier interrupteur seul : le span racine est celui de Meerkat, et votre
+  service est son enfant.
+- Les deux : le span racine est celui de la page, et la traversée de Meerkat
   devient l'enfant du clic.
 
 C'est ce qui garde le backend lisible. Une gateway voit tout passer, et
@@ -230,7 +248,7 @@ Par défaut, une traversée se compose de deux spans : l'entrée dans Meerkat et
 l'appel à votre service. L'écart entre les deux est le temps propre de la
 gateway, et il tient en un seul chiffre.
 
-L'interrupteur **Detail the gateway's own work** (Infra, OpenTelemetry) le
+L'interrupteur **Detailed gateway spans** (Infra, OpenTelemetry, onglet **Traces**) le
 décompose : chaque traversée enregistrée porte alors ses étapes - l'identité
 transmise à votre service, avec l'identité de l'appelant et la signature du jeton,
 et chaque requête adressée à la base de données, nommée `SELECT users` et
@@ -245,8 +263,8 @@ désactivez-le.
 ## Qui a fait l'appel
 
 Une trace répond à la question "qu'est-ce qui a été lent ?" ; un ticket de support
-demande "pour qui ?". L'interrupteur **Name the caller on the spans** (Infra,
-OpenTelemetry) inscrit l'appelant connecté sur la trace :
+demande "pour qui ?". L'interrupteur **Identify the caller in traces** (Infra,
+OpenTelemetry, onglet **Traces**) inscrit l'appelant connecté sur la trace :
 
 | Attribut | Contenu |
 |---|---|

@@ -7,7 +7,8 @@ summary: Les deux écrans que l'on consulte après coup - qui a modifié quoi, q
 
 # Audit et Issues
 
-Deux écrans transverses, voisins dans le rail. Tous deux se consultent après coup, et
+Deux écrans transverses : Audit sous **Data plane** et sous **Meerkat**, Issues
+sous **Data plane**. Tous deux se consultent après coup, et
 tous deux sont restreints côté serveur à ce qu'administre la personne qui les
 consulte : root voit tout, un administrateur infra le plan de routage, un
 administrateur d'application l'identité, un administrateur de tenant ses propres
@@ -38,14 +39,18 @@ d'erreur : quand on parcourt le journal à la recherche d'une attaque, ce sont l
 lignes à repérer sans avoir à lire. La liste complète des actions et des motifs se
 trouve dans [le journal d'audit](/docs/operations/audit).
 
-Le journal se lit à deux endroits. **Data plane, Audit** affiche ce qui s'est passé dans
+Le journal se lit à deux endroits. **Data plane > Audit** affiche ce qui s'est passé dans
 les applications : leurs connexions (**Sign-ins**), et les **Operations** - les appels aux
 opérations qu'une route audite (Enterprise), avec le statut, le chemin, les champs que
-l'opération retient et le corps quand elle le garde. **Meerkat, Audit** affiche le reste, avec un
+l'opération retient et le corps quand elle le garde. **Meerkat > Audit** affiche le reste, avec un
 sélecteur : **All**, **Changes** ou **Console sign-ins**. Sous **Changes**, un type
 de **cible** affine encore. Viennent ensuite la **période**
 (24 heures, 7 jours, 30 jours, tout l'historique) et un champ de recherche libre qui
 filtre ce qui est déjà chargé, motifs et adresses compris.
+
+Pour retrouver vite une modification, filtrez avant de lire : qui a changé une
+route hier, c'est **Meerkat > Audit**, **Changes**, **Target** `route`, **Last 24 hours**,
+puis le nom de la route dans la zone de texte.
 
 En haut, **Export CSV** (Enterprise) télécharge ce que retiennent les filtres, et -
 pour root uniquement, sur celui de Meerkat - **Keep events for** fixe la durée pendant laquelle le journal
@@ -64,6 +69,8 @@ conserve un événement. Voir [le journal d'audit](/docs/operations/audit).
 
 Les signalements que vos utilisateurs déposent depuis le bouton utilisateur injecté :
 une description, une capture d'écran et le contexte relevé par le navigateur.
+
+![Report an issue, tel qu'un utilisateur le remplit sur une page d'application : la description, la capture de l'onglet recadrée sur ce qui compte, et Send](img/console/issue-report.webp)
 
 En haut, **Collect issue reports** - un interrupteur réservé à un administrateur infra,
 livré **désactivé**. Il se trouve ici plutôt que sur un écran de réglages divers, car

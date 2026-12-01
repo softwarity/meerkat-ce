@@ -2,7 +2,7 @@
 title: Cluster Kubernetes
 section: Déployer
 order: 235
-summary: Plusieurs instances de la gateway pour une même installation : le Deployment, les deux Services, l'Ingress, et comment éviter que le point d'entrée ne devienne un point de défaillance unique.
+summary: Plusieurs instances de la gateway pour une même installation : l'installation avec Helm, le Deployment, les trois Services, l'Ingress, et comment éviter que le point d'entrée ne devienne un point de défaillance unique.
 ---
 
 # Cluster Kubernetes
@@ -12,100 +12,125 @@ Toute l'architecture découle d'une propriété du produit : les nœuds ne se pa
 Toute la coordination passe par la base de données qu'ils partagent, et c'est ce qui permet
 à un déploiement Kubernetes de rester un déploiement ordinaire.
 
-Vous déployez quatre objets et une dépendance : un Deployment de trois répliques, deux
-Services ClusterIP (un par plan), un Ingress devant celui qui est public, et un PostgreSQL
-externe. Pas de StatefulSet, pas de Service headless, pas de PersistentVolumeClaim, pas de
-sidecar, pas de Redis.
+Vous déployez un Deployment de trois répliques, trois Services ClusterIP (un par plan : données,
+contrôle, interne), un Ingress devant le plan de données, et un PostgreSQL externe. Pas de
+StatefulSet, pas de Service headless, pas de PersistentVolumeClaim, pas de sidecar, pas de
+Redis.
 
-Par défaut, le chart Helm de deploy/helm installe l'architecture à une seule gateway : une
-réplique, un volume, la stratégie Recreate. Un cluster change trois choses - pas de volume,
-une URL de base de données, plusieurs répliques - que règle `values-ee-cluster.yaml` ; elles
-sont aussi écrites en entier ci-dessous plutôt que cachées derrière des valeurs.
+C'est une capacité Enterprise : l'image Community n'embarque aucun pilote PostgreSQL, si bien
+qu'une URL de base y reçoit une phrase qui nomme ce qui est disponible plutôt qu'une erreur de
+pilote. Sans licence, l'image Enterprise tourne en évaluation.
 
-## Pourquoi un Deployment, et pas un StatefulSet
+## Installer le cluster avec Helm
 
-Un StatefulSet sert à donner aux pods un nom stable, un ordre stable et un volume propre à
-chacun, pour qu'ils puissent se trouver les uns les autres et conserver leur état. Meerkat
-n'a besoin d'aucun des trois. Un nœud ne s'adresse jamais à un autre nœud : quand l'un écrit
-une route, il incrémente une version dans la base et émet un NOTIFY, que les autres
-reçoivent sur la connexion qu'ils tiennent déjà ouverte. C'est le LISTEN/NOTIFY de
-PostgreSQL, et c'est la raison pour laquelle PostgreSQL est la seule option externe - il a
-été choisi pour le transport, pas pour le stockage.
+::: steps
+### Avoir un PostgreSQL que chaque nœud atteint
 
-Il n'y a donc ni pair-à-pair, ni gossip, ni Raft, ni quorum, ni liste de nœuds d'amorçage, ni
-nœud qui doive apprendre l'adresse d'un autre. Rien ne découvre les pods. La mise à l'échelle
-tient en un nombre, et un pod est interchangeable avec n'importe quel autre.
+Une base vide et un utilisateur qui en est propriétaire. Pointez vers un nom qui suit le primaire
+plutôt que vers un seul hôte : voir [Le point fragile, c'est la base](#le-point-fragile-cest-la-base).
 
-La seule chose que contiendrait un volume par pod, c'est le stockage embarqué - et une base
-par pod est précisément ce qu'un cluster n'est pas.
+### Créer le Secret d'état
 
-## Aucune affinité de session à demander
+Les valeurs cluster du chart lisent l'URL de la base et la clé maîtresse du coffre dans un
+Secret nommé `meerkat-state`. La clé du coffre doit être la même sur tous les pods : générez-la
+une fois, et gardez-en une copie là où vous gardez vos clés - la perdre, c'est perdre tous les
+secrets du coffre.
 
-Les sessions se trouvent dans la base, pas dans un pod. Chaque nœud garde un cache de cinq
-secondes pour répondre vite, et ce cache est invalidé par le même bus : une révocation, ou
-un tenant qui vient d'être choisi sur le nœud A, n'est donc pas servi périmé par le
-nœud B. Une requête peut ainsi arriver sur n'importe quelle réplique, et c'est ce qui rend
-une mise à jour progressive sans histoire : un pod qui s'arrête n'emporte aucune session.
+```bash
+kubectl create secret generic meerkat-state \
+  --from-literal=database-url='postgres://meerkat:PASSWORD@postgres.data.svc:5432/meerkat?sslmode=require' \
+  --from-literal=vault-key="$(openssl rand -hex 32)"
+```
 
-Le compteur d'attaques par force brute est lui aussi en base, à raison d'une ligne par
-tentative échouée, et cela compte plus qu'il n'y paraît. Une limite de cinq tentatives était
-auparavant de cinq PAR PASSERELLE : un attaquant qui arrosait le load balancer voyait
-la limite multipliée par cela même qui était censé rendre le service plus robuste. Cinq
-tentatives sont désormais cinq pour toute l'installation, où qu'elles arrivent, et une
-connexion réussie remet le compteur à zéro sur tous les nœuds. Un test le vérifie
-précisément, et c'est pourquoi rien ici ne demande de sessions persistantes à votre
-load balancer.
+### Créer le Secret de licence
 
-Ce qui est relayé plutôt que partagé : un message en direct publié sur un nœud parvient aux
-pages que les autres nœuds tiennent ouvertes, si bien que personne ne voit une annonce à
-moitié. Ce qui reste propre à chaque nœud, et qu'il vaut mieux savoir avant de fixer un
-nombre : les rate limits sont comptés en mémoire, par nœud, donc N nœuds laissent
-passer jusqu'à N fois la borne - la console le signale à l'endroit où le nombre se saisit.
-Les outils de développement, eux, ne sont pas propres à un nœud : les jetons qu'utilise le
-Swagger embarqué et le test en cours du mode de test des interfaces sont signés par une clé
-que tous les nœuds lisent en base, si bien que le nœud qui répond, quel qu'il soit, sert la
-même identité simulée.
+Sautez cette étape pour une évaluation, et utilisez plutôt `values-eval-cluster.yaml` ci-dessous.
 
-## Le prérequis : un PostgreSQL qu'elles partagent
+```bash
+kubectl create secret generic meerkat-license --from-file=license=<le fichier envoyé par Softwarity>
+```
 
-Le stockage embarqué est un fichier qui appartient à un seul processus. Pointez trois pods
-dessus et vous obtenez trois gateways indépendantes : trois jeux de routes, trois jeux de
-comptes, trois mots de passe d'administration, et une console qui montre celle des trois
-que votre requête a atteinte par hasard. Du point de vue du binaire, rien ne semblerait
-cassé, et c'est ce qui promet un mauvais après-midi.
+### Installer le chart
 
-Un cluster commence donc par une variable MEERKAT_DATABASE_URL qui pointe vers un
-PostgreSQL que tous les nœuds peuvent joindre. C'est la seule option externe, et il n'y a
-rien d'autre à faire tourner : les notifications sont le bus, et un verrou consultatif
-fournit l'exclusion dont le produit a besoin. Pas de Redis, pas de courtier de messages, pas
-d'etcd.
+Le premier mot de passe admin est une valeur du chart (`admin.password`), ou un Secret à vous
+nommé par `admin.existingSecret`.
 
-> [!NOTE]
-> Il s'agit d'une capacité de l'édition Enterprise, et c'est le pilote qui fait l'édition :
-> le binaire Community n'embarque aucun pilote PostgreSQL. Une URL de base de données y
-> reçoit donc une phrase qui nomme ce qui est disponible, et non une erreur de pilote. Le
-> code absent refuse de lui-même, et aucune licence n'est lue.
+```bash
+helm repo add meerkat https://meerkat.softwarity.dev/deploy
+helm install meerkat meerkat/meerkat \
+  -f https://meerkat.softwarity.dev/deploy/values-ee-cluster.yaml \
+  --set admin.password='choose-one' \
+  --set license.existingSecret=meerkat-license
+```
 
-## Le répertoire de données, et la seule chose qui n'est pas en base
+### Vérifier que cela marche
 
-Le répertoire -data est toujours créé avec une base externe, mais il n'est plus la source de
-vérité : les routes, les comptes, les sessions, le journal d'audit et les certificats sont
-tous des lignes en base. Un emptyDir suffit, ce qui explique l'absence de
-PersistentVolumeClaim ici, et donc de volume ReadWriteOnce à faire passer d'une machine à
-une autre.
+```bash
+kubectl get pods -l app.kubernetes.io/instance=meerkat
+kubectl port-forward svc/meerkat-meerkat-admin 9090:9090
+```
 
-> [!WARNING]
-> Un fichier fait exception, et c'est celui qui fait mal : la clé maîtresse du coffre. Elle
-> scelle ce qui est DANS la base ; l'y ranger reviendrait à fermer la porte en laissant la
-> clé sur la serrure. Livré à lui-même, chaque pod génère sa propre clé dans son propre
-> emptyDir - et un secret scellé par un nœud devient alors illisible pour les autres, ce qui
-> se manifeste par un mot de passe d'upstream qui fonctionne sur une réplique sur trois.
+La première commande liste trois pods, chacun `1/1 Running`. Le tunnel ouvert, allez sur
+**http://localhost:9090**, connectez-vous en `admin`, et ouvrez **Infra, Topology** : trois
+instances sur un même PostgreSQL, synchronisées.
+:::
 
-Dans un cluster, la clé est donc fournie par l'environnement, identique sur tous les pods et
-issue du même Secret. Générez-la une seule fois et conservez-la là où vous conservez vos
-clés - la perdre, c'est perdre tous les secrets du coffre.
+![Infra, Topology : trois instances prêtes d'une même gateway sur un PostgreSQL partagé, toutes synchronisées](img/console/topology.webp)
 
-## Le Secret
+Le chart nomme ses objets d'après la release : avec la release `meerkat`, les Services sont
+`meerkat-meerkat` (plan de données), `meerkat-meerkat-admin` (console) et
+`meerkat-meerkat-internal` (plan interne), sous la forme `<release>-meerkat-...`. Les
+manifestes écrits à la main plus bas s'appellent `meerkat`, `meerkat-admin` et
+`meerkat-internal`.
+
+Placez ensuite un Ingress devant le plan de données ([L'Ingress](#lingress)), et assurez-vous
+que plus d'une machine peut répondre sur votre adresse publique
+([Ce qui se trouve devant](#ce-qui-se-trouve-devant)).
+
+## Pourquoi c'est construit ainsi
+
+**Un Deployment, pas un StatefulSet.** Un StatefulSet donne aux pods un nom stable, un ordre
+stable et un volume à eux, pour qu'ils se trouvent et gardent leur propre état. Meerkat n'a
+besoin d'aucun des trois. Un nœud ne s'adresse jamais à un autre : quand l'un écrit une route,
+il incrémente une version en base et envoie un NOTIFY, et les autres l'entendent sur la
+connexion qu'ils tiennent déjà. C'est LISTEN/NOTIFY de PostgreSQL, et c'est pourquoi PostgreSQL
+est la seule option externe. Pas de pair-à-pair, pas de quorum, pas de liste de graines : passer
+à l'échelle, c'est un nombre, et un pod en vaut un autre.
+
+**Aucune affinité de session à demander.** Les sessions vivent en base. Chaque nœud garde un
+cache de cinq secondes, invalidé par les mêmes notifications, si bien qu'une révocation sur le
+nœud A n'est pas servie périmée par le nœud B. Une requête peut arriver sur n'importe quelle
+réplique, et une mise à jour progressive n'emporte aucune session. Le compteur anti-force brute
+est en base lui aussi : cinq tentatives sont cinq pour l'installation où qu'elles arrivent, et
+non cinq par pod.
+
+**Ce qui reste par nœud.** Les limites de débit comptent en mémoire, par nœud : N nœuds
+autorisent jusqu'à N fois la limite - la console le dit là où le nombre se saisit. Un message en
+direct publié sur un nœud atteint les pages ouvertes sur les autres.
+
+**Un PostgreSQL qu'elles partagent.** Le stockage embarqué est un fichier que possède un seul
+processus. Faites-y pointer trois pods et vous avez trois gateways indépendantes : trois jeux de
+routes, trois jeux de comptes, et une console qui montre celle qu'a atteinte votre requête. Rien
+ne paraît cassé côté binaire. Un cluster commence donc par `MEERKAT_DATABASE_URL` pointée vers
+un PostgreSQL que chaque nœud atteint, et rien d'autre à faire tourner : les notifications sont
+le bus, et un verrou consultatif est l'exclusion dont le produit a besoin.
+
+**Le répertoire de données, et la seule chose qui n'est pas en base.** Le répertoire désigné par
+`MEERKAT_DATA` est toujours créé, mais routes, comptes, sessions, piste d'audit et certificats
+sont des lignes : un emptyDir suffit. L'exception est la clé maîtresse du coffre. Elle scelle ce
+qui est DANS la base, donc elle n'y est pas gardée. Livré à lui-même, chaque pod générerait sa
+propre clé dans son propre emptyDir, et un secret scellé par un nœud serait illisible pour les
+autres - un mot de passe d'upstream qui marche sur une réplique sur trois. D'où
+`MEERKAT_VAULT_KEY`, identique sur chaque pod, depuis le même Secret.
+
+## Sans Helm : les mêmes objets
+
+Les manifestes ci-dessous sont la même chose écrite à la main, pour un cluster qui n'utilise pas
+Helm. C'est une voie à part : leur Secret s'appelle `meerkat` et porte aussi le mot de passe
+admin, ce qui n'est **pas** ce que lit le chart (le chart lit `meerkat-state`, et prend le mot de
+passe admin dans `admin.password` ou `admin.existingSecret`).
+
+### Le Secret
 
 Trois valeurs, créées par une commande plutôt que versionnées. Un manifeste contenant un
 champ en base64 est un secret dans git, et le base64 n'est pas du chiffrement.
@@ -118,31 +143,29 @@ kubectl create secret generic meerkat \
   --from-literal=vault-key="$(openssl rand -hex 32)"
 ```
 
-MEERKAT_ADMIN_PASSWORD n'est lue qu'au PREMIER démarrage, pour créer le premier compte
-admin : le premier pod qui y parvient le crée, les autres le trouvent déjà en place. Une
-fois que vous vous êtes connecté et que vous avez créé votre propre compte, elle peut être
-retirée du Secret.
+`MEERKAT_ADMIN_PASSWORD` n'est lue qu'au PREMIER démarrage, pour créer le compte `admin` : le
+premier pod qui y parvient le crée, les autres le trouvent déjà en place. Une fois que vous vous
+êtes connecté et que vous avez créé votre propre compte, elle peut être retirée du Secret.
 
-## Le Deployment
+### Le Deployment
 
-Les deux health checks existent sur les deux ports, et ils ne sont pas interchangeables. /healthz
-est la LIVENESS probe et répond UP sans condition : elle décide s'il faut tuer
-le processus, et une liveness probe qui échouerait parce que la base est injoignable
-transformerait un incident passager de la base en redémarrage simultané de tous les nœuds,
-chacun tué pour une panne qu'aucun n'a et qu'aucun ne peut réparer en mourant. /readyz est
-la READINESS probe : elle interroge le stockage et vérifie que la table de
-routage a été compilée, et répond 503 en nommant celui des deux qui manque - un nœud qui
-accepte des connexions sans avoir encore compilé sa table répond 404 à tout, et une mise à
-jour progressive y verrait une instance saine.
+Les deux sondes existent sur les deux ports, et elles ne sont pas interchangeables :
 
-La règle qui en découle : tout ce qui envoie du trafic sonde /readyz, et jamais /healthz.
+- **`/healthz` est la liveness** et répond UP sans condition. Cette sonde décide s'il faut tuer
+  le processus : une sonde qui échouerait parce que la base est injoignable transformerait un
+  incident passager de la base en redémarrage simultané de tous les nœuds.
+- **`/readyz` est la readiness**. Elle interroge le stockage et vérifie que la table de routage
+  a été compilée, et répond 503 en nommant celui des deux qui manque. Un nœud qui accepte des
+  connexions sans avoir encore compilé sa table répond 404 à tout.
 
-Les sondes ne sont pas des requêtes HTTP du kubelet mais une commande lancée dans le
-conteneur, `/meerkat health http://127.0.0.1:8080/healthz` (/readyz pour la readiness), qui
-sort en 0 sur une réponse 2xx. Le port en clair d'un plan peut être éteint sur **Infra >
-Domains & TLS**, et il n'écoute alors plus que sur la boucle locale : le kubelet ne le
-joindrait plus, la commande de la gateway le joint toujours, et le pod reste prêt. Le chart
-fait de même - voir [Couper le port en clair](/docs/operations/tls#couper-le-port-en-clair).
+La règle qui en découle : tout ce qui envoie du trafic sonde `/readyz`, jamais `/healthz`.
+
+Les sondes sont une commande lancée dans le conteneur,
+`/meerkat health http://127.0.0.1:8080/healthz` (`/readyz` pour la readiness), qui sort en 0 sur
+une réponse 2xx. Le port en clair d'un plan peut être éteint dans **Infra, Domains & TLS**, et il
+n'écoute alors plus que sur la boucle locale : le kubelet ne le joindrait plus, la commande de la
+gateway le joint toujours. Le chart fait de même - voir
+[Couper le port en clair](/docs/operations/tls#couper-le-port-en-clair).
 
 ::: details Le Deployment complet
 ```yaml
@@ -170,6 +193,10 @@ spec:
       labels:
         app.kubernetes.io/name: meerkat
     spec:
+      # Le ServiceAccount auquel s'appliquent les droits ci-dessous (voir
+      # "Optionnel : laisser la gateway voir le namespace"). Sans droit, il ne
+      # lit rien.
+      serviceAccountName: meerkat
       # Trois pods sur une seule machine : il suffit d'une machine perdue
       # pour ne plus avoir de gateway du tout.
       topologySpreadConstraints:
@@ -284,6 +311,7 @@ Ingress placé devant vos applications ne doit pas pouvoir atteindre la console 
 accident, publier la console ne doit pas publier ce qu'appellent les backends, et un
 Service unique à plusieurs ports n'en est qu'à une annotation.
 
+
 ::: details Les trois Services
 ```yaml
 # Le plan de données : ce qu'atteignent vos utilisateurs.
@@ -337,19 +365,30 @@ spec:
 ```
 :::
 
-Comment un exploitant atteint alors la console, par ordre de préférence : kubectl
-port-forward service/meerkat-admin 9090:9090 pour un usage occasionnel - il arrive sur la
-boucle locale du pod, et répond donc encore une fois le port en clair de la console éteint
-sur Domains & TLS ; un second Ingress
-sur un contrôleur réservé au réseau interne, ou sur le même contrôleur restreint par adresse
-source et par certificat client, quand une équipe en a besoin tous les jours. Ce qu'il ne
-faut pas faire, c'est la placer sur le même hôte public que les applications.
+**Atteindre la console.** Pour un usage occasionnel, un tunnel : il arrive sur la boucle locale
+du pod, et répond donc encore une fois le port en clair de la console éteint dans Domains & TLS.
+Quand une équipe en a besoin tous les jours, un second Ingress sur un contrôleur réservé au
+réseau interne, ou sur le même contrôleur restreint par adresse source et par certificat client.
+Jamais sur le même hôte public que les applications.
 
-Le plan interne est ce qu'appellent vos services : `http://meerkat-internal:7070/.well-known/jwks.json` pour vérifier le [JWT d'identité](/docs/auth/service-jwt), `http://meerkat-internal:7070/api/schedules` pour les [appels planifiés](/docs/operations/scheduler), `http://meerkat-internal:7070/api/notifications` pour [notifier les utilisateurs](/docs/operations/notifications) (Enterprise). Ce qu'un service y présente est le réglage d'[accès](/docs/operations/scheduler#qui-peut-lappeler) du scheduler : rien, un jeton Meerkat, ou le jeton de ServiceAccount de son pod, que la gateway vérifie par une TokenReview - le JWKS reste ouvert dans tous les modes, puisqu'il ne donne aucun pouvoir. L'intérieur du cluster n'est pas un titre d'accès : sans NetworkPolicy, chaque pod de chaque namespace atteint un ClusterIP, et une nouvelle installation démarre en None.
+```bash
+kubectl port-forward service/meerkat-meerkat-admin 9090:9090   # Helm, release "meerkat"
+kubectl port-forward service/meerkat-admin 9090:9090           # les manifestes ci-dessus
+```
+
+**Le plan interne** est ce qu'appellent vos services. Avec la release Helm `meerkat`, l'hôte est
+`meerkat-meerkat-internal` ; avec les manifestes ci-dessus, `meerkat-internal` :
+
+- `http://meerkat-meerkat-internal:7070/.well-known/jwks.json` pour vérifier le [JWT d'identité](/docs/auth/service-jwt) ;
+- `http://meerkat-meerkat-internal:7070/api/schedules` pour les [appels planifiés](/docs/operations/scheduler) ;
+- `http://meerkat-meerkat-internal:7070/api/notifications` pour [notifier les utilisateurs](/docs/operations/notifications) (Enterprise).
+
+Ce qu'un service y présente est le réglage d'[accès](/docs/operations/scheduler#qui-peut-lappeler) du scheduler : rien, un jeton Meerkat, ou le jeton de ServiceAccount de son pod, que la gateway vérifie par une TokenReview (le `rbac.internalCallers` du chart, plus bas) - le JWKS reste ouvert dans tous les modes, puisqu'il ne donne aucun pouvoir. L'intérieur du cluster n'est pas un titre d'accès : sans NetworkPolicy, chaque pod de chaque namespace atteint un ClusterIP, et une nouvelle installation démarre en None.
 
 En HTTPS aussi, sur `:7443`, dès qu'un certificat y est placé : le chart monte un Secret TLS dans `/etc/meerkat/tls/internal` (`internalTls.secretName`, ou `internalTls.openshiftServingCert` sur OpenShift), et la console le prend depuis le système de fichiers - voir [Un certificat depuis le système de fichiers](/docs/operations/tls#un-certificat-depuis-le-systme-de-fichiers). Sans personne pour écrire ce Certificate, `internalTls.certManager: true` laisse la gateway le demander elle-même à cert-manager - voir [Demandé à cert-manager](/docs/operations/tls#demand-cert-manager).
 
-C'est aussi ce qu'une NetworkPolicy peut désormais séparer. Avant le troisième port, un backend qui avait besoin du scheduler devait atteindre le port de la console ; désormais, la console peut être réservée aux exploitants pendant que les backends gardent ce dont ils ont besoin.
+C'est aussi ce qu'une NetworkPolicy peut séparer : la console réservée aux exploitants, pendant
+que les backends gardent ce dont ils ont besoin.
 
 ::: details Une NetworkPolicy pour les trois plans
 ```yaml
@@ -387,31 +426,33 @@ spec:
 
 ## L'Ingress
 
-Un Ingress par défaut se trompe sur deux points avec cette gateway. La gateway relaie
-des WebSockets, et elle tient un canal temps réel ouvert sur /meerkat/events - ce sont deux
-réponses de longue durée, si bien qu'un contrôleur qui met le corps en tampon, ou qui ferme
-la connexion au bout de ses soixante secondes par défaut, casse des pages qui
-fonctionnaient, par intermittence et pour certains utilisateurs seulement.
+La gateway relaie des WebSockets et tient un canal temps réel ouvert sur `/meerkat/events`. Ce
+sont deux réponses de longue durée, et un Ingress par défaut les casse par intermittence, pour
+certains utilisateurs seulement. Sur l'Ingress :
 
-Second point, le schéma. Meerkat peut terminer TLS lui-même (-tls-addr, -admin-tls-addr,
-l'émission ACME étant sérialisée par un verrou consultatif pour que N nœuds demandent un
-seul certificat et non N, le certificat et le défi étant des lignes en base à partir
-desquelles chaque nœud peut répondre). Dans Kubernetes, on termine plutôt TLS au niveau de
-l'Ingress, et les deux fonctionnent. Mais ce qui termine TLS en amont doit envoyer
-X-Forwarded-Proto : la gateway y lit le schéma autant que sur la connexion, et sans cet
-en-tête trois choses se dérèglent en même temps - les cookies de session perdent leur
-attribut Secure, la console annonce des URL en http://, et la redirection vers HTTPS boucle
-indéfiniment. nginx et Traefik le posent tous deux par défaut ; tout ce qui est fait maison
-en amont doit être vérifié. Dites-le aussi dans la console : sur **Infra > Domains & TLS**,
-réglez le plan que dessert l'Ingress sur **A proxy in front** et déclarez ses noms publics -
-une requête pour l'un d'eux est alors sue en https sans aucun en-tête. L'en-tête n'est cru
-que venant d'un proxy de confiance : un contrôleur Ingress du cluster joint le pod depuis
-une adresse privée, que le plan croit tant que **Proxy addresses (optional)** reste vide,
-donc rien de plus n'est à régler. Un load balancer ou un CDN qui joint les pods depuis des
-adresses publiques se nomme sur ce même plan, dans **Proxy addresses** - voir
-[Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
-Il n'y a plus de valeur du chart pour cela : `trustedProxies` a été retirée, et le chart
-refuse le rendu tant qu'elle est posée.
+- **les délais** : montez les délais de lecture et d'envoi bien au-delà des soixante secondes
+  par défaut du contrôleur (`3600` ci-dessous) ;
+- **la mise en tampon** : désactivez la mise en tampon des réponses ;
+- **`X-Forwarded-Proto`** : ce qui termine TLS en amont doit l'envoyer. Sans lui, les cookies de
+  session perdent `Secure`, la console annonce des URL en `http://`, et la redirection vers
+  HTTPS boucle. nginx et Traefik le posent par défaut ; tout ce qui est fait maison doit être
+  vérifié.
+
+Puis, dans la console, dans **Infra, Domains & TLS**, onglet **Application** :
+
+- réglez **HTTPS served by** sur **A proxy in front** ;
+- déclarez les **Public names** que sert l'Ingress : une requête pour l'un d'eux est alors sue
+  en https sans aucun en-tête ;
+- laissez **Proxy addresses (optional)** vide : un contrôleur Ingress du cluster joint les pods
+  depuis une adresse privée, que le plan croit par défaut. Un load balancer ou un CDN qui joint
+  les pods depuis des adresses publiques s'y nomme à la place - voir
+  [Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
+  Il n'y a pas de valeur du chart pour cela.
+
+Meerkat peut aussi terminer TLS lui-même (`MEERKAT_TLS_ADDR`, `MEERKAT_ADMIN_TLS_ADDR`),
+l'émission ACME étant sérialisée par un verrou consultatif pour que N nœuds demandent un seul
+certificat et non N. Dans Kubernetes, on termine plutôt TLS au niveau de l'Ingress, et les deux
+fonctionnent.
 
 Pour chiffrer aussi le saut de l'Ingress vers la gateway (un backend en HTTPS -
 `nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"` avec ingress-nginx - dirigé vers le
@@ -450,10 +491,11 @@ spec:
             pathType: Prefix
             backend:
               service:
+                # meerkat-meerkat avec la release Helm "meerkat"
                 name: meerkat
                 port:
                   name: app
-# Rien ici ne pointe vers meerkat-admin, et c'est tout l'intérêt.
+# Rien ici ne pointe vers le Service de la console, et c'est tout l'intérêt.
 ```
 :::
 
@@ -513,64 +555,49 @@ Faites donc pointer `MEERKAT_DATABASE_URL` vers un nom qui suit le primaire
 plutôt que vers un hôte, et mesurez la fenêtre de bascule de votre base : c'est
 pendant cette fenêtre qu'aucun nœud n'est prêt.
 
+
 ## Optionnel : laisser la gateway voir le namespace
 
-La gateway lit SON PROPRE namespace pour deux choses. L'éditeur de routes propose ses
-Services : un upstream se choisit alors dans une liste au lieu d'être une URL à saisir. Et
-la liste des routes montre, pour chaque service, combien de ses répliques sont prêtes et
-quelle image elles exécutent - vert quand toutes le sont, orange quand une partie l'est,
-rouge quand aucune ne l'est - tenu à jour par les événements de l'API server plutôt que par
-une interrogation à intervalle régulier (voir [Santé des upstreams](/docs/operations/upstream-health)).
+La gateway lit le cluster pour plusieurs choses : l'éditeur de routes propose des Services, si
+bien qu'un upstream se choisit dans une liste au lieu d'être une URL à saisir ; la liste des
+routes montre, pour chaque service, combien de ses répliques sont prêtes et quelle image elles
+font tourner (vert quand toutes le sont, orange quand certaines le sont, rouge quand aucune -
+voir [Santé des upstreams](/docs/operations/upstream-health)) ; et le plan interne peut
+reconnaître un pod à son jeton de ServiceAccount. Aucun interrupteur pour cela : ce qui les
+ouvre, ce sont les droits accordés au déploiement. Le chart les accorde avec ces valeurs, toutes
+actives par défaut :
 
-Il n'y a d'interrupteur ni pour l'un ni pour l'autre : ce qui les ouvre, ce sont les droits
-qu'accorde le déploiement. Le chart accorde les deux (`rbac.read` et `rbac.watch`, actifs
-par défaut). À la main, le ServiceAccount a besoin de `list` et `watch` sur les services et
-les pods de son propre namespace, et de rien d'autre - aucun secret, aucun autre namespace.
-Sans les pods, l'éditeur propose toujours les Services et les cibles sont vérifiées par une
-connexion ; sans rien, la console indique le droit qui lui manque, la saisie libre restant
-exactement ce qu'elle était.
-
-Les autorités que le cluster publie sont trouvées pour **Trusted authorities, From the
-cluster** de la console : `trustDiscovery.certManager` (actif par défaut) laisse la gateway
-lister les émetteurs cert-manager et apprendre le certificat de l'un d'eux par un Certificate
-jetable, jamais par le Secret de l'émetteur ; `trustDiscovery.trustManager` (actif par défaut)
-la laisse lister les Bundles trust-manager et lire leur ConfigMap dans son namespace. L'un ou
-l'autre à false, et la console dit lequel manque - voir
-[Trouvées dans le cluster](/docs/operations/tls#trouves-dans-le-cluster).
+| Valeur | Défaut | Ce qu'elle accorde | Sans elle |
+|---|---|---|---|
+| `rbac.read` | `true` | `get`, `list`, `watch` sur les services, et `get` sur les pods, dans le namespace de la gateway | l'éditeur de routes ne propose aucun Service ; la saisie libre reste ce qu'elle était, et la console dit quel droit manque |
+| `rbac.watch` | `true` | `list` et `watch` sur les pods, et `get` sur les replicasets, dans le namespace de la gateway | les cibles sont vérifiées par une connexion, sans nombre de répliques ni image. Mettez-la à false là où les manifestes des pods portent un secret en clair : lire les pods, c'est lire leur environnement |
+| `rbac.clusterServices` | `true` | un ClusterRole qui lit les Services de tout le cluster, rien d'autre | la gateway s'en tient à son namespace : l'éditeur de routes n'affiche pas de choix **Namespace** |
+| `rbac.watchNamespaces` | `[]` | un Role par namespace listé, qui lit ses services et ses pods (et ses replicasets) | les répliques et l'image d'un service d'un autre namespace ne sont pas montrées ; il est vérifié par une connexion |
+| `rbac.internalCallers` | `true` | un ClusterRole pour créer des TokenReviews et lister les ServiceAccounts | le mode jeton du cluster du plan interne est refusé : un jeton de ServiceAccount n'est pas vérifié |
+| `rbac.readSecrets` | `true` | un ClusterRole avec `get` sur les secrets, jamais `list` | le secret d'un client OIDC ne peut pas être lu dans un Secret Kubernetes : collez-le à la place |
+| `trustDiscovery.certManager` | `true` | lister les émetteurs cert-manager, et créer un Certificate jetable pour apprendre le certificat d'un émetteur | **Trusted authorities, From the cluster** dit que cert-manager manque |
+| `trustDiscovery.trustManager` | `true` | lister les Bundles trust-manager et lire leur ConfigMap dans le namespace | la même chose, pour trust-manager |
 
 **Les autres namespaces.** Une route pointe très souvent hors du namespace de la gateway -
-Grafana dans `monitoring`, une application dans le sien. Le chart laisse la gateway lister les
-Services de tout le cluster (`rbac.clusterServices`, actif par défaut : un ClusterRole qui lit
-les services, et rien d'autre - aucun pod, aucun secret, aucune écriture). L'éditeur de routes
-propose alors un choix **Namespace** au-dessus de l'upstream : les namespaces qui portent un
-Service, et **External**. Un namespace choisi, l'upstream se choisit parmi ses services, sous leur nom
-qualifié (`grafana.monitoring.svc`), et seul le chemin de base se tape à côté (`/geoserver`) :
-un hôte tapé à la main, c'est la faute de frappe que la liste existe pour éviter. External est l'entrée libre, pour un site public ou une
-machine du réseau, et pour le pod d'un StatefulSet (`pg-0.pg.data.svc`), qu'aucun Service ne
-liste. Une route existante s'ouvre sur le namespace où pointe son upstream, ou sur External. Avec `rbac.clusterServices: false`, la gateway s'en
-tient à son namespace : l'éditeur montre celui-là, sans choix à faire.
+Grafana dans `monitoring`, une application dans le sien. Avec `rbac.clusterServices`, l'éditeur
+de routes propose un choix **Namespace** au-dessus de l'upstream : les namespaces qui contiennent
+un Service, et **External**. Un namespace choisi, l'upstream se prend parmi ses services sous
+leur nom qualifié (`grafana.monitoring.svc`), et seul le chemin de base se saisit. External est
+l'endroit où se saisit librement un site public ou une machine du réseau, de même que le pod d'un
+StatefulSet (`pg-0.pg.data.svc`), qu'aucun Service ne liste.
 
-Les répliques et l'image d'un service d'un autre namespace se lisent dès que ce namespace
-figure dans `rbac.watchNamespaces` : le chart crée un Role dans chaque namespace nommé, jamais
-un ClusterRole pour les pods, puisque lire les pods c'est lire leur environnement. Un
-namespace absent de la liste est vérifié par une connexion.
+![La section Target de l'éditeur de routes : un choix Namespace, et l'upstream pris parmi les services qui s'y trouvent](img/console/route-editor-target.webp)
 
-Lire les pods, c'est lire les variables d'environnement que déclarent leurs manifestes. Là
-où un manifeste porte un secret en clair, mettez `rbac.watch: false`, ou mieux, rangez ce
-secret dans un Secret.
+**Les Secrets.** Le secret d'un client OIDC peut être lu là où le chart de l'application l'écrit, une clé d'un Secret Kubernetes ([Meerkat comme fournisseur OpenID](/docs/auth/oidc-provider#un-secret-lu-dans-un-secret-kubernetes)). La console propose les clés que lisent les pods derrière les routes, trouvées dans les manifestes de ces pods, si bien qu'aucun Secret n'est jamais listé. C'est tout de même une lecture de tout Secret dont la gateway connaît le nom : mettez `rbac.readSecrets: false` là où elle ne le doit pas.
 
-**Les Secrets.** Le secret d'un client OIDC peut être lu là où le chart de l'application
-l'écrit, une clé d'un Secret Kubernetes ([Meerkat fournisseur OpenID](/docs/auth/oidc-provider#un-secret-lu-dans-un-secret-kubernetes)).
-Le chart l'accorde avec `rbac.readSecrets`, actif par défaut : un ClusterRole avec `get` sur
-les secrets, et rien d'autre - jamais `list`. La console propose les clés que lisent les pods
-derrière les routes, trouvées dans les manifestes mêmes de ces pods : aucun Secret n'est
-jamais listé. C'est tout de même une lecture de tout Secret dont la gateway connaît le nom :
-mettez `rbac.readSecrets: false` là où elle ne doit pas, et collez alors le secret du client.
+Pour les autorités de confiance, voir [Trouvées dans le cluster](/docs/operations/tls#trouves-dans-le-cluster).
+Le tunnel développeur demande davantage, et ce qu'il accorde est détaillé sur
+[Une gateway](/docs/deploy/one-gateway#kubernetes-avec-helm).
 
-Le tunnel développeur en demande davantage, et les droits qu'il reçoit sont détaillés sur
-la page [Une gateway](/docs/deploy/one-gateway).
+À la main, le ServiceAccount a besoin de `list` et `watch` sur les services et les pods de son
+propre namespace pour les deux premières lignes ; le reste est facultatif.
 
-::: details Le Role, le ClusterRole et leurs bindings
+::: details Le ServiceAccount, le Role, le ClusterRole et leurs bindings
 ```yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -588,6 +615,9 @@ rules:
   - apiGroups: [""]
     resources: ["services", "pods"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -624,8 +654,7 @@ subjects:
   - kind: ServiceAccount
     name: meerkat
     namespace: meerkat   # le namespace où tourne la gateway
-# Et nommez-le dans la spécification du pod :
-#   serviceAccountName: meerkat
+# Le Deployment ci-dessus le nomme déjà : serviceAccountName: meerkat
 ```
 :::
 
@@ -690,7 +719,7 @@ spec:
 ## Avant de dire que c'est fini
 
 - Tout ce qui envoie du trafic sonde /readyz, et non /healthz.
-- MEERKAT_VAULT_KEY est définie, avec la même valeur sur tous les pods.
+- `MEERKAT_VAULT_KEY` est définie, avec la même valeur sur tous les pods, et une copie est gardée hors du cluster.
 - Le port 9090 n'est publié nulle part : ni règle d'Ingress, ni LoadBalancer, ni NodePort.
 - X-Forwarded-Proto arrive, et les réponses de longue durée ne sont ni mises en tampon ni coupées.
 - Plus d'une machine peut répondre sur l'adresse publique, et vous l'avez constaté.

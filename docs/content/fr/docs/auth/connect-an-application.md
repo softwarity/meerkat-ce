@@ -14,16 +14,19 @@ prend à sa façon. Ces recettes en couvrent quelques-unes, courantes, une par
 famille : lisez celle qui ressemble le plus à la vôtre.
 :::
 
-Deux familles couvrent presque tout :
+Choisissez d'abord le mécanisme, d'après ce que sait faire l'application :
 
-- **Les en-têtes.** L'application fait confiance à un en-tête d'authentification
-  posé par son proxy. Rien à déclarer d'autre que la route : dans **Identity**,
-  choisissez les faits et donnez à chacun le nom d'en-tête que lit l'application ;
-  dans **Auth forward**, mécanisme **Headers**. Meerkat retire toute copie de ces
-  en-têtes envoyée par l'appelant : à travers la gateway, ils ne se forgent pas.
-- **OpenID Connect.** L'application connecte elle-même ses utilisateurs, auprès d'un
-  fournisseur. Meerkat est ce fournisseur (édition Enterprise) : déclarez un client,
-  liez-y la route. Voir [Meerkat fournisseur OpenID](/docs/auth/oidc-provider).
+| Mécanisme | Ce que reçoit l'application | À choisir quand | Recettes |
+|---|---|---|---|
+| **Headers** | un en-tête par fait, à chaque requête | l'application a un mode "faire confiance au proxy" (un en-tête d'authentification) | [Grafana](#grafana-par-en-ttes), [GeoServer](#geoserver-par-en-ttes) |
+| **Signed JWT** | un jeton signé court, à chaque requête | le service vérifie un jeton bearer avec un JWKS | [Le JWT d'identité](/docs/auth/service-jwt) |
+| **OIDC** (Enterprise) | rien sur la requête : l'application connecte elle-même, par Meerkat | l'application n'accepte qu'un fournisseur OpenID Connect | [RabbitMQ](#ladministration-de-rabbitmq-par-le-fournisseur-openid), [DbGate](#dbgate-par-le-fournisseur-openid) |
+
+Avec **Headers**, rien à déclarer d'autre que la route : dans **Identity**, choisissez les
+faits et donnez à chacun le nom d'en-tête que lit l'application ; dans **Auth forward**,
+mécanisme **Headers**. Meerkat retire toute copie de ces en-têtes envoyée par l'appelant :
+à travers la gateway, ils ne se forgent pas. Avec **OIDC**, déclarez un client et liez-y
+la route : voir [Meerkat fournisseur OpenID](/docs/auth/oidc-provider).
 
 Les exemples ci-dessous prennent `https://apps.example.com` pour l'adresse publique
 de la gateway, une route par application sous son propre chemin, et `meerkat` pour
@@ -52,7 +55,7 @@ GF_AUTH_PROXY_HEADER_NAME=X-WEBAUTH-USER
 GF_AUTH_PROXY_HEADER_PROPERTY=username
 GF_AUTH_PROXY_AUTO_SIGN_UP=true
 GF_AUTH_PROXY_HEADERS=Email:X-WEBAUTH-EMAIL Name:X-WEBAUTH-NAME Role:X-WEBAUTH-ROLE
-GF_AUTH_PROXY_WHITELIST=<les adresses depuis lesquelles appelle la gateway>
+GF_AUTH_PROXY_WHITELIST=10.42.0.0/16
 GF_AUTH_SIGNOUT_REDIRECT_URL=https://apps.example.com/logout
 ```
 
@@ -63,24 +66,34 @@ GF_AUTH_SIGNOUT_REDIRECT_URL=https://apps.example.com/logout
 2. **Identity** : `username` sous `X-WEBAUTH-USER`, `email` sous `X-WEBAUTH-EMAIL`,
    `fullname` sous `X-WEBAUTH-NAME`.
 3. **Auth forward** : mécanisme **Headers**.
-4. Le rôle. Grafana attend `Viewer`, `Editor` ou `Admin`. Déclarez trois rôles
-   du catalogue étiquetés `grafana` (`grafana-admin`, `grafana-editor`,
-   `grafana-viewer`), mettez-les dans la règle d'accès de la route à côté de
-   `ROLE_ADMIN`, et ajoutez dans **Identity** l'attribut `roles` sous
-   `X-WEBAUTH-ROLE`, avec l'expression :
+4. Le rôle. Grafana attend `Viewer`, `Editor` ou `Admin`. Dans **Application > Roles**,
+   déclarez trois rôles étiquetés `grafana` (`grafana-admin`, `grafana-editor`,
+   `grafana-viewer`). Dans la section **Security** de la route, mettez-les dans sa
+   règle d'accès à côté de `ROLE_ADMIN`. Puis ajoutez dans **Identity** l'attribut
+   `roles` sous `X-WEBAUTH-ROLE`, avec l'expression :
 
-   ```text
-   {{if .Roles | .Keep "ROLE_ADMIN" "grafana-admin"}}Admin{{else if .Roles | .Keep "grafana-editor"}}Editor{{else}}Viewer{{end}}
-   ```
+```text
+{{if .Roles | .Keep "ROLE_ADMIN" "grafana-admin"}}Admin{{else if .Roles | .Keep "grafana-editor"}}Editor{{else}}Viewer{{end}}
+```
 
-   Une seule route sert tout le monde, chacun à son niveau. Voir
-   [La forme des rôles](/docs/auth/service-jwt#la-forme-des-rles).
+Une seule route sert tout le monde, chacun à son niveau. Voir
+[La forme des rôles](/docs/auth/service-jwt#la-forme-des-rles).
+
+![La section Identity de la route Grafana : username sous X-WEBAUTH-USER, avec REMOTE_USER et X-Remote-User envoyés à côté, fullname sous X-WEBAUTH-NAME, email sous X-WEBAUTH-EMAIL, et roles sous X-WEBAUTH-ROLE à travers l'expression, chacun avec la valeur qu'obtient un appelant d'exemple](img/console/route-editor-identity.webp)
+
+**Vérifier** : cliquez sur **Preview** dans l'**Auth forward** de la route : il liste les
+en-têtes qu'enverrait un appelant d'exemple (`X-WEBAUTH-USER: jdoe`...). Puis ouvrez
+`https://apps.example.com/grafana/` en étant connecté : Grafana affiche votre nom dans le
+menu du profil, sans page de connexion Grafana.
 
 **Pièges** :
 
 - Sans `GF_AUTH_PROXY_WHITELIST`, Grafana prend l'en-tête de quiconque l'atteint.
-  Réglez-le sur les adresses de la gateway, et gardez quand même Grafana hors de
-  tout autre chemin.
+  Réglez-le sur les adresses depuis lesquelles appelle la gateway, et gardez quand
+  même Grafana hors de tout autre chemin. Sur Kubernetes, les adresses des pods de la
+  gateway changent à chaque redémarrage : donnez la plage des pods du cluster
+  (`10.42.0.0/16` par défaut sur k3s). `kubectl get pods -o wide`, dans le namespace
+  de la gateway, montre les adresses actuelles de ses pods.
 - `GF_SERVER_ROOT_URL` doit être l'adresse publique avec le chemin de la route,
   sinon Grafana écrit des liens et des redirections qui sortent de la route.
 - Grafana applique le rôle reçu à chaque requête (vérifié avec Grafana 13) : un
@@ -116,6 +129,10 @@ GeoServer.
    avez étiquetés pour lui, nommés comme GeoServer les nomme
    (`ROLE_ADMINISTRATOR`...).
 3. **Auth forward** : mécanisme **Headers**.
+
+**Vérifier** : **Preview** dans **Auth forward** montre l'en-tête et sa valeur pour un
+appelant d'exemple. Puis ouvrez `https://apps.example.com/geoserver/web/` en étant
+connecté : GeoServer vous montre connecté, sous votre identifiant.
 
 **Pièges** :
 
@@ -170,6 +187,11 @@ management.oauth_scopes = openid profile
 # pendant la bascule seulement : garde le formulaire nom et mot de passe
 management.oauth_disable_basic_auth = false
 ```
+
+**Vérifier** : **Try a sign-in** sur la ligne du client `rabbitmq-ui`, pour l'un de vos
+administrateurs RabbitMQ, montre la première route qui le laisse entrer et
+`roles: admin` dans l'access token. Puis ouvrez `https://apps.example.com/rabbitmq/` et
+cliquez sur **Click here to log in** : vous êtes connecté sans mot de passe.
 
 **Pièges** :
 
@@ -251,7 +273,9 @@ LOGIN_PERMISSIONS_bob=~*, widgets/database
 - Sans `OAUTH_LOGIN_FIELD`, DbGate donne le même login à tous les utilisateurs.
 - Avant que quiconque se connecte, **Try a sign-in** sur la ligne du client dit,
   pour une personne donnée, quelle route la laisse entrer et le `preferred_username`
-  que DbGate lira.
+  que DbGate lira. C'est la vérification : ouvrez ensuite
+  `https://apps.example.com/dbgate/`, et DbGate s'ouvre sous ce login, sans formulaire
+  de connexion à lui.
 
 ## Pour aller plus loin
 

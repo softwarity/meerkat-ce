@@ -7,6 +7,15 @@ summary: The accounts Meerkat holds itself - password policy, sign-in throttling
 
 # Local accounts
 
+This page covers the accounts whose password Meerkat keeps itself: the rules a
+password must follow, what happens after failed sign-ins, and the pages that let
+people create an account or recover a password. The tasks it walks through:
+
+- [set the password policy](#the-password-policy);
+- [reset someone's password](#resetting-someones-password);
+- [help someone who is throttled](#throttling-never-a-lockout);
+- [let people create their own account](#letting-people-create-their-own-account).
+
 The local authority is the one Meerkat answers on its own: a username, a
 password hash it keeps, and nothing asked of anybody else. It is enabled on a
 first start, and the root account created at that first start belongs to it.
@@ -27,6 +36,8 @@ One policy for the whole installation, in **Application > Security**. A
 password is checked where it is typed, and the places it is typed - the sign-up
 form, the forced change at a first sign-in, the profile, a reset link - know
 nothing about tenants.
+
+![Application > Security: the Two-factor, Sign in by e-mail and Session duration cards, then the Passwords card with its minimum counts, No reuse of the last and Expires after (days)](img/console/security.webp)
 
 | Field | What it asks | Ships as |
 |---|---|---|
@@ -57,7 +68,9 @@ the password-update page. The same screen carries a *Force a change for
 everyone* button for the day you need it.
 
 **A temporary password runs out.** The password an administrator issues, at
-creation or on a reset, works for *Temporary (hours)*, or until its owner
+creation or on a reset (a reset hands one out only when root does it: an
+application or tenant administrator's reset mails a link instead), works for
+*Temporary (hours)*, or until its owner
 sets their own. Past that, signing in with it is refused with a sentence that
 says to ask an administrator for a new one. It travels by mail, chat or phone,
 and one nobody used should not stay a way in. *Force a change* is not affected:
@@ -65,6 +78,30 @@ the password stays its owner's own.
 
 Passwords are hashed with bcrypt. A hash made at a lower cost is re-hashed at
 its owner's next sign-in, the only moment the password is known in clear.
+
+## Resetting someone's password
+
+Prerequisite: the account has a local password. An account that signs in only
+through an identity provider, a directory or GitHub has none, and the button
+reads **Set a password** instead.
+
+1. Open **Application > Users** and click the account.
+2. In the drawer, open **Security** (*Second factor, password, external authorities*).
+3. Under **Password**, click **Reset password**.
+4. Choose how the person gets back in, then confirm.
+
+What the dialog offers depends on who you are:
+
+| You are | What you can choose | What happens |
+|---|---|---|
+| root | **Show a temporary password** or **Mail a reset link** | the temporary password is shown **once**, with a copy button: pass it on yourself. It works for *Temporary (hours)*, and the person must choose their own at the next sign-in |
+| an application or tenant administrator | **Mail a reset link** only | the link goes to the account's address; the drawer says "Reset link mailed to ..." |
+
+The mailed link needs an address on the account and a configured
+[mail relay](/docs/console/mail-relay); without them the button is greyed out
+and its tooltip says why. To make someone change a password they still know,
+use **Force a change at next sign-in** beside it: nothing is sent, and they land
+on the change page at their next sign-in.
 
 ## Throttling, never a lockout
 
@@ -79,28 +116,24 @@ Security > Rate limiting**: per **client address and account**, and per
 | Wrong 2FA codes | wrong second-factor codes tolerated, same window | `5` |
 | Within | the window, as an ISO-8601 duration | `PT15M` |
 
-A successful sign-in clears both counters. The refusal happens **before** the
-hash comparison, so a blocked attacker does not get to burn processor time
-either. Setting a count to zero turns that limiter off.
-
-The counter lives in the database, not in the process:
-
-- ten attempts is ten for the installation, not ten per gateway - an attacker spraying a load balancer no longer gets the limit multiplied by the number of nodes;
-- a restart no longer forgives whoever was being throttled.
-
-If the database will not answer, the limiter lets the attempt through rather
-than refusing it: the sign-in was about to need that same database anyway, and
-a blip must not become a lockout.
+A successful sign-in clears both counters. Setting a count to zero turns that
+limiter off. The counters are shared by every gateway of a cluster.
 
 **No account is ever locked.** Nothing an outsider does can take an account
-away from the person who owns it.
+away from the person who owns it, so there is nothing for an administrator to
+unlock. Someone who is throttled has two ways through:
+
+- refused from their address (`429`): wait for the window (**Within**) to pass, then sign in;
+- asked for a picture code on their account: copy the code beside the password, and sign in at once.
+
+> [!NOTE] **Why two counters.**
+> The counter per address stops one machine guessing; the counter per account
+> stops many machines guessing a little each, since what they share is the name
+> they try. The refusal comes before the password is even compared, and if the
+> database does not answer the attempt goes through: a blip must not become a
+> lockout.
 
 ### Many addresses, one account
-
-The counter per address stops one machine guessing. It cannot see a thousand
-machines guessing a little each - a botnet, a pool of rotating proxies - since
-each address stays under its own budget for ever. What they all share is the
-name they are trying, so the second counter counts that.
 
 Past **Failed sign-ins on one account**, the sign-in page for that name asks for
 the same picture code as the [registration form](#letting-people-create-their-own-account),
@@ -128,16 +161,12 @@ The relay screen can send a sample of it (**Failed sign-ins**).
 
 ### Which address is counted
 
-The address is the **TCP peer** - the end of the connection the gateway
-accepted - unless that peer is a proxy the gateway trusts, in which case it is
-what that proxy wrote in `X-Forwarded-For`. A caller who reaches the gateway
-directly and writes the header themselves is ignored: otherwise inventing an
-address per request would walk through every counter on this page. Which
-proxies are trusted is deduced from their address by default, and said plane by
-plane on **Infra > Domains & TLS** - who serves the public names, and the
-addresses of a proxy in front - see [Behind a proxy or a load balancer](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).
-The security trail keeps both, "203.0.113.5 via 10.42.0.15", so it never shows
-only what a header claimed.
+The address is the end of the connection the gateway accepted, unless that end
+is a proxy the gateway trusts: then it is what the proxy wrote in
+`X-Forwarded-For`. A header written by anybody else is ignored. Which proxies are
+trusted is set on **Infra > Domains & TLS**: see
+[Behind a proxy or a load balancer](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).
+The security trail keeps both, "203.0.113.5 via 10.42.0.15".
 
 An unknown username, a wrong password and a disabled account all answer the
 same sentence, and cost the same time - an unknown username still gets a hash
@@ -158,6 +187,10 @@ Four things must all hold for that page to exist at all:
 2. self-registration is allowed for it - either *Allowed* on the authority itself, or *Inherited from the application* with the switch at the top of **Infra > Authentication** on;
 3. a mail relay is configured in **Infra > Mail relay**, because the address has to be confirmed;
 4. it is the data plane. The administration port never serves a sign-up form.
+
+To check it worked, open `https://<data-plane>/login` in a private window: a
+**Create an account** link is under the form, and it leads to `/register`. No
+link means one of the four is missing.
 
 > [!WARNING]
 > The switch at the top of the Authentication screen is a **default**, not a
@@ -190,6 +223,11 @@ The current password is asked first, where the account has one: a session
 alone, a borrowed laptop or a stolen cookie, must not be enough to move the
 place a reset lands.
 
+The same goes for changing the password from the profile, and the two forms
+share one counter: **five wrong current passwords** in a row and both refuse for
+fifteen minutes, even the right one. The session stays signed in, and the
+sign-in itself is not affected.
+
 The address is where a password reset lands, so it is a way into the account.
 When a mail relay is configured, changing it from the profile does **not**
 change it yet: a link goes to the **new** address, and the change is made when
@@ -201,9 +239,13 @@ confirmation, and the address changes at once, as before.
 
 ## A link, or a code
 
-Every one of these mails proves a mailbox: a sign-up's confirmation, a new
-address, a reset. A **link** is mailed only when the gateway can vouch for the
-name in it, in one of two ways:
+**The rule:** a sign-up confirmation, a new address or a password reset mails a
+clickable **link** only when the public name the person used has a certificate
+placed on it, or is declared as served behind a proxy that terminates TLS.
+Otherwise the mail holds a **six-digit code**, typed on the page that asked for
+it. Both are set on **Infra > Domains & TLS**: see [TLS and certificates](/docs/operations/tls).
+
+In detail, the gateway vouches for the name in a link in one of two ways:
 
 - the request reached **its own TLS door**, and a certificate placed on that
   door (**Infra > Domains & TLS**, on Console or Application) covers the name
@@ -222,12 +264,11 @@ and the page that asked waits for it. The code is the e-mail sign-in's: valid
 ten minutes, and only in the browser that asked. A new address is confirmed by
 the code in the session that asked for the change.
 
-This is what keeps a stranger from using the mails against their recipient. The
-name in a request is whatever the caller wrote: a reset asked for someone else's
-address with `Host: attacker.example` used to mail that person a genuine link,
-with a genuine token, to the attacker's server. A code mailed to the victim is
-worthless to whoever asked: they never see it, and it opens nothing in another
-browser.
+> [!NOTE] **Why not always a link.**
+> The name in a request is whatever the caller wrote. Without this rule, a reset
+> asked for someone else's address under a forged name would mail them a genuine
+> link to a stranger's server. A code is worthless to whoever asked: they never
+> see it, and it opens nothing in another browser.
 
 ## A forgotten password
 

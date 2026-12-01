@@ -38,18 +38,19 @@ forme de fichier, puis revenez.
 
 ## Sur la page de sécurité
 
-Le tiroir comporte un seul interrupteur, **Override the route config**.
+Le tiroir comporte un seul interrupteur, **Override the route's rule**.
 
-- Si vous n'y touchez pas, l'opération affiche **Inherits the route config**, et cette
+- Si vous n'y touchez pas, l'opération affiche **Follows the route's rule**, et cette
   phrase renvoie vers la section Security de la route. Une opération à laquelle vous ne
-  touchez jamais reste sécurisée par le backend lui-même.
+  touchez jamais est gouvernée par la règle propre à la route, quelle qu'elle soit :
+  déléguée, connecté, un rôle.
 - Si vous l'activez, vous retrouvez l'éditeur d'accès qu'utilise la route. Il comporte
   deux axes, qui doivent être satisfaits tous les deux : le **niveau d'appartenance**,
   et un **filtre de rôles** évalué dans le tenant actif de l'appelant.
 
 | Niveau | Ce qu'il exige |
 |---|---|
-| **Delegated** | Rien. Tout le monde passe, connecté ou non ; c'est le service qui décide |
+| **Anyone** | Rien : délégué. Tout le monde passe, connecté ou non ; c'est le service qui décide |
 | **Signed in** | N'importe quel compte, y compris un compte qui n'appartient encore à aucun tenant |
 | **In a tenant** | Un tenant doit être actif dans la session |
 | **In one of these tenants** | Le tenant actif doit faire partie de ceux qui sont nommés |
@@ -59,12 +60,14 @@ La règle propre à la route propose un niveau de plus, **With capabilities**
 ([La règle d'accès d'une route](/docs/access/route-access#with-capabilities)).
 Il se pose sur la route entière, jamais sur une opération.
 
-![Le même éditeur d'accès, dans la section Security d'une route : un niveau, une liste de rôles et une exception pour des utilisateurs nommés](img/console/route-editor-security.webp)
+![Le tiroir d'une opération, dérogation activée : POST /admin/reindex fermée à tous au niveau Nobody, avec un utilisateur toujours autorisé](img/console/endpoint-rule.webp)
 
-Le même éditeur, ici sur la route *Orders API* : le niveau, les rôles (un seul suffit
-pour obtenir l'accès, et il doit être détenu dans le tenant actif) et l'exception
-pour les utilisateurs nommés. Le panneau d'une opération affiche exactement cela une
-fois la dérogation activée.
+Le tiroir d'une opération une fois la dérogation activée, ici `POST /admin/reindex`
+sur *Orders API* : le niveau **Nobody**, et un exploitant sous **Users always
+allowed**. C'est le même éditeur que la section Security d'une route : le niveau,
+les rôles (un seul suffit pour obtenir l'accès, et il doit être détenu dans le
+tenant actif) et les utilisateurs nommés. La marche à suivre pas à pas est sur
+[Sécurité par endpoint](/docs/access/endpoint-security#fermer-un-endpoint).
 
 **Les utilisateurs nommés sont une exception, pas un niveau** : toute personne listée
 passe, quoi qu'exige le niveau. C'est ainsi qu'un compte de service ou un compte de
@@ -91,6 +94,12 @@ choisissez la clé sur laquelle il porte :
 | **Each tenant** | tenant - un quota vendu à un client |
 | **Each address** | adresse du client, la seule clé dont dispose un appelant anonyme |
 
+Une limite s'écrit avec **Add a limit** : **Count by** (la clé ci-dessus), le nombre
+de **Requests**, et **Every**, une fenêtre choisie dans une liste (second,
+10 seconds, minute, 5 minutes, hour, day). Par exemple, sur `GET /orders` : **Each
+user**, 300 requêtes toutes les **minute**. La liste affiche alors *300/minute -
+each user* dans la première colonne de l'opération, comme sur l'image ci-dessus.
+
 La seconde moitié d'une règle précise **à qui** elle s'applique, sous la même forme que
 l'accès décrit plus haut : un rôle devient ainsi un palier tarifaire, sans concept
 supplémentaire. Plusieurs limites s'appliquent en même temps, et la première dépassée
@@ -105,13 +114,13 @@ appelant.
 - **Une spécification publiée par le service évolue avec le service.** Quand le service
   renomme un chemin, la règle écrite pour l'ancien chemin ne se rattache plus à rien.
   Un fichier déposé est un snapshot : il ne change pas à votre insu.
-- **Une opération non modifiée n'est pas protégée par Meerkat**, ce qui ne veut pas
-  dire qu'elle n'est pas protégée : le backend reste aux commandes. Décider de
-  centraliser le contrôle d'accès, c'est activer la dérogation délibérément, opération
-  par opération.
+- **Une opération non modifiée suit la règle de la route**, et non une règle à elle :
+  sur une route déléguée, une opération sans dérogation n'est pas filtrée du tout par
+  Meerkat, et le backend décide seul. Pour fermer par défaut, mettez la règle de la
+  route à *Nobody* et ouvrez les opérations une à une.
 - **La règle propre à la route ne figure pas sur cet écran.** Elle intervient dans le
-  choix même de la route, elle est donc rangée avec la route ; la phrase *Inherits*
-  permet d'y accéder.
+  choix même de la route, elle est donc rangée avec la route ; la phrase *Follows the route's
+  rule* permet d'y accéder.
 - **Avec une clé par adresse, c'est l'attaquant qui choisit son budget.** L'adresse est
   lue sur la connexion, jamais dans un en-tête transmis, mais cela reste un budget par
   adresse.

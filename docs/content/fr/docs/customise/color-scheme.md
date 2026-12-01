@@ -2,166 +2,253 @@
 title: Clair et sombre
 section: Personnalisation
 order: 255
-summary: Comment indiquer à la gateway ce que votre application sait faire d'un mode clair ou sombre, et comment composer avec une application qui garde le sien.
+summary: Comment dire à la gateway ce que votre application sait faire d'un mode de couleur, et comment composer avec une application qui garde le sien.
 ---
 
 # Clair et sombre
 
-Un visiteur choisit le clair ou le sombre une seule fois, dans le bouton utilisateur, et
-s'attend à ce que tout suive : les pages de Meerkat **et** l'application qui se trouve
-derrière. Les pages, c'est à nous de les peindre. L'application est la vôtre, et il n'y en a
-pas deux qui lisent ce mode de la même façon - c'est pourquoi le mécanisme se déclare **sur
-la route** au lieu d'être deviné.
+Un visiteur choisit une fois le clair ou le sombre, dans le bouton utilisateur ou dans la barre
+du portail, et s'attend à ce que tout suive : les pages de Meerkat **et** l'application qui est
+derrière. Les pages, c'est à nous de les peindre. L'application est la vôtre, et il n'y en a pas
+deux qui lisent un mode de la même façon - c'est pourquoi le mécanisme se déclare **sur la
+route** au lieu d'être deviné.
 
 Cette page s'adresse à la personne qui intègre une application. Pour les pages que Meerkat
 sert lui-même, voir [les pages intégrées](/docs/customise/built-in-pages).
 
 ## Où est conservé le choix
 
-Le choix du visiteur est un cookie, `MEERKAT_SCHEME`, qui contient `light`, `dark` ou `auto`,
-conservé un an et marqué `SameSite=Lax`. Il est aussi enregistré sur son compte, ce qui
-permet de le rétablir sur un navigateur qui ne l'a jamais vu.
+Le choix du visiteur est un cookie, `MEERKAT_SCHEME`, qui vaut `light`, `dark` ou `auto`, gardé
+un an et en `SameSite=Lax`. Il est aussi enregistré sur son compte, et donc rétabli sur un
+navigateur qui ne l'a jamais vu.
 
-`auto` signifie "suivre le système", et c'est la valeur par défaut : rien n'est imposé tant
-que personne n'a choisi.
+`auto` veut dire "suivre le système", et c'est la valeur par défaut : rien n'est imposé tant que
+personne n'a choisi.
+
+## Où cela se règle
+
+Deux sections de l'éditeur de routes (**Infra, Routes**, ouvrez une route ; les deux demandent
+que la case **UI** de la route soit cochée) :
+
+| Section | Ce que vous y décidez |
+|---|---|
+| **Color scheme** | comment l'application reçoit le clair et le sombre : le **Mechanism**, sa balise et ses valeurs, **This application has a system mode**, et **Override localStorage** |
+| **User button** | si le bouton propose la bascule : **Offer the color-scheme switch**. Sans bascule, **The button wears** force le bouton seul en clair ou en sombre |
+
+Quand le [portail](/docs/customise/portal) est actif, la bascule est dans la barre du portail au
+lieu du bouton utilisateur, et la section **Color scheme** de la route dit toujours comment son
+application la reçoit.
+
+![La section Color scheme d'une route : le mécanisme class sur html, une valeur claire et une valeur sombre, This application has a system mode, et la surcharge du localStorage](img/console/route-editor-color-scheme.webp)
 
 ## Ce que la gateway fait toujours
 
-Sur une route d'interface dont le mécanisme n'est pas `none`, la gateway injecte un petit
-agent. Quand un mode est choisi, il place sur `<html>` :
+Sur chaque route UI, la gateway injecte un petit agent, `/meerkat/page.js`. Sauf si la route est
+**always light** ou **always dark**, quand un mode est choisi, il pose sur `<html>` :
 
 - la propriété CSS `color-scheme`, pour que les contrôles de formulaire, les barres de
  défilement et le fond par défaut suivent ;
-- `data-meerkat-scheme="light"` ou `"dark"`, pour une application qui préfère lire un
- attribut plutôt qu'un style calculé.
+- `data-meerkat-scheme="light"` ou `"dark"`, pour une application qui préfère lire un attribut
+ plutôt qu'un style calculé.
 
-En `auto`, les deux sont retirés et le navigateur recommence à suivre le système.
+Sur `auto`, les deux sont retirés, et le navigateur suit de nouveau le système.
 
-Cela suffit à une application dont le CSS repose sur `prefers-color-scheme` ou sur
+Cela suffit pour une application dont le CSS s'écrit avec `prefers-color-scheme` ou
 `light-dark()`. Tout ce qui suit concerne les applications qui basculent autrement.
 
-## Déclarer le mécanisme
+## Choisir le mécanisme
 
-Quatre réponses possibles, dont l'une est "il n'y a rien à basculer".
+La liste **Mechanism**, telle que la console l'affiche, avec la valeur enregistrée sur la route :
 
-![Déclarer le mode de couleur sur une route](img/console/route-editor-color-scheme.webp)
-
-| Mécanisme | Ce qu'écrit la gateway | Balisage type |
-|---|---|---|
-| *(aucun choisi)* | uniquement la propriété CSS `color-scheme` | votre CSS lit `prefers-color-scheme` |
-| `attribute` | **un seul** attribut, que vous nommez, toujours écrit, avec la valeur du clair ou celle du sombre | `<html data-theme="dark">` |
-| `add-attribute` | les deux valeurs **sont** des noms d'attributs, ajoutés sans valeur et retirés comme des classes | `<body dark-theme>` |
-| `class` | les deux valeurs sont des noms de classes ; les deux sont retirées, puis celle du mode en cours est ajoutée | `<body class="dark">` |
-| `none` | rien du tout | le clair et le sombre n'ont aucun sens pour cette interface |
-
-Deux autres champs le précisent :
-
-- **la balise**, `html` sauf indication contraire. Une application qui lit son thème sur
- `<body>` ne le verra jamais sur `<html>`, et c'est de loin la raison la plus fréquente pour
- laquelle une bascule semble ne rien faire.
-- **la valeur du clair et la valeur du sombre.** Pour `attribute`, ce sont les deux valeurs
- de l'attribut ; pour les deux autres, ce sont les noms eux-mêmes.
-
-C'est ce qui donne un **sens à une valeur vide** dans ces deux derniers mécanismes : rien
-n'est posé sur la balise dans cet état. C'est le cas de figure le plus répandu - rien en
-clair, `dark` en sombre :
-
-| Mécanisme | clair | sombre | Résultat |
+| Mechanism | Enregistré comme | Ce qu'écrit la gateway | Balisage typique |
 |---|---|---|---|
-| `class` | *(vide)* | `dark` | `<body>` en clair, `<body class="dark">` en sombre |
-| `add-attribute` | *(vide)* | `dark-theme` | `<body>` en clair, `<body dark-theme>` en sombre |
-| `attribute` sur `data-theme` | `light` | `dark` | toujours écrit, avec l'une ou l'autre valeur |
+| **always light** | `none`, le bouton en `light` | rien sur la page ; pas de bascule ; le bouton et la barre du portail sont en clair | une application qui n'a qu'une apparence claire |
+| **always dark** | `none`, le bouton en `dark` | la même chose, en sombre | une application qui n'a qu'une apparence sombre |
+| **color-scheme only** | vide | la propriété CSS `color-scheme` seulement | votre CSS lit `prefers-color-scheme` ou `light-dark()` |
+| **set attribute** | `attribute` | **un** attribut, nommé par vous, toujours écrit, avec la valeur claire ou la valeur sombre | `<html data-theme="dark">` |
+| **add attribute** | `add-attribute` | les deux valeurs **sont** des noms d'attributs, ajoutés nus et retirés comme des classes | `<body dark-theme>` |
+| **class** | `class` | les deux valeurs sont des noms de classes, les deux retirées et celle du moment ajoutée | `<body class="dark">` |
+| **script** | `script` | rien par elle-même : elle appelle une fonction que vous écrivez | tout le reste |
 
-Il se peut que la balise n'ait pas encore été analysée - l'agent s'exécute dès l'en-tête du
-document, à dessein, pour que `<html>` soit habillé avant le premier affichage. Un `<body>`
-qui n'existe pas encore est traité dès que le document est analysé, et l'agent n'écrit jamais
-sur `<html>` à sa place : une classe laissée sur le mauvais élément est un thème que plus
-rien ne retire.
+Les champs qui suivent ce choix :
 
-## Ce que "none" veut dire, et ce qu'il ne veut pas dire
+- **Tag name**, `html` sauf indication contraire. Une application qui lit son thème sur `<body>`
+ ne l'a jamais vu sur `<html>`, et c'est de loin la raison la plus fréquente d'une bascule qui
+ semble ne rien faire.
+- **Attribute**, pour **set attribute** seulement : son nom, `data-theme` par exemple.
+- **Light value** et **Dark value.** Pour **set attribute**, ce sont les deux valeurs de
+ l'attribut ; pour **add attribute** et **class**, ce sont les noms eux-mêmes.
 
-`none` déclare que cette interface n'a **aucun mode de couleur qui lui soit propre**. Cela ne
-veut pas dire "elle prend la propriété CSS `color-scheme` et rien de plus" - cela, c'est
-laisser le mécanisme vide. Cela veut dire : le clair et le sombre n'ont aucun sens ici.
+C'est pourquoi une **valeur vide a un sens** dans ces deux derniers cas : rien sur la balise dans
+cet état. C'est la forme la plus répandue qui soit - rien en clair, `dark` en sombre :
 
-La bascule n'est alors pas proposée dans le bouton utilisateur, et l'agent ne touche pas au
-document.
+| Mechanism | Light value | Dark value | Résultat |
+|---|---|---|---|
+| **class** | *(vide)* | `dark` | `<body>` en clair, `<body class="dark">` en sombre |
+| **add attribute** | *(vide)* | `dark-theme` | `<body>` en clair, `<body dark-theme>` en sombre |
+| **set attribute** sur `data-theme` | `light` | `dark` | toujours écrit, l'un ou l'autre |
+
+**Quand l'agent s'exécute.** L'agent est un script différé injecté au début de `<body>`. Il
+s'exécute une fois le document analysé, avant les scripts différés et les modules de
+l'application, mais après tout script bloquant que l'application place dans son `<head>`. Une
+classe n'est jamais écrite sur `<html>` à la place d'une balise qui n'existe pas : une classe
+laissée sur le mauvais élément est un thème que rien ne retire.
+
+### This application has a system mode
+
+Cochée par défaut. Décochez-la pour une application qui connaît le clair et le sombre, et rien
+d'autre : le "suivre mon système" du visiteur est alors traduit en clair ou en sombre avant de
+lui parvenir, et la bascule propose deux choix au lieu de trois.
+
+### Le mécanisme script
+
+Pour une application qui bascule autrement - en échangeant deux feuilles de style, en émettant un
+événement, en appelant une fonction exportée par son bundle - choisissez **script**, puis **Add a
+script**. Vous écrivez le **corps** d'une fonction qui reçoit `colorScheme` : `"light"`, `"dark"`
+ou, quand l'application a un mode système, `"auto"`. Elle est appelée au chargement de la page et
+à chaque changement.
+
+```js
+// colorScheme vaut "light", "dark" ou "auto"
+const dark = colorScheme === 'dark' ||
+  (colorScheme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+document.querySelector('#theme-dark').disabled = !dark;
+document.querySelector('#theme-light').disabled = dark;
+```
+
+Le corps est servi comme un fichier à part, de même origine, `/meerkat/scheme.js`, si bien que la
+Content-Security-Policy d'une application (`script-src 'self'`) le laisse s'exécuter. Il est
+limité à 4000 caractères : quelques lignes qui vont chercher l'application, pas un bundle.
+
+## Ce que sont "always light" et "always dark"
+
+Tous deux disent que cette interface n'a **pas de mode de couleur à elle** : le clair et le
+sombre n'y veulent rien dire. Ce n'est pas **color-scheme only**, qui prend la propriété CSS
+`color-scheme` et rien de plus.
+
+La bascule n'est alors pas proposée dans le bouton utilisateur, et l'agent laisse le document
+tranquille. L'apparence choisie est celle que portent le bouton utilisateur et la barre du
+portail, qui s'accordent ainsi avec la page au lieu de flotter en clair sur une application
+sombre.
 
 ## Proposer la bascule, et habiller le bouton
 
-Deux choses qui allaient autrefois de pair et sont désormais séparées :
+Deux choses qui voyageaient ensemble et qui sont désormais séparées :
 
-- **proposer la bascule** relève de l'habillage. Cela appartient au bouton utilisateur, et
- une route peut la proposer ou non.
-- **la façon dont l'application reçoit un mode** appartient à la route, et vaut quel que soit
- l'élément qui propose la bascule - y compris une barre de [portail](/docs/customise/portal),
- où il n'y a pas de bouton propre à la route auquel la rattacher.
+- **proposer la bascule** revient au bouton utilisateur : section **User button**, **Offer the
+ color-scheme switch**. Sous un portail, c'est la barre qui la propose.
+- **la façon dont l'application reçoit un mode** revient à la section **Color scheme** de la
+ route, et vaut quel que soit celui qui propose la bascule.
 
-Quand une route ne propose **pas** la bascule, elle indique à la place ce que porte le bouton
-injecté lui-même : le clair, le sombre ou le choix du visiteur. Ce réglage existe pour
-l'application qui n'a qu'une seule apparence et pas de bascule : sans lui, le bouton suit le
-système du visiteur et se retrouve en clair sur une page sombre. Il n'habille que l'élément
-injecté ; la page n'est jamais modifiée.
+Quand une route ne propose **pas** la bascule, **The button wears** dit ce que porte le bouton
+injecté lui-même : **what the visitor chose**, **light** ou **dark**. Cela n'habille que le
+bouton ; la page n'est jamais touchée.
 
 ## Les applications qui gardent leur propre thème
 
-Voici le cas qui fait mal, et la raison d'être de cette page.
+Voici le cas qui pose problème, et la raison d'être de cette page.
 
-Une application qui mémorise son propre mode clair ou sombre dans `localStorage` **le
-rétablit au chargement**, par-dessus ce que la gateway vient d'appliquer. Le choix du
-visiteur tient jusqu'à l'exécution du script de l'application, puis l'ancien mode revient
-brutalement. Le même portail paraît alors correct dans un navigateur et faux dans un autre,
-et la seule différence tient à ce que ce navigateur avait en mémoire.
+Une application qui mémorise son propre clair ou sombre dans `localStorage` **le rétablit au
+chargement**, par-dessus ce que la gateway vient d'appliquer. Le choix du visiteur tient jusqu'à
+ce que le script de l'application s'exécute, puis revient en arrière. Le même portail paraît alors
+juste dans un navigateur et faux dans un autre, et la seule différence est ce que ce navigateur
+avait en mémoire.
 
-Lutter contre cela au niveau du document ne fonctionne pas. La solution consiste à composer
-**avec** l'application, en écrivant dans son propre stockage.
+Lutter contre cela sur le document ne marche pas. La façon de travailler **avec** l'application
+est de parler son propre stockage, sous **Override localStorage** dans la section
+**Color scheme** :
 
 | Champ | Ce que c'est |
 |---|---|
 | Override the application's stored theme | l'interrupteur. Sans lui, la gateway ne touche jamais au stockage de l'application |
-| Key | la clé `localStorage` sous laquelle l'application range son choix : `theme`, `color-mode`, `vuetify:theme`... |
-| Light | ce qu'il faut écrire pour le clair. Par défaut `light` |
-| Dark | ce qu'il faut écrire pour le sombre. Par défaut `dark` |
-| System | le nom que porte "suivre le système" dans cette application. **Laissé vide, l'entrée est supprimée** |
+| Key | la clé `localStorage` sous laquelle l'application garde son choix : `theme`, `color-mode`, `vuetify:theme`... |
+| System | le nom que porte là-bas "suivre le système". **Vide, il supprime l'entrée** à la place. Masqué quand l'application n'a pas de mode système |
+| Dark | ce qu'il faut écrire pour le sombre. `dark` par défaut |
+| Light | ce qu'il faut écrire pour le clair. `light` par défaut |
 
-Ces valeurs appartiennent au **vocabulaire de l'application** - `dark`, `night`, `1` - et la
-gateway ne cherche pas à les deviner : deviner reviendrait à écrire dans un dialecte que
-nous ne parlons pas.
+Les valeurs sont le **vocabulaire propre** de l'application - `dark`, `night`, `1` - et la
+gateway ne les devine pas : deviner, ce serait écrire un dialecte que nous ne parlons pas.
 
-Une valeur System vide est un choix à part entière : quand rien n'est stocké, l'application
-retombe sur son propre comportement par défaut qui, pour la plupart d'entre elles, *est* de
-suivre le système.
+Une valeur System vide est un choix à part entière : sans rien en mémoire, l'application revient
+à son propre défaut, qui pour la plupart d'entre elles *est* le système.
 
-L'écriture est faite par un script en ligne placé **avant** le script de démarrage de
-l'application : la valeur est donc déjà en place quand l'application la lit pour la première
-fois - et l'habillage injecté n'a plus qu'à hériter du document.
+L'écriture est un script en ligne placé au début de `<body>`, juste avant l'agent, et ne
+s'exécute qu'une fois que le visiteur a choisi. Elle passe avant les scripts de démarrage
+différés et les modules de l'application, si bien que la valeur est déjà en place quand
+l'application la lit pour la première fois - et l'habillage hérite alors simplement du document.
+Une application qui lit son stockage depuis un script bloquant de son `<head>` l'a lu avant.
 
 > [!TIP]
-> `ng-m3-theme`, de l'écosystème Softwarity, est le cas qui nous l'a appris : son service
-> conserve `system`, `light` ou `dark` sous une clé et, en mode `system`, il **efface** la
-> propriété `color-scheme` du document à chaque exécution. Tout ce que posait la gateway
-> disparaissait l'instant d'après. Écrire le choix dans cette clé laisse au contraire
-> l'application l'appliquer comme elle sait déjà le faire, avant son premier affichage - ici,
-> la valeur System est donc `system`, et non vide.
+> `ng-m3-theme`, de l'écosystème Softwarity, est le cas qui nous l'a appris : son service garde
+> `system`, `light` ou `dark` sous une clé et, en mode `system`, il **efface** le `color-scheme`
+> du document à chaque passage. Tout ce que la gateway posait était effacé un instant plus tard.
+> Écrire plutôt le choix dans cette clé laisse l'application l'appliquer comme elle sait déjà le
+> faire, avant son premier affichage - ici, la valeur System est donc `system`, et non vide.
+
+## Deux exemples complets
+
+### Une application Angular Material avec une classe sur body
+
+Les styles de l'application basculent sur `<body class="dark-theme">`, et rien en clair.
+
+| Champ | Valeur |
+|---|---|
+| Mechanism | **class** |
+| Tag name | `body` |
+| Light value | *(vide)* |
+| Dark value | `dark-theme` |
+
+Le visiteur choisit le sombre, et la page devient :
+
+```html
+<html style="color-scheme: dark" data-meerkat-scheme="dark">
+  <body class="mat-typography dark-theme">
+```
+
+### Une application Vuetify qui garde son thème dans localStorage
+
+L'application range `light` ou `dark` sous la clé `vuetify:theme`, et la lit au démarrage.
+
+| Champ | Valeur |
+|---|---|
+| Mechanism | **color-scheme only** |
+| This application has a system mode | décochée |
+| Override the application's stored theme | cochée |
+| Key | `vuetify:theme` |
+| Dark | `dark` |
+| Light | `light` |
+
+Le visiteur choisit le sombre : avant que l'application démarre, la gateway a écrit
+`localStorage['vuetify:theme'] = 'dark'`, et l'application s'habille en sombre comme elle l'a
+toujours fait. Vérifiez-le dans les DevTools du navigateur, **Application**, **Local Storage**.
 
 ## Déboguer
 
-Ce que la route a déclaré est transporté par la balise de script de l'agent lui-même : un
-coup d'œil au HTML servi suffit pour savoir ce que la gateway pense avoir reçu comme
-consigne :
+Ce que la route a déclaré voyage sur la balise de script de l'agent lui-même : un coup d'oeil au
+HTML servi dit ce que la gateway pense qu'on lui a demandé.
+
+1. Ouvrez l'application à travers la gateway.
+2. Affichez la source de la page (View source), ou les DevTools du navigateur, **Elements**.
+3. Cherchez `/meerkat/page.js`, près du début de `<body>`.
 
 ```html
-<script defer src="/meerkat/page.js"
+<script defer src="/meerkat/page.js?v=..."
  data-scheme="select"
- data-scheme-mechanism="class"
- data-scheme-tag="body"
- data-scheme-light=""
+ data-scheme-mechanism="attribute"
+ data-scheme-tag="html"
+ data-scheme-light="light"
  data-scheme-dark="dark"
+ data-scheme-attribute="data-theme"
  data-scheme-storage="theme"
  data-scheme-storage-light="light"
  data-scheme-storage-dark="dark"
  data-scheme-storage-auto="system"></script>
 ```
 
-Si un champ que vous avez rempli n'y figure pas, la route ne l'a pas enregistré. S'il y
-figure et que rien ne se passe, la cause est le plus souvent la balise.
+`data-scheme="select"` dit que la route propose la bascule, `data-scheme-no-auto="1"` que
+l'application n'a pas de mode système, et `data-scheme-wear` l'apparence que porte une route
+**always light** ou **always dark**. Avec **script**, la balise porte
+`data-scheme-mechanism="script"` et est précédée de `<script defer src="/meerkat/scheme.js?...">`.
+
+Si un champ que vous avez rempli en est absent, la route ne l'a pas enregistré. S'il est présent et
+que rien ne se passe, la réponse tient le plus souvent au nom de la balise.

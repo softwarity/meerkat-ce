@@ -1,7 +1,7 @@
 ---
 title: Ce que la gateway injecte
 section: Concepts
-order: 24
+order: 25
 summary: Le bouton utilisateur, la barre de navigation, l'agent de page et le mode clair ou sombre sont ajoutés par la gateway aux pages qu'elle relaie ; l'application n'a besoin d'aucune bibliothèque.
 ---
 
@@ -37,6 +37,8 @@ le nombre de ses non lues et une entrée **Notifications** qui les ouvre dans
 un tiroir - sauf si la barre de portail porte sa cloche - et c'est lui qui
 affiche un snackbar à l'arrivée d'une notification.
 
+![Une page d'application avec le menu du bouton utilisateur ouvert : le compte et son tenant avec l'interrupteur clair ou sombre, Notifications avec son compteur, le sous-menu Applications déplié, Tenant, Languages, Developer, Report an issue et Sign out](img/console/user-button-menu.webp)
+
 ## Le menu Developer
 
 Un compte qui a la capacité `dev` - root l'a toujours - trouve une entrée
@@ -60,8 +62,10 @@ la replie et la fait glisser le long du bord, hors de ce qu'elle couvre. La
 bande plug, en bas d'une page servie depuis un poste de développeur, marche de
 la même façon, depuis son onglet **plug**.
 
+![La barre développeur sur une page d'application, dans son cadre ambre : la page servie en tant que bob, avec les rôles cochés pour le test, Apply et Exit test](img/console/ui-test-mode.webp)
+
 Pour fermer tout cela sur une gateway de production, voir
-[la surface développeur en production](/docs/deploy/one-gateway).
+[la surface développeur en production](/docs/deploy/one-gateway#la-surface-dveloppeur-en-production).
 
 ## L'agent de page
 
@@ -96,6 +100,11 @@ connexion. Sur la page elle-même, la gateway fait trois choses :
 C'est ce troisième point qui permet à un framework lisant son thème dans le
 stockage au démarrage de s'afficher directement dans le bon mode, au lieu de
 faire apparaître le mauvais un instant avant de se corriger.
+
+Le deuxième et le troisième se règlent dans la section **Color scheme** de la
+route, sur une route UI :
+
+![La section Color scheme de Billing : une classe sur la balise html avec une valeur par mode, et la clé localStorage de l'application écrite pour chaque mode](img/console/route-editor-color-scheme.webp)
 
 > [!TIP]
 > La palette du thème n'est **pas** injectée dans votre page. Elle voyage dans
@@ -222,7 +231,21 @@ limite donc volontairement les cas où elle le fait. Rien n'est injecté quand :
 
 Une injection abandonnée ne laisse aucune trace : ni erreur, ni en-tête, ni
 ligne de journal. Si le bouton manque sur une page, commencez par vérifier les
-conditions ci-dessus.
+conditions ci-dessus. Deux commandes les testent depuis un terminal. La
+première affiche les en-têtes qui décident (type, compression, cache) ; la
+seconde compte la balise de l'agent de page dans la page, `1` quand la gateway a
+injecté, `0` sinon :
+
+```bash
+curl -s -D - -o /dev/null -H 'Accept: text/html' https://apps.example.com/billing/ \
+  | grep -i 'content-type\|content-encoding\|cache-control'
+curl -s -H 'Accept: text/html' https://apps.example.com/billing/ | grep -c '/meerkat/page.js'
+```
+
+Sur une route qui exige un appelant connecté, ajoutez votre session aux deux,
+copiée depuis le navigateur : `-b 'MEERKAT_SESSION=...'`. Sans elle, la gateway
+répond par une redirection vers la connexion, et il n'y a pas de page à
+examiner.
 
 Une réponse réécrite perd l'`ETag` de l'upstream, puisque les octets ne sont plus
 ceux dont l'upstream a calculé l'empreinte, et part en `no-cache` : le navigateur

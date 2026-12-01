@@ -17,6 +17,29 @@ n'est pas configuré : l'auto-inscription avec confirmation de l'adresse, les li
 réinitialisation du mot de passe, le code à usage unique envoyé par e-mail et le
 récapitulatif quotidien.
 
+> [!NOTE] **Le mot de passe passe par le coffre.**
+> Le mot de passe du relais, ou le client secret OAuth2, n'est jamais enregistré en
+> clair : le champ propose **Move into the vault**, et Save reste grisé tant que ce
+> n'est pas fait.
+
+## Configurer le relais
+
+Il faut la capacité infra admin, ainsi que l'hôte, le port et le compte du relais.
+
+1. Ouvrez **Infra > Mail relay**.
+2. Remplissez **Host**, **Port** et **Security** (voir les valeurs habituelles ci-dessous).
+3. Remplissez **Sender address**, l'adresse d'où partent les messages. En dessous, *Recipients will see* montre le nom et l'adresse réunis.
+4. Sous **Authentication**, gardez **Password** : saisissez l'**Account**, saisissez le **Password**, puis **Move into the vault**.
+5. Cliquez sur **Save** en bas de l'écran.
+6. Choisissez un **Message** et une **Language**, gardez votre propre adresse dans **Test recipient**, et cliquez sur **Send a test**.
+7. Vérifiez votre boîte de réception : le message arrive avec l'allure de vos pages intégrées. Un refus (un port fermé, un expéditeur que le relais n'accepte pas) s'affiche à l'écran à la place.
+
+| Relais | Hôte | Port et sécurité | Authentification |
+|---|---|---|---|
+| Google Workspace ou Gmail | `smtp.gmail.com` | 587, STARTTLS | **Password** : l'adresse, et un mot de passe d'application créé dans le compte Google |
+| Microsoft 365 | `smtp.office365.com` | 587, STARTTLS | **OAuth2** : **Token URL** `https://login.microsoftonline.com/<tenant id>/oauth2/v2.0/token`, le **Client ID** et le **Client secret** de l'application, **Scope** laissé vide |
+| Un relais transactionnel | l'hôte qu'il fournit | 587 avec STARTTLS, ou 465 avec TLS | **Password** : le compte et la clé qu'il fournit |
+
 ## Le relais
 
 ![L'écran Mail relay : le serveur, sa sécurité, l'adresse d'expédition, l'authentification par mot de passe, l'envoi de test et le digest quotidien](img/console/mail-relay.webp)

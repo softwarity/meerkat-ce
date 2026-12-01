@@ -56,11 +56,16 @@ curl -H 'Authorization: Bearer mk_...' https://apps.example.com/billing/invoices
 
 A token belongs to one **plane**, and the two are isolated: a data-plane token
 never opens the admin port, and an admin token never passes on the data plane.
-Admin tokens are minted by a global administrator only, from the console; a
-person mints their own data-plane token on `/profile/tokens`.
+An administrator (root, infra admin or app admin) mints their own admin tokens
+in the console, under **Infra > Access tokens** or **Application > Access
+tokens**, with **New console token**; a person mints their own data-plane token
+on `/profile/tokens` ([API tokens](/docs/auth/api-tokens)).
+
+![Infra > Access tokens: console and internal tokens with their plane and perimeter, application tokens listed beside them](img/console/access-tokens.webp)
 
 A token can only ever hold **less** than its owner. Three axes narrow it: a
-scope (read-only, full, or scheduled calls only), a domain (the routing side, the
+perimeter (**Full access**, **Read only**, **Scheduled calls only**, or
+**Notifications only**, the last one in the Enterprise edition), a domain (the routing side, the
 application side, or both), and a list of client networks - judged on the actual
 peer address, never on a forwarding header.
 
@@ -85,6 +90,8 @@ all and answers the question *by what may somebody sign in here*.
 | SAML 2.0 | shipped, Enterprise edition |
 | Kerberos / SPNEGO | not built |
 
+![Infra > Authentication: the local accounts, a directory and GitHub, each switched on or off](img/console/auth-providers.webp)
+
 An external authority answers the **first factor only**. It says this is the
 person; what they may do here is the gateway's, and it comes from roles, groups
 and memberships - which an Enterprise group rule can derive from the
@@ -97,7 +104,8 @@ whether an unknown person signing in gets an account created.
 ## The sign-in flow
 
 The pages are served by the gateway, on the data plane, in the visitor's
-language and the installation's theme. The order is fixed:
+language and the installation's theme ([The pages the gateway
+serves](/docs/auth/flow-pages) shows each of them). The order is fixed:
 
 1. **Password update**, if it is temporary or expired.
 2. **Second factor**: a TOTP code if the account is enrolled, unless this browser has been marked trusted; forced enrolment if MFA is required and there is no factor yet.

@@ -7,18 +7,22 @@ summary: Ce que contient un snapshot, pourquoi il n'y a pas de bouton de restaur
 
 # Sauvegarde et restauration
 
-On confond ici trois choses différentes. Elles occupent donc trois onglets de l'écran
-**Meerkat > Configuration**, et répondent à trois questions différentes.
+On confond ici trois choses différentes. Elles vivent à des endroits différents et
+répondent à trois questions différentes.
 
-| Quoi | Ce qu'il contient | À quoi il sert |
-|---|---|---|
-| Un snapshot | la base de données entière | restaurer *cette* installation |
-| Un export de configuration | les routes, les rôles, les autorités, les thèmes, les réglages | reproduire une gateway *ailleurs* |
-| Un fichier de coffre | les valeurs secrètes elles-mêmes, chiffrées par une phrase de passe | amorcer ou déplacer un environnement |
-
-![L'écran de configuration](img/console/configuration.webp)
+| Quoi | Ce qu'il contient | À quoi il sert | Où |
+|---|---|---|---|
+| Un snapshot | la base de données entière | restaurer *cette* installation | **Meerkat, Configuration**, onglet **Database** (`/system/configuration/database`) |
+| Un export de configuration | les routes, les rôles, les autorités, les thèmes, les réglages | reproduire une gateway *ailleurs* | **Meerkat, Configuration**, onglet **Compose** : **Save**, puis **On the filesystem** |
+| Un fichier de coffre | les valeurs secrètes elles-mêmes, chiffrées par une phrase de passe | amorcer ou déplacer un environnement | **Vault** (`/vault`) : **Export** et **Import** |
 
 ## Le snapshot
+
+1. Ouvrez **Meerkat, Configuration**, onglet **Database** (`/system/configuration/database`). Root seulement.
+2. Appuyez sur **Download a snapshot**. Le fichier porte sa date, `meerkat-AAAA-MM-JJ.db`.
+3. Rangez-le avec vos sauvegardes, et gardez la clé maîtresse du coffre **à part** (voir l'avertissement plus bas).
+
+![L'onglet Database : la base sur laquelle tourne la gateway, Download a snapshot et How to restore, puis la copie vers une autre base](img/console/database.webp)
 
 Dans une sauvegarde, il n'y a qu'une chose que seule la gateway sait faire : une copie
 **cohérente**, prise pendant qu'elle tourne. Copier avec `cp` le fichier d'une base en
@@ -51,7 +55,7 @@ sessions et les comptes que ramène une restauration sont justement ceux dont d�
 requête qui la lance - et accepter une base quelconque comme état de confiance ferait d'une
 session d'administrateur empruntée une prise de contrôle définitive de la gateway.
 
-La restauration se fait donc service arrêté. La console affiche les commandes exactes, avec
+La restauration se fait donc service arrêté. **How to restore**, sur le même onglet, affiche les commandes exactes, avec
 les chemins de **cette** installation et pour la plateforme sur laquelle elle tourne : la
 procédure se résume à un copier-coller, pas à un casse-tête. Sur une machine :
 
@@ -78,6 +82,8 @@ répertoire : un fichier copié en root est un fichier que la gateway ne peut pa
 > la console indique lequel des deux cas est celui de votre installation.
 
 ## Déplacer la base : embarquée et PostgreSQL
+
+![L'onglet Database réglé pour déplacer la base : les champs du serveur cible, Test, et la procédure numérotée](img/console/database-migrate.webp)
 
 Le même onglet déplace la base. Une copie du **même type** que celle sur laquelle
 tourne la gateway est une sauvegarde ; du **type opposé**, elle déplace la gateway :
@@ -236,7 +242,14 @@ Un import sans image ne touche pas à celles qui sont en place.
 
 ## Les points de reprise : l'historique
 
-La gateway tient son propre historique. Un point y est écrit chaque fois qu'un
+La gateway tient son propre historique de points de reprise, sur **Meerkat,
+Configuration**, onglet **History**. Pour revenir à l'un d'eux : ouvrez le point,
+regardez ce qu'il changerait (**Compare with now**), appuyez sur **Restore** et
+confirmez. Le retour est lui-même écrit comme un nouveau point : une restauration se
+défait de la même façon. Les images ne sont pas dans les points de reprise : restaurer
+les laisse en place.
+
+Un point y est écrit chaque fois qu'un
 changement modifie l'**empreinte** de la configuration - et non chaque fois qu'un endpoint
 est appelé. C'est ce qui rend l'historique à la fois peu coûteux et complet :
 

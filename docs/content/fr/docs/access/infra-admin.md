@@ -12,8 +12,9 @@ que la gateway répond, pour quelles adresses, derrière quels certificats, avec
 quelles autorités de connexion. Il ne décide ni de qui sont les gens ni de l'allure
 des pages : c'est le rôle de l'[administrateur applicatif](/docs/access/app-admin).
 
-La capacité est un indicateur du compte, posé par un administrateur applicatif ou
-par root dans **Application > Users**. Voir
+La capacité est un indicateur du compte, posé dans **Application > Users** par
+root, ou par un compte à la fois app admin (Users l'exige) et infra admin :
+personne n'accorde une capacité qu'il ne détient pas. Voir
 [Capacités d'administration](/docs/access/capabilities).
 
 ![La console d'un administrateur infra : Infra, Vault, Data plane et Meerkat dans le rail, le menu Infra ouvert sur Routes](img/console/capability-infra-admin.webp)
@@ -46,14 +47,17 @@ La console s'ouvre sur **Infra > Routes**. Le rail compte quatre entrées :
   chaque plan.
 - **[Access tokens et MCP](/docs/console/access-and-agents)** : un jeton pour un
   script, une connexion pour un assistant - dans les limites de votre capacité.
-- **Model** : les champs supplémentaires d'un tenant. **OpenTelemetry** : où partent
-  les traces. **Plug** : l'ouverture du tunnel des développeurs.
+- **[Model](/docs/console/users#infra-model-les-champs-que-porte-un-compte)** : les
+  champs supplémentaires d'un compte. **[OpenTelemetry](/docs/operations/tracing)** :
+  où partent les traces. **[Plug](/docs/operations/plug)** : l'ouverture du tunnel
+  des développeurs.
 - **[Vault](/docs/console/vault)** : les secrets et valeurs auxquels le plan de
   routage fait référence.
 - **[Metrics](/docs/console/traffic)** et **[Issues](/docs/console/audit-and-issues)** :
   ce qui est passé par la gateway, et ce que les utilisateurs ont signalé.
-- **Logs** et **Audit** : ce que la gateway dit d'elle-même, et ce qui a été changé
-  sur votre plan.
+- **[Logs](/docs/operations/logs#dans-la-console)** et
+  **[Audit](/docs/console/audit-and-issues)** : ce que la gateway dit d'elle-même,
+  et ce qui a été changé sur votre plan.
 
 ## Ce qui n'est pas de votre ressort
 

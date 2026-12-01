@@ -23,6 +23,7 @@ theme's tokens, so they follow your palette without a rebuild.
 | `/profile` and its sub-pages | the account's own pages: password, second factor, passkeys, authorities, history, tokens |
 | the unavailable page | a route whose service is down, or the global switch |
 | the not-found page | a browser asking for a page no route serves: it names the path, with the portal bar in portal mode, the visitor's applications otherwise (status 404) |
+| `/meerkat/notifications` | the person's notifications, newest first (Enterprise): see [Notifications](/docs/operations/notifications) |
 
 ## The not-found page
 
@@ -53,21 +54,25 @@ page only answers what no route serves. The theme editor's preview shows it as
 
 ## One screen, four tabs, one preview
 
-Colours, arrangement and identity were three jobs, each with its own options on one side and the
-**same** preview on the other, each showing a page the other two also decide. They are one
-subject - what the visitor sees - so they are one entry with three tabs, and the tabs are on
-the left only.
-The preview never moves, and the theme carousel stays under it on all three: trying a colour while
-judging an arrangement is the normal way round, not a special case.
+Everything the visitor sees is set on **Application, Built-in pages**: four tabs on the left, one
+preview on the right that never moves, with the theme carousel between its two panes on every
+tab. Trying a colour while judging an arrangement is the normal way round.
 
-A fourth tab, **Locale**, holds the pages' words: every text of every page, language by
-language, each one changeable where it is shown - see [Languages](#languages).
+| Tab | Route | What it sets |
+|---|---|---|
+| **Theme** | `/application/built-in-pages/theme` | the palette, the typefaces and the **Schemes offered**: see [The theme](/docs/customise/theme) |
+| **Layout** | `/application/built-in-pages/layout` | the arrangement, the side, the logo's size: see [below](#the-arrangement) |
+| **Branding** | `/application/built-in-pages/branding` | the name, the logo, the background, the contact: see [Branding](/docs/customise/branding) |
+| **Locale** | `/application/built-in-pages/locale` | every text of every page, language by language: see [Languages](#languages) |
 
 The tabs are real URLs, so a bookmark on the layout gallery comes back to the layout gallery.
 
 ## The arrangement
 
-A closed catalogue of layouts, each a block of CSS shipped with the product:
+A closed catalogue of layouts, each a block of CSS shipped with the product. Pick one under
+**Arrangement** on the **Layout** tab; it is applied at once.
+
+![The Layout tab: the arrangement gallery, the logo size and the side, beside the preview](img/console/built-in-pages-layout.webp)
 
 | Layout | What it looks like |
 |---|---|
@@ -82,27 +87,25 @@ Each of them, worn by an invented brand: [six brands, the same pages](/docs/cust
 `split` and `drawer` are built of two halves, so they carry a **side**: left or right. The others
 ignore it, and the field is cleared rather than kept and silently unused.
 
-> [!NOTE] Enterprise edition
+> [!NOTE] **Enterprise edition.**
 > Changing the arrangement is part of white-label, the same purchase as removing the mark: making
 > these pages look like your product rather than ours.
 
-Three things follow, and each one is deliberate. A settings save carries the whole payload, so
-every other screen sends the current layout back untouched - the gate is on the **change**, not on
-the value, or saving a language on a community instance would be refused. An arrangement already
-in place **keeps being served** if a licence lapses: the model is perpetual, and an expired file
-silently redrawing every customer's sign-in page is the "it worked yesterday" this product
-refuses. And going back to `centered` is **always** allowed, or an instance could be stranded on a
-layout it cannot leave.
+- Only the **change** is gated: saving any other setting on a community gateway is never refused
+  because of the layout in place.
+- An arrangement in place **keeps being served** if the licence lapses.
+- Going back to `centered` is **always** allowed.
 
 ## Light, dark, or the visitor's choice
 
-The integrator decides first, by unticking a scheme on the preview:
+The integrator decides first, with the **Schemes offered** checkboxes under the theme's name on
+the **Theme** tab: untick **Dark** or **Light**.
 
 | Setting | What the pages do |
 |---|---|
-| the visitor decides | their system to begin with, then a switch that remembers |
-| light | light only, and the switch disappears |
-| dark | dark only, and the switch disappears |
+| both ticked: the visitor decides | their system to begin with, then a switch that remembers |
+| **Light** only | light only, and the switch disappears |
+| **Dark** only | dark only, and the switch disappears |
 
 Imposing one is not a whim. These pages sit in **front** of an application that may only know one
 look: a sign-in page following the visitor's dark system, handing over to a portal that is
@@ -126,8 +129,39 @@ are localised the same way.
 
 The language comes from the visitor's choice - a cookie and their account - and otherwise from what
 their browser asks for. Which languages are *offered* is the union of what the UI routes
-declare they are written in (**Routes > a route > Locales**): there is no reserve to widen, a
-route brings its own.
+declare they are written in (**Infra, Routes**, a route, **Locales** section): there is no
+reserve to widen, a route brings its own.
+
+### Change a text
+
+1. Open **Application, Built-in pages**, **Locale** tab.
+2. Above the preview, pick the page whose text you want to change, for example the sign-in page.
+3. In the language picker of the preview, pick the language with its arrows.
+4. The tab lists every text of that page in that language, each under its key, with its default
+   below it. Change the one you want: the preview follows.
+5. Click **Save**. The round arrow beside a text, **Restore the default text**, puts it back.
+
+### Add a language
+
+1. On the **Locale** tab, click **Add a language** (the plus beside the language picker).
+2. Type its **BCP 47 language tag**, such as `ca` or `pt-BR`.
+3. In **Start from**, pick a language to copy, or **Empty (pages show English)**.
+4. Translate the texts page by page, as above, and **Save**. The count of **missing** texts says
+   how many still show in English.
+5. Offer it: open **Infra, Routes**, each UI route written in that language, **Locales**
+   section, **Add a locale**, and **Save** the route.
+
+### Move translations
+
+The **More** menu of the Locale tab holds the rest:
+
+| Entry | What it does |
+|---|---|
+| **Export this screen** | a file with the texts of the page shown, in this language |
+| **Export the whole language** | a file with every text of this language |
+| **Import a file** | reads such a file back (JSON) and saves it, after a confirmation that says how many texts it carries |
+| **Reset this language** | a shipped language: restores every default text |
+| **Delete this language** | a language added here: removes it |
 
 > [!WARNING]
 > The console itself is **English only**, and that is a decision rather than a gap: it is

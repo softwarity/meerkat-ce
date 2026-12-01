@@ -42,7 +42,7 @@ between paying less and being safe.
 Everything the [features page](/product/features) describes, minus the rows of
 the table below: routing with its eleven predicates and thirty-four filters,
 the sign-in pages in your colours, local accounts, OpenID Connect and GitHub,
-roles and groups, the application menu in the user button, the vault, TLS (generated, imported or
+roles and role groups, the application menu in the user button, the vault, TLS (generated, imported or
 signed on request), rate limits, the audit trail, the traffic and metrics
 screens, the whole console, and the AI agent endpoint. In production, in a
 company, commercially, for free.
@@ -64,6 +64,8 @@ company, commercially, for free.
 | **Configurations in git** | Export and import of a file | Each platform in its directory of a git repository: pull, compare, activate, push - committed under the name of the operator. See [Configuration](/docs/console/configuration). |
 | **Navigation between applications** | The application menu in the user button, grouped by container | A navigation bar on every application page, as a header or a rail. See [the application catalogue](/docs/customise/portal). |
 | **Built-in pages** | Your colours, your logo, your name, the centred arrangement | The split, drawer, banner and bare arrangements too, and the Meerkat mark off the pages you serve. |
+| **Notifying your users** | - | A service tells its users something, and they see it in the application they have open, on their desktop or by mail, acknowledged when it matters. See [Notifying your users](/docs/operations/notifications). |
+| **Phones and tablets** | - | Meerkat Companion, the app Softwarity publishes on the App Store and Google Play: your applications' pages on phones and tablets, signed in, with native notifications and sign-in approval. See [Meerkat Companion](/product/companion). |
 | **Developer tunnel** | plug, free, runs on its own beside the gateway; Meerkat knows nothing of it | plug integrated into the gateway: each developer signs in with their own key, and every substitution is named and announced to users. See [Dev mode](/product/dev-mode). |
 | **Support** | The repository: an issue is read, and the answer stays where it helps the next person | Part of the agreement - you reach the people who wrote the gateway, not a tier. |
 
@@ -81,7 +83,7 @@ limit, no counter, no capability switched off. What it adds is a notice -
 *Meerkat evaluation version. Not licensed for production use.* - on the pages
 the gateway serves, in the user button, in the e-mails it sends, and as a
 watermark across the console. No setting removes it: only a Team or
-Enterprise licence, pasted into the console, makes it go.
+Enterprise licence, [applied in the console](#applying-a-licence), makes it go.
 
 ```bash
 docker run -p 8080:8080 -p 9090:9090 \
@@ -93,16 +95,19 @@ database, same configuration. Only the licence is added.
 
 ## Which one you need
 
-Three questions, and one yes is enough:
+Four questions, and one yes is enough:
 
 1. Do several customers, subsidiaries or departments have to be **kept apart
    inside the same installation**?
 2. Do your accounts live in **LDAP or Active Directory**, or behind **SAML**?
 3. Does the gateway have to **survive the loss of a machine**?
+4. Do you need **another row of the table above**: ACME certificates,
+   configurations in git, the OpenTelemetry export, notifications, the phone
+   app, the OpenID provider, access windows?
 
-If all three are no, Community is the whole product and there is nothing to
-buy. If only the second is yes, Team is enough. If the first or the third is,
-it is Enterprise. Either way, try the evaluation edition on it before talking
+If all four are no, Community is the whole product and there is nothing to
+buy. If only the second or the fourth is yes, Team is enough. If the first or
+the third is, it is Enterprise. Either way, try the evaluation edition on it before talking
 to anyone.
 
 ## A licence, and nothing else to activate
@@ -123,6 +128,28 @@ includes updates and support; the right to use it is yours for good.
 When the Community image meets something it does not include, it says plainly
 what it cannot do, and it never leaves you stranded: everything already in
 place keeps being served.
+
+## Applying a licence
+
+You need the `softwarity/meerkat` image (the evaluation one), an account with
+the root capability, and the licence file Softwarity sent you.
+
+1. In the console, open **Meerkat**, then **License** (`/system/license`).
+2. Click **Change license**.
+3. Paste the licence, drop the file on the box, or click **Choose a file**,
+   then **Save**. The licence is checked before it is kept: a damaged or
+   foreign one is refused with the reason.
+4. Check the result: the screen now says **Team edition** or **Enterprise
+   edition**, with the **Licensee** and what the licence covers, and the
+   evaluation notice has left the pages and the console, with no restart.
+
+![Meerkat, License in the console: the edition, the licensee and the Change license button, then every Enterprise feature with how far it is built and the screen it lives on](img/console/license.webp)
+
+A deployment can mount the licence instead, from a secret:
+`MEERKAT_LICENSE_FILE`, or `license.existingSecret` in the Helm chart. Every
+instance reads it from there, a secret updated in place needs no restart, and
+the License screen shows it without offering to change it. See
+[One gateway](/docs/deploy/one-gateway) and [Install](/docs/start/install).
 
 ## The licences
 

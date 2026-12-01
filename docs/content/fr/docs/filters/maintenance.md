@@ -13,7 +13,8 @@ arrêté, et les visiteurs voient la page d'indisponibilité de l'installation p
 qu'un `502`.
 
 C'est un filtre **terminal** : rien n'est transmis à l'upstream et le service n'est
-jamais appelé.
+jamais appelé. Dans la console, c'est le mode **Maintenance** de la section
+**Target** de la route, où le motif se choisit dans une liste.
 
 ## Paramètres
 
@@ -40,7 +41,16 @@ phrase saisie ici n'existerait que dans l'une d'elles. Un motif vide ne dit rien
 ce qui est parfois la réponse la plus honnête ; une valeur hors de la liste ne dit
 rien non plus.
 
-> [!NOTE]
-> Pour toute la gateway d'un coup, il existe un interrupteur plutôt qu'un
-> filtre : le mode maintenance coupe toutes les routes, sans rien à modifier ni
-> rien à défaire.
+## Toute la gateway d'un coup
+
+Pour toutes les routes à la fois, il existe un interrupteur plutôt qu'un filtre,
+sans rien à modifier sur les routes ni rien à défaire :
+
+1. Ouvrez **Infra > Routes** et cliquez sur **Global** dans le bandeau.
+2. Dans le tiroir, activez l'interrupteur **Unavailable**, puis choisissez un **Reason** et, si vous la connaissez, une durée dans **How long**.
+
+Tant qu'il est actif, le bouton du bandeau affiche **Unavailable**. Toutes les
+routes répondent par la page d'indisponibilité ; les pages de connexion
+continuent de fonctionner, et les administrateurs et les développeurs passent
+toujours. Désactivez l'interrupteur pour rouvrir. Voir
+[Trois boutons dans le bandeau](/docs/console/routes#trois-boutons-dans-le-bandeau).

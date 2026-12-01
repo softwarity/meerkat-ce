@@ -39,6 +39,20 @@ cut off as it arrives.
 The refusal is a `413` carrying the arithmetic: what was received and what this
 route accepts. "Too large" alone is the error that costs an afternoon, since the
 limit lives where neither the caller nor the application developer can see it.
+With the 2 MB cap above, a 3 MB upload:
+
+```bash
+head -c 3145728 /dev/zero > upload.bin
+curl -i --data-binary @upload.bin http://localhost:8080/files/
+```
+
+```text
+HTTP/1.1 413 Request Entity Too Large
+Content-Type: text/plain; charset=utf-8
+Cache-Control: no-store
+
+request body too large: 3 MB received, this route accepts 2 MB
+```
 
 WebSocket connections are never capped: a socket has no body, it has a
 conversation, and its bytes flow through the same reader.

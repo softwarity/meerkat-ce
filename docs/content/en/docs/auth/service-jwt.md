@@ -14,6 +14,28 @@ against public keys the gateway publishes. The service needs no secret, no
 account table and no call back to anybody.
 :::
 
+## JWT or Signed JWT
+
+The **Auth forward** list of a route offers both. Choose **Signed JWT**
+(`signed-jwt` in the API): the gateway signs the token with its own keys, and the
+service proves it came from the gateway before believing a word of it.
+
+**JWT** (`jwt`) sends the same claims in an **unsigned** token (`alg` `none`). Any
+caller able to reach the service directly can write one, so it is only for a
+service that cannot be reached except through the gateway and that merely
+decodes the token - a quick test, or a library that cannot verify a signature.
+When in doubt, Signed JWT.
+
+## Set it up
+
+Prerequisite: a route to the service, in **Infra > Routes**.
+
+1. Open the route, section **Identity**: tick the facts the service needs (`username`, `email`, `roles`, `tenant`...) and, under **As**, the claim name each travels under.
+2. Section **Auth forward**: **Mechanism** *Signed JWT*. Pick the **Algorithm** (*ES256*, recommended), the **Token TTL**, and an **Audience** the service will check (`orders-api`). Save.
+3. Click **Preview**, beside the mechanism: it shows the token a service would receive for a sample caller.
+4. On the Routes screen, open the **OIDC / JWT** drawer (beside **Global**) and copy **Discovery (internal)**, for instance `http://meerkat:7070/.well-known/openid-configuration`.
+5. Configure the service with that address and the audience (examples below), deploy it, and call the route as a signed-in user: the service now knows who is calling.
+
 ## What the service receives
 
 The token arrives as `Authorization: Bearer ...`, and any `Authorization` the
@@ -27,11 +49,31 @@ client sent is removed first, so a caller cannot forge one. It carries:
 | `iat`, `exp` | when it was signed, and when it stops being valid: two minutes later by default, set per route |
 | your claims | the attributes the route chose to send - username, e-mail, roles, capabilities, tenant - under the names you gave them |
 
-It is chosen in the route editor, under **Auth forward**: the mechanism
-`signed-jwt`, the algorithm (**ES256** recommended, EdDSA or RS256 for a
-library that knows nothing else), the token lifetime and its audience, the
-attributes and the shape of the roles.
-The preview there shows the exact token a service would receive.
+A decoded payload, for a route `orders-api` that sends `username`, `email`,
+`roles` and `tenant`:
+
+```json
+{
+  "iss": "http://meerkat-internal.shop.svc.cluster.local:7070",
+  "sub": "usr_123",
+  "aud": "orders-api",
+  "iat": 1764583200,
+  "exp": 1764583320,
+  "username": "jdoe",
+  "email": "jdoe@example.com",
+  "roles": "ROLE_USER,billing-reader",
+  "tenant": "acme"
+}
+```
+
+The algorithm is **ES256** by default (recommended), EdDSA, or RS256 for a
+library that knows nothing else.
+
+**Preview**, beside the mechanism in **Auth forward**, shows the real thing
+before any traffic: a token signed by the gateway's key for a sample user, the
+algorithm and key id, and its claims decoded.
+
+![The Auth forward section of Orders API on Signed JWT, its Preview open: the Authorization header the service receives, ES256 with the key id, and the decoded claims](img/console/route-editor-signed-jwt.webp)
 
 ### The shape of the roles
 
@@ -115,6 +157,38 @@ Libraries take it in one of two ways:
   this works inside the cluster: give the library the issuer the drawer shows
   under **Issuer (internal)**, as it is.
 
+### Two examples
+
+A Node service, with the `jose` library (`npm install jose`):
+
+```js
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+const issuer = 'http://meerkat-internal.shop.svc.cluster.local:7070'; // Issuer (internal)
+const jwks = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json'));
+
+export async function caller(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  const { payload } = await jwtVerify(token, jwks, { issuer, audience: 'orders-api' });
+  return payload; // { sub, username, email, roles, tenant, ... }
+}
+```
+
+A Spring Boot service, as an OAuth2 resource server (`application.yml`):
+
+```yaml
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://meerkat-internal.shop.svc.cluster.local:7070
+          audiences: orders-api
+```
+
+In both, a token signed by anybody else, for another route, or expired is
+refused before the service's code runs.
+
 ### The JWKS, for a library that only takes keys
 
 ```
@@ -176,19 +250,10 @@ rotation at once. One that only trusts its cache can refuse new tokens for up
 to five minutes after a rotation: check how yours behaves before rotating in
 production.
 
-## Moving from the application port
-
-Before the internal plane, the JWKS was served on the **application port**
-(8080), and services were pointed there. It is not any more: the application
-port serves your users, and these keys are none of their business. On that
-port the path is now an ordinary one, which a route may claim.
-
-> [!WARNING]
-> On upgrade, a service still reading `http://...:8080/.well-known/jwks.json`
-> can no longer verify its tokens, and refuses the requests it receives. Point
-> it at the internal plane before or with the upgrade - the discovery document,
-> `http://<gateway>:7070/.well-known/openid-configuration`, or the JWKS beside
-> it; the OIDC / JWT drawer gives both. Nothing else changes: same keys, same tokens.
+> [!WARNING] **Upgrading from an older version.**
+> The keys used to be served on the application port (8080). A service still
+> reading `http://...:8080/.well-known/jwks.json` can no longer verify its tokens:
+> point it at the internal plane, as above. Same keys, same tokens.
 
 ## Read more
 

@@ -34,18 +34,18 @@ either published by the service or deposited as a file, then come back.
 
 ## On the security page
 
-The drawer carries one switch, **Override the route config**.
+The drawer carries one switch, **Override the route's rule**.
 
-- Left alone, the operation says **Inherits the route config**, and the sentence
-  links to the route's own Security section. An operation you never touch keeps
-  being secured by the backend itself.
+- Left alone, the operation says **Follows the route's rule**, and the sentence
+  links to the route's own Security section. An operation you never touch is
+  governed by the route's own rule, whatever it is: delegated, signed in, a role.
 - Turned on, you get the same access editor the route uses. Two axes, both of
   which must be satisfied: the **belonging level**, and a **role filter**
   evaluated in the caller's active tenant.
 
 | Level | What it requires |
 |---|---|
-| **Delegated** | Nothing. Everyone through, signed in or not; the service decides |
+| **Anyone** | Nothing: delegated. Everyone through, signed in or not; the service decides |
 | **Signed in** | Any account, including one that belongs to no tenant yet |
 | **In a tenant** | A tenant must be active on the session |
 | **In one of these tenants** | The active tenant must be one of those named |
@@ -55,11 +55,14 @@ The route's own rule offers one more level, **With capabilities**
 ([A route's access rule](/docs/access/route-access#with-capabilities)). It is
 posed on the whole route, never on one operation.
 
-![The same access editor, on a route's Security section: a level, a list of roles, and an exception for named users](img/console/route-editor-security.webp)
+![An operation's drawer, override on: POST /admin/reindex closed to everybody at the level Nobody, with one user always allowed](img/console/endpoint-rule.webp)
 
-The same editor, here on the *Orders API* route: the level, the roles (any one
-grants access, held in the active tenant), and the exception for named
-users. An operation's drawer shows exactly this once the override is on.
+An operation's drawer once the override is on, here `POST /admin/reindex` on
+*Orders API*: the level **Nobody**, and one operator under **Users always
+allowed**. The same editor as a route's Security section: the level, the roles
+(any one grants access, held in the active tenant), and the named users. The
+step-by-step is on
+[Per-endpoint security](/docs/access/endpoint-security#close-one-operation).
 
 **Named users are an exception, not a level**: whoever is listed passes whatever
 the level requires. That is how a service account or a support login gets
@@ -85,6 +88,12 @@ still apply. A bound is a counter, and you choose what it is keyed on:
 | **Each tenant** | tenant - a quota sold to a customer |
 | **Each address** | client address, the only key an anonymous caller has |
 
+A bound is written with **Add a limit**: **Count by** (the key above), the number
+of **Requests**, and **Every**, a window picked from a list (second, 10 seconds,
+minute, 5 minutes, hour, day). For example, on `GET /orders`: **Each user**, 300
+requests every **minute**. The list then reads *300/minute - each user* in the
+operation's first column, as in the picture above.
+
 The second half of a rule says **to whom** it applies, and it is the same access
 shape as above: a role becomes a pricing tier without a new concept. Several
 bounds are true at once, and the first one exceeded answers 429.
@@ -97,12 +106,13 @@ a large inventory is a counter per operation and per caller.
 - **A spec published by the service follows the service.** When the service
   renames a path, the rule written against the old one has nothing left to
   attach to. A deposited file is a snapshot and does not move under you.
-- **Untouched means unguarded by Meerkat**, not unguarded: the backend is still
-  in charge. Deciding to centralise access control means overriding
-  deliberately, operation by operation.
+- **Untouched means the route's rule**, not a rule of its own: on a delegated
+  route, an operation nobody overrode is not gated by Meerkat at all, and the
+  backend alone decides. To close by default, set the route's rule to *Nobody*
+  and open the operations one by one.
 - **The route's own rule is not on this screen.** It takes part in choosing the
-  route at all, so it lives with the route; the *Inherits* sentence is the way
-  there.
+  route at all, so it lives with the route; the *Follows the route's rule*
+  sentence is the way there.
 - **An address key is the attacker's choice of budget.** It is read from the
   connection, never from a forwarded header, but it still means one budget per
   address.

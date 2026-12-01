@@ -14,7 +14,9 @@ portail qu'elle injecte dans les applications placées derrière elle.
 
 Il se construit comme dans [Material Theme Builder](https://material-foundation.github.io/material-theme-builder/),
 et c'est le même thème : six couleurs sources, un niveau de contraste et un « color match »,
-d'où sont générés tous les rôles de Material 3, en clair et en sombre. Trois polices et un
+d'où sont générés tous les rôles de Material 3, en clair et en sombre. Un **rôle** est un usage
+nommé d'une couleur, comme `primary` (le bouton principal) ou `on-surface` (le texte sur la
+page) ; on ne choisit jamais les rôles un par un, l'éditeur les dérive tous de vos couleurs. Trois polices et un
 interrupteur pour les effets décoratifs le complètent.
 
 Il se modifie dans **Application > Built-in pages**, onglet **Theme**, avec à côté l'aperçu
@@ -26,6 +28,21 @@ Le nom, le logo et l'image de fond ne font pas partie d'un thème : ils forment 
 [marque](/docs/customise/branding), qui reste la même quel que soit le thème actif. La
 disposition de la page est la [disposition](/docs/customise/built-in-pages). Pour voir ce que
 les trois produisent ensemble, voir [six marques, les mêmes pages](/docs/customise/overview).
+
+## Créer votre thème
+
+1. Ouvrez **Application, Built-in pages**, onglet **Theme**.
+2. Avec les flèches du carrousel placé entre les deux aperçus, sélectionnez le thème intégré le
+   plus proche du vôtre. Les thèmes intégrés sont en lecture seule (un cadenas à côté du nom) :
+   ouvrez le menu **More** à côté du nom et choisissez **Duplicate**.
+3. Renommez la copie avec le crayon, et réglez sa couleur **primaire** sous **Core colours**.
+   Laissez les autres dérivées, sauf si votre marque les définit.
+4. Vérifiez les deux aperçus, sombre et clair, et parcourez les pages avec le sélecteur de page
+   au-dessus d'eux : la page de connexion, les e-mails, la barre de portail.
+5. Cliquez sur **Save**, en bas de la carte.
+6. Cliquez sur la **pastille du milieu** du carrousel pour l'activer. Sélectionner un thème ne le
+   sert pas : tant que la pastille n'est pas cliquée, son infobulle dit
+   **Not active. Click to activate.**
 
 ## Six couleurs sources
 
@@ -54,11 +71,13 @@ en lecture seule.
 - **Contrast** : standard, moyen ou élevé, appliqué aux deux modes.
 - **Color match** est le « rester fidèle à mes couleurs » du builder : les conteneurs gardent le
   ton des couleurs données au lieu des tons que dérive la spécification. Sans lui, une couleur
-  de marque très claire ou très sombre revient retouchée.
+  de marque très claire ou très sombre revient retouchée. Chaque couleur est déclinée en une
+  **palette tonale**, une échelle du noir au blanc, dans laquelle les rôles prennent leurs tons.
 
-Les modes que les pages **proposent** se décident dans le même en-tête : décochez **Dark** ou
-**Light** et les pages cessent de le proposer. L'un des deux reste toujours. Voir
-[clair, sombre, ou le choix du visiteur](/docs/customise/built-in-pages).
+Les modes que les pages **proposent** se décident sous le nom du thème, avec les cases
+**Schemes offered** : décochez **Dark** ou **Light** et les pages cessent de le proposer. L'un
+des deux reste toujours. Voir
+[clair, sombre, ou le choix du visiteur](/docs/customise/built-in-pages#clair-sombre-ou-le-choix-du-visiteur).
 
 ## Glow
 
@@ -118,7 +137,9 @@ d'eux, dupliquez-le.
 
 ## Emporter un thème ailleurs
 
-**Export** écrit le format JSON de Material Theme Builder : les couleurs sources, les six
+**Export** et **Import** sont les deux boutons en bas de la carte du thème, à côté de **Save**.
+
+**Export** télécharge le format JSON de Material Theme Builder : les couleurs sources, les six
 modes (clair et sombre aux trois niveaux de contraste) et les palettes tonales. Ce que seul
 Meerkat connaît voyage sous une clé à part, `meerkat`, que les lecteurs du builder ignorent :
 le nom, le contraste, le color match, les polices, Glow et les modes proposés.

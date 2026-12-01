@@ -7,9 +7,10 @@ summary: What the gateway has actually served - five figures, two curves, and a 
 
 # Metrics
 
-**Data plane, Metrics** is what the gateway has really served. Every
+**Data plane > Metrics** is what the gateway has really served. Every
 other screen shows what is **configured**, and in a configuration a route that is
-failing and a route nobody calls look identical.
+failing and a route nobody calls look identical. On a first visit, look at the
+**Failing** tab of the ranking: the routes that refuse or fail the most come first.
 
 It is at `/data-plane/metrics`.
 Root and infra admins only: the figures name every route and every service, which
@@ -61,7 +62,7 @@ are two answers a reader has to be able to tell apart.
 ## Keeping a history
 
 The counters leave the gateway one way: pushed over OTLP to a collector, from
-**Infra, OpenTelemetry**, tab **Metrics**, and written by the collector into
+**Infra > OpenTelemetry**, tab **Metrics**, and written by the collector into
 Prometheus. See [metrics](/docs/operations/metrics).
 
 > [!NOTE]

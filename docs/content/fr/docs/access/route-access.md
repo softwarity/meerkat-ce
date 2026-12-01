@@ -21,7 +21,7 @@ ajoutent par un **OU**, par-dessus le tout.
 
 | Niveau | Qui passe |
 |---|---|
-| **Delegated** (rien de choisi) | tout le monde, connecté ou non. Aucune session n'est même recherchée ; c'est le service qui décide |
+| **Anyone** (délégué : le niveau ne pose rien) | tout le monde, connecté ou non. Aucune session n'est même recherchée ; c'est le service qui décide |
 | **Signed in** | toute personne qui a un compte - y compris un compte qui n'appartient encore à aucun tenant |
 | **In a tenant** | une session qui a un tenant actif. Écarte un compte encore en attente d'accès |
 | **In one of these tenants** | le tenant actif doit faire partie de ceux que vous nommez |
@@ -49,8 +49,8 @@ tenant, les deux axes disent réellement des choses différentes :
 
 | Règle | Signification |
 |---|---|
-| rôles `billing-admin`, niveau *In a tenant* | un administrateur de la facturation du tenant actif, quel qu'il soit - une console commune à tous les tenants |
-| rôles `billing-admin`, niveau *In one of these*, Acme | un administrateur de la facturation **d'Acme** |
+| rôles `BILLING_ADMIN`, niveau *In a tenant* | un administrateur de la facturation du tenant actif, quel qu'il soit - une console commune à tous les tenants |
+| rôles `BILLING_ADMIN`, niveau *In one of these tenants*, Acme | un administrateur de la facturation **d'Acme** |
 
 Si vous laissez les rôles vides, n'importe quel rôle convient : le niveau décide
 seul.
@@ -65,8 +65,8 @@ seul.
 
 Certaines pages ne sont pas faites pour qui détient un rôle, mais pour qui
 administre : un écran des membres, une page d'exploitation. Un administrateur de
-tenant peut mettre n'importe quel rôle du catalogue dans un groupe, `ROLE_ADMIN`
-compris : un rôle ne peut donc pas garder une telle page. Le niveau **With
+tenant peut mettre n'importe quel rôle du catalogue dans un groupe, un rôle
+nommé par exemple `ROLE_ADMIN` compris : un rôle ne peut donc pas garder une telle page. Le niveau **With
 capabilities** demande plutôt ce que le compte **est** :
 
 ![La route d'un écran des membres réservée à l'administrateur d'Acme Logistics et aux administrateurs de l'application : le niveau With capabilities, ses capacités et le tenant auquel il se limite](img/console/route-editor-capabilities.webp)
@@ -129,7 +129,7 @@ riche pour les membres d'Acme, une page d'accueil pour tous les autres - par
 leur seul ordre. Le refus de la première route est gardé en mémoire, et n'est
 délivré que si aucune autre route ne répond.
 
-La seule exception est **Nobody** : un `deny` refuse sur-le-champ et ne laisse
+La seule exception est **Nobody** : il refuse sur-le-champ et ne laisse
 jamais retomber. C'est ainsi que l'on ferme un chemin, au lieu de le rouvrir
 plus bas.
 
@@ -148,8 +148,34 @@ La proposition de changer de tenant est confrontée à la réalité : elle
 n'est faite que si un autre tenant auquel la personne appartient
 satisferait effectivement la règle.
 
+![Le choix du tenant, rencontré quand une application appartient à l'autre tenant de la personne : That page belongs to another tenant, et un bouton par tenant dont elle est membre](img/console/select-tenant.webp)
+
+![La page de refus : This page is not open to you, parce qu'elle demande un rôle que le compte n'a pas, et les applications que cette session peut ouvrir en attendant](img/console/refused.webp)
+
 Sur une **route de service**, la réponse est un `403` accompagné d'une phrase
 qui nomme ce qui manquait - le tenant, l'un de ces rôles, l'une de ces
 capacités, cet endpoint est
 fermé - ou un `401` avec `WWW-Authenticate: Session` quand il n'y a aucune
 session. Personne ne lit une page HTML dans un `curl`.
+
+```text
+$ curl -i https://apps.acme.example/billing/api/invoices
+HTTP/2 401
+www-authenticate: Session
+content-type: text/plain; charset=utf-8
+
+authentication required
+```
+
+```text
+$ curl -i -H "Authorization: Bearer mk_..." https://apps.acme.example/billing/api/invoices
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint requires one of the roles BILLING
+```
+
+Le premier appel ne porte rien ; le second porte le jeton d'API personnel de
+quelqu'un dont le tenant actif ne donne pas le rôle `BILLING`. Un exemple complet,
+du rôle à la vérification, est sur
+[Authentifier et autoriser](/docs/access/overview#un-exemple-complet-seul-le-groupe-finance-ouvre-billing).

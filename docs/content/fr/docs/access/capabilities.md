@@ -22,7 +22,7 @@ depuis sa ligne dans **Application > Users**.
 | **root** | toute la gateway. Implique les deux suivantes |
 | **infra admin** | le plan de routage : routes, upstreams, autorités, TLS, relais de messagerie |
 | **app admin** | l'identité de l'application : utilisateurs, rôles, réglages, pages servies |
-| **dev** | l'outillage développeur : clés de développement, substitution d'un service |
+| **dev** | l'outillage développeur : clés de développement, et un service lancé sur le poste d'un développeur à la place de celui qui est déployé (voir [Plug](/docs/operations/plug)) |
 | **tenant creator** | peut créer des tenants, et possède ceux qu'il crée |
 
 *Tenant creator* n'apparaît que sur les installations qui comptent plusieurs
@@ -37,37 +37,39 @@ détenteur, ce qu'il fait, ce qu'il laisse aux autres - dans
 
 ## Ce que chacune ouvre dans la console
 
-**infra admin** - le plan *Infra* :
+**infra admin**, le plan *Infra*, ouvert sur **Infra > Routes** :
 
-- Les routes, avec tout l'éditeur de route, le testeur de routage et l'état de santé des upstreams
-- La sécurité par endpoint et les rate limits par endpoint
-- L'authentification : les autorités et leur configuration
-- Le relais de messagerie, TLS et les certificats
-- Le modèle de compte : les champs supplémentaires que porte un compte
-- Les métriques
+- Topology, Routes (avec l'éditeur de route, le test de routage et l'état des upstreams)
+- Endpoint security, Endpoint rate limits, Endpoint audit
+- Authentication, Mail relay, Domains & TLS
+- Access tokens et MCP
+- Model (les champs supplémentaires que porte un compte), OpenTelemetry, Plug
+- Sous Data plane, Metrics et Issues ; sous Meerkat, Audit, Logs et API reference
 
-**app admin** - le plan *Application* :
+**app admin**, le plan *Application*, ouvert sur **Application > General** :
 
-- Les réglages généraux
-- Les utilisateurs, et le catalogue global des rôles
-- La sécurité : la politique de mot de passe, la limitation des tentatives, le second facteur, les passkeys, les jetons, la durée de vie des sessions
-- Les pages intégrées : thème, disposition, marque - et le portail de navigation
-- Sur une installation à un seul tenant, les groupes, les membres et les règles de groupe de ce tenant
-- Le passage d'un seul tenant à plusieurs, et inversement
-- L'obligation, pour tous les comptes à la fois, de changer de mot de passe
-- L'activation ou la désactivation d'un tenant
+- General, Roles, Users, Built-in pages, Portal, Mobile (Enterprise), Security,
+  Access tokens, et Plug tant que le tunnel développeur est ouvert
+- Sur une installation à un seul tenant, les Groups, Members et Group rules de ce tenant
+- Sous Data plane, Audit, Sessions, Scheduler, Notifications et Issues ; sous
+  Meerkat, Audit et API reference
+- Le passage d'un seul tenant à plusieurs, et l'activation ou la désactivation d'un tenant
 
-**infra admin ou app admin**, chacun pour son plan :
+**root**, en plus des deux :
 
-- Les jetons d'accès au plan de contrôle, et la connexion d'un agent
-
-**root uniquement**, en plus des deux :
-
-- La configuration : export, import, points de reprise, historique, sauvegarde
+- Meerkat > Configuration : export, import, points de reprise, historique, sauvegarde
+- Meerkat > Sessions : qui est connecté à la console
 - L'attribution ou le retrait de **root**, et toute modification d'un compte root
 - La réinitialisation d'un mot de passe en mot de passe temporaire, affiché une
   fois : pour tout autre administrateur, la réinitialisation envoie à la
   personne un lien pour en choisir un nouveau, et demande un relais de messagerie
+- **Force a change for everyone**, sur Application > Security. Le bouton n'est
+  montré qu'à root ; l'API d'administration accepte aussi l'appel d'un app admin
+
+Ces listes sont la navigation ; les pages
+[Administrateur infra](/docs/access/infra-admin),
+[Administrateur applicatif](/docs/access/app-admin) et
+[Administrateur de tenant](/docs/access/tenant-admin) disent à quoi sert chaque écran.
 
 Le dernier compte root actif ne peut être ni rétrogradé ni désactivé. La
 gateway se garde toujours une porte ouverte.
@@ -94,7 +96,7 @@ alors restreint côté serveur, au lieu que la page soit masquée :
 | API docs | root, infra admin, app admin | les specs qu'il a le droit de lire |
 | Metrics | root, infra admin | tout ce qui est passé par la gateway |
 | Tenants | root, l'administrateur d'un tenant, un tenant creator | les tenants qu'il administre |
-| Licence | tout le monde - et tout ce que voit un compte qui n'administre rien | l'édition, et ce qu'elle débloque |
+| License | tout le monde - et tout ce que voit un compte qui n'administre rien | l'édition, et ce qu'elle débloque |
 
 ## Administrer un tenant n'est pas une capacité
 
@@ -122,8 +124,17 @@ contourne la console n'y gagne rien.
 
 ## Un jeton restreint, il n'élargit jamais
 
-Un jeton du plan de contrôle agit avec les capacités de son propriétaire,
-restreintes par son propre périmètre : un jeton limité au plan de routage ne
-garde que *infra admin* et **perd root**, même si c'est un compte root qui l'a
-émis. Un domaine qui laisserait root en place ne restreindrait rien. Voir
-[Jetons d'API](/docs/auth/api-tokens).
+Un jeton de console agit avec les capacités de son propriétaire, restreintes par
+son **périmètre**, choisi à sa création sur **Access tokens** :
+
+| Périmètre | Ce que le jeton peut faire |
+|---|---|
+| **Scheduled calls only** | appeler `/api/schedules` sur le plan interne, rien d'autre |
+| **Notifications only** | publier sur `/api/notifications` sur le plan interne, rien d'autre |
+| **Read only** | lire ce que son propriétaire peut lire, et lancer les testeurs ; ne rien changer |
+| **Full access** | tout ce que son propriétaire peut faire dans la console |
+
+Un périmètre ne fait que retirer. Un jeton en lecture seule créé par root lit
+tout ce que voit root et ne change rien ; un jeton en accès complet créé par un
+infra admin n'ouvre toujours pas Users. Voir
+[Jetons d'accès, MCP et API](/docs/console/access-and-agents#access-tokens).

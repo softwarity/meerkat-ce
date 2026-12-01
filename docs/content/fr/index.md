@@ -77,7 +77,7 @@ rôles.
 
 Les passkeys comme premier facteur, une application d'authentification qui se
 souvient d'un navigateur de confiance, et une politique de mots de passe qui se
-règle au lieu de se réécrire.
+règle au lieu de se réécrire. [Comment on se connecte](/docs/auth/overview).
 
 ### Elle habille vos pages
 
@@ -94,13 +94,21 @@ toute application qui parle OpenID Connect connecte ses utilisateurs par la
 gateway, qui devient leur fournisseur OpenID - sans Keycloak à côté. La route
 décide qui entre et les rôles que portent les jetons, et une connexion s'essaie
 pour n'importe qui avant qu'il ne la tente.
-[Enterprise](/docs/auth/oidc-provider).
+[Comment ça marche (Enterprise)](/docs/auth/oidc-provider).
 
 ### Modifiée à chaud, jamais redémarrée
 
 Onze prédicats décident qu'une requête relève d'une route, trente-quatre filtres
 la transforment, et un changement s'applique dès la requête suivante. Il n'y a
-pas de fichier de configuration à redéployer.
+pas de fichier de configuration à redéployer. [Les routes](/docs/concepts/routes).
+
+### Vos applications, sur leur téléphone
+
+Vos utilisateurs retrouvent vos applications dans Meerkat Companion,
+l'application que Softwarity publie sur l'App Store et Google Play : connectés,
+avec les notifications qu'envoient vos services et une connexion approuvée sur
+le téléphone. Rien à publier de votre côté.
+[Meerkat Companion](/product/companion) (Enterprise).
 
 ### Pilotée par un agent
 
@@ -109,6 +117,7 @@ la modifie en suivant exactement les règles imposées à un humain : la lecture
 seule reste la lecture seule. Et il pilote vos propres API : il lit l'OpenAPI
 d'une route, puis appelle le service à travers la gateway, sous n'importe quel
 rôle, pour faire le travail ou prouver une règle.
+[Le point d'entrée des agents](/docs/agent/overview).
 :::
 
 ## À quoi elle ressemble
@@ -117,6 +126,7 @@ rôle, pour faire le travail ou prouver une règle.
 ![L'écran des routes](img/console/routes-list.webp) Chaque route, ce qu'elle reconnaît et où elle mène.
 ![L'éditeur de thème](img/console/built-in-pages-theme.webp) Les pages de connexion prennent vos couleurs, en clair comme en sombre.
 ![Le trafic](img/console/traffic.webp) Ce qui est passé, sans outillage de métriques à installer.
+![La sécurité par endpoint](img/console/endpoint-security.webp) Une règle par opération d'API, lue dans la description OpenAPI du service.
 :::
 
 [Ouvrir la galerie](/showcase/index)
@@ -126,20 +136,25 @@ rôle, pour faire le travail ou prouver une règle.
 L'édition Community, gratuite et utilisable en production :
 
 ```bash
-docker run -p 8080:8080 -p 9090:9090 \
+docker run --name meerkat -p 8080:8080 -p 9090:9090 -v meerkat-data:/data \
   -e MEERKAT_ADMIN_PASSWORD=choose-one softwarity/meerkat-ce
 ```
 
 Tout ce que fait Meerkat, en évaluation jusqu'à l'ajout d'une licence :
 
 ```bash
-docker run -p 8080:8080 -p 9090:9090 \
+docker run --name meerkat -p 8080:8080 -p 9090:9090 -v meerkat-data:/data \
   -e MEERKAT_ADMIN_PASSWORD=choose-one softwarity/meerkat
 ```
 
 Le port 8080 est celui qu'atteignent vos utilisateurs, le 9090 celui de la
-console d'administration. L'évaluation porte une mention sur ses pages ; une
-licence Team ou Enterprise la retire, sans redémarrage. À partir de là, le
+console d'administration. Le volume `meerkat-data` contient tout ce que sait la
+gateway - routes, comptes, coffre, certificats -, il survit donc au conteneur.
+Ouvrez ensuite **http://localhost:9090** et connectez-vous en `admin` avec le
+mot de passe choisi.
+
+L'évaluation porte une mention sur ses pages ; une licence Team ou Enterprise
+la retire, sans redémarrage. À partir de là, le
 [démarrage rapide](/docs/start/quick-start) place l'un de vos services derrière
 la gateway en cinq minutes environ.
 

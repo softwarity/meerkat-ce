@@ -4,8 +4,9 @@
 // of that sentence - WHAT is on screen. Acme Corp, five routes, a role tree,
 // six accounts, three groups, a vault, a portal, two certificates, an order
 // service with a deposited OpenAPI spec and rules on some of its operations,
-// a scheduled call, an OpenTelemetry collector, and a few minutes of traffic
-// so the charts are curves. Everything goes through the admin API, the way an
+// a scheduled call, an OpenTelemetry collector, the companion app's phone and
+// tablet menus with two devices paired, and a few minutes of traffic so the
+// charts are curves. Everything goes through the admin API, the way an
 // administrator would do it; nothing touches the database directly.
 //
 //   node docs/scripts/screenshots-seed.mjs                    seed the instance in screenshots.json
@@ -18,6 +19,7 @@
 // (screenshots-upstream.mjs). The Metrics screen shows the last minute only,
 // which is why screenshots.mjs starts a --traffic-only run of its own while it
 // shoots the shots that need one.
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -274,6 +276,74 @@ const PORTAL = {
   ],
 };
 
+// The companion app's menus (MOBILE-03): a short one on phones, a richer one
+// on tablets. An entry is a page of a UI route; its icon is a name of the
+// icon bank, which the gateway turns into its drawing.
+const MOBILE = {
+  phone: {
+    enabled: true,
+    entries: [
+      { routeId: 'billing', label: 'Invoices', icon: 'receipt_long' },
+      { routeId: 'inventory', label: 'Stock', icon: 'inventory_2' },
+      { routeId: 'docs-portal', label: 'Docs', icon: 'menu_book' },
+      { routeId: 'docs-portal', path: 'help', label: 'Help', icon: 'help' },
+    ],
+  },
+  tablet: {
+    enabled: true,
+    entries: [
+      { routeId: 'billing', path: 'dashboard', label: 'Billing dashboard', icon: 'dashboard' },
+      { routeId: 'billing', label: 'Invoices', icon: 'receipt_long' },
+      { routeId: 'billing', path: 'payments', label: 'Payments', icon: 'payments' },
+      { routeId: 'inventory', label: 'Stock', icon: 'inventory_2' },
+      { routeId: 'inventory', path: 'shipping', label: 'Shipping', icon: 'local_shipping' },
+      { routeId: 'docs-portal', label: 'Docs', icon: 'menu_book' },
+      { routeId: 'docs-portal', path: 'support', label: 'Support', icon: 'support_agent' },
+    ],
+  },
+};
+
+// The devices one account pairs, the way the app pairs them (PROTOCOL.md):
+// no push token, so nothing is ever sent to the push relay from here.
+const DEVICES = [
+  { who: 'd.okonkwo', platform: 'ios', format: 'phone', name: "Daniel's iPhone", model: 'iPhone 15', app: '1.1.0' },
+  { who: 'd.okonkwo', platform: 'android', format: 'tablet', name: 'Warehouse tablet', model: 'Galaxy Tab S9', app: '1.1.0' },
+];
+const MOBILE_API = '/meerkat/mobile/v1';
+
+// Pairs one device for a signed-in account, as a person does it: proves it is
+// them (the password, the one way a seeded account has), shows the QR, and
+// types the code the device shows. Then the device makes one signed call, so
+// the account's drawer has a last activity to show.
+async function pairDevice(account, d) {
+  const web = account.data;
+  const asked = await web.get(`/verify-identity?for=pair&back=${encodeURIComponent('/profile/mobile')}`, { maxRedirects: 0 });
+  if (asked.status() !== 200) throw new Error(`step-up page for ${account.username} answered ${asked.status()}`);
+  const proved = await web.post('/verify-identity', { form: { way: 'password', password: USER_PASSWORD }, maxRedirects: 0 });
+  if (proved.status() !== 303) throw new Error(`step-up of ${account.username} answered ${proved.status()}`);
+  const qr = await ok(await web.post(`${MOBILE_API}/pairing-tokens`), `pairing token of ${account.username}`);
+  const token = new URL(qr.url).searchParams.get('t');
+  const key = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const device = await request.newContext({ baseURL: DATA });
+  const scanned = await ok(await device.post(`${MOBILE_API}/pair`, {
+    data: {
+      token, platform: d.platform, format: d.format, name: d.name, model: d.model, app: d.app,
+      publicKey: key.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+    },
+  }), `pairing of ${d.name}`);
+  await ok(await web.post(`${MOBILE_API}/pairings/${scanned.id}/confirm`, { data: { code: scanned.code } }), `code of ${d.name}`);
+  // A signed call (PROTOCOL.md, section 2): METHOD, path, unix seconds and
+  // the body's SHA-256, signed by the device key.
+  const path = `${MOBILE_API}/portal`;
+  const unix = String(Math.floor(Date.now() / 1000));
+  const sum = createHash('sha256').update('').digest('hex');
+  const signature = sign('sha256', Buffer.from(`GET\n${path}\n${unix}\n${sum}`), key.privateKey).toString('base64');
+  await ok(await device.get(path, {
+    headers: { 'X-Meerkat-Pairing': scanned.id, 'X-Meerkat-Time': unix, 'X-Meerkat-Signature': signature },
+  }), `menu of ${d.name}`);
+  await device.dispose();
+}
+
 // ---- the seed -------------------------------------------------------------
 
 // A browser's name rather than Playwright's: the Sessions screen shows it.
@@ -417,6 +487,12 @@ async function seed() {
   }), 'acme authority');
   await ok(await api.post('/api/certificates/acme', { data: { authority: ca.id, names: ['status.acme.example'] } }), 'acme order');
   log('portal, 2 certificates placed, 1 signing request, 1 order to the authority');
+
+  // The companion app: its two menus, and an account with a phone and a
+  // tablet paired.
+  await ok(await api.put('/api/mobile/portal', { data: MOBILE }), 'mobile menus');
+  for (const d of DEVICES) await pairDevice(accounts.find((a) => a.username === d.who), d);
+  log(`mobile menus for phones and tablets, ${DEVICES.length} devices paired`);
 
   // OpenTelemetry: a collector address, as a compose file would name it.
   const otel = await ok(await api.get('/api/settings/telemetry'), 'telemetry');

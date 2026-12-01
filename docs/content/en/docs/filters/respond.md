@@ -38,12 +38,17 @@ An application asking `/user` gets `{"name":"jsmith","authorities":[{"authority"
 ## Notes
 
 The caller is available as `{{.Username}}`, `{{.UserID}}`, `{{.Fullname}}`,
-`{{.Email}}`, `{{.Tenant}}`, `{{.TenantID}}`, `{{.Timezone}}`, `{{.Roles}}`, plus
+`{{.Email}}`, `{{.Tenant}}`, `{{.TenantID}}`, `{{.Timezone}}`, `{{.Currency}}`, `{{.Roles}}`, plus
 `{{.SignedIn}}`, which is `false` when nobody is signed in. Nothing else is
 reachable: no store, no filesystem, no other account.
 
 `{{.Timezone}}` is the zone the person chose on their profile, and empty when they
 chose none: their browser's zone then applies, and only the browser knows it.
+
+`{{.Currency}}` is the person's currency, as an ISO 4217 code such as `EUR`: the
+one they chose on their profile, else the one their browser's language points
+to. It is empty when nobody is signed in, and when the currency preference is
+switched off for every account in **Infra > Model**.
 
 Three functions come with it:
 

@@ -47,7 +47,34 @@ all, whatever the person is a member of elsewhere.
 Two consequences of step two being part of the selection:
 
 - **The first matching route whose rule accepts the caller wins.** A route whose rule turns this caller away is passed over, and the next matching route is tried. The refusal of the first one is remembered, and is what the caller gets if nothing else answers.
-- **A `deny` rule never falls through.** It refuses there and then.
+- **A rule at the level *Nobody* never falls through.** It refuses there and then.
+
+## A worked example: only Finance opens /billing
+
+The four places of the table above, used once each, in the order they depend on
+each other. The installation serves a single tenant, so its groups and members
+are under **Application**; with several tenants, the same screens are under
+**Tenants**, the tenant. The *Billing* route already exists and matches
+`/billing/**`.
+
+1. **Create the role.** In **Application > Roles**, the + on the *All roles* row,
+   **Role name** `BILLING`, a description such as *Reads and issues invoices*,
+   then **Create**. See [Roles](/docs/console/roles).
+2. **Put the role in a group.** In **Application > Groups**, tick `BILLING` in the
+   *Finance* column. It saves on the click. See [Groups](/docs/console/organisation#groups).
+3. **Put the person in the group.** In **Application > Members**, tick *Finance*
+   on alice's row. See [Members](/docs/console/organisation#members).
+4. **Write the route's rule.** In **Infra > Routes**, open *Billing*, section
+   **Security**: level **In a tenant**, roles `BILLING`, then **Save**. See
+   [A route's access rule](/docs/access/route-access).
+5. **Check.** On **Infra > Routes**, **Routing test**: path `/billing/`, **As
+   tenant** the tenant, **With roles** `BILLING`, then **Play**: *Billing* reads
+   *takes this request*. Without the role it reads *matched, but its security
+   refuses this caller*. Then sign in as alice in a private window and open
+   `/billing/`: the page answers. Another member, not in *Finance*, lands on
+   `/refused`.
+
+A role granted takes effect within seconds, without signing anyone out.
 
 ## The default nobody should get wrong
 
@@ -58,7 +85,8 @@ which applies whatever rules it has of its own.
 > [!WARNING]
 > No rule means **not gated**. It does not mean "authenticated" and it does not
 > mean "public" - there is no *public* level to choose, because delegating already
-> is one. If a route must require a session, say so: `auth` at the very least.
+> is one. If a route must require a session, say so: choose the level *Signed in*
+> at the very least.
 
 ## What a refusal looks like
 
@@ -67,9 +95,36 @@ tenant chooser when changing tenant would actually help, the waiting
 room when the account belongs nowhere, and otherwise `/refused`, which names the
 rule that turned them away and offers what this session *can* open.
 
+![The refusal page met by a signed-in member who lacks the role an application asks for: This page is not open to you, the reason, and under Open to you meanwhile the applications this session can open](img/console/refused.webp)
+
 A refusal on a **service route** is a `403` with a sentence: nobody reads a page
 in a `curl`. A caller with no session at all gets a `401` or, on a navigation, a
 redirect to the sign-in page.
+
+With no session and no token, on a route whose rule asks for a role:
+
+```text
+$ curl -i https://apps.acme.example/billing/api/invoices
+HTTP/2 401
+www-authenticate: Session
+content-type: text/plain; charset=utf-8
+
+authentication required
+```
+
+With a personal API token of somebody who holds no `BILLING` role in their
+tenant:
+
+```text
+$ curl -i -H "Authorization: Bearer mk_..." https://apps.acme.example/billing/api/invoices
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint requires one of the roles BILLING
+```
+
+The sentence names what is missing: the tenant, one of the roles, one of the
+capabilities, or *this endpoint is closed* for a rule at the level *Nobody*.
 
 ## What is not there
 

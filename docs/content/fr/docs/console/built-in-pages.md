@@ -11,9 +11,12 @@ summary: L'apparence des pages que Meerkat sert lui-même - couleurs, dispositio
 la connexion, l'inscription, la demande du second facteur, la page d'indisponibilité,
 la page introuvable, les pages d'erreur.
 
-Un seul écran, un seul aperçu, et trois onglets à gauche : **Theme**, **Layout**,
-**Branding**. Tous trois décrivent la même page : l'aperçu ne bouge donc jamais, et le
-sélecteur de thème reste en dessous dans les trois onglets - essayer une couleur
+![La page servie là où aucune route ne répond, sans le portail : la marque, le chemin demandé, les applications ouvertes au visiteur, et Sign in](img/console/not-found.webp)
+
+Un seul écran, un seul aperçu, et quatre onglets au-dessus du panneau de gauche :
+**Theme**, **Layout**, **Branding** et **Locale**. Tous quatre décrivent la même
+page : l'aperçu ne bouge donc jamais, et le sélecteur de thème reste en dessous dans
+les quatre onglets - essayer une couleur
 pendant qu'on évalue une disposition est la façon normale de procéder.
 
 Les onglets sont de véritables routes : un favori posé sur la galerie des dispositions
@@ -28,8 +31,10 @@ est fait.
 ## Le sélecteur de thème
 
 Le carrousel au milieu de l'aperçu est la liste des thèmes. Cliquez sur une palette
-pour l'examiner ; cliquez sur **la palette affichée sur le bloc de navigation** pour
-mettre ce thème **en service**. Sélectionné et actif sont deux états distincts : c'est
+pour l'examiner ; cliquez sur **la pastille centrale**, les quatre nuances entre les
+deux flèches du carrousel, pour mettre ce thème **en service**. Son infobulle
+indique *Not active. Click to activate.* tant que le thème examiné n'est pas celui
+qui est servi, et *Active theme* une fois qu'il l'est. Sélectionné et actif sont deux états distincts : c'est
 ce qui permet d'essayer un thème sans le servir.
 
 Les huit thèmes intégrés figurent dans le carrousel, en lecture seule : dupliquez-en un
@@ -123,11 +128,31 @@ softwarity/meerkat*, et la retirer est réservé à l'édition Enterprise.
 > [!NOTE]
 > Édition Enterprise : retirer la mention Meerkat.
 
+## Locale
+
+![L'onglet Locale : les textes de la page de connexion en anglais, chacun modifiable, à côté de l'aperçu](img/console/built-in-pages-locale.webp)
+
+Les mots des pages, langue par langue : chaque texte de la page que montre l'aperçu,
+modifiable là où il s'affiche, avec le texte livré en dessous. **Add a language**
+ajoute une langue à partir de son étiquette BCP 47, en partant d'une autre langue ou
+de rien (les pages affichent alors l'anglais). Chaque langue peut être exportée pour
+cet écran ou en entier, importée depuis un fichier, réinitialisée ou supprimée. Les
+langues que *propose* la page de connexion viennent des routes, chacune déclarant
+celles dans lesquelles elle est écrite. Voir
+[Les langues](/docs/customise/built-in-pages#les-langues).
+
+## Vérifier ce que voient vos utilisateurs
+
+L'aperçu dessine les pages telles qu'elles sont servies, mais seul le thème actif
+atteint vos utilisateurs. Ouvrez `https://<votre nom public>/login` dans une fenêtre
+privée : la page porte le thème actif, la disposition conservée dans Layout, et
+l'identité de Branding.
+
 ## Pièges
 
 - **Sélectionné ne veut pas dire actif.** Modifier une palette change le thème que vous
-  avez sous les yeux ; pour le servir, il faut cliquer sur la palette du bloc de
-  navigation.
+  avez sous les yeux ; pour le servir, il faut cliquer sur la pastille centrale du
+  carrousel.
 - **La console ne porte pas ce thème.** Il s'agit des pages que le **plan de données**
   sert à vos utilisateurs. La console a sa propre apparence.
 - **La taille du logo n'a aucun effet sans logo**, et le côté n'a aucun effet sur une

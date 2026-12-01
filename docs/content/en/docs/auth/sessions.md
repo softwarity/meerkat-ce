@@ -16,66 +16,11 @@ That is on purpose. JWTs are for the API path and for what is forwarded
 upstream, never for the browser: a token in a cookie cannot be withdrawn, and a
 row can.
 
-## The cookies
-
-One session per plane, because cookies are not scoped by port: on a host serving
-both ports, a single name would make the application and the console share one
-session.
-
-| Cookie | Plane | What it holds |
-|---|---|---|
-| `MEERKAT_SESSION` | data plane | the session value |
-| `MEERKAT_ADMIN_SESSION` | control plane | the console's session value |
-| `MEERKAT_UNTIL` | data plane | when this session expires, as a timestamp |
-| `MEERKAT_ADMIN_UNTIL` | control plane | the same, for the console |
-
-Each name ends with this installation's identifier - `MEERKAT_SESSION_3fa9c1e2` -
-generated at install and never exported with a configuration. One level up, the
-same reason: two gateways a browser reaches under one host name, an Enterprise
-and a community one side by side on `localhost`, would otherwise overwrite each
-other's sessions. The trusted-browser cookie is suffixed the same way; the
-language and colour-scheme cookies are the person's choice and stay shared.
-
-Over HTTPS the names start with `__Host-` (`__Host-MEERKAT_ADMIN_SESSION_...`).
-A browser forbids a page in the clear to overwrite a `Secure` cookie of the
-same name, so one name for both schemes made signing in over plain HTTP
-impossible after a session over HTTPS - and the console's plain door exists for
-the day a certificate breaks. The prefix also makes the browser guarantee the
-cookie was set over HTTPS, by this host, for the whole site.
-
-The session cookies are `HttpOnly`, `SameSite=Lax`, `Path=/`, with a `Max-Age`
-equal to the session's lifetime. `Secure` is set when the request arrived over
-HTTPS - either TLS terminated by the gateway, a public name the plane declares
-served by a proxy in front (Domains & TLS), or `X-Forwarded-Proto: https` from
-that proxy, provided it is a [trusted one](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).
-
-The two `..._UNTIL` cookies are deliberately **not** `HttpOnly`: a page reads
-them to notice that the session ended, or came back in another tab, without
-polling an endpoint. They hold a deadline and nothing else.
-
-> [!NOTE]
-> No `Domain` attribute is set, so the cookie is host-only, and that is a
-> choice. A `Domain` would send the session to **every** sub-domain, including
-> the ones Meerkat does not serve - a marketing site hosted elsewhere, a SaaS
-> behind a CNAME, a staging host - and any one of them compromised would receive
-> everybody's session. So `app.acme.io` and `admin.acme.io` sign in separately;
-> applications under one host name share the session.
-
-A session from one plane is never accepted on the other. The answer to a
-data-plane cookie on the admin port is not "forbidden", it is "no session".
-
-## What the application receives
-
-None of Meerkat's cookies. Before a request leaves for the application, the
-gateway removes the session and its deadline, the trusted-browser mark, the
-cookies of a sign-in in progress (e-mail code, external provider, passkey), the
-maintenance pass and a UI test's cookie, on either scheme. The application's
-own cookies go through exactly as the browser wrote them, and so do the
-language and colour-scheme cookies, which are the visitor's choice and not a
-credential. There is no setting to keep them: an application that needs to know
-who is calling reads the identity its route forwards.
-
 ## How long a session lives
+
+**Application > Security**, card **Session duration**: thirty minutes of
+inactivity by default, chosen from fifteen minutes to a day.
+
 
 The lifetime is **idle time, not total time**: every request pushes the deadline
 to *now plus the lifetime*. To keep that cheap, the new deadline is written to
@@ -153,8 +98,8 @@ browser signed in to the applications, when and from which address, *This
 browser* marked; **Sign out** on any other one, or **Sign out everywhere else**.
 Another account's session is never theirs to close, whatever id a form carries.
 
-Administrators read them on **Data plane, Sessions** for the applications and
-**Meerkat, Sessions** for the console: who, which browser and address, since
+Administrators read them on **Data plane > Sessions** for the applications and
+**Meerkat > Sessions** for the console: who, which browser and address, since
 when - filtered by account, paged, updated live. Each reads their own perimeter.
 Root reads both planes. An application administrator reads the
 applications' sessions, across every tenant, but not the console's: who
@@ -165,3 +110,61 @@ can end only those. Ending one writes `session.revoke` to the
 
 ![Sessions: who is signed in, from which browser and address, and since when](img/console/sessions.webp)
 
+## What the application receives
+
+None of Meerkat's cookies. Before a request leaves for the application, the
+gateway removes the session and its deadline, the trusted-browser mark, the
+cookies of a sign-in in progress (e-mail code, external provider, passkey), the
+maintenance pass and a UI test's cookie, on either scheme. The application's
+own cookies go through exactly as the browser wrote them, and so do the
+language and colour-scheme cookies, which are the visitor's choice and not a
+credential. There is no setting to keep them: an application that needs to know
+who is calling reads the identity its route forwards.
+
+## Cookie details
+
+One session per plane, because cookies are not scoped by port: on a host serving
+both ports, a single name would make the application and the console share one
+session.
+
+| Cookie | Plane | What it holds |
+|---|---|---|
+| `MEERKAT_SESSION` | data plane | the session value |
+| `MEERKAT_ADMIN_SESSION` | control plane | the console's session value |
+| `MEERKAT_UNTIL` | data plane | when this session expires, as a timestamp |
+| `MEERKAT_ADMIN_UNTIL` | control plane | the same, for the console |
+
+Each name ends with this installation's identifier - `MEERKAT_SESSION_3fa9c1e2` -
+generated at install and never exported with a configuration. One level up, the
+same reason: two gateways a browser reaches under one host name, an Enterprise
+and a community one side by side on `localhost`, would otherwise overwrite each
+other's sessions. The trusted-browser cookie is suffixed the same way; the
+language and colour-scheme cookies are the person's choice and stay shared.
+
+Over HTTPS the names start with `__Host-` (`__Host-MEERKAT_ADMIN_SESSION_...`).
+A browser forbids a page in the clear to overwrite a `Secure` cookie of the
+same name, so one name for both schemes made signing in over plain HTTP
+impossible after a session over HTTPS - and the console's plain door exists for
+the day a certificate breaks. The prefix also makes the browser guarantee the
+cookie was set over HTTPS, by this host, for the whole site.
+
+The session cookies are `HttpOnly`, `SameSite=Lax`, `Path=/`, with a `Max-Age`
+equal to the session's lifetime. `Secure` is set when the request arrived over
+HTTPS - either TLS terminated by the gateway, a public name the plane declares
+served by a proxy in front (Domains & TLS), or `X-Forwarded-Proto: https` from
+that proxy, provided it is a [trusted one](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).
+
+The two `..._UNTIL` cookies are deliberately **not** `HttpOnly`: a page reads
+them to notice that the session ended, or came back in another tab, without
+polling an endpoint. They hold a deadline and nothing else.
+
+> [!NOTE]
+> No `Domain` attribute is set, so the cookie is host-only, and that is a
+> choice. A `Domain` would send the session to **every** sub-domain, including
+> the ones Meerkat does not serve - a marketing site hosted elsewhere, a SaaS
+> behind a CNAME, a staging host - and any one of them compromised would receive
+> everybody's session. So `app.acme.io` and `admin.acme.io` sign in separately;
+> applications under one host name share the session.
+
+A session from one plane is never accepted on the other. The answer to a
+data-plane cookie on the admin port is not "forbidden", it is "no session".

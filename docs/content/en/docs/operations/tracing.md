@@ -59,14 +59,16 @@ it is the key that joins a line of the [access log](/docs/operations/logs) to
 your service's business audit. It exists on 100% of requests and lives as long
 as your logs - a trace, by contrast, is sampled and kept a few days.
 
-An identifier opened here travels with the sampling bit at `00`, meaning "here
-is the name of this journey, nobody is expected to report it": with no export
+An identifier opened here travels with its sampling flag at `00`. That flag is
+the last field of the `traceparent` header (`00-<trace id>-<span id>-00`), and
+`00` means "not sampled": here is the name of this journey, nobody is expected
+to report it. With no export
 turned on you will see the identifier everywhere and no trace in your backend,
 which is the expected behaviour.
 
 ## Exporting to your collector
 
-> [!NOTE] Enterprise edition
+> [!NOTE] **Enterprise edition.**
 > The context travels in both editions. The export is Enterprise.
 
 The export speaks **OTLP**, not a product: the address can be any OTLP
@@ -75,7 +77,21 @@ at one address and sends each where it belongs: traces to Tempo, metrics to
 Prometheus, logs and audit to Loki. It also samples complete traces (tail
 sampling), so the gateway can record **100%** and let it choose.
 
-The setting is under **Infra, OpenTelemetry**. It applies live, on every node.
+The setting is under **Infra, OpenTelemetry** (`/infra/opentelemetry`). It
+applies live, on every node.
+
+### Setting it up
+
+1. Deploy a collector, if you have none yet: see [No collector yet?](#no-collector-yet) below.
+2. Open **Infra, OpenTelemetry**, fill **Collector address** (for example `http://opentelemetry:4318`), press **Test**, then **Save** and turn on **Export to an OpenTelemetry collector**.
+3. On the **Traces** tab, turn on **Traces** and set **Traces recorded (%)**. Record 100% while you check, and let the collector's tail sampling choose.
+4. Press **Save**.
+5. Call a route, read the identifier the answer carries, and look it up in your trace backend (Tempo, in Grafana's Explore).
+
+```bash
+curl -sI https://apps.example.com/orders/ | grep -i meerkat-trace-id
+# Meerkat-Trace-Id: 4bf92f3577b34da6a3ce929d0e0e4736
+```
 
 ![The OpenTelemetry screen: the export switch, the collector address, and the Traces tab with its sampling and its ceiling](img/console/opentelemetry.webp)
 
@@ -92,7 +108,7 @@ Four tabs then say what is sent:
 The **Logs** tab has three modes (see [logs](/docs/operations/logs)):
 
 - **Not sent**: the logs stay in their usual format.
-- **Written for an agent**: the logs are written as OpenTelemetry JSON on
+- **Written for a node agent**: the logs are written as OpenTelemetry JSON on
   stdout. A Collector on each node (a DaemonSet) reads them. Works with the
   export off, in both editions.
 - **Pushed to the collector**: the logs are sent over OTLP to the collector
@@ -102,9 +118,9 @@ The **Logs** tab has three modes (see [logs](/docs/operations/logs)):
 |---|---|---|
 | Collector address | the **base** address: `/v1/traces` and `/v1/metrics` are appended, and a pasted path is trimmed | - |
 | Auth header | the header name, such as `Authorization`. Usually needed only by a hosted collector | - |
-| Its value | stored in the vault: the configuration keeps only the reference (`Bearer $otlp-token`) | - |
-| Journeys recorded (%) | the share of traces **started here**. A caller's own sampling decision is kept | **10%** |
-| Ceiling (per second) | at most this many traces recorded per second, whoever decided. 0 for no limit | **200/s** |
+| Header value | stored in the vault: the configuration keeps only the reference (`Bearer $otlp-token`) | - |
+| Traces recorded (%) | the share of traces **started here**. A caller's own sampling decision is kept | **10%** |
+| Max traces per second | at most this many traces recorded per second, whoever decided. 0 for no limit | **200/s** |
 
 The **Test** button posts an **empty** batch to `/v1/traces` before you save.
 It exercises the whole path: name resolution, network, TLS, credential. No
@@ -190,8 +206,12 @@ first is on and the route is a UI one): the OpenTelemetry bundle is injected
 into that application's pages, and the journey begins at the **click** rather
 than at the gateway.
 
-- The first alone: span `00` is Meerkat's, and your service is its child.
-- Both: span `00` is the page's, and Meerkat's crossing becomes the child of
+The **root span** of a trace is its first one, the span every other descends
+from:
+
+- The first switch alone: the root span is Meerkat's, and your service is its
+  child.
+- Both: the root span is the page's, and Meerkat's crossing becomes the child of
   the click.
 
 That is what keeps the backend readable. A gateway sees everything cross it,
@@ -213,7 +233,7 @@ and it is not a trace.
 By default a crossing is two spans: entering Meerkat, and calling your service. The gap between them is the gateway's
 own time, and it is one number.
 
-The **Detail the gateway's own work** switch (Infra, OpenTelemetry) divides it: every recorded crossing then carries its
+The **Detailed gateway spans** switch (Infra, OpenTelemetry, **Traces** tab) divides it: every recorded crossing then carries its
 steps - the identity handed to your service, with who the caller is and the token's signature, and every query to the
 store, named `SELECT users` with its text (the placeholders, never the values).
 
@@ -223,8 +243,8 @@ goes, then off again.
 
 ## Who made the call
 
-A trace answers "what was slow"; a support ticket asks "for whom". The **Name the caller on the spans** switch
-(Infra, OpenTelemetry) puts the signed-in caller on the trace:
+A trace answers "what was slow"; a support ticket asks "for whom". The **Identify the caller in traces** switch
+(Infra, OpenTelemetry, **Traces** tab) puts the signed-in caller on the trace:
 
 | Attribute | What |
 |---|---|

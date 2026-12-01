@@ -55,14 +55,14 @@ d'administration applique les mêmes périmètres à chaque appel.
 | `root` | Tout, y compris Configuration |
 | `infra admin` | Le plan Infra (avec Access tokens et MCP), Metrics, Logs, Audit et Issues, ainsi que le périmètre infra du coffre |
 | `app admin` | Le plan Application (avec Access tokens), Sessions, Scheduler, Notifications, Audit et Issues, ainsi que le périmètre applicatif du coffre |
-| `tenant admin` | Les tenants que le compte administre, avec Sessions, Audit et Issues restreints à ceux-ci |
+| tenant admin (pas un indicateur : le propriétaire ou un membre ADMIN d'un tenant) | Les tenants que le compte administre, avec Sessions, Audit et Issues restreints à ceux-ci |
 | `tenant creator` | La création d'un tenant depuis le tiroir Tenants |
 | `dev` | L'outillage développeur sur les applications servies ; ce n'est pas un écran de la console |
 
 Une fois connecté, vous arrivez sur la première section qui vous est ouverte :
 Infra, sur Routes, pour un administrateur infra ; Application, sur General, pour un
-administrateur applicatif ; Tenants dans les autres cas (License lorsqu'il n'y a
-qu'un seul tenant). Les capacités s'accordent compte par compte, sur
+administrateur applicatif ; Tenants pour un administrateur de tenant ou un
+tenant creator quand il y a plusieurs tenants ; et License pour tous les autres. Les capacités s'accordent compte par compte, sur
 l'écran [Users](/docs/console/users).
 
 ## Les habitudes des écrans
@@ -111,37 +111,52 @@ Retenez ces cinq principes et la console ne vous surprendra plus.
 - **[Groups, Members et Group rules](/docs/console/organisation)** - qui appartient à quel groupe.
 - **[Built-in pages](/docs/console/built-in-pages)** - le thème, la disposition et la marque des pages que sert la gateway.
 - **[Portal](/docs/console/portal)** - le catalogue des applications : un menu dans le bouton de compte, ou une barre de navigation qui habille les applications exposées par la gateway (Enterprise).
-- **[Sessions](/docs/auth/sessions#voir-les-sessions)** - qui est connecté, et comment fermer une session.
+- **[Mobile](/docs/mobile/offering)** - les menus de l'application Meerkat Companion sur téléphones et tablettes (Enterprise).
+- **[Security](/docs/console/application#security)** - la politique de mots de passe, le second facteur, les passkeys, la durée d'une session.
 - **[Access tokens](/docs/console/access-and-agents)** - les jetons de la console, et les jetons d'application de tous les comptes.
 
 ### Communs aux deux plans
 
 - **[Tenants](/docs/console/tenants)** - l'administration propre à un tenant.
 - **[Vault](/docs/console/vault)** - les secrets et les valeurs, référencés sous la forme `$name`.
+- **[Sessions](/docs/auth/sessions#voir-les-sessions)** - sous Data plane, qui est connecté aux applications, et comment fermer une session ; sous Meerkat (root), qui est connecté à la console.
 - **[Metrics](/docs/console/traffic)** - le trafic, la latence, le classement des routes.
 - **[Scheduler](/docs/operations/scheduler)** - les appels planifiés et leurs exécutions.
 - **[Notifications](/docs/console/notifications)** - ce que les services ont dit à leurs utilisateurs, qui peut publier, et où les utilisateurs les lisent (Enterprise).
 - **[Audit et Issues](/docs/console/audit-and-issues)** - l'historique des modifications, et les signalements.
 - **[Logs](/docs/operations/logs#dans-la-console)** - les lignes de journal de la gateway, en direct, et son niveau de journalisation. Un seul nœud à la fois.
 - **[Configuration](/docs/console/configuration)** (sous Meerkat, root uniquement) - les configurations, les points de reprise, les snapshots et la migration : l'installation entière, qui couvre les deux plans.
-- **License** (sous Meerkat, ouverte à tous) - l'édition qui a répondu, et chaque fonctionnalité Enterprise : ce
-  qu'elle fait, son degré d'avancement et l'écran où elle se trouve, ou le fait
-  qu'elle n'en a pas (le cluster actif/actif, les fichiers de déploiement). La
-  liste est lue dans le contrat de fonctionnalités du produit lui-même : elle ne
-  peut donc pas s'en écarter. C'est le seul écran qui parle d'éditions : partout
-  ailleurs, un contrôle verrouillé porte son badge et renvoie ici. Sur l'image
-  Enterprise, root y change la licence : **Change license** prend le fichier
-  collé, déposé ou choisi, et le vérifie avant de le garder. Sur l'image
-  d'évaluation, une licence valide en fait une Team ou une Enterprise : la mention
-  d'évaluation disparaît sans redémarrage, et l'écran montre le titulaire, ce que
-  la licence couvre et ce qui le dépasse. Tant que la gateway sert plus de tenants
-  que la licence n'en couvre, la mention reste : repasser en un seul tenant y met
-  fin sans rien supprimer. **Remove license** revient à
-  l'évaluation : la mention revient, et rien d'autre ne bouge. Une licence montée
-  par le déploiement (`MEERKAT_LICENSE_FILE`) y est affichée à la place, et se
-  change là où elle est montée.
+- **[License](#license)** (sous Meerkat, ouverte à tous) - l'édition qui a répondu, et chaque fonctionnalité Enterprise.
+
+## License
+
+**Meerkat > License** indique l'édition qui a répondu, et liste chaque
+fonctionnalité Enterprise : ce qu'elle fait, son degré d'avancement et l'écran où
+elle se trouve, ou le fait qu'elle n'en a pas (le cluster actif/actif, les
+fichiers de déploiement). La liste est lue dans le contrat de fonctionnalités du
+produit lui-même : elle ne peut donc pas s'en écarter. C'est le seul écran qui
+parle d'éditions : partout ailleurs, un contrôle verrouillé porte son badge et
+renvoie ici.
 
 ![L'écran License : l'édition, puis chaque fonctionnalité Enterprise avec son degré d'avancement et l'écran où elle se trouve](img/console/license.webp)
+
+### Changer de licence
+
+Root, sur l'image Enterprise ou d'évaluation, avec le fichier de licence reçu.
+
+1. Ouvrez **Meerkat > License**.
+2. Cliquez sur **Change license**.
+3. Collez le fichier dans **License file**, déposez-le sur la fenêtre, ou utilisez **Choose a file**, puis **Save**. Le fichier est vérifié avant d'être gardé, et un refus dit pourquoi.
+4. Vérifiez : le titre montre la nouvelle édition (une image d'évaluation devient Team ou Enterprise, et la mention d'évaluation disparaît, sans redémarrage), et **Licensee**, **Covers** et **Updates and support until** affichent les valeurs de la licence.
+
+Tant que la gateway sert plus de tenants ou d'instances que la licence n'en
+couvre, l'écran le dit sous la licence et la mention reste : revenir à ce qu'elle
+couvre y met fin, sans rien supprimer. **Remove license** revient à l'évaluation :
+la mention revient, et rien d'autre ne bouge.
+
+> [!NOTE] **Une licence montée par le déploiement.**
+> Quand la licence vient de `MEERKAT_LICENSE_FILE`, l'écran l'affiche et **Change
+> license** est grisé : changez le fichier là où le déploiement le monte.
 
 ## Votre propre compte
 
@@ -160,13 +175,12 @@ combien de temps s'affiche au survol.
 
 ![Les notes de version, ouvertes sur ce qu'apporte la prochaine version](img/console/release-notes.webp)
 
-**Meerkat, Release notes** indique dans son titre la version en service et son
-édition : **Meerkat 1.0.1 EE** (ou **CE**). En dessous, les notes de version, de la
+**Meerkat > Release notes** indique dans son titre la version en service et son
+édition : **Meerkat 1.27.0 EE** (ou **CE**). En dessous, les notes de version, de la
 plus récente à la plus ancienne, depuis cette version jusqu'à sa version mineure : c'est le même
 texte que celui de la version publiée sur GitHub. Un build de développement
 affiche la dernière version publiée qu'il contient, précédée de ce qui arrive sous
 **Next release** ; une section vide indique *Missing information*.
 
-Juste en dessous, **License** ouvre l'écran de l'édition : chaque fonctionnalité
-Enterprise, son degré d'avancement et l'endroit où elle se trouve. Ces deux écrans
+Juste en dessous, [License](#license) ouvre l'écran de l'édition. Ces deux écrans
 sont ouverts à quiconque tient la console.

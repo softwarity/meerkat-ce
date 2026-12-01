@@ -43,3 +43,7 @@ appended - the only entry a caller cannot choose. A request with no
 > A client can send any `X-Forwarded-For` it likes. Use this predicate only when
 > a trusted proxy is the one writing that header; with nothing in front of the
 > gateway, use [remote-addr](/docs/predicates/remote-addr).
+
+The plane's trusted proxies, declared on **Infra > Domains & TLS**, do not
+apply here either: the rightmost entry is read whoever sent the request. See
+[Behind a proxy or a load balancer](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).

@@ -9,7 +9,7 @@ summary: Ce qui est construit, ce qui reste à finir, et ce qui est volontaireme
 
 Sur l'état du produit, c'est
 [FEATURES.md](https://github.com/softwarity/meerkat-ce/blob/main/FEATURES.md), dans
-le dépôt, qui fait foi : une ligne par fonctionnalité, un état lu dans le code, et
+le dépôt (en français), qui fait foi : une ligne par fonctionnalité, un état lu dans le code, et
 une case cochée dans le commit qui livre la fonctionnalité. Cette page se contente
 de lire ce tableau à voix haute.
 
@@ -22,18 +22,32 @@ visible après coup.
 - **Le routage** : le catalogue de prédicats et de filtres, modifiable à chaud et
   appliqué dès la requête suivante. Voir les [prédicats](/docs/predicates/overview)
   et les [filtres](/docs/filters/overview).
-- **L'identité** : comptes locaux, OpenID Connect, SAML 2.0, LDAP et Active
-  Directory, GitHub, tous testés face à de vrais serveurs. Sessions, jetons d'API, jetons
-  signés transmis aux upstreams.
+- **Des fichiers servis par une route** : une police, une feuille de style, un
+  script ou une image téléversés dans la console et servis sous le chemin de la
+  route.
+- **La découverte des services** : à la création d'une route, l'éditeur
+  propose les services que connaissent Docker, Swarm ou Kubernetes, avec leurs
+  ports.
+- **L'identité** : comptes locaux, OpenID Connect, GitHub, et SAML 2.0, LDAP et
+  Active Directory (Enterprise), tous testés face à de vrais serveurs. Sessions,
+  jetons d'API, jetons signés transmis aux upstreams.
+- **Le fournisseur OpenID de vos autres outils** (Enterprise) : une
+  application qui se connecte à un fournisseur OpenID connecte ses utilisateurs
+  par la gateway, la route décidant qui et avec quels rôles. Voir
+  [le fournisseur OpenID](/docs/auth/oidc-provider).
 - **L'accès** : un catalogue hiérarchique de rôles, des groupes par tenant,
   les tenants eux-mêmes, une règle par route, et une sécurité par endpoint
   lue dans la description OpenAPI d'un service.
+- **Les plages horaires d'accès** (Enterprise) : jours, heures, dates et fuseau
+  horaire, pour toute la gateway, un tenant, un compte, un membre ou un groupe ;
+  une session se termine à la fermeture de sa plage.
 - **Le second facteur** : TOTP avec navigateurs de confiance, et passkeys.
 - **Le coffre** : des secrets scellés au repos et des valeurs en clair, tous
   référencés par leur nom. La même clé maîtresse scelle les clés TLS et les
   secrets TOTP, et un redémarrage suffit à la renouveler.
-- **TLS** : les certificats et l'émission ACME, sérialisée pour qu'un cluster ne
-  fasse la demande qu'une fois.
+- **TLS** : les certificats générés, importés ou signés sur demande, et
+  l'émission ACME (Enterprise), sérialisée pour qu'un cluster ne fasse la
+  demande qu'une fois.
 - **L'audit** : chaque changement d'administration, avec son auteur et le détail
   champ par champ, ainsi que la sécurité des comptes - chaque connexion, chaque
   refus avec son motif et son adresse, chaque moyen d'accès modifié par son
@@ -42,10 +56,10 @@ visible après coup.
   par capacités qui décide qui en voit quelle moitié.
 - **Le point d'entrée des agents** : MCP sur le plan de contrôle, soumis aux mêmes règles
   qu'un humain.
-- **Le portail de navigation** : une barre commune à toutes les applications que
+- **Le portail de navigation** (Enterprise) : une barre commune à toutes les applications que
   sert la gateway, injectée dans des pages qui n'embarquent aucune bibliothèque
   pour cela.
-- **Le cluster** : plusieurs instances de la gateway derrière un même PostgreSQL, qui se
+- **Le cluster** (Enterprise) : plusieurs instances de la gateway derrière un même PostgreSQL, qui se
   coordonnent par la base plutôt qu'entre elles.
 - **Les configurations versionnées** : plusieurs coexistent, une seule est active,
   l'export et l'import bouclent la boucle, chaque changement crée un point de
@@ -68,6 +82,12 @@ visible après coup.
   pendant le travail, qui est branché et la fin d'une session, chaque run et
   chaque nom servi dans le journal d'audit. Voir [le mode
   développeur](/product/dev-mode).
+- **Meerkat Companion** (Enterprise) : l'application que Softwarity publie sur
+  l'App Store et Google Play, remplie par votre gateway. Une personne l'appaire
+  depuis son profil, et y retrouve le menu téléphone ou tablette de vos
+  applications, connectée, avec les notifications natives et l'approbation des
+  connexions. L'intégrateur n'écrit aucun code mobile et ne passe par aucune
+  revue de store. Voir [Meerkat Companion](/product/companion).
 
 ## En cours d'achèvement
 
@@ -108,19 +128,9 @@ indique, ligne par ligne, ce qui manque à chacune.
 
 ## Ensuite
 
-- **Une application mobile que vous n'avez pas à publier** (Enterprise) : une seule
-  application sur l'App Store et Google Play, publiée par nous, que n'importe
-  quelle gateway Meerkat remplit. La personne l'installe, scanne un QR code
-  affiché dans son profil, y recopie le code que le téléphone affiche, et
-  l'appareil est appairé : déverrouillé par la biométrie du téléphone, listé
-  avec ses sessions ouvertes, révocable comme elles, avec une icône sur l'écran
-  d'accueil au nom et au logo de l'application de l'intégrateur. L'application affiche
-  alors le portail mobile que l'intégrateur a déclaré dans la console, après
-  l'avoir vu dans un aperçu de téléphone, les
-  écrans que ses rôles lui ouvrent et rien d'autre, et les notifications que
-  les services envoient déjà arrivent en notifications natives, application
-  fermée. L'intégrateur n'écrit aucun code mobile et ne passe par aucune revue
-  de store.
+- **Déverrouiller Meerkat Companion par la biométrie du téléphone**
+  (Enterprise) : l'application demande un visage ou une empreinte avant de
+  montrer vos applications.
 - **Un assistant de découverte** : la gateway sait déjà lire le socket Docker
   et un namespace Kubernetes. Il manque l'écran qui en fait "analyser, choisir un
   conteneur, obtenir une route".

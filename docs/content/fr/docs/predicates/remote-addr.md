@@ -48,4 +48,13 @@ lit l'adresse rapportée par le dernier proxy.
 > confiance à la première entrée de cet en-tête : ne l'activez que si un proxy que
 > vous maîtrisez le réécrit.
 
+Les proxies de confiance du plan, déclarés dans **Infra > Domains & TLS**
+(**HTTPS served by**), ne s'appliquent **pas** à ce prédicat. Il lit soit
+l'adresse brute de la connexion, soit, avec `useForwarded`, l'entrée **la plus à
+gauche** de `X-Forwarded-For`, quel que soit son auteur. Derrière un proxy de
+confiance qui *ajoute* à l'en-tête au lieu de le remplacer, l'entrée la plus à
+gauche reste celle qu'a écrite le client. Ce que la gateway croit des en-têtes
+de transfert ailleurs est expliqué dans
+[Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer).
+
 Une adresse seule est une plage en `/32` (`/128` en IPv6).

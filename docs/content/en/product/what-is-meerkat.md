@@ -102,6 +102,13 @@ cannot use what you have. What needs Enterprise is listed on
 > Meerkat proxies your applications as they are. It does not ask them to embed
 > a library or to speak a protocol of its own.
 
+## When you do not need it
+
+Meerkat serves **one** application made of many services, used by people who
+have a name, roles and a tenant. If what you need is to expose APIs to third
+parties - a developer portal, a key per partner, billing per call - that is an
+API gateway's job, and saying so here saves you time.
+
 ## One image
 
 The gateway is written in pure Go and ships as a single image. It deploys on
@@ -111,6 +118,8 @@ applications on one port and its administration console on another.
 
 In figures: the Community image weighs **70 MB**, the Enterprise image
 **200 MB**.
+
+![The console: every route, what it matches, where it goes](img/console/routes-list.webp)
 
 ## Why the name
 

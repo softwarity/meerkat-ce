@@ -219,8 +219,10 @@ nor building what none of them covers.
 (`tools/bench` in the repository), last run
 on **{{memory.date.en}}** on GitHub's x64 and arm64 machines, at rest and under
 load. What is built is read from the code, not from a plan:
-[the public inventory](/product/features) counts today {{features.built}}
-features delivered, {{features.partial}} in part and {{features.todo}} to come.
+[the feature table of the repository](https://github.com/softwarity/meerkat-ce/blob/main/FEATURES.md)
+(written in French, read out loud on the [roadmap](/project/roadmap)) counts
+today {{features.built}} features delivered, {{features.partial}} in part and
+{{features.todo}} to come.
 
 **Gathered.** Prices are the public list prices, in US dollars before tax, read
 on the official pages on **16 September 2026**, without any discount. A buyer
@@ -232,33 +234,33 @@ and memory are the ones each product's documentation gives for production.
 because that is what it is, converted at **650 EUR a day before tax** for an
 experienced DevOps or security engineer.
 
-::: details The sources, one by one
+::: details The sources, one by one, read on 16 September 2026
 **Identity**
 
-- auth0.com/pricing
-- workos.com/pricing
-- clerk.com/pricing
-- descope.com/pricing
-- stytch.com/pricing
-- keycloak.org, memory and CPU sizing
+- [auth0.com/pricing](https://auth0.com/pricing)
+- [workos.com/pricing](https://workos.com/pricing)
+- [clerk.com/pricing](https://clerk.com/pricing)
+- [descope.com/pricing](https://www.descope.com/pricing)
+- [stytch.com/pricing](https://stytch.com/pricing)
+- [keycloak.org](https://www.keycloak.org/high-availability/concepts-memory-and-cpu-sizing), memory and CPU sizing
 
 **Gateways and proxies**
 
-- konghq.com/pricing, and Kong's sizing guidance
+- [konghq.com/pricing](https://konghq.com/pricing), and Kong's sizing guidance
 - Kong: which versions are still entirely open source
-- api7.ai/pricing
-- gravitee.io/pricing
+- [api7.ai/pricing](https://api7.ai/pricing)
+- [gravitee.io/pricing](https://www.gravitee.io/pricing)
 - Traefik Hub on AWS Marketplace, and its offline mode
-- pomerium.com/pricing and Cloudflare Zero Trust
+- [pomerium.com/pricing](https://www.pomerium.com/pricing) and Cloudflare Zero Trust
 
 **Cluster, vault, monitoring, audit, tooling**
 
-- cert-manager, its deployment best practices
+- [cert-manager](https://cert-manager.io/docs/installation/best-practice/), its deployment best practices
 - Vault, the Raft reference architecture, and OpenBao, integrated storage
 - HCP Vault, Infisical, Doppler
-- grafana.com/pricing, and the kube-prometheus-stack chart
+- [grafana.com/pricing](https://grafana.com/pricing), and the kube-prometheus-stack chart
 - Retraced
-- softwarity/plug and mirrord
+- [softwarity/plug](https://github.com/softwarity/plug) and [mirrord](https://github.com/metalbear-co/mirrord)
 - Userback, Marker.io, Jam
 :::
 
@@ -268,6 +270,11 @@ Prices change. If a line here is out of date, tell us and we will fix it.
 
 **One product instead of eight. One pod instead of thirty-eight. A foundation
 that is already there, instead of one to build.**
+
+::: gallery compact
+![Traffic](img/console/traffic.webp) One console: the traffic, with nothing to install beside it.
+![The audit trail](img/console/audit.webp) One audit log: every change, with its author and a field-level diff.
+:::
 
 For the team that lives with it:
 

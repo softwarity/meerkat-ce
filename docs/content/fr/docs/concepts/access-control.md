@@ -27,6 +27,10 @@ niveau au lieu de les supprimer.
 Le catalogue est global à dessein. Ce qui change d'un tenant à l'autre,
 c'est qui détient quoi - pas le sens des mots.
 
+![Application > Roles : BILLING avec BILLING_ADMIN en dessous, et OPS, chacun avec sa description et son étiquette](img/console/roles.webp)
+
+Le catalogue se modifie dans **Application > Roles** ([Rôles et groupes](/docs/access/roles)).
+
 ## Les groupes
 
 Un groupe appartient à un **tenant** et réunit des rôles du catalogue.
@@ -36,13 +40,15 @@ lecteur dans un autre.
 
 Chaque tenant choisit la manière dont ses groupes s'additionnent :
 
-| Mode | Signification |
-|---|---|
-| `MULTIPLE` | tous les groupes attribués au membre comptent, et leurs rôles se cumulent |
-| `SINGLE` | un seul groupe à la fois, choisi à la connexion ; les autres ne s'appliquent pas tant que la personne ne se reconnecte pas |
+| Mode | Dans la console | Signification |
+|---|---|---|
+| `MULTIPLE` | Cumulative | tous les groupes attribués au membre comptent, et leurs rôles se cumulent |
+| `SINGLE` | Exclusive | un seul groupe à la fois, choisi à la connexion ; les autres ne s'appliquent pas tant que la personne ne se reconnecte pas |
 
 `MULTIPLE` est la valeur par défaut. En mode `SINGLE`, une session pour
 laquelle aucun groupe n'a été choisi n'a aucun rôle.
+
+![Les groupes d'un tenant : les rôles sur le côté, une colonne par groupe, une coche là où le groupe accorde le rôle](img/console/groups.webp)
 
 ## Les tenants
 
@@ -89,13 +95,16 @@ Certains droits ne sont pas des rôles : ce sont des indicateurs posés sur le
 compte, parce qu'ils concernent l'administration de la gateway et non
 l'usage d'une application.
 
-| Indicateur | Ce qu'il ouvre |
-|---|---|
-| `root` | l'administration globale ; implique les deux suivants, et c'est le seul indicateur qui permet d'émettre des jetons du plan de contrôle |
-| `infraAdmin` | le côté routage : routes, TLS, autorités, relais de messagerie |
-| `appAdmin` | le côté application : comptes, rôles, réglages globaux, pages intégrées |
-| `dev` | l'outillage développeur sur les applications servies (root l'a toujours) |
-| `tenantCreator` | peut créer des tenants |
+| Indicateur | Dans la console | Ce qu'il ouvre |
+|---|---|---|
+| `root` | root | l'administration globale ; implique les deux suivants |
+| `infraAdmin` | infra admin | le côté routage : routes, TLS, autorités, relais de messagerie |
+| `appAdmin` | app admin | le côté application : comptes, rôles, réglages globaux, pages intégrées |
+| `dev` | dev | l'outillage développeur sur les applications servies (root l'a toujours) |
+| `tenantCreator` | tenant creator | peut créer des tenants |
+
+Ils s'activent sur la ligne du compte, dans **Application > Users**. Ce que
+chacun ouvre est détaillé dans [Capacités d'administration](/docs/access/capabilities).
 
 Administrer un tenant n'est volontairement **pas** un indicateur : il
 faut en être membre `ADMIN`, ou en être le propriétaire.
@@ -105,24 +114,51 @@ faut en être membre `ADMIN`, ou en être le propriétaire.
 Chaque route porte une règle, qui se lit selon **deux axes combinés par un
 ET**.
 
-Le premier axe est le type d'appartenance exigé :
+Elle se règle dans la section **Security** de la route, dont le premier champ,
+**Who may call it**, est le premier axe : le type d'appartenance exigé.
 
-| Niveau | Qui passe |
-|---|---|
-| *(vide)* | tout le monde - la route ne demande rien et l'upstream décide |
-| `auth` | tout compte connecté |
-| `tenant` | un compte connecté qui a un tenant actif |
-| `tenants` | ...et ce tenant fait partie de ceux qui sont nommés |
-| `deny` | personne |
+![La section Security d'une route : Who may call it, les rôles, et les comptes toujours admis](img/console/route-editor-security.webp)
+
+| Niveau | Dans la console | Qui passe |
+|---|---|---|
+| *(vide)* | Anyone | tout le monde - la route ne demande rien et l'upstream décide |
+| `auth` | Signed in | tout compte connecté |
+| `tenant` | In a tenant | un compte connecté qui a un tenant actif |
+| `tenants` | In one of these tenants | ...et ce tenant fait partie de ceux qui sont nommés |
+| `capabilities` | With capabilities | un compte qui détient l'une des capacités nommées (root, infra admin, app admin, dev, ou l'administrateur du tenant actif). Les rôles donnés par les groupes ne comptent pas. Se pose sur une route entière seulement, jamais sur un endpoint |
+| `deny` | Nobody | personne |
 
 Le second axe, ce sont les rôles que l'appelant détient **dans son tenant
-actif**.
+actif** (**Roles (any one grants access)** ; laissé vide, tout rôle passe).
 
 Ainsi, `roles: [admin]` seul désigne un administrateur de n'importe quel
 tenant, tandis que `tenants: [acme]` avec `roles: [admin]` désigne un
-administrateur d'Acme. On peut y ajouter une liste de comptes nommés, et elle
-est lue en premier : une personne nommée passe quel que soit le niveau exigé,
-`deny` compris.
+administrateur d'Acme. On peut y ajouter une liste de comptes nommés
+(**Exception**, **Users always allowed**), et elle est lue en premier : une
+personne nommée passe quel que soit le niveau exigé, `deny` compris.
+
+### Un exemple : les administrateurs d'Acme
+
+Une route pour le back-office d'Acme, ouverte aux administrateurs d'Acme et à
+un compte de support :
+
+```yaml
+access:
+  level: tenants
+  tenants: [acme]
+  roles: [admin]
+  users: [support-desk]
+```
+
+| Appelant | Tenant actif | Rôles qu'il y détient | Résultat |
+|---|---|---|---|
+| un administrateur d'Acme | Acme | `admin` | passe |
+| un lecteur d'Acme | Acme | `reader` | refusé : le rôle manque |
+| un administrateur de Globex | Globex | `admin` | refusé : mauvais tenant. Si le compte est aussi membre d'Acme, on lui propose d'en changer |
+| `support-desk` | aucun | aucun | passe : un compte nommé passe quel que soit le niveau exigé |
+
+La manière de régler chaque partie dans la console est décrite dans [La règle
+d'accès d'une route](/docs/access/route-access).
 
 ## À quoi ressemble un refus
 
@@ -149,6 +185,10 @@ Une route qui expose une spec OpenAPI peut porter des règles par **opération**
 une méthode et un chemin, avec des gabarits `{var}` et `*` pour toute méthode -
 posées sur l'inventaire des endpoints que la gateway a lu dans cette spec.
 La première règle qui correspond l'emporte.
+Elles se règlent dans **Infra > Endpoint security** ([Sécurité par
+endpoint](/docs/access/endpoint-security)).
+
+![Infra > Endpoint security : les opérations de la spec d'une route, chacune avec la règle qui s'y applique](img/console/endpoint-security.webp)
 
 > [!NOTE]
 > Une opération sans règle propre retombe sur la règle de la **route** : une spec

@@ -16,6 +16,8 @@ et de l'observation, pour que vos services n'aient plus à s'en occuper.
 - **[Ce que fait Meerkat](/docs/capabilities)** - chaque capacité, ce qu'elle demande sans Meerkat, et ce qui vient ensuite.
 - **[Ce qu'est Meerkat](/product/what-is-meerkat)** - ce que fait le produit, en deux minutes.
 - **[Démarrage rapide](/docs/start/quick-start)** - une gateway en marche et une première application derrière elle.
+- **[Votre première route](/docs/start/first-route)** - un de vos services derrière la gateway, avec une règle d'accès, vérifié avant que vos utilisateurs ne le voient.
+- **[Installation](/docs/start/install)** - les images, la compilation par vous-même, et chaque réglage lu au démarrage.
 - **[Concepts](/docs/concepts/architecture)** - les trois plans, les routes, l'identité, les accès.
 
 ## Qui administre quoi

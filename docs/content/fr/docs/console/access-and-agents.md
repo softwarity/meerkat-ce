@@ -17,7 +17,7 @@ console.
   peut les révoquer.
 - **Infra > MCP** (administrateurs infra) connecte un assistant, sans produire la
   moindre clé.
-- **Meerkat, API reference** est la référence des appels que font l'un et l'autre.
+- **Meerkat > API reference** est la référence des appels que font l'un et l'autre.
 
 ## Access tokens
 
@@ -49,9 +49,40 @@ La création d'un jeton demande quatre informations :
 | Champ | Ce qu'il détermine |
 |---|---|
 | **Token name** | Le nom sous lequel vous le retrouverez dans la liste et dans le journal d'audit |
-| **Perimeter** | *Scheduled calls only* donne accès à `/api/schedules` et à rien d'autre, sur le plan interne, et range le jeton sous Internal ; *Read only* lit et lance les testeurs ; *Full access* couvre tout ce que vous pouvez faire |
+| **Perimeter** | Ce que le jeton peut faire : voir le tableau ci-dessous |
 | **Used from** | Des adresses ou des plages CIDR séparées par des virgules. La vérification porte sur l'adresse qui se connecte, jamais sur un en-tête transmis |
 | **Expiry** | Jamais, 30 jours, 90 jours ou 1 an |
+
+| Périmètre | Proposé par | Ce qu'il ouvre |
+|---|---|---|
+| **Scheduled calls only** | **New console token** et **New internal token** | `/api/schedules` sur le plan interne, rien d'autre ; le jeton est rangé sous Internal |
+| **Notifications only** | **New internal token** | la publication sur `/api/notifications` sur le plan interne, rien d'autre |
+| **Read only** | **New console token** (le choix par défaut) | lit l'API de la console et lance les testeurs ; ne change rien |
+| **Full access** | **New console token** | tout ce que vous pouvez faire dans la console |
+
+### Créer un jeton de console
+
+1. Ouvrez **Infra > Access tokens** (ou **Application > Access tokens**), avec **Console** ou **All** sélectionné au-dessus de la liste.
+2. Cliquez sur **New console token**.
+3. Saisissez le **Token name**, `ci-deploy` par exemple.
+4. Choisissez le **Perimeter** : **Read only**, sauf si le script doit changer quelque chose.
+5. Remplissez **Used from** avec les adresses d'où appelle le script, `10.0.0.0/8`, ou laissez-le vide.
+6. Choisissez l'**Expiry**, puis **Create**.
+7. La fenêtre **Token created** affiche le secret, `mk_...`, une seule fois. Copiez-le dans le coffre à secrets du script, puis **Done**.
+
+Vérifiez qu'il répond, depuis la machine où tourne le script :
+
+```text
+$ curl -s -H "Authorization: Bearer $MEERKAT_TOKEN" https://console.acme.example/api/routes | jq -r '.[].name'
+Billing
+Docs portal
+Orders API
+Inventory
+Catch-all
+```
+
+Un jeton refusé répond `401` ; un appel hors de son périmètre, `403` avec la phrase
+qui nomme ce qui est exigé.
 
 **Un périmètre ne fait que retirer des droits** : un jeton peut au plus ce que vous
 pouvez. Un jeton en lecture seule émis par root lit tout ce que voit root et ne modifie
@@ -123,7 +154,7 @@ autre modification.
 
 ![API reference : la référence REST du plan de contrôle, ses appels essayés avec la session de la console](img/console/api-reference.webp)
 
-**Meerkat, API reference** affiche la référence REST du plan de contrôle - la page
+**Meerkat > API reference** affiche la référence REST du plan de contrôle - la page
 swagger-ui que sert la gateway - et les appels s'y essaient **avec votre véritable
 session** : être dans la console vaut autorisation. C'est la même surface que celle
 que pilote un jeton.

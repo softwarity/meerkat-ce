@@ -74,9 +74,27 @@ offers the same for values.
 Which means the usual order is the opposite of what you might expect: you fill in
 a relay, an authority or a certificate, and the vault entry appears as a result.
 
+A reference is written `$` and the entry's name, wherever a field accepts one.
+Here the *Billing* route sends the value `support-email` to its service as a
+request header: the field reads `$support-email`, and the gateway puts
+`support@acme.example` in the header on each request.
+
+![The Incoming section of the Billing route: a set-request-header filter whose value is the vault reference $support-email](img/console/route-editor-filters.webp)
+
+### Create an entry by hand
+
+For a value no field offers to file, a URL several routes share for instance:
+
+1. Open **Vault** in the rail and click the **+** button (*New entry*).
+2. Type the **Name**, `support-email`: it is what `$support-email` will say.
+3. Choose the **Kind**: **Value** for something readable, **Secret** for something that must never come back.
+4. Type the value, and a **Description** for whoever finds it in six months.
+5. Click **Save**. Check: the entry is in the list, and its **Used by** reads *not used* until a field refers to it.
+
 ## The vault as a file
 
-**Export** writes the vault as a single encrypted file, under a passphrase Meerkat
+**Export** and **Import** are the two buttons at the top of the screen, beside
+its title. **Export** writes the vault as a single encrypted file, under a passphrase Meerkat
 does not keep. **Import** reads one back. This is the half a configuration export
 never carries: it is what bootstraps a second environment or moves a gateway.
 
@@ -94,7 +112,7 @@ that holds entries.
 
 ## Traps
 
-- **A reference is public, a literal never is.** `$stripe_key` can appear in an
+- **A reference is public, a literal never is.** `$stripe-key` can appear in an
   export, a diff or a screenshot without consequence. That is the whole reason the
   vault exists.
 - **A secret cannot be read back**, by you or by the API. Losing it means

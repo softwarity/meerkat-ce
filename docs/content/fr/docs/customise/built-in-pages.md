@@ -23,6 +23,7 @@ elles lisent les jetons du thème : elles suivent donc votre palette sans recomp
 | `/profile` et ses sous-pages | les pages du compte lui-même : mot de passe, second facteur, passkeys, autorités, historique, jetons |
 | la page d'indisponibilité | une route dont le service est arrêté, ou l'interrupteur global |
 | la page introuvable | un navigateur qui demande une page qu'aucune route ne sert : elle nomme le chemin, avec la barre du portail en mode portail, les applications du visiteur sinon (statut 404) |
+| `/meerkat/notifications` | les notifications de la personne, les plus récentes d'abord (Enterprise) : voir [Notifications](/docs/operations/notifications) |
 
 ## La page introuvable
 
@@ -56,23 +57,27 @@ elle.
 
 ## Un écran, quatre onglets, un aperçu
 
-Les couleurs, la disposition et l'identité formaient trois tâches distinctes, avec pour
-chacune ses options d'un côté et le **même** aperçu de l'autre, chacune montrant une page
-dont les deux autres décident aussi. Il s'agit d'un seul sujet - ce que voit le visiteur -
-et donc d'une seule entrée à trois onglets, les onglets n'occupant que la partie gauche.
-L'aperçu ne bouge jamais, et le carrousel des thèmes reste dessous dans les trois onglets :
-essayer une couleur tout en jugeant une disposition est la façon normale de travailler, pas
-un cas particulier.
+Tout ce que voit le visiteur se règle dans **Application, Built-in pages** : quatre onglets à
+gauche, un aperçu à droite qui ne bouge jamais, avec le carrousel des thèmes entre ses deux
+volets dans chaque onglet. Essayer une couleur tout en jugeant une disposition est la façon
+normale de travailler.
 
-Un quatrième onglet, **Locale**, porte les mots des pages : chaque texte de chaque page,
-langue par langue, chacun modifiable là où il s'affiche - voir [Les langues](#les-langues).
+| Onglet | Route | Ce qu'il règle |
+|---|---|---|
+| **Theme** | `/application/built-in-pages/theme` | la palette, les polices et les **Schemes offered** : voir [Le thème](/docs/customise/theme) |
+| **Layout** | `/application/built-in-pages/layout` | la disposition, le côté, la taille du logo : voir [plus bas](#la-disposition) |
+| **Branding** | `/application/built-in-pages/branding` | le nom, le logo, le fond, le contact : voir [La marque](/docs/customise/branding) |
+| **Locale** | `/application/built-in-pages/locale` | chaque texte de chaque page, langue par langue : voir [Les langues](#les-langues) |
 
 Les onglets sont de vraies URL : un marque-page posé sur la galerie des dispositions ramène
 à la galerie des dispositions.
 
 ## La disposition
 
-Un catalogue fermé de dispositions, chacune étant un bloc de CSS livré avec le produit :
+Un catalogue fermé de dispositions, chacune étant un bloc de CSS livré avec le produit. On en
+choisit une sous **Arrangement** dans l'onglet **Layout** ; elle s'applique aussitôt.
+
+![L'onglet Layout : la galerie des dispositions, la taille du logo et le côté, à côté de l'aperçu](img/console/built-in-pages-layout.webp)
 
 | Disposition | Ce que cela donne |
 |---|---|
@@ -87,29 +92,25 @@ Chacune, portée par une marque inventée : [six marques, les mêmes pages](/doc
 `split` et `drawer` sont faites de deux moitiés et demandent donc un **côté** : gauche ou
 droite. Les autres l'ignorent, et le champ est vidé plutôt que conservé sans servir à rien.
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > Changer la disposition fait partie de la marque blanche, le même achat que le retrait de la
 > mention : il s'agit de donner à ces pages l'apparence de votre produit plutôt que du nôtre.
 
-Trois conséquences en découlent, toutes voulues. Un enregistrement des réglages transporte
-la totalité des données, si bien que tous les autres écrans renvoient la disposition en
-cours sans y toucher - le contrôle porte sur le **changement**, pas sur la valeur, faute de
-quoi enregistrer une langue sur une instance Community serait refusé. Une disposition déjà en
-place **continue d'être servie** si une licence arrive à échéance : le modèle est perpétuel,
-et un fichier expiré qui redessinerait sans prévenir la page de connexion de tous vos clients
-serait exactement le "ça marchait hier" dont ce produit ne veut pas. Enfin, revenir à
-`centered` est **toujours** permis, sans quoi une instance pourrait rester bloquée sur une
-disposition qu'elle ne peut plus quitter.
+- Seul le **changement** est soumis à l'édition : enregistrer un autre réglage sur une gateway
+  Community n'est jamais refusé à cause de la disposition en place.
+- Une disposition en place **continue d'être servie** si la licence arrive à échéance.
+- Revenir à `centered` est **toujours** permis.
 
 ## Clair, sombre, ou le choix du visiteur
 
-L'intégrateur décide en premier, en décochant un mode sur l'aperçu :
+L'intégrateur décide en premier, avec les cases **Schemes offered** sous le nom du thème, dans
+l'onglet **Theme** : décochez **Dark** ou **Light**.
 
 | Réglage | Ce que font les pages |
 |---|---|
-| le visiteur décide | elles suivent d'abord son système, puis un bouton de bascule dont le choix est retenu |
-| clair | clair uniquement, et le bouton de bascule disparaît |
-| sombre | sombre uniquement, et le bouton de bascule disparaît |
+| les deux cochées : le visiteur décide | elles suivent d'abord son système, puis un bouton de bascule dont le choix est retenu |
+| **Light** seule | clair uniquement, et le bouton de bascule disparaît |
+| **Dark** seule | sombre uniquement, et le bouton de bascule disparaît |
 
 Imposer un mode n'a rien d'un caprice. Ces pages sont placées **devant** une application qui
 ne connaît peut-être qu'une seule apparence : une page de connexion qui suit le système en
@@ -136,8 +137,42 @@ messages d'erreur du serveur sont traduits de la même manière.
 
 La langue vient du choix du visiteur - un cookie et son compte - et, à défaut, de ce que
 demande son navigateur. Les langues *proposées* sont la réunion de celles dans lesquelles les
-routes d'interface déclarent être écrites (**Routes > une route > Locales**) : il n'y a pas
-de réserve à élargir, chaque route apporte les siennes.
+routes d'interface déclarent être écrites (**Infra, Routes**, une route, section **Locales**) :
+il n'y a pas de réserve à élargir, chaque route apporte les siennes.
+
+### Modifier un texte
+
+1. Ouvrez **Application, Built-in pages**, onglet **Locale**.
+2. Au-dessus de l'aperçu, choisissez la page dont vous voulez changer un texte, par exemple la
+   page de connexion.
+3. Dans le sélecteur de langue de l'aperçu, choisissez la langue avec ses flèches.
+4. L'onglet liste chaque texte de cette page dans cette langue, chacun sous sa clé, avec sa
+   valeur par défaut en dessous. Modifiez celui que vous voulez : l'aperçu suit.
+5. Cliquez sur **Save**. La flèche circulaire à côté d'un texte, **Restore the default text**,
+   le remet en place.
+
+### Ajouter une langue
+
+1. Dans l'onglet **Locale**, cliquez sur **Add a language** (le plus à côté du sélecteur de
+   langue).
+2. Saisissez son **BCP 47 language tag**, par exemple `ca` ou `pt-BR`.
+3. Dans **Start from**, choisissez une langue à copier, ou **Empty (pages show English)**.
+4. Traduisez les textes page par page, comme ci-dessus, et cliquez sur **Save**. Le compteur
+   **missing** dit combien de textes s'affichent encore en anglais.
+5. Proposez-la : ouvrez **Infra, Routes**, chaque route d'interface écrite dans cette langue,
+   section **Locales**, **Add a locale**, et enregistrez la route avec **Save**.
+
+### Déplacer des traductions
+
+Le menu **More** de l'onglet Locale porte le reste :
+
+| Entrée | Ce qu'elle fait |
+|---|---|
+| **Export this screen** | un fichier avec les textes de la page affichée, dans cette langue |
+| **Export the whole language** | un fichier avec tous les textes de cette langue |
+| **Import a file** | relit un tel fichier (JSON) et l'enregistre, après une confirmation qui dit combien de textes il porte |
+| **Reset this language** | une langue livrée : rétablit tous les textes par défaut |
+| **Delete this language** | une langue ajoutée ici : la supprime |
 
 > [!WARNING]
 > La console, elle, n'existe **qu'en anglais**, et c'est une décision, pas une lacune : c'est

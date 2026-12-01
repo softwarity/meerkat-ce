@@ -14,6 +14,28 @@ le vérifie avec les clés publiques que la gateway publie. Le service n'a besoi
 d'aucun secret, d'aucune table de comptes ni d'aucun rappel vers qui que ce soit.
 :::
 
+## JWT ou Signed JWT
+
+La liste **Auth forward** d'une route propose les deux. Choisissez **Signed JWT**
+(`signed-jwt` dans l'API) : la gateway signe le jeton avec ses propres clés, et le service
+prouve qu'il vient de la gateway avant d'en croire un mot.
+
+**JWT** (`jwt`) envoie les mêmes claims dans un jeton **non signé** (`alg` `none`).
+N'importe quel appelant capable de joindre le service directement peut en écrire un : il
+ne convient donc qu'à un service qu'on ne peut joindre qu'à travers la gateway et qui se
+contente de décoder le jeton - un essai rapide, ou une bibliothèque incapable de vérifier
+une signature. Dans le doute, Signed JWT.
+
+## La mise en place
+
+Prérequis : une route vers le service, dans **Infra > Routes**.
+
+1. Ouvrez la route, section **Identity** : cochez les faits dont le service a besoin (`username`, `email`, `roles`, `tenant`...) et, sous **As**, le nom du claim sous lequel chacun voyage.
+2. Section **Auth forward** : **Mechanism** *Signed JWT*. Choisissez l'**Algorithm** (*ES256*, recommandé), le **Token TTL**, et une **Audience** que le service vérifiera (`orders-api`). Enregistrez.
+3. Cliquez sur **Preview**, à côté du mécanisme : il montre le jeton que recevrait un service pour un appelant d'exemple.
+4. Sur l'écran Routes, ouvrez le tiroir **OIDC / JWT** (à côté de **Global**) et copiez **Discovery (internal)**, par exemple `http://meerkat:7070/.well-known/openid-configuration`.
+5. Configurez le service avec cette adresse et l'audience (exemples ci-dessous), déployez-le, et appelez la route en tant qu'utilisateur connecté : le service sait désormais qui appelle.
+
 ## Ce que reçoit le service
 
 Le jeton arrive dans `Authorization: Bearer ...`, et tout `Authorization` envoyé
@@ -28,11 +50,31 @@ porte :
 | `iat`, `exp` | quand il a été signé, et quand il cesse d'être valide : deux minutes plus tard par défaut, réglable par route |
 | vos claims | les attributs que la route a choisi d'envoyer - nom d'utilisateur, e-mail, rôles, capacités, tenant - sous les noms que vous leur avez donnés |
 
-Il se choisit dans l'éditeur de route, sous **Auth forward** : le mécanisme
-`signed-jwt`, l'algorithme (**ES256** recommandé, EdDSA ou RS256 pour une
-bibliothèque qui ne connaît rien d'autre), la durée du jeton et son audience,
-les attributs et la forme des rôles.
-L'aperçu y montre le jeton exact que recevrait un service.
+Un contenu décodé, pour une route `orders-api` qui envoie `username`, `email`, `roles`
+et `tenant` :
+
+```json
+{
+  "iss": "http://meerkat-internal.shop.svc.cluster.local:7070",
+  "sub": "usr_123",
+  "aud": "orders-api",
+  "iat": 1764583200,
+  "exp": 1764583320,
+  "username": "jdoe",
+  "email": "jdoe@example.com",
+  "roles": "ROLE_USER,billing-reader",
+  "tenant": "acme"
+}
+```
+
+L'algorithme est **ES256** par défaut (recommandé), EdDSA, ou RS256 pour une
+bibliothèque qui ne connaît rien d'autre.
+
+**Preview**, à côté du mécanisme dans **Auth forward**, montre le vrai résultat
+avant tout trafic : un jeton signé par la clé de la gateway pour un utilisateur
+d'exemple, l'algorithme et l'identifiant de clé, et ses claims décodés.
+
+![La section Auth forward d'Orders API sur Signed JWT, son Preview ouvert : l'en-tête Authorization que reçoit le service, ES256 avec l'identifiant de clé, et les claims décodés](img/console/route-editor-signed-jwt.webp)
 
 ### La forme des rôles
 
@@ -119,6 +161,38 @@ Les bibliothèques le prennent de l'une de deux façons :
   interne : cela marche donc dans le cluster. Donnez à la bibliothèque l'émetteur
   que montre le tiroir sous **Issuer (internal)**, tel quel.
 
+### Deux exemples
+
+Un service Node, avec la bibliothèque `jose` (`npm install jose`) :
+
+```js
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+const issuer = 'http://meerkat-internal.shop.svc.cluster.local:7070'; // Issuer (internal)
+const jwks = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json'));
+
+export async function caller(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  const { payload } = await jwtVerify(token, jwks, { issuer, audience: 'orders-api' });
+  return payload; // { sub, username, email, roles, tenant, ... }
+}
+```
+
+Un service Spring Boot, en serveur de ressources OAuth2 (`application.yml`) :
+
+```yaml
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://meerkat-internal.shop.svc.cluster.local:7070
+          audiences: orders-api
+```
+
+Dans les deux cas, un jeton signé par quelqu'un d'autre, destiné à une autre route ou
+expiré est refusé avant que le code du service ne s'exécute.
+
 ### Le JWKS, pour une bibliothèque qui ne prend que des clés
 
 ```
@@ -184,21 +258,10 @@ une rotation aussitôt. Une bibliothèque qui ne se fie qu'à son cache peut ref
 les nouveaux jetons jusqu'à cinq minutes après une rotation : vérifiez le
 comportement de la vôtre avant de faire une rotation en production.
 
-## Depuis le port applicatif
-
-Avant le plan interne, le JWKS était servi sur le **port applicatif** (8080), et
-les services pointaient vers lui. Ce n'est plus le cas : le port applicatif sert
-vos utilisateurs, et ces clés ne les regardent pas. Sur ce port, le chemin est
-désormais un chemin ordinaire, qu'une route peut prendre.
-
-> [!WARNING]
-> À la mise à jour, un service qui lit encore
-> `http://...:8080/.well-known/jwks.json` ne peut plus vérifier ses jetons, et
-> refuse les requêtes qu'il reçoit. Faites-le pointer vers le plan interne
-> avant la mise à jour ou en même temps - le document de découverte,
-> `http://<gateway>:7070/.well-known/openid-configuration`, ou le JWKS à côté ;
-> le tiroir OIDC / JWT donne les deux. Rien d'autre ne change : mêmes clés, mêmes
-> jetons.
+> [!WARNING] **Mise à jour depuis une version antérieure.**
+> Les clés étaient servies sur le port applicatif (8080). Un service qui lit encore
+> `http://...:8080/.well-known/jwks.json` ne peut plus vérifier ses jetons : faites-le
+> pointer vers le plan interne, comme ci-dessus. Mêmes clés, mêmes jetons.
 
 ## Pour aller plus loin
 

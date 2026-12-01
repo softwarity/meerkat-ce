@@ -12,7 +12,38 @@ l'apprennent dans l'application qu'ils ont ouverte. Cette page en est le côté
 administrateur : l'activer, laisser les services publier, choisir où les
 utilisateurs lisent, et suivre ce qui a été envoyé. Ce qu'envoie un service, et
 ce que voient ses utilisateurs, est décrit dans
-[Notifier vos utilisateurs](/docs/operations/notifications). Édition Enterprise.
+[Notifier vos utilisateurs](/docs/operations/notifications).
+
+> [!NOTE] **Édition Enterprise.**
+> Les notifications font partie de l'édition Enterprise.
+
+## La première fois : laisser un service prévenir ses utilisateurs
+
+1. En tant que root, ouvrez **Data plane > Notifications**, cliquez sur **Settings**, et activez **Notifications on**. Chaque tenant est autorisé, sauf si un niveau le désactive.
+2. Cliquez sur **Access** : gardez **Meerkat token**, et cliquez sur **Create a token**. Le lien mène à **Infra > Access tokens**, sous **Internal**.
+3. Cliquez sur **New internal token** : le nom du service comme **Token name**, le **Perimeter** **Notifications only**, puis **Create**. Copiez le secret que la fenêtre n'affiche qu'une fois.
+4. Donnez le secret au service, dans une variable d'environnement comme `MEERKAT_TOKEN`.
+5. Le service publie sur le plan interne. Le plus petit message, c'est un tenant, un titre et un id de son choix :
+
+```bash
+curl -i -X POST http://meerkat:7070/api/notifications \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant": "Acme Logistics", "title": "Maintenance ce soir à 22:00", "id": "maintenance-2026-12-01"}'
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "maintenance-2026-12-01", "recipients": 21, "devices": 0}
+```
+
+Vérifiez : la notification est en tête de **Data plane > Notifications**, avec son
+tenant et le nombre de ses destinataires qui l'ont lue ; un membre du tenant voit
+le badge dans l'application qu'il a ouverte. Chaque champ du message est décrit
+dans [Notifier vos utilisateurs](/docs/operations/notifications#le-message), et un
+exemple complet dans [Un exemple complet](/docs/operations/notifications#un-exemple-complet).
 
 ## Les activer
 
@@ -21,11 +52,11 @@ notifications quand les trois l'autorisent.
 
 | Niveau | Où | Ce qu'il décide |
 |---|---|---|
-| root | **Data plane, Notifications, Settings** | l'interrupteur de toute la gateway, coupé à l'installation ; puis tenant par tenant ; le plafond d'audience |
+| root | **Data plane > Notifications > Settings** | l'interrupteur de toute la gateway, coupé à l'installation ; puis tenant par tenant ; le plafond d'audience |
 | administrateur de l'application | le même tiroir | tenant par tenant |
 | administrateur du tenant (le propriétaire, ou un membre ADMIN) | la section **Notifications** du tenant | son propre tenant |
 
-![Le tiroir Settings de Data plane, Notifications : l'interrupteur de la gateway, une case par tenant, et le plafond d'audience](img/console/notifications-settings.webp)
+![Le tiroir Settings de Data plane > Notifications : l'interrupteur de la gateway, une case par tenant, et le plafond d'audience](img/console/notifications-settings.webp)
 
 Dans le tiroir, chaque tenant est une case, lue depuis votre niveau :
 
@@ -48,7 +79,7 @@ Le **plafond d'audience**, fixé par root, borne le nombre de personnes qu'une
 notification peut toucher : 5000 sauf réglage. Au-delà, la publication est
 refusée.
 
-## Data plane, Notifications
+## Data plane > Notifications
 
 Root et l'administrateur de l'application suivent ici ce que chaque service a
 envoyé, les plus récentes d'abord : le titre et son niveau, l'émetteur, le
@@ -56,7 +87,7 @@ tenant, combien de destinataires l'ont lue, et quand elle est partie. Une
 notification retirée, remplacée ou expirée reste dans la liste, marquée comme
 telle ; un exercice porte l'étiquette EXERCISE devant son titre.
 
-![Data plane, Notifications : les notifications envoyées, avec leur émetteur, leur tenant et leurs lectures, et les boutons Settings, API et Access](img/console/notifications.webp)
+![Data plane > Notifications : les notifications envoyées, avec leur émetteur, leur tenant et leurs lectures, et les boutons Settings, API et Access](img/console/notifications.webp)
 
 Un clic en ouvre une : son texte, son émetteur, son id (celui que l'émetteur
 connaît) et son tenant, l'adresse de son
@@ -91,7 +122,7 @@ son propre réglage : les services qui notifient ne sont pas toujours ceux qui
 planifient.
 
 Une nouvelle installation demande un **jeton Meerkat** : un jeton interne de
-périmètre `notifications`, émis sous **Infra, Access tokens, Internal** (**Mint
+périmètre `notifications`, émis sous **Infra > Access tokens > Internal** (**Create
 a token**, dans le tiroir, y mène). Il publie des notifications et n'ouvre rien
 d'autre. Changer l'accès revient à root ou à un administrateur de
 l'infrastructure ; l'administrateur de l'application le lit.
@@ -191,14 +222,13 @@ service, et un refus revient sous le champ concerné, dans l'onglet Edit.
 
 ## Dans la piste d'audit
 
+Ce que traverse une notification (publiée, remplacée, retirée, envoyée par mail,
+acquittée) est décrit dans
+[Ce que garde la piste d'audit](/docs/operations/notifications#ce-que-garde-la-piste-daudit).
+Les réglages de cette page laissent leurs propres lignes :
+
 | Action | Écrite quand |
 |---|---|
-| `notification.publish` | un administrateur en envoie une depuis la page d'un tenant, ou un service en publie une sur le plan interne (l'émetteur est l'acteur) |
-| `notification.replace` | un service, ou le message d'un administrateur, en remplace une |
-| `notification.withdraw` | un administrateur, un agent ou l'émetteur en retire une |
-| `notification.mail` | l'envoi des mails d'une notification est terminé : une ligne par notification avec son résultat |
-| `notification.given` | quelqu'un a reçu des notifications après leur publication, ayant rejoint le tenant ou reçu un rôle |
-| `notification.ack` | un lecteur en acquitte une ; le lecteur est l'acteur |
 | `settings.notifications` | l'interrupteur, l'état d'un tenant ou le plafond change, au niveau de root ou de l'administrateur de l'application |
 | `tenant.notifications` | l'interrupteur de la section Notifications d'un tenant change |
 | `settings.notifications-access` | qui peut publier change |

@@ -44,6 +44,15 @@ chemin, résumé et tags, tels que le service les déclare. Le badge de gauche
 indique la règle en vigueur, et les icônes voisines signalent si des rôles, des
 utilisateurs nommés ou des rate limits y sont attachés.
 
+| Badge | Règle en vigueur |
+|---|---|
+| `AUTH` | Signed in |
+| `TENANT` | In a tenant |
+| `TENANT` et un nombre | In one of these tenants, le nombre comptant les tenants nommés |
+| `CAP` | With capabilities (sur la règle de la route seulement) |
+| `DENY` | Nobody |
+| un tiret | Anyone : délégué, le service décide |
+
 Ici, deux opérations portent leur propre règle. `DELETE /orders/{id}` est
 réservée à un rôle dont le backend ignore tout : ce sont des rôles que l'on
 prototype devant un service au lieu de les câbler dedans. Et
@@ -55,6 +64,27 @@ Voilà la faille de production refermée : le niveau **Nobody** interdit
 l'opération à tout le monde, avant tout appel au service, sauf au seul
 exploitant qui doit encore l'exécuter. Aucun déploiement, aucun ticket à l'équipe responsable du backend,
 aucune modification de l'application.
+
+## Fermer un endpoint
+
+La faille de production ci-dessus, refermée en cinq étapes. Il faut la capacité
+infra admin, et une route dont la section **Target** déclare une spec OpenAPI.
+
+1. Ouvrez **Infra > Endpoint security** et choisissez la route dans **Route exposing an OpenAPI spec**, en haut.
+2. Cliquez sur la ligne de l'opération, ici `POST /admin/reindex`. Son tiroir s'ouvre sur **Security**, *Who may call this operation*.
+3. Activez **Override the route's rule**.
+4. Choisissez le niveau **Nobody**, puis saisissez l'exploitant qui doit encore l'exécuter sous **Users always allowed**.
+5. Vérifiez : le pied de page affiche *All changes saved*, et le badge de la ligne indique `DENY`. Un appel de toute autre personne est refusé avant d'atteindre le service.
+
+```text
+$ curl -i -X POST -H "Authorization: Bearer mk_..." https://apps.acme.example/api/orders/admin/reindex
+HTTP/2 403
+content-type: text/plain; charset=utf-8
+
+forbidden: this endpoint is closed
+```
+
+Il n'y a pas de bouton Save : chaque changement est écrit au moment où vous le faites.
 
 ## Ce qu'est une règle
 
@@ -137,7 +167,8 @@ contrôles du code :
 
 L'écran l'affiche dans une colonne **Application requires** : les rôles, *Signed
 in* pour une exigence sans rôle, ou *Public* pour une opération que la spec ouvre
-explicitement (la colonne de la première image de cette page). C'est une
+explicitement. Dans la première image de cette page, c'est la colonne du milieu,
+entre **Path** et **Tags**, aux pastilles bordées d'un pointillé. C'est une
 information en lecture seule. **C'est l'application qui l'applique, pas
 Meerkat** : rien ici ne change ce que la gateway laisse passer.
 

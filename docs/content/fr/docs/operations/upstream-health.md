@@ -15,12 +15,22 @@ origine.
 Trois mécanismes y répondent, et ils sont volontairement distincts : une **borne** sur
 l'attente, un **disjoncteur** qui cesse d'appeler, et un **verdict** que lit la console.
 
+## Le régler sur une route
+
+1. Ouvrez **Infra, Routes** (`/infra/routes`) puis la route, section **Target** (`/infra/routes/<id>/target`).
+2. Sous **When the service is slow or down**, choisissez **Connect within** et **First answer within**. Laissés vides, la route prend les valeurs de l'installation.
+3. Pour cesser d'appeler un service arrêté, cochez **Stop calling this service when it stops answering**, puis choisissez **After (failures in a row)** et **Try again after**.
+4. Enregistrez la route. Cela s'applique aussitôt.
+
+Les valeurs de l'installation se règlent une fois pour toutes les routes : **Infra,
+Routes**, bouton **Global**, bloc **How long to wait for a service**.
+
 ## Combien de temps une route attend
 
 Deux bornes, héritées chacune séparément, sur trois niveaux :
 
 1. ce qu'indique la route ;
-2. à défaut, l'installation, dans **Routes > Global** ;
+2. à défaut, l'installation, dans **Infra, Routes**, **Global** ;
 3. à défaut, le produit : `5s` pour se connecter, `15s` pour la première réponse.
 
 | Borne | Ce qu'elle couvre | Plage |
@@ -84,6 +94,8 @@ installation ne doit connaître ce comportement que si quelqu'un l'a choisi.
 
 Dans la liste Routes, chaque route porte un **cœur**, avec la raison dans son infobulle :
 
+![Infra, Routes : chaque route avec son cœur, ses répliques prêtes et l'image qu'elles exécutent](img/console/routes-list.webp)
+
 | Cœur | Signifie |
 |---|---|
 | Vert | toutes les répliques du service sont prêtes, ou un hôte externe accepte une connexion |
@@ -122,6 +134,19 @@ l'affaire de la gateway.
 
 Un circuit ouvert équivaut à une cible indisponible, quoi qu'aient dit le runtime ou la
 connexion : le trafic réel l'emporte.
+
+### Le vérifier
+
+Arrêtez le service derrière une route (mettez-le à zéro, ou arrêtez son conteneur) : son
+cœur passe au rouge en quelques secondes. Appelez la route pendant ce temps :
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://apps.example.com/orders/
+# 502 : le service est injoignable
+```
+
+Un service qui accepte la connexion mais répond après **First answer within** donne
+`504` à la place. Redémarrez le service et le cœur repasse au vert.
 
 ### Ce qu'il faut
 

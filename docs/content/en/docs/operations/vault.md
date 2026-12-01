@@ -20,9 +20,22 @@ to, and a visible answer to "what is actually used". Only the encryption differs
 reference syntax is the same - so promoting a value to a secret never touches the objects
 that point at it.
 
-The screen is **Vault**, a transverse entry of its own.
+The screen is **Vault** (`/vault`), a transverse entry of its own, open to root and to
+the infrastructure and application administrators.
 
-![The vault screen](img/console/vault.webp)
+![The Vault screen: each entry with its kind, its value or a mark that it is encrypted, and what uses it](img/console/vault.webp)
+
+## Filing a secret and using it
+
+The mail relay's password, as an example:
+
+1. Open **Vault** (`/vault`) and press **New entry** (the **+** button).
+2. Choose **Secret**, the scope **Application**, the name `smtp-password`, and type the password as its **Value**. Save.
+3. Open **Infra, Mail relay** (`/infra/mail-relay`) and type `$smtp-password` in its **Password** field. Save.
+4. Back on **Vault**, the entry's **Used by** column now names the mail relay. An entry nobody refers to reads *not used*.
+
+The other way works too: paste the password straight into the **Password** field,
+then press **Move into the vault**. The field keeps only `$smtp-password`.
 
 ## References
 
@@ -53,8 +66,8 @@ An entry belongs to a scope, and **a name is unique per scope** - so the same
 
 | Scope | Who administers it | What resolves against it |
 |---|---|---|
-| `infra` | gateway-admin | routes, filter arguments, upstream credentials |
-| `app` | app-admin | the mail relay, the identity providers |
+| `infra` | the infrastructure administrator | routes, filter arguments, upstream credentials |
+| `app` | the application administrator | the mail relay, the identity providers |
 | a tenant | that tenant's administrators | its own entries |
 
 Resolution honours the same split, which is what stops the administrator of one plane
@@ -65,9 +78,16 @@ own under the same name.
 
 ## A sensitive field always goes through the vault
 
-A field that holds a secret has four states in the console, and typing a value blocks the
-save until it has been filed. A literal inherited from a bootstrap file or an
-older save is moved **server-side**: the browser sends a name, not a value - it never
+A field that holds a secret has four states in the console:
+
+| State | The field holds | What the console does |
+|---|---|---|
+| empty | nothing | an ordinary field |
+| reference | `$name` | valid: it names the entry it points at |
+| typed | a value just typed or pasted | **blocks the save**, with **Move into the vault** in the message |
+| held | a value stored in clear on the server, inherited from a bootstrap file or an older save | a warning, and one click moves it into the vault |
+
+A held value is moved **server-side**: the browser sends a name, not a value - it never
 received that literal and could not file it itself.
 
 A reference is public. A literal never is.
@@ -118,6 +138,10 @@ as a wrong key.
 
 ## The vault as a file
 
+On the **Vault** screen, **Export** writes every entry into one encrypted file, and
+**Import** reads one back. Both ask for the **Passphrase** in a dialog (twelve
+characters at least; the dialog offers to generate one and copies it).
+
 The exact opposite of a configuration export, in every way. It holds the values
 themselves, it is encrypted with a passphrase the gateway never stores, and it is **not**
 something to version: it exists to bootstrap an environment or to move a gateway, then to be
@@ -140,6 +164,11 @@ token, a certificate.
 It is purely a reminder and changes nothing. The gateway cannot tell whether a token was renewed
 at the provider, so the `$name` reference goes on resolving. The date only feeds the daily digest,
 which lists what is coming and what has just passed, never the value.
+
+On the **Vault** screen, an entry past its date is flagged, and a banner above the list
+counts them, with **Show only these** to see them alone.
+
+![The Vault screen with an entry past its reminder date: the banner that counts it, and the entry flagged in the list](img/console/vault-attention.webp)
 
 ## What is missing
 

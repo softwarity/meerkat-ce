@@ -23,6 +23,52 @@ The **ACME**, **Platform certificates** and **On a local machine** buttons sit
 in the banner, beside the title; everything else is in the tab of the plane it
 concerns.
 
+## Quick start: HTTPS for your applications
+
+Three ways, depending on who presents the certificate. Each needs the infra admin
+capability, and a name in your DNS that points at the gateway (or at the proxy in
+front of it).
+
+### Let's Encrypt, asked by Meerkat (Enterprise)
+
+Port 443 of that name must reach the Application plane's HTTPS port: the
+authority checks the name by connecting there.
+
+1. On **Infra > Domains & TLS**, click **ACME** in the banner.
+2. Pick the **Provider**: *Let's Encrypt (staging)* to try, then *Let's Encrypt*. Tick **I accept the authority's terms of service**, then **Save**.
+3. On the **Application** tab, open **Add certificate** and choose **Ask** followed by the authority's name.
+4. Type the host names the certificate must carry, `apps.acme.example`, then **Ask**.
+5. Wait for the line to go from *Asking the authority...* to **Valid until** and a date: a few seconds. A refusal says why, with **Retry**.
+6. Under **Public names**, type `apps.acme.example` and press Enter.
+
+### Your own certificate, as a PEM pair
+
+1. On the **Application** tab, open **Add certificate** and choose **Import a PEM pair**.
+2. Paste the certificate followed by its intermediates, and the private key, or choose or drop the files. The dialog says which names the certificate covers.
+3. Click **Import**. The certificate is served at once, and its line reads **Valid until** and a date.
+4. Under **Public names**, type the name and press Enter.
+
+In both cases, check from a terminal that the right certificate answers:
+
+```text
+$ curl -sv -o /dev/null https://apps.acme.example/ 2>&1 | grep -E "subject:|expire date:|issuer:"
+*  subject: CN=apps.acme.example
+*  expire date: Mar  1 08:12:44 2027 GMT
+*  issuer: C=US; O=Let's Encrypt; CN=R11
+```
+
+### A proxy in front presents it
+
+An Ingress, nginx or a cloud load balancer already serves the name over HTTPS
+and forwards to the gateway.
+
+1. On the **Application** tab, set **HTTPS served by** to **A proxy in front**, then **Apply**, and confirm.
+2. Under **Public names**, type each name the proxy serves, and press Enter.
+3. If the proxy reaches the gateway from public addresses (a CDN, a cloud load balancer), type them under **Proxy addresses (optional)**. A proxy inside the cluster or on a private network needs nothing.
+4. Check: open `https://apps.acme.example/` and sign in. The session holds, and a password-reset mail carries an `https://` link to that name.
+
+The details of each case follow, plane by plane.
+
 ## Plane by plane
 
 A certificate answers for **the names it carries** - read from the material, not
@@ -52,38 +98,52 @@ system*, *cert-manager*) and how long it lasts.
   [Two certificates for one name](#two-certificates-for-one-name)). Click one of
   its plane tags to place it there, or delete it.
 
+### The ports line
+
 The first line of a tab gives, on the right, the plane's two ports as the world
 reaches them - `HTTP:19090  HTTPS:19443` - HTTP with its switch, HTTPS with a
-lock, closed when a certificate is served there, red when the deployment does
-not publish it (see [HTTP and HTTPS ports](#http-and-https-ports)). On the left, the
-**Internal names**: the names the runtime reaches the plane by, ticked when a
-certificate served there carries them. They show on Internal, and on Console or
-Application when a proxy is in front (see
-[Who serves the public names](#who-serves-the-public-names)). Under a plane the
-gateway serves itself, the HTTPS links of its names. When the console is served
-over HTTPS by Meerkat and none of its certificates carries the name it was
-reached by, the plane says so: the browser would get a certificate for another
-name, and refuse it. On the Internal plane, the Internal names are every name
-the runtime resolves to it - the four forms of a Kubernetes or OpenShift
-Service, a Swarm service and its short name in the stack, a compose service and
-its container. A certificate that carries none of them is refused:
-it cannot land there. The other way round, a Console or Application plane the
-gateway serves itself refuses a certificate that carries only those names - they
-reach the internal plane's ports, never theirs; behind a proxy, names inside the
-runtime are precisely what its certificate carries (see
-[Who serves the public names](#who-serves-the-public-names)). The import dialog says it as soon as a PEM is
-pasted, and the file system dialog beside each mounted certificate. Over HTTPS
-the address given to the services is the first of these names the certificate
-carries.
+lock, closed when a certificate is served there, red when the deployment does not
+publish it (see [HTTP and HTTPS ports](#http-and-https-ports)). Under a plane the
+gateway serves itself, the HTTPS links of its names.
+
+When the console is served over HTTPS by Meerkat and none of its certificates
+carries the name it was reached by, the plane says so: the browser would get a
+certificate for another name, and refuse it.
+
+### Internal names
+
+On the left of that line, the **Internal names**: the names the runtime reaches
+the plane by, ticked when a certificate served there carries them. They show on
+Internal, and on Console or Application when a proxy is in front (see
+[Who serves the public names](#who-serves-the-public-names)).
+
+- **On the Internal plane**, they are every name the runtime resolves to it: the
+  four forms of a Kubernetes or OpenShift Service, a Swarm service and its short
+  name in the stack, a compose service and its container. A certificate that
+  carries none of them is refused: it cannot land there.
+- **On a Console or Application plane the gateway serves itself**, a certificate
+  that carries only those names is refused: they reach the internal plane's
+  ports, never theirs. Behind a proxy, names inside the runtime are precisely what
+  its certificate carries.
+
+The import dialog says it as soon as a PEM is pasted, and the file system dialog
+beside each mounted certificate. Over HTTPS the address given to the services is
+the first of these names the certificate carries.
+
+### Platform certificates
+
 The **Platform certificates** button, in the banner, opens a how-to for the
 platform the gateway runs on - Kubernetes (cert-manager), OpenShift (its service
-CA), an authority of your own, Swarm, compose: where a certificate for a
-service's names comes from, for the Internal plane, and for the hop from a proxy
-in front to the Console or the Application. Its templates are written for any service of the platform, since all
-of them serve HTTPS the same way, with `<service>` and `<namespace>` to fill
-in, and say to add the authority to Trusted authorities so the gateway calls
-them over HTTPS. **Only Meerkat** fills them with this gateway's own names, and
-adds what is its own: the chart value that mounts it, and its Internal tag.
+CA), an authority of your own, Swarm, compose: where a certificate for a service's
+names comes from, for the Internal plane, and for the hop from a proxy in front to
+the Console or the Application. Its templates are written for any service of the
+platform, since all of them serve HTTPS the same way, with `<service>` and
+`<namespace>` to fill in, and say to add the authority to Trusted authorities so
+the gateway calls them over HTTPS. **Only Meerkat** fills them with this
+gateway's own names, and adds what is its own: the chart value that mounts it, and
+its Internal tag.
+
+### Certificates the runtime provides
 
 **Add certificate, Ask cert-manager**, on Kubernetes only, has the gateway ask
 cert-manager for a certificate carrying the plane's names inside the cluster:
@@ -100,8 +160,9 @@ found beside each certificate. Only the paths are kept, and a renewal written
 into the files is served on its own. See
 [A certificate from the file system](/docs/operations/tls#a-certificate-from-the-file-system).
 
-The line under a certificate answers *will this work*, never *here is a status
-code*:
+### What the line under a certificate says
+
+It answers *will this work*, never *here is a status code*:
 
 | It says | It means |
 |---|---|
@@ -161,6 +222,8 @@ address - receives the **oldest** certificate served on that plane.
 Deleting - the bin on the only plane a certificate is on, or on the
 **Unassigned certificates** card - destroys the private key. When the
 certificate is served, the question says which plane goes back to plain HTTP.
+
+![The HTTPS on a local machine drawer: the names pointed at the gateway in the hosts file, a local authority made with mkcert, one certificate for every name, then importing it](img/console/tls-local.webp)
 
 On a laptop or in a lab, the **On a local machine** button opens the steps to a
 certificate browsers trust without warning: the hosts file, a local authority
@@ -322,8 +385,8 @@ and [Behind a proxy that terminates TLS](/docs/operations/tls#behind-a-proxy-tha
 
 ## ACME authorities
 
-> [!NOTE] Enterprise
-> ACME is part of the Enterprise edition (SSL-05). On the community image the
+> [!NOTE] **Enterprise edition.**
+> ACME is part of the Enterprise edition. On the community image the
 > button is locked; certificates are generated, imported or signed on request.
 > A configuration imported there leaves its ACME part out, and its plan says so.
 

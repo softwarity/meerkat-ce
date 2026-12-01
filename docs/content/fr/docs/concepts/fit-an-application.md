@@ -141,6 +141,8 @@ envoyée sous `X-WEBAUTH-ROLE`, avec une règle d'accès sur `ROLE_ADMIN`,
 reçu à chaque requête : un rôle changé dans Meerkat est le rôle dans Grafana à la
 page suivante.
 
+![La section Identity d'une route Grafana : username, fullname et email envoyés sous X-WEBAUTH-USER, X-WEBAUTH-NAME et X-WEBAUTH-EMAIL, et roles sous X-WEBAUTH-ROLE, dont l'expression donne Admin pour un administrateur d'exemple](img/console/route-editor-identity.webp)
+
 RabbitMQ est l'autre forme courante : un claim à valeur fixe, `["admin"]`, sur une
 route réservée aux administrateurs.
 

@@ -13,16 +13,34 @@ trust rests on the code exchange itself and on TLS. That is a step below an OIDC
 provider, and worth knowing before you put it in front of an internal
 application.
 
-It is in both images, community included. It suits a gateway whose users are
-developers you already know by their GitHub organisation.
+Available in the community and Enterprise editions. It suits a gateway whose
+users are developers you already know by their GitHub organisation.
 
-## Declare it in Meerkat
+## Set it up
 
-**Infra > Authentication > New authority > GitHub.**
+Prerequisites: a GitHub account allowed to create an OAuth app (for an
+organisation's app, an owner of that organisation), and the public name people
+reach the data plane by, for instance `https://apps.acme.io`.
+
+1. In Meerkat, open **Infra > Authentication**, click the **+** button (**New authority**) and choose **GitHub**. The top of the drawer, **Register these on the authority**, shows the two values GitHub asks for, with copy buttons.
+2. Click **Create an OAuth app on GitHub**: it opens GitHub's form for a new OAuth app, signed in as you.
+3. On GitHub, give the app a name and paste the two values (table below), then **Register application**.
+4. On the app's page, copy the **Client ID**, then **Generate a new client secret** and copy it: GitHub shows it only once.
+5. Back in Meerkat, paste the **Client ID** and the **Client secret** (then **Move into the vault**), fill **Allowed organisations**, and click **Create**.
+6. Turn on the switch on the authority's row, open `https://apps.acme.io/login` in a private window and click the GitHub button. A first sign-in lands on the waiting page: place the account in a tenant and grant it roles in the console.
+
+![The GitHub authority: the Homepage URL and the Authorization callback URL to give GitHub, the Create an OAuth app on GitHub button, then the Client ID, the Client secret kept in the vault and the allowed organisations](img/console/auth-provider-github.webp)
+
+| GitHub's label | What to paste |
+|---|---|
+| Homepage URL | your data plane origin, `https://apps.acme.io` |
+| Authorization callback URL | `https://apps.acme.io/login/github/callback` |
+
+The fields in Meerkat:
 
 | Field | What to put in it |
 |---|---|
-| Client ID | from the OAuth app, `Iv1.`... |
+| Client ID | from the OAuth app, a string like `Ov23li...` |
 | Client secret | from the same place. **Required**, unlike OIDC |
 | Allowed organisations | comma separated, for instance `acme-io, acme-labs` |
 
@@ -32,17 +50,9 @@ developers you already know by their GitHub organisation.
 > gets an account here - one that reaches nothing until an administrator places
 > it somewhere, but an account nonetheless.
 
-## Declare Meerkat at GitHub
-
-The drawer hands you the two values GitHub's form asks for, with copy buttons
-and a link straight to the creation page:
-
-| GitHub's label | What to paste |
-|---|---|
-| Homepage URL | your data plane origin, `https://apps.acme.io` |
-| Authorization callback URL | `https://apps.acme.io/login/github/callback` |
-
-Then paste the Client ID and the secret back into Meerkat.
+If one of your organisations restricts third-party applications, an owner of
+that organisation approves the app on GitHub, or the sign-in fails (see
+[below](#how-the-organisation-restriction-behaves)).
 
 ## The exchange
 
@@ -64,6 +74,11 @@ An address is only marked **verified** when it was found in that verified list.
 If the list cannot be read, the address stays unverified - which means it will
 not be matched against an existing local account. That is deliberate: matching
 on an unverified address is an account takeover.
+
+A verified address that an existing account already holds is not joined on
+GitHub's word either: that account proves it is theirs first, by a code mailed
+to its address and its second factor, or by connecting GitHub from its profile.
+See [Joining an authority to an existing account](/docs/auth/overview#joining-an-authority-to-an-existing-account).
 
 Groups are fetched only when you named organisations. They become memberships
 and roles through a group rule on a tenant.

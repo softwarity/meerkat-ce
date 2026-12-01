@@ -8,7 +8,7 @@ summary: The five ways a certificate gets in, the three doors it is placed on, w
 # TLS and certificates
 
 A certificate is held once, and **placed** on the console, the application, the
-internal plane, or several of them (SSL-08) - added from a plane's own menu, it lands
+internal plane, or several of them - added from a plane's own menu, it lands
 on that plane. Its names are its own - what the material says it answers
 for - so a certificate carrying several names, a wildcard or an IP address serves every one
 of them, and material both planes use is one entry, not two copies to keep in step.
@@ -19,10 +19,57 @@ switch that lies.
 
 ![The Domains & TLS screen](img/console/tls.webp)
 
+## Which case are you
+
+| Your case | Read |
+|---|---|
+| A laptop or a lab, no public name | [On a local machine](#on-a-local-machine) |
+| A public name, and the gateway holds its certificate | [A public name with Let's Encrypt](#a-public-name-with-lets-encrypt), then [ACME is not Let's Encrypt](#acme-is-not-lets-encrypt) |
+| nginx, an ingress controller or a cloud load balancer in front holds the certificate | [Behind a proxy that terminates TLS](#behind-a-proxy-that-terminates-tls) |
+| A certificate you already hold, or one the runtime mounts and renews | [The ways in](#the-ways-in), [A certificate from the file system](#a-certificate-from-the-file-system) |
+| Kubernetes, the internal plane | [A certificate from the file system](#a-certificate-from-the-file-system), or [Asked of cert-manager](#asked-of-cert-manager) |
+
+## A public name with Let's Encrypt
+
+The most common production case: `shop.example.com` points at the gateway, and
+the gateway asks Let's Encrypt for its certificate and renews it. It needs the
+Enterprise image, and the name must reach the gateway's application HTTPS port
+on **443**: the authority checks the name by connecting there.
+
+::: steps
+### Add the authority
+
+Open **Infra, Domains & TLS** (`/infra/tls`) and press **ACME**. In the **ACME
+authorities** drawer, pick the provider **Let's Encrypt**, tick **I accept the
+authority's terms of service**, and press **Add**.
+
+### Ask for the certificate
+
+On the **Application** tab, press **Add certificate**, then **Ask Let's
+Encrypt**, and type the name, `shop.example.com`. The request leaves at once.
+
+### Wait for the lock
+
+The certificate's row says where the request stands. Once it is issued, the
+**Application** tab shows a closed lock: HTTPS is open on that plane.
+
+### Turn on the redirect
+
+Still on the **Application** tab, turn on **Force HTTPS**: plain HTTP is
+redirected to HTTPS from then on (see [The plain port can redirect](#the-plain-port-can-redirect)).
+
+### Check it
+
+```bash
+curl -vI https://shop.example.com/ 2>&1 | grep -E "issuer|HTTP/"
+# *  issuer: C=US; O=Let's Encrypt; CN=R11
+# HTTP/2 200
+```
+:::
+
 ## The ways in
 
-None of them is optional, because the places Meerkat runs in do not resemble each other
-(SSL-01):
+None of them is optional, because the places Meerkat runs in do not resemble each other:
 
 | Way in | When it is the right one |
 |---|---|
@@ -38,8 +85,7 @@ can be downloaded again while you wait for the answer.
 
 ## The ports
 
-One HTTPS door per plane, beside the plain one, opened and closed while the gateway runs
-(SSL-02):
+One HTTPS door per plane, beside the plain one, opened and closed while the gateway runs:
 
 | Plane | Plain | HTTPS |
 |---|---|---|
@@ -62,7 +108,7 @@ screen says so instead of offering a link that reaches nothing. The Helm chart
 publishes both HTTPS doors by default (`service.appTlsPort`, `service.adminTlsPort`)
 and grants the read it takes (`rbac.read`).
 
-> [!NOTE] Docker Desktop
+> [!NOTE] **Docker Desktop.**
 > Its Kubernetes publishes a LoadBalancer's ports on `localhost` when the Service is
 > created, and ignores ports added later. After upgrading a release to a chart that
 > adds the HTTPS ports, delete the two Services and run `helm upgrade` again.
@@ -74,7 +120,7 @@ an operator with no HTTPS at all.
 
 ## Switching the plain port off
 
-HTTPS has no switch; the plain port has one (SSL-15). On the first line of each plane's tab -
+HTTPS has no switch; the plain port has one. On the first line of each plane's tab -
 Console, Application, Internal - `HTTP:<port>` is switched off or on after a confirmation,
 and the HTTPS beside it shows as a state: a closed lock when a certificate serves HTTPS on
 the plane, an open one otherwise.
@@ -158,12 +204,9 @@ until the caller says **replace** (`PUT /api/certificates/{id}/placement` with
 `"replace": true`): the one replaced leaves that plane and is kept, under *Unassigned
 certificates* when it is on no other one.
 
-Switching TLS on with nothing to present is refused: it would turn a working port into one
-that refuses every visitor.
-
 ## The plain port can redirect
 
-On the **data plane only**, the plain port can redirect to the HTTPS one (SSL-06). The two
+On the **data plane only**, the plain port can redirect to the HTTPS one. The two
 health probes are exempt: a `308` reads as "not ready". So is any request for a name no
 certificate placed on the application carries: a service inside the cluster calling
 `http://meerkat-meerkat.ns.svc:8080` - an internal API call - would be sent to
@@ -187,7 +230,7 @@ force HTTPS on all its developer's local applications) nor to an IP address
 [security-headers](/docs/filters/security-headers) filter already set, and
 without `includeSubDomains`.
 
-> [!NOTE] Only on 443 - a browser limitation
+> [!NOTE] **Only on 443: a browser limitation.**
 > HSTS is sent only when HTTPS is reached on **443**, with plain HTTP on 80. A
 > browser applies the promise to every port of the name, and when it switches a
 > request to HTTPS it keeps the port: given HSTS on `8443`, it would rewrite
@@ -207,6 +250,8 @@ without `includeSubDomains`.
 
 ## Behind a proxy that terminates TLS
 
+![The Application tab with HTTPS served by A proxy in front: the public names, the optional proxy addresses, and the certificates that secure the hop](img/console/tls-proxied.webp)
+
 Often the HTTPS a browser sees is not the gateway's: nginx, an ingress
 controller or a cloud load balancer holds the certificate, and forwards to the
 gateway - in plain HTTP, or re-encrypted. Then the gateway cannot tell from its
@@ -217,7 +262,7 @@ name the gateway can vouch for (see
 [A link, or a code](/docs/auth/local-accounts#a-link-or-a-code)).
 
 So the Console and Application planes each say who serves their public names,
-**HTTPS served by** (SSL-14): **Meerkat**, with the certificates placed on the
+**HTTPS served by**: **Meerkat**, with the certificates placed on the
 plane, or **A proxy in front**. Both declare their **public names**, one full name each
 (`shop.example.com`); a name belongs to one plane, and the first name of the
 Application is the address of a mailed link or an identity provider's callback
@@ -322,9 +367,11 @@ gateway moved from the Enterprise image to the community one keeps what its
 database holds but asks no authority, and the Domains & TLS screen says so: those
 certificates will not be renewed.
 
+![The ACME authorities drawer: the provider, its name, the terms to accept, and Add](img/console/tls-authorities.webp)
+
 An installation sets up as many **authorities** as it deals with - Let's Encrypt for
 one domain, ZeroSSL for a customer's, the company's `step-ca` for internal names -
-each a named ACME account (SSL-05). The directory of a custom one is a **URL**, and
+each a named ACME account. The directory of a custom one is a **URL**, and
 that is the whole point: half the installations Meerkat is meant for have no route
 to the internet at all. An internal `step-ca`, an EJBCA, a Windows authority with the
 ACME role - any of them answers here.
@@ -596,12 +643,12 @@ leaves behind - is not named.
 
 ## What is missing
 
-- **HTTP/3** (SSL-07): it would need a QUIC dependency outside the standard library, a UDP
+- **HTTP/3**: it would need a QUIC dependency outside the standard library, a UDP
  listener and `Alt-Svc`.
-- **The trusted authorities serve the upstreams only** (SSL-09). The other connections the
+- **The trusted authorities serve the upstreams only**. The other connections the
  gateway opens - a directory in LDAPS, an OpenID Connect provider, the mail relay, the
  collector, a git location - still trust the public authorities alone; their expiry is not
  in the daily digest yet.
-- **A client certificate for an upstream that asks for one** (SSL-10, mTLS).
+- **A client certificate for an upstream that asks for one** (mTLS).
 - **The orders of an ACME authority on the internal plane**: refused, since a public
  authority cannot see the cluster's names.

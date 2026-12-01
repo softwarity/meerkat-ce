@@ -7,7 +7,7 @@ summary: Chaque modification d'administration avec son diff champ par champ, cha
 
 # Le journal d'audit
 
-Le journal comporte deux volets, réunis sur un seul écran :
+Le journal comporte deux volets :
 
 - **Les modifications.** Tout ce qui est modifié par le plan de contrôle : qui l'a fait, sur
   quel objet, et - pour une mise à jour - les champs précis qui ont changé, avec leur valeur
@@ -19,7 +19,46 @@ Le journal comporte deux volets, réunis sur un seul écran :
 Le journal fonctionne **en ajout seul**. Il ne connaît que l'insertion et la purge : aucun
 endpoint ne permet de modifier un événement.
 
-![Le journal d'audit](img/console/audit.webp)
+## Où le lire
+
+| Écran | Ce qu'il montre |
+|---|---|
+| **Meerkat, Audit** (`/system/audit`) | les modifications faites par la console, l'API ou un agent, et les connexions à la console |
+| **Data plane, Audit** (`/data-plane/audit`) | les connexions à vos applications (onglet **Sign-ins**) et les appels aux opérations que vous avez choisi d'auditer (onglet **Operations**) |
+
+![Meerkat, Audit : les modifications avec leur acteur et leur cible, l'une d'elles ouverte sur son diff champ par champ](img/console/audit.webp)
+
+### Comment...
+
+- **...savoir qui a modifié la route X ?** Ouvrez **Meerkat, Audit**, choisissez
+  **Changes**, tapez le nom de la route dans **Search**. Chaque ligne nomme l'acteur (et
+  le jeton, pour un agent ou un script) ; ouvrez-la pour voir les champs qui ont changé.
+- **...savoir pourquoi alice a été refusée ?** Ouvrez **Data plane, Audit**, onglet
+  **Sign-ins**, tapez `alice` dans **Search**. Une connexion refusée porte son vrai motif
+  (voir [les motifs de refus](#la-scurit-des-comptes)) et l'adresse d'où elle venait.
+- **...remettre le journal à un auditeur ?** Filtrez l'écran sur la période et le type
+  voulus, puis appuyez sur **Export CSV** (Enterprise) : une ligne par événement, le diff
+  en JSON dans sa propre colonne.
+
+### Un événement, tel que l'API le renvoie
+
+Une route désactivée par un agent, lue avec `GET /api/audit` :
+
+```json
+{
+  "id": "019ad8f3a1000000c41e9b2a7f3d5e81",
+  "at": 1764583200,
+  "actorName": "admin",
+  "actorToken": "Claude Code",
+  "action": "route.update",
+  "target": "route",
+  "targetId": "orders-api",
+  "targetName": "Orders API",
+  "changes": [
+    { "field": "enabled", "from": true, "to": false }
+  ]
+}
+```
 
 ## Ce qu'un événement porte
 

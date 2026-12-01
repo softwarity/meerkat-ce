@@ -1,13 +1,13 @@
 ---
-title: Applications
+title: Portal
 section: The console
 order: 176
 summary: The catalogue of applications the gateway offers, and the three-state control that decides how it offers them.
 ---
 
-# Applications
+# Portal
 
-**Application > Portal.** The list of applications this gateway offers, in the
+**Application > Portal**, a screen titled *Applications*. The list of applications this gateway offers, in the
 order you choose, and how it is offered. Each visitor sees only the entries
 their access allows.
 
@@ -32,7 +32,8 @@ bar, come back: the entries stay.
 ## What you do here
 
 1. **Pick the mode.** Nothing below shows in *None*.
-2. **Add an application** for each UI the list should offer. In *Links* they
+2. **Add a module** for each UI the list should offer, and **Add a container** to
+   group modules under one heading. In *Links* they
    stack in a numbered list with two arrows for the order, a container's
    modules indented under it, and the real account button beside the list shows
    its *Applications* menu as a visitor will see it. The button appears on the
@@ -48,6 +49,9 @@ bar, come back: the entries stay.
    fold into one button that names the module you are on and opens them as a
    menu - on a phone, or as soon as they do not fit on one line. Only full width
    is editable, and the width is never saved.
+5. **Check it as a visitor.** Open a UI route in a private window and sign in as an
+   ordinary user: the account button's *Applications* menu (*Links*) or the bar
+   (*Portal*) lists the entries that user may open, and no other.
 
 ## Notifications
 
@@ -88,8 +92,8 @@ inside it.
 
 ## Pitfalls
 
-- **A new UI route does not show up on its own.** It is offered only if it is in
-  this list: that is what replaces the route editor's old *Link* field.
+- **A new UI route does not show up on its own.** It is offered only once it is
+  in this list.
 - **No UI route, no catalogue.** An entry needs a route marked UI in
   [Routes](/docs/console/routes).
 - **A route turned off keeps its entry.** The bar shows it in its place, greyed

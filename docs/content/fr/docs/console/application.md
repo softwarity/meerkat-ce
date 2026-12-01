@@ -37,31 +37,31 @@ exclusif) peuvent à leur tour la remplacer, la plus précise l'emportant - voir
 > [!NOTE]
 > Édition Enterprise : les heures ouvrées.
 
-> **Les langues ont déménagé.** Une liste de langues commune à toute la gateway se
-> trouvait auparavant ici, et chaque route décochait celles qu'elle ne prenait pas en
-> charge. C'était prendre le problème à l'envers : personne ne sait quelles langues
-> parle une gateway, ce sont les applications placées derrière elle qui le savent.
-> Une route déclare désormais les langues dans lesquelles elle est écrite, sous
-> **Routes > (une route) > Locales**, et l'installation propose l'union de ces
-> déclarations - déployez une route qui parle polonais et la page de connexion propose
-> le polonais, retirez-la et l'offre se réduit d'autant. Rien à synchroniser, et aucun
-> écran à penser à compléter.
+Les langues se déclarent route par route, sous **Routes >** (une route) **>
+Locales** : les pages de connexion proposent l'union de ce que déclarent les routes.
+Déployez une route qui parle polonais et la page de connexion propose le polonais ;
+retirez-la et l'offre se réduit d'autant.
 
 ## Security
 
-Les politiques auxquelles tous les comptes sont soumis. Un seul bouton Save, en bas,
-pour tout l'écran.
+Les politiques auxquelles tous les comptes sont soumis. Un interrupteur ou un choix dans
+une liste est enregistré dès qu'il change ; la politique de mots de passe et les limites
+de tentatives, faites de nombres à saisir, ont chacune leur bouton Save, actif dès que
+quelque chose y a changé.
 
 ![L'écran Security sur la politique de mots de passe : les types de caractères, l'historique, l'expiration et la durée de validité d'un mot de passe temporaire](img/console/security.webp)
 
-- **Two-factor** - impose un second facteur à tout le monde ; les tenants et les
-  membres peuvent déroger à ce réglage. Juste à côté, **un code à usage unique envoyé
+- **Two-factor** - impose un second facteur à tout le monde ; un compte peut déroger à
+  ce réglage, sur [Users](/docs/console/users). Juste à côté, **un code à usage unique envoyé
   par e-mail** sert de solution de secours à un utilisateur déjà enrôlé qui n'a pas
   accès à son application d'authentification : il nécessite un
   [relais de messagerie](/docs/console/mail-relay) et n'est proposé qu'aux comptes qui
-  ont une adresse et ont déjà configuré une application d'authentification.
-- **Session TTL** - la durée de vie d'une session avant que l'utilisateur doive se
-  reconnecter.
+  ont une adresse et ont déjà configuré une application d'authentification. Et, dans
+  l'édition Enterprise, **l'approbation des connexions sur un téléphone appairé** : voir
+  [Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone), y compris ce que sa
+  désactivation fait aux comptes qui s'appuyaient dessus.
+- **Session duration** (la durée de vie d'une session, ou TTL) - le temps que vit
+  une session avant que l'utilisateur doive se reconnecter.
 - **Passwords** - ce que doit contenir un nouveau mot de passe : sa longueur, et le
   nombre de minuscules, de majuscules, de chiffres et de caractères spéciaux. **Zéro
   signifie que la règle n'est pas exigée**, et une règle qui n'est pas exigée n'est pas
@@ -78,8 +78,9 @@ pour tout l'écran.
     administrateur fonctionne avant que son titulaire le remplace. Passé ce délai, la
     connexion avec ce mot de passe est refusée. La boîte de dialogue qui affiche le mot
     de passe indique sa durée de validité.
-  - **Force a change for everyone** (root) oblige chaque compte local à changer de mot
-    de passe à sa prochaine connexion, le vôtre excepté. Pour un seul compte à la fois,
+  - **Force a change for everyone** oblige chaque compte local à changer de mot de
+    passe à sa prochaine connexion, le vôtre excepté. Le bouton n'est montré qu'à
+    root ; l'API d'administration accepte aussi l'appel d'un app admin. Pour un seul compte à la fois,
     passez par [Users](/docs/console/users).
 - **Rate limiting** - le nombre d'échecs de connexion par adresse et par compte sur une
   période donnée, et le nombre de codes de second facteur erronés par compte. Zéro
@@ -103,6 +104,6 @@ pour tout l'écran.
   n'existe qu'en anglais, et ce que proposent les pages intégrées vient des routes.
 - **Une politique de mots de passe vide accepte n'importe quoi**, même un mot de passe
   très court. L'écran le dit en toutes lettres.
-- **Session TTL se trouve dans Security, pas dans General** : la durée pendant laquelle
+- **Session duration se trouve dans Security, pas dans General** : la durée pendant laquelle
   on reste connecté est une politique de sécurité, au même titre que le second facteur
   qui protège cette même session.

@@ -13,17 +13,34 @@ confiance repose donc sur l'échange du code lui-même et sur TLS. C'est un cran
 d'un fournisseur OIDC, et mieux vaut le savoir avant de placer GitHub devant une
 application interne.
 
-Il est présent dans les deux images, édition Community comprise. Il convient à une
-gateway dont les utilisateurs sont des développeurs que vous connaissez déjà par leur
-organisation GitHub.
+Disponible dans les éditions Community et Enterprise. Il convient à une gateway dont les
+utilisateurs sont des développeurs que vous connaissez déjà par leur organisation GitHub.
 
-## Déclarer GitHub dans Meerkat
+## La mise en place
 
-**Infra > Authentication > New authority > GitHub.**
+Prérequis : un compte GitHub autorisé à créer une application OAuth (pour l'application
+d'une organisation, un propriétaire de cette organisation), et le nom public par lequel on
+joint le plan de données, par exemple `https://apps.acme.io`.
+
+1. Dans Meerkat, ouvrez **Infra > Authentication**, cliquez sur le bouton **+** (**New authority**) et choisissez **GitHub**. Le haut du tiroir, **Register these on the authority**, affiche les deux valeurs que demande GitHub, avec des boutons de copie.
+2. Cliquez sur **Create an OAuth app on GitHub** : le formulaire de création d'une application OAuth s'ouvre chez GitHub, connecté à votre compte.
+3. Chez GitHub, nommez l'application et collez les deux valeurs (tableau ci-dessous), puis **Register application**.
+4. Sur la page de l'application, copiez le **Client ID**, puis **Generate a new client secret** et copiez-le : GitHub ne l'affiche qu'une fois.
+5. De retour dans Meerkat, collez le **Client ID** et le **Client secret** (puis **Move into the vault**), remplissez **Allowed organisations**, et cliquez sur **Create**.
+6. Activez l'interrupteur sur la ligne de l'autorité, ouvrez `https://apps.acme.io/login` dans une fenêtre privée et cliquez sur le bouton GitHub. Une première connexion arrive sur la page d'attente : rattachez le compte à un tenant et attribuez-lui des rôles dans la console.
+
+![L'autorité GitHub : la Homepage URL et l'Authorization callback URL à donner à GitHub, le bouton Create an OAuth app on GitHub, puis le Client ID, le Client secret rangé dans le coffre-fort et les organisations autorisées](img/console/auth-provider-github.webp)
+
+| Libellé chez GitHub | Ce qu'il faut coller |
+|---|---|
+| Homepage URL | l'origine de votre plan de données, `https://apps.acme.io` |
+| Authorization callback URL | `https://apps.acme.io/login/github/callback` |
+
+Les champs dans Meerkat :
 
 | Champ | Ce qu'il faut y mettre |
 |---|---|
-| Client ID | celui de l'application OAuth, `Iv1.`... |
+| Client ID | celui de l'application OAuth, une chaîne comme `Ov23li...` |
 | Client secret | fourni au même endroit. **Obligatoire**, contrairement à OIDC |
 | Allowed organisations | séparées par des virgules, par exemple `acme-io, acme-labs` |
 
@@ -33,17 +50,9 @@ organisation GitHub.
 > compte GitHub obtient un compte ici - un compte qui n'a accès à rien tant qu'un
 > administrateur ne l'a pas rattaché quelque part, mais un compte tout de même.
 
-## Déclarer Meerkat chez GitHub
-
-Le tiroir vous donne les deux valeurs que demande le formulaire de GitHub, avec
-des boutons pour les copier et un lien direct vers la page de création :
-
-| Libellé chez GitHub | Ce qu'il faut coller |
-|---|---|
-| Homepage URL | l'origine de votre plan de données, `https://apps.acme.io` |
-| Authorization callback URL | `https://apps.acme.io/login/github/callback` |
-
-Reportez ensuite le Client ID et le secret dans Meerkat.
+Si l'une de vos organisations restreint les applications tierces, un propriétaire de cette
+organisation approuve l'application chez GitHub, faute de quoi la connexion échoue (voir
+[plus bas](#comment-se-comporte-la-restriction-par-organisation)).
 
 ## L'échange
 
@@ -66,6 +75,11 @@ vérifiées. Si la liste ne peut pas être lue, l'adresse reste non vérifiée, 
 qu'elle ne sera pas rapprochée d'un compte local existant. C'est voulu : rapprocher des
 comptes sur la foi d'une adresse non vérifiée, c'est permettre une prise de contrôle de
 compte.
+
+Une adresse vérifiée que détient déjà un compte existant n'est pas rattachée non plus sur
+la seule parole de GitHub : ce compte prouve d'abord qu'il est le sien, par un code envoyé
+à son adresse et son second facteur, ou en rattachant GitHub depuis son profil. Voir
+[Rattacher une autorité à un compte existant](/docs/auth/overview#rattacher-une-autorit-un-compte-existant).
 
 Les groupes ne sont récupérés que si vous avez indiqué des organisations. Ils deviennent
 des appartenances et des rôles par l'intermédiaire d'une règle de groupe définie sur un

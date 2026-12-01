@@ -11,6 +11,13 @@ Deux health checks, servis sur les **deux** plans, répondent à deux questions 
 Brancher un orchestrateur sur le mauvais est l'erreur la plus coûteuse que l'on puisse faire
 ici : ils sont donc volontairement séparés.
 
+Une vérification rapide depuis l'hôte, sur le port applicatif :
+
+```bash
+curl -s http://localhost:8080/readyz
+# {"status":"UP","version":"1.24.0"}
+```
+
 ## /healthz est la vivacité
 
 Elle répond `UP` sans condition, avec la version.
@@ -76,11 +83,25 @@ healthcheck:
 ```
 
 Sans adresse, il sonde `http://127.0.0.1:8080/readyz`. Les sondes Kubernetes du chart
-Helm sont la même commande, lancée en `exec` :
-`/meerkat health http://127.0.0.1:8080/healthz` pour le démarrage et la vivacité,
-`/readyz` pour la disponibilité. Un `httpGet` viendrait du kubelet, de l'extérieur du
-conteneur, et un port en clair éteint sur **Infra > Domains & TLS** n'écoute plus que sur
-la boucle locale : le pod cesserait d'être prêt pour un réglage qui fonctionne (voir
+Helm sont la même commande, lancée en `exec`. Un manifeste écrit à la main les déclare de
+la même façon :
+
+```yaml
+startupProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/healthz"] }
+  periodSeconds: 2
+  failureThreshold: 60
+livenessProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/healthz"] }
+  timeoutSeconds: 5
+readinessProbe:
+  exec: { command: ["/meerkat", "health", "http://127.0.0.1:8080/readyz"] }
+  timeoutSeconds: 5
+```
+
+Pas de `httpGet` : il viendrait du kubelet, de l'extérieur du conteneur, et un port en
+clair éteint sur **Infra, Domains & TLS** n'écoute plus que sur la boucle locale : le pod
+cesserait d'être prêt pour un réglage qui fonctionne (voir
 [Couper le port en clair](/docs/operations/tls#couper-le-port-en-clair)).
 
 ## En cluster

@@ -11,98 +11,64 @@ A service behind the gateway has something to tell its users: an invoice is
 overdue, a cold room is too warm, an export is ready. It sends **one request**
 to the gateway, and the people concerned see it in whichever application they
 have open. No push service to run, no list of devices to keep, no page to
-write. Enterprise edition.
+write.
 
 This page is for the developer of that service, and says what its users see.
 The screens an administrator uses are on
 [Notifications in the console](/docs/console/notifications).
 
-## What your users see
+> [!NOTE] **Enterprise edition.**
+> Publishing and showing notifications come with the Enterprise image.
 
-- **A count** on the bell of the portal bar, or, without the bar, on the
-  account button: the notifications of the tenant they are signed in to.
-- **A drawer**, over the page, when they press the bell or the account
-  button's **Notifications** entry: beside the bar, or along the side of the
-  page opposite the account button, which stays in sight. Each notification
-  shows its level, its title (bold while unread), its text cut at two lines
-  (a chevron unfolds it), who sent it and when. A press on the text marks it
-  read, the cross **closes** it. Under it, on the right, each in its place:
-  your action, **Open** and **Acknowledge**. Its head leads to the
-  notifications page, which then leads back to where they were.
-- **A snackbar** on the page in front of them when a notification arrives: the
-  level's icon, the title, **Open**, and **Acknowledge** when it asks for it.
-  It goes away after 6 seconds, waits while the pointer or the focus is on it,
-  and three stack at most.
-- **A desktop notification** when the tab is not in front of them, once they
-  turned it on with **Show on my desktop** (the bell in the top bar of their
-  notifications page), and only
-  on a secure address (https, or localhost). Its buttons are **Open**, then your
-  action, run in the background with the result shown on the notification,
-  and **Acknowledge** when asked. A click on it opens the notifications page.
-- **The notifications page**, `/meerkat/notifications`, served by the
-  gateway in the theme of the sign-in pages. A list, newest first, each day
-  on a card, unread notifications on a tone of their own, each row drawn like
-  the drawer's: the icon of its level, its title (bold while unread), two
-  lines of its text (a chevron unfolds the rest), who sent it and when; at
-  the end of the title **Close** (the cross); under
-  it, always shown, your action with its result, **Open** and
-  **Acknowledge**. A press on the text marks it read. Only the list scrolls:
-  the top bar, the search and the filters stay at the top of the window, the
-  foot of the page at its bottom. Without the portal bar the page wears the
-  account button of the application the reader came from, where it sits
-  there, and its back arrow leads to the page they left. The sender is named for the reader: a service by its short
-  name (`station-registry` for the workload `ns/Deployment/station-registry`),
-  a token by its name, an administrator who sent it from the console by the
-  name their account shows.
-- **The search and the filters**, under the page's top bar, which stays in
-  sight with them while the list scrolls: a search bar, then **Unread only**
-  and the tenants when there are several. **Mark all as read**, **Show on my
-  desktop** and **Close all** are icons in the top bar, named when the pointer
-  rests on them or the keyboard reaches them; on a phone, Close all and the
-  desktop move to the bar's menu (the three dots). **Closed** lists what the
-  reader closed.
-  They combine, and the address keeps them, so a reload or a link keeps the
-  same list. The search looks for every word typed, without case or accents,
-  in the title, the text, and the metadata you attached; it runs on the
-  gateway, so your metadata never reaches the reader's browser, and a
-  withdrawn notification matches nothing. A word written `key=value` asks for
-  that metadata exactly: `ticket=ZK-4471` finds the notifications whose
-  `ticket` is `ZK-4471`, still without case or accents, and not `ZK-44710`.
-- **A mail**, when you ask for one and a mail relay is configured: the text, and
-  a button to the notifications page. Never an action.
-- **The label EXERCISE** before the title, everywhere it shows, on a
-  notification sent [to practise](#exercises).
+## Your first notification
 
-![The drawer opened from the bell of the portal bar: each notification with its level, its title, two lines of text, who sent it and when, the cross that closes it, and under it the action, Open and Acknowledge](img/console/notifications-drawer.webp)
+::: steps
+### Check that notifications are on
 
-![The notifications page: the top bar with its actions, the search bar, Unread only and Closed; each row with its level, title, text, sender and time, the cross at the end of the title, and under it the action, Open and Acknowledge](img/console/notifications-page.webp)
+Open **Data plane, Notifications** (`/data-plane/notifications`) and press
+**Settings**. **Notifications on for the gateway** must be on (root's switch),
+and the tenant you send to must be ticked. Root, the application administrator
+and the tenant's administrator can each turn a tenant off; turned off at any
+level, publishing to it is refused with *notifications are off for the tenant
+"...", turned off by ...*.
 
-**Read, closed.** A reader has two ways to be done with a notification,
-theirs alone - the sender and the other readers keep theirs:
+![The Notification settings drawer: the switch for the whole gateway, one box per tenant, the audience cap, and the address services publish at](img/console/notifications-settings.webp)
 
-| | How | Where it goes |
-|---|---|---|
-| **Read** | a press on its text, Open, or Mark all as read | out of the count, still listed |
-| **Closed** | the cross, in the drawer or on the page, or Close all | out of the drawer and the list, read; listed under **Closed** on the page, where **Reopen** brings it back, until it expires |
+### Choose who may publish, and create the token
 
-There is no deleting: a notification lives as long as its sender said (30
-days by default, 90 at most), then the gateway erases it with every reader's
-state. **Mark all as read** and **Close all** act on what the list shows:
-narrowed by Unread only or a search, they take that and nothing else. Close
-all asks nothing, since what it closes can be reopened. Everything follows
-live, in every tab and on every device of the reader. A notification that
-waits for the reader's acknowledgement cannot be closed until they give it.
+Press **Access** and pick the mode (see [Who may call it](#publishing)). With
+**Meerkat token**, the default, create an internal token on **Infra, Access
+tokens** (`/infra/access-tokens`), filter **Internal**, **New internal token**,
+perimeter **Notifications only**. It is shown once: keep it in the service's
+secret, as `MEERKAT_TOKEN` below.
 
-A notification its sender **withdrew** or **replaced** leaves every reader's
-list and count, with nothing in its place: a replacement stands where the one
-it replaced was. Your service may also say, for every reader or for one,
-that a notification is read or closed: see
-[When the work is done](#when-the-work-is-done).
+![The Access drawer of Data plane, Notifications: Who may publish notifications, the mode with Meerkat token chosen and its Create a token button, then Everyone or Only these services](img/console/notifications-access.webp)
 
-**Several tenants.** A reader sees the notifications of the tenant they are
-signed in to; those of their other tenants wait there, and show when they
-switch. A message sent to every tenant is **one** notification for them, read,
-closed and acknowledged once for all its copies.
+### Send one, from the service
+
+From a pod of the cluster, on the internal plane. A tenant, a title and an id
+of your choice are enough:
+
+```bash
+curl -X POST http://meerkat:7070/api/notifications \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant": "Acme Logistics", "title": "Stock count closed", "id": "stock-count-2026-12-01"}'
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "stock-count-2026-12-01", "recipients": 12}
+```
+
+### Check that it arrived
+
+A member of that tenant who has an application open sees the bell's count rise
+and a snackbar with the title. On **Data plane, Notifications**, the
+notification is listed with its sender and how many read it.
+:::
 
 ## Who receives it
 
@@ -170,9 +136,11 @@ the gateway's internal name, never from a browser.
 Access**: the scheduler's three modes (no credential, a Meerkat token, the pod's
 own ServiceAccount token on Kubernetes), then everyone or only the callers
 listed. A new installation asks for a **Meerkat token**: an internal token of
-perimeter `notifications`, minted under **Infra, Access tokens, Internal**. It
-publishes notifications and opens nothing else. The **API** button beside
-Access sums up this page for a service developer.
+perimeter **Notifications only**, created under **Infra, Access tokens,
+Internal**. It publishes notifications and opens nothing else. The **API**
+button beside Access sums up this page for a service developer.
+
+![The API drawer of Data plane, Notifications: the internal address, each endpoint with what it does, the token it needs, then folded sections for publishing, responses, withdrawing and mail](img/console/notifications-api.webp)
 
 The name the access gives your service is the **sender**. "Yours" on this page
 means sent under that name.
@@ -191,9 +159,9 @@ means sent under that name.
 | `level` | `info` (default), `success`, `warning` or `error` |
 | `exercise` | `true` for a message sent to practise. See [Exercises](#exercises) |
 | `detail` | where it leads: a [link](#links-a-service-and-a-path), on a UI route |
-| `actions` | one button at most: a `label` (60 characters), a link, and [how to call it](#actions-a-method-and-a-body) |
+| `actions` | two buttons at most, each: a `label` (60 characters), a link, and [how to call it](#actions-a-method-and-a-body) |
 | `mail` | `true` to send it by mail too. Refused when no mail relay is configured. See [Mail](#mail) |
-| `channels` | where it shows: `["web"]` (the default), `["mobile"]` or `["web", "mobile"]`. `mobile` pushes it to the paired phones of its readers, sealed for each device, and needs the mobile app offered (Application, Mobile). The pushes go through Softwarity's relay, `https://push.softwarity.io`, unless another is set there. Sent to `mobile` alone, it stays off the web page |
+| `channels` | where it shows: `["web"]` (the default), `["mobile"]` or `["web", "mobile"]`. See below |
 | `mobile.detail` | the phone's own link, given like `detail`; absent, the phone opens `detail`. It also decides who receives it on the phone. Needs `mobile` in `channels` |
 | `expires` | a duration (`P7D`, `PT12H`) or a date (`2026-11-01T08:00:00Z`): 30 days by default, 90 at most. Then it leaves every list |
 | `id` | required, a UUID of your choice: it lets you retry without duplicates, replace or withdraw the notification, and follow its acknowledgements and mails. 200 characters at most, letters, digits and `-_.:`. See [Its id](#its-id-replacing-and-withdrawing) |
@@ -201,6 +169,12 @@ means sent under that name.
 | `meta` | your labels, such as `{"invoice": "INV-2026-0142"}`, to find and withdraw your own. Never shown to readers |
 | `ack` | `none` (default), `single` or `all`: see [Acknowledgement](#acknowledgement) |
 | `onAck` | your service, called at each acknowledgement. Needs `ack` |
+
+**The mobile channel.** `mobile` in `channels` pushes the notification to the
+paired phones of its readers, sealed for each device. It needs the app offered
+on **Application, Mobile**. The pushes go through Softwarity's relay,
+`https://push.softwarity.io`: see [the Meerkat app](/docs/mobile/overview).
+Sent to `mobile` alone, it stays off the web page.
 
 The texts are in **one language** for every reader: write them in the language
 your users share. An object by language is refused.
@@ -411,6 +385,11 @@ Content-Type: application/json
 {"id": "overdue-INV-2026-0142", "recipients": 4}
 ```
 
+The same message, written from the console: a tenant's **Notifications**
+screen, **New notification**, tab **JSON**, shows the body a service would send.
+
+![The New notification drawer of a tenant, on its JSON tab: the overdue invoice message with its detail and its action](img/console/notification-compose-json.webp)
+
 ### The answers
 
 | Status | Body | Meaning |
@@ -450,6 +429,106 @@ Sent to every tenant, the `201` lists the copies and the tenants left out:
 ```
 
 When no tenant received it, the answer is a `422` naming each tenant and why.
+
+## What your users see
+
+In whichever application they have open:
+
+- **a count** on the bell of the portal bar, or on the account button without the bar;
+- **a drawer** over the page, opened from the bell: each notification with its level, title, text, sender and time, then your action, **Open** and **Acknowledge**;
+- **a snackbar** when one arrives, for six seconds;
+- **a desktop notification** when the tab is in the background, once they turned on **Show on my desktop**;
+- **the notifications page**, `/meerkat/notifications`, with a search, filters and what they closed;
+- **a mail**, when you ask for one and a mail relay is configured;
+- **the label EXERCISE** before the title, on a notification sent [to practise](#exercises);
+- **a push on their paired phones**, when you add the mobile channel (see [the Meerkat app](/docs/mobile/overview)).
+
+::: details Every detail of the drawer, the snackbar, the page and the search
+- **A count** on the bell of the portal bar, or, without the bar, on the
+  account button: the notifications of the tenant they are signed in to.
+- **A drawer**, over the page, when they press the bell or the account
+  button's **Notifications** entry: beside the bar, or along the side of the
+  page opposite the account button, which stays in sight. Each notification
+  shows its level, its title (bold while unread), its text cut at two lines
+  (a chevron unfolds it), who sent it and when. A press on the text marks it
+  read, the cross **closes** it. Under it, on the right, each in its place:
+  your action, **Open** and **Acknowledge**. Its head leads to the
+  notifications page, which then leads back to where they were.
+- **A snackbar** on the page in front of them when a notification arrives: the
+  level's icon, the title, **Open**, and **Acknowledge** when it asks for it.
+  It goes away after 6 seconds, waits while the pointer or the focus is on it,
+  and three stack at most.
+- **A desktop notification** when the tab is not in front of them, once they
+  turned it on with **Show on my desktop** (the bell in the top bar of their
+  notifications page), and only
+  on a secure address (https, or localhost). Its buttons are **Open**, then your
+  action, run in the background with the result shown on the notification,
+  and **Acknowledge** when asked. A click on it opens the notifications page.
+- **The notifications page**, `/meerkat/notifications`, served by the
+  gateway in the theme of the sign-in pages. A list, newest first, each day
+  on a card, unread notifications on a tone of their own, each row drawn like
+  the drawer's: the icon of its level, its title (bold while unread), two
+  lines of its text (a chevron unfolds the rest), who sent it and when; at
+  the end of the title **Close** (the cross); under
+  it, always shown, your action with its result, **Open** and
+  **Acknowledge**. A press on the text marks it read. Only the list scrolls:
+  the top bar, the search and the filters stay at the top of the window, the
+  foot of the page at its bottom. Without the portal bar the page wears the
+  account button of the application the reader came from, where it sits
+  there, and its back arrow leads to the page they left. The sender is named for the reader: a service by its short
+  name (`station-registry` for the workload `ns/Deployment/station-registry`),
+  a token by its name, an administrator who sent it from the console by the
+  name their account shows.
+- **The search and the filters**, under the page's top bar, which stays in
+  sight with them while the list scrolls: a search bar, then **Unread only**
+  and the tenants when there are several. **Mark all as read**, **Show on my
+  desktop** and **Close all** are icons in the top bar, named when the pointer
+  rests on them or the keyboard reaches them; on a phone, Close all and the
+  desktop move to the bar's menu (the three dots). **Closed** lists what the
+  reader closed.
+  They combine, and the address keeps them, so a reload or a link keeps the
+  same list. The search looks for every word typed, without case or accents,
+  in the title, the text, and the metadata you attached; it runs on the
+  gateway, so your metadata never reaches the reader's browser, and a
+  withdrawn notification matches nothing. A word written `key=value` asks for
+  that metadata exactly: `ticket=ZK-4471` finds the notifications whose
+  `ticket` is `ZK-4471`, still without case or accents, and not `ZK-44710`.
+- **A mail**, when you ask for one and a mail relay is configured: the text, and
+  a button to the notifications page. Never an action.
+- **The label EXERCISE** before the title, everywhere it shows, on a
+  notification sent [to practise](#exercises).
+:::
+
+![The drawer opened from the bell of the portal bar: each notification with its level, its title, two lines of text, who sent it and when, the cross that closes it, and under it the action, Open and Acknowledge](img/console/notifications-drawer.webp)
+
+![The notifications page: the top bar with its actions, the search bar, Unread only and Closed; each row with its level, title, text, sender and time, the cross at the end of the title, and under it the action, Open and Acknowledge](img/console/notifications-page.webp)
+
+**Read, closed.** A reader has two ways to be done with a notification,
+theirs alone - the sender and the other readers keep theirs:
+
+| | How | Where it goes |
+|---|---|---|
+| **Read** | a press on its text, Open, or Mark all as read | out of the count, still listed |
+| **Closed** | the cross, in the drawer or on the page, or Close all | out of the drawer and the list, read; listed under **Closed** on the page, where **Reopen** brings it back, until it expires |
+
+There is no deleting: a notification lives as long as its sender said (30
+days by default, 90 at most), then the gateway erases it with every reader's
+state. **Mark all as read** and **Close all** act on what the list shows:
+narrowed by Unread only or a search, they take that and nothing else. Close
+all asks nothing, since what it closes can be reopened. Everything follows
+live, in every tab and on every device of the reader. A notification that
+waits for the reader's acknowledgement cannot be closed until they give it.
+
+A notification its sender **withdrew** or **replaced** leaves every reader's
+list and count, with nothing in its place: a replacement stands where the one
+it replaced was. Your service may also say, for every reader or for one,
+that a notification is read or closed: see
+[When the work is done](#when-the-work-is-done).
+
+**Several tenants.** A reader sees the notifications of the tenant they are
+signed in to; those of their other tenants wait there, and show when they
+switch. A message sent to every tenant is **one** notification for them, read,
+closed and acknowledged once for all its copies.
 
 ## Acknowledgement
 

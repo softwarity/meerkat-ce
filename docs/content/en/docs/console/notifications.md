@@ -11,7 +11,38 @@ The services behind the gateway tell their users something, and the users see
 it in whichever application they have open. This page is the administrator's
 side: turning it on, letting services publish, choosing where users read, and
 following what was sent. What a service sends, and what its users see, is on
-[Notifying your users](/docs/operations/notifications). Enterprise edition.
+[Notifying your users](/docs/operations/notifications).
+
+> [!NOTE] **Enterprise edition.**
+> Notifications are part of the Enterprise edition.
+
+## The first time: let a service notify its users
+
+1. As root, open **Data plane > Notifications**, click **Settings**, and turn **Notifications on**. Every tenant is allowed unless a level turns it off.
+2. Click **Access**: keep **Meerkat token**, and click **Create a token**. It leads to **Infra > Access tokens**, under **Internal**.
+3. Click **New internal token**: the service's name as **Token name**, the **Perimeter** **Notifications only**, then **Create**. Copy the secret the dialog shows once.
+4. Give the secret to the service, as an environment variable such as `MEERKAT_TOKEN`.
+5. The service publishes on the internal plane. The smallest message is a tenant, a title and an id of its choice:
+
+```bash
+curl -i -X POST http://meerkat:7070/api/notifications \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant": "Acme Logistics", "title": "Maintenance tonight at 22:00", "id": "maintenance-2026-12-01"}'
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "maintenance-2026-12-01", "recipients": 21, "devices": 0}
+```
+
+Check: the notification is at the top of **Data plane > Notifications**, with its
+tenant and how many of its recipients read it; a member of the tenant sees the
+badge in the application they have open. Every field of the message is on
+[Notifying your users](/docs/operations/notifications#the-message), and a full
+example on [A full example](/docs/operations/notifications#a-full-example).
 
 ## Turning them on
 
@@ -20,11 +51,11 @@ when all three allow it.
 
 | Level | Where | What it decides |
 |---|---|---|
-| root | **Data plane, Notifications, Settings** | the switch for the whole gateway, off at installation; then tenant by tenant; the audience cap |
+| root | **Data plane > Notifications > Settings** | the switch for the whole gateway, off at installation; then tenant by tenant; the audience cap |
 | application admin | the same drawer | tenant by tenant |
 | tenant admin (the owner, or an ADMIN member) | the tenant's **Notifications** section | their own tenant |
 
-![The Settings drawer of Data plane, Notifications: the switch for the gateway, one checkbox per tenant, and the audience cap](img/console/notifications-settings.webp)
+![The Settings drawer of Data plane > Notifications: the switch for the gateway, one checkbox per tenant, and the audience cap](img/console/notifications-settings.webp)
 
 In the drawer, each tenant is a checkbox, read from your level:
 
@@ -46,7 +77,7 @@ and its badge as soon as one of their tenants receives notifications.
 The **audience cap**, set by root, bounds how many people one notification may
 reach: 5000 unless changed. Above it, publishing is refused.
 
-## Data plane, Notifications
+## Data plane > Notifications
 
 Root and the application admin follow here what every service sent, newest
 first: the title and its level, the sender, the tenant, how many of its
@@ -54,7 +85,7 @@ recipients read it, and when it was sent. A withdrawn, replaced or expired
 notification stays in the list, marked so; an exercise carries the label
 EXERCISE before its title.
 
-![Data plane, Notifications: the notifications sent, with their sender, tenant and read count, and the Settings, API and Access buttons](img/console/notifications.webp)
+![Data plane > Notifications: the notifications sent, with their sender, tenant and read count, and the Settings, API and Access buttons](img/console/notifications.webp)
 
 A click opens one: its text, its sender, its id (the one the sender knows it
 by) and tenant, the address of its detail,
@@ -88,7 +119,7 @@ Kubernetes, then everyone or only the callers listed. Each API has its own
 setting: the services that notify are not always the ones that schedule.
 
 A new installation asks for a **Meerkat token**: an internal token of perimeter
-`notifications`, minted under **Infra, Access tokens, Internal** (**Mint a
+`notifications`, minted under **Infra > Access tokens > Internal** (**Create a
 token** in the drawer leads there). It publishes notifications and opens
 nothing else. Changing the access takes root or an infrastructure
 administrator; the application admin reads it.
@@ -187,14 +218,13 @@ refusal comes back under the field it concerns, on the Edit tab.
 
 ## In the audit trail
 
+What a notification goes through (published, replaced, withdrawn, mailed,
+acknowledged) is listed on
+[What the audit trail keeps](/docs/operations/notifications#what-the-audit-trail-keeps).
+The settings of this page leave their own lines:
+
 | Action | Written when |
 |---|---|
-| `notification.publish` | an administrator sends one from a tenant's page, or a service publishes one on the internal plane (the sender is the actor) |
-| `notification.replace` | a service, or an administrator's message, replaces one |
-| `notification.withdraw` | an administrator, an agent or the sender withdraws one |
-| `notification.mail` | a notification's mailing is over: one line per notification with its outcome |
-| `notification.given` | someone was given notifications after their publication, having joined the tenant or been granted a role |
-| `notification.ack` | a reader acknowledges one; the reader is the actor |
 | `settings.notifications` | the switch, a tenant's state or the cap changes, at root's or the application admin's level |
 | `tenant.notifications` | the switch of a tenant's Notifications section changes |
 | `settings.notifications-access` | who may publish changes |

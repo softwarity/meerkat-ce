@@ -9,10 +9,31 @@ summary: How a route decides that a request is for it, and how the eleven predic
 
 A **predicate** is a condition on the incoming request. A route carries a list of
 them and takes the request only when **every one** of them accepts it: predicates
-are ANDed, never ORed. A route with no predicate at all takes everything.
+are ANDed, never ORed. A route needs at least one: one saved without any is
+refused, since it would match nothing. To take everything, give it a path
+predicate with the pattern `/**`.
 
 To express an OR, write two routes - or use a predicate that already accepts a
 list. Several patterns, hosts, methods or values inside one predicate act as OR.
+
+## In the console
+
+Open the route in **Infra > Routes**, select its **Predicates** section, click
+**Add** and pick the predicate in the list. The list names each one in words -
+**Path**, **Host**, **Remote addr**, **Time window** - where these pages give
+its type, `path`, `host`, `remote-addr`, `time-window`. The fields that open
+are the predicate's arguments, the `args` of each reference page; the cross
+beside a predicate removes it.
+
+![The Predicates section of a route, holding three predicates](img/console/route-editor-predicates.webp)
+
+## In a configuration file
+
+The same predicates are written in YAML when a route travels as a file: a
+configuration given to an empty gateway at its first start
+(`MEERKAT_CONFIG_FILE`, see [Install](/docs/start/install#first-start-only)), or
+a file opened on **Meerkat > Configuration** ([Configuration](/docs/console/configuration)).
+There is no YAML box in the route editor.
 
 ```yaml
 routes:
@@ -61,10 +82,17 @@ installation answers something of its own instead of the gateway's `404` page.
 
 ## Trying it before shipping
 
-The console's route tester composes a fictitious request (method, path, host,
-header, cookie, query, client address, clock) and shows **each predicate's
-verdict**, one line per predicate, rather than a single yes or no. The clock is
-part of it, so a `time-window` can be tried on a date that has not arrived yet.
+The **Routing test** button, in the banner of **Infra > Routes**, composes a
+fictitious request (method, path, host, header, cookie, query, client address,
+clock, and an identity) and, after **Play**, shows **one line per route**:
+**takes this request** for the one that answers, **refused by** the predicate
+that did not match (its detail in a tooltip), **matched, but its security
+refuses this caller**, or **not evaluated** for a route below the one that
+answered whose predicates would have matched too. The clock is part of it, so a `time-window` can be tried on a date
+that has not arrived yet. [Routes](/docs/concepts/routes#testing-before-traffic)
+describes each line.
+
+![The Routing test for GET /billing/invoices: Billing takes the request, the routes whose path predicate does not match are refused by Path, and Orders API by Path and Header](img/console/routing-test.webp)
 
 ## The eleven predicates
 

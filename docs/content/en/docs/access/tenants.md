@@ -24,6 +24,11 @@ ever need.
 Switching back to single deletes nothing: the other tenants simply stop
 being served, and the one that is served is the oldest.
 
+**Creating a tenant** (Enterprise, several tenants): root or an account with the
+*tenant creator* capability clicks **Tenants** in the rail, then **New tenant** at
+the top of the drawer, types the **Tenant name** and picks the **Group mode**, then
+**Create**. The creator owns it. See [Tenants](/docs/console/tenants).
+
 ## Members
 
 A membership is one person in one tenant, typed **ADMIN** or **USER**, and
@@ -35,8 +40,10 @@ not have to be a member. Someone who creates a tenant owns it.
 
 An **ADMIN** membership, or being the owner, is what lets a person administer that
 tenant from the console: the tenant itself, its members, its groups,
-its group rules, resetting a member's password, reading a member's sign-in
-history. It grants nothing outside that tenant, and in particular not the
+its group rules, resetting a member's password by a mailed link, reading a
+member's sign-in history into that tenant. A member who holds a capability of the
+gateway is out of that reach: their password and their sign-ins are not the
+tenant's. It grants nothing outside that tenant, and in particular not the
 global role catalogue.
 
 ![The members of a tenant, and what each one is in it](img/console/members.webp)
@@ -69,42 +76,44 @@ a start and end date, in a named timezone.
 > [!NOTE] **Enterprise edition.**
 > Business hours are part of the Enterprise edition.
 
-The hours that apply come from the most precise level that sets some, and they
-apply **whole**: the membership, then the group, then the account, then the
-tenant, then the installation. A group's hours count only in a
-tenant in **exclusive** group mode, where one group is chosen per session
-(a day shift, a night shift); in cumulative mode a person holds several groups
-at once, so a group has no hours of its own there. Hours set at a level are a different rule for whoever it
-covers, not a narrower one: a member given evenings gets in at 20:00 even when
-the tenant closes at 18:00. The membership's start and end dates hold
-whichever level the hours come from. The default opens every day, around the
-clock.
+The hours that apply come from the **most precise level that sets some**, and
+they apply **whole**. From the most precise to the least:
 
-The account's hours are set by the application administrator, on the account;
-the membership's by the tenant's administrator, in the member's drawer.
-Without a tenant, the account's apply, else the installation's. Root is
-never held to hours: the person who repairs the gateway is never locked out of
-it.
+1. the **membership**, set by the tenant's administrator in the member's drawer;
+2. the **group**, only in a tenant in **exclusive** group mode, where one group is chosen per session (a day shift, a night shift). In cumulative mode a person holds several groups at once, so a group has no hours there;
+3. the **account**, set by the application administrator in the account's drawer, Security page;
+4. the **tenant**, on its General section;
+5. the **installation**, on **Application > General**.
 
-With several tenants, the chooser shows the ones whose hours are closed
-for this person greyed out, marked *Outside working hours*; a sign-in when all
-of them are closed is refused. The group chooser does the same with closed
-groups, and the session is then bound by the hours of the group chosen.
+Hours set at a level are a different rule for whoever it covers, not a narrower
+one: a member given evenings gets in at 20:00 even when the tenant closes at
+18:00. The membership's start and end dates hold whichever level the hours come
+from. Without a tenant, the account's hours apply, else the installation's. The
+default opens every day, around the clock. Root is never held to hours: the
+person who repairs the gateway is never locked out of it.
 
-The hours are checked at sign-in and when entering or switching tenant, and
-the session **ends when they close**: one opened at 17:55 in a window that closes
-at 18:00 ends at 18:01, the minute 18:00 being part of the window, however long
-its lifetime. The page goes back to sign-in, which then says the hours are closed.
-Hours changed during the day apply from the next sign-in.
+With several tenants, the chooser shows the ones whose hours are closed for this
+person greyed out, marked *Outside working hours*; a sign-in when all of them are
+closed is refused. The group chooser does the same with closed groups, and the
+session is then bound by the hours of the group chosen.
 
-Refusing on hours says so plainly - it never looks like a wrong password.
+The hours are checked at sign-in and when entering or switching tenant, and the
+session **ends when they close**, however long its lifetime. The page goes back
+to sign-in, which then says the hours are closed. Hours changed during the day
+apply from the next sign-in. Refusing on hours says so plainly: it never looks
+like a wrong password.
+
+**Example.** A tenant open on weekdays from 08:00 to 18:00. A session opened at
+17:55 ends at 18:01: the minute 18:00 is part of the window. The next morning,
+signing in at 07:50 is refused, and the page says the hours are closed; at 08:00
+it works.
 
 ## What a tenant can override
 
 | Setting | Levels, narrowest first | Editable where |
 |---|---|---|
 | Session lifetime | membership, tenant, installation | installation in the console; the two others through the admin API |
-| Working hours | membership, group (exclusive mode), account, tenant, installation | all of them in the console: the member's drawer, the group's drawer, the account's drawer (Security), the tenant, Application, General |
+| Working hours | membership, group (exclusive mode), account, tenant, installation | all of them in the console: the member's drawer, the group's drawer, the account's drawer (Security), the tenant, Application > General |
 | Group mode | tenant only | the tenant's screen |
 | Two-factor | **account, then installation** | both in the console |
 

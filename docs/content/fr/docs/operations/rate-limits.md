@@ -7,17 +7,30 @@ summary: Comment s'écrit une borne, ce qu'un refus contient, et pourquoi le chi
 
 # Rate limits
 
-Le mot juste est **par**, pas **pour**. Personne n'écrit une limite *pour* alice : une
-liste de noms, personne ne la tient à jour, et elle répond à la mauvaise question. Une
-règle dit sur quoi le compteur est **indexé**, et les budgets se créent tout seuls - un
-par appelant.
+Une rate limit protège un service de plus d'appels qu'il ne peut en prendre, et empêche
+un appelant de prendre la part de tous les autres. Au-delà de la borne, la gateway répond
+`429` sans appeler le service. Les limites s'écrivent à deux endroits :
+
+| Où | Ce qu'elle borne |
+|---|---|
+| la section **Rate limits** d'une route (`/infra/routes/<id>/limits`), **Add a limit** | tous les appels passant par cette route |
+| **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | une opération du contrat OpenAPI d'une route (voir [Par endpoint](#par-endpoint)) |
+
+Une règle ne nomme jamais une personne : elle dit **par quoi** le compteur compte, et les
+budgets se créent tout seuls, un par appelant.
 
 ## Les deux moitiés d'une règle
 
-| Moitié | Ce qu'elle dit |
-|---|---|
-| **par** | sur quoi le compteur est indexé : la route entière, un utilisateur, un jeton d'API, un tenant ou une adresse cliente |
-| **s'applique à** | qui la règle concerne, exprimé par un `Access` - le vocabulaire que les règles d'accès emploient déjà. Vide signifie tout le monde. |
+| Moitié | Dans la console | Ce qu'elle dit |
+|---|---|---|
+| **par** | **Count by** : **The whole route**, **Each user**, **Each API token**, **Each tenant**, **Each address** | sur quoi le compteur est indexé |
+| **seulement pour** | **Everybody**, ou **Only for some callers** | qui la règle concerne, avec le vocabulaire des règles d'accès : rôles, tenants, utilisateurs. Tout le monde si l'on n'y touche pas |
+
+Telle qu'elle est enregistrée dans une route, *cent par minute et par utilisateur* :
+
+```json
+{"per": "user", "requests": 100, "window": "PT1M"}
+```
 
 C'est ce qui fait d'un rôle un palier tarifaire sans inventer de nouveau concept :
 *mille par minute et par utilisateur, pour quiconque détient `partner`* et *soixante par
@@ -58,6 +71,18 @@ demandent une. Une règle *restreinte* à certains appelants a elle aussi besoin
 identité, quel que soit son critère de comptage.
 
 ## Ce que contient un refus
+
+```http
+HTTP/1.1 429 Too Many Requests
+RateLimit-Limit: 100
+RateLimit-Remaining: 0
+RateLimit-Reset: 23
+Retry-After: 23
+Content-Type: text/plain; charset=utf-8
+Cache-Control: no-store
+
+too many requests: this route allows 100 per user every 1m0s, try again in 23s
+```
 
 Un `429`, accompagné de `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` et
 `Retry-After`. Sans ces en-têtes, un refus est une porte sans écriteau : un client qui ne
@@ -108,13 +133,13 @@ hériterait du compte d'une borne qui n'existe plus.
 ## Par endpoint
 
 Une opération de l'inventaire OpenAPI d'une route peut porter ses propres bornes, qui
-s'ajoutent à celles de la route (QUOTA-05). Elles se choisissent opération par
+s'ajoutent à celles de la route. Elles se choisissent opération par
 opération, jamais comme valeur par défaut pour tout l'inventaire : une borne, c'est un
 compteur par opération **et** par appelant, si bien qu'une spécification de deux cents
 opérations avec dix mille clés représenterait deux millions de compteurs - la leçon sur
 la cardinalité, un niveau plus bas.
 
-L'écran se trouve dans **Infra > Endpoint rate limits**.
+L'écran se trouve dans **Infra, Endpoint rate limits** (`/infra/endpoint-limits`).
 
 ![Endpoint rate limits : trois opérations dotées de leurs propres bornes, par utilisateur ou par adresse](img/console/endpoint-limits.webp)
 
@@ -139,11 +164,10 @@ de limitation.
 
 ## Ce qui manque
 
-- **Le ralentissement.** Dépasser une borne bloque la requête ; cela ne la ralentit pas
- (QUOTA-02).
+- **Le ralentissement.** Dépasser une borne bloque la requête ; cela ne la ralentit pas.
 - **Les compteurs facturables.** La moitié que l'on facture ou que l'on montre à un
- client relève d'un autre mécanisme, écrit par lots, qui n'existe pas encore (QUOTA-03) -
+ client relève d'un autre mécanisme, écrit par lots, qui n'existe pas encore -
  et avec lui l'écran de consommation et ses seuils d'alerte.
 - **Les compteurs partagés.** Le comptage exact à l'échelle d'un cluster attend les
- compteurs facturables (QUOTA-04). La voie est tracée : le compteur des connexions a
+ compteurs facturables. La voie est tracée : le compteur des connexions a
  exactement cette forme.

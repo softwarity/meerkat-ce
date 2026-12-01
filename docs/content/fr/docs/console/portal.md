@@ -1,13 +1,13 @@
 ---
-title: Applications
+title: Portal
 section: La console
 order: 176
 summary: Le catalogue des applications que propose la gateway, et le sélecteur à trois états qui décide de la manière dont elle les propose.
 ---
 
-# Applications
+# Portal
 
-**Application > Portal.** La liste des applications que propose cette gateway,
+**Application > Portal**, un écran intitulé *Applications*. La liste des applications que propose cette gateway,
 dans l'ordre de votre choix, et la manière dont elle est présentée. Chaque visiteur
 ne voit que les entrées auxquelles il a accès.
 
@@ -32,7 +32,8 @@ transformer en barre, puis revenir en arrière : les entrées sont conservées.
 ## Ce que vous faites sur cet écran
 
 1. **Choisissez le mode.** En mode *None*, rien de ce qui suit n'apparaît.
-2. **Ajoutez une application** pour chaque interface que la liste doit proposer. En
+2. **Add a module** pour chaque interface que la liste doit proposer, et **Add a
+   container** pour regrouper des modules sous un même intitulé. En
    mode *Links*, elles s'empilent dans une liste numérotée, avec deux flèches pour
    régler l'ordre et les modules d'un conteneur en retrait sous lui ; à côté, le
    vrai bouton de compte montre son menu *Applications* tel qu'un visiteur le
@@ -50,6 +51,10 @@ transformer en barre, puis revenir en arrière : les entrées sont conservées.
    ouvre en menu : sur téléphone, ou dès qu'ils ne tiennent plus sur une ligne.
    L'édition n'est possible qu'en pleine largeur, et la largeur choisie n'est
    jamais enregistrée.
+5. **Vérifiez en visiteur.** Ouvrez une route UI dans une fenêtre privée et
+   connectez-vous comme un utilisateur ordinaire : le menu *Applications* du bouton
+   de compte (*Links*) ou la barre (*Portal*) liste les entrées que cet utilisateur
+   peut ouvrir, et aucune autre.
 
 ## Notifications
 
@@ -90,9 +95,8 @@ d'abord le premier niveau, puis les conteneurs. Sur un conteneur, **+** ajoute u
 
 ## Pièges
 
-- **Une nouvelle route UI n'apparaît pas toute seule.** Elle n'est proposée que si
-  elle figure dans cette liste : c'est ce qui remplace l'ancien champ *Link* de
-  l'éditeur de route.
+- **Une nouvelle route UI n'apparaît pas toute seule.** Elle n'est proposée qu'une
+  fois inscrite dans cette liste.
 - **Sans route UI, pas de catalogue.** Une entrée a besoin d'une route déclarée
   UI dans [Routes](/docs/console/routes).
 - **Une route désactivée garde son entrée.** La barre l'affiche à sa place,

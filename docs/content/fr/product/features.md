@@ -12,7 +12,8 @@ devrait écrire deux fois. Voici tout le produit, domaine par domaine.
 
 **Enterprise** signale ce que l'image gratuite Community ne contient pas.
 *en partie* signale une capacité utilisable dès aujourd'hui, dont une part,
-nommée, reste à venir. Ce que coûte la même liste quand on l'assemble soi-même
+nommée, reste à venir : ce qui manque à chacune est sur la
+[feuille de route](/project/roadmap). Ce que coûte la même liste quand on l'assemble soi-même
 est dans [le dossier Meerkat](/product/the-case), et ce que demande chaque
 capacité sans Meerkat, ligne par ligne, dans [Ce que fait Meerkat](/docs/capabilities).
 
@@ -24,7 +25,9 @@ application, écrites une fois ici. Voir [les pages intégrées](/docs/customise
 
 **Pourquoi la gateway ?** Chaque requête traverse la gateway avant d'atteindre une application : c'est le seul endroit où l'on peut arrêter une personne, lui demander qui elle est, et la laisser passer une fois pour toutes. Connecté à la porte, un utilisateur l'est partout derrière, et aucun service ne garde de mot de passe, de second facteur ni de session à lui sur lesquels se tromper.
 
-Pour en savoir plus : [Comment on se connecte](/docs/auth/overview).
+Pour en savoir plus : [Comment on se connecte](/docs/auth/overview), et [une seule connexion pour vos autres outils](/product/single-sign-on).
+
+![Application, Built-in pages, Theme : six couleurs sources, le niveau de contraste et les polices, avec la page de connexion prévisualisée en sombre et en clair à côté](img/console/built-in-pages-theme.webp)
 
 - **Entrer** : connexion par mot de passe, passkey, code par e-mail ou autorité externe ; inscription avec confirmation de l'adresse ; mot de passe oublié ; un lien expiré qui dit quoi faire ensuite.
 - **Sécuriser le compte** : mise en place et vérification de l'application d'authentification, codes de secours, passkeys, navigateurs de confiance.
@@ -36,14 +39,14 @@ Pour en savoir plus : [Comment on se connecte](/docs/auth/overview).
 - **Mots de passe** avec une politique et un historique configurables, une protection contre la force brute commune à tous les nœuds, et des messages qui ne révèlent jamais si un compte existe.
 - **Second facteur TOTP** avec QR code et codes de secours, code par e-mail en solution de repli, navigateurs de confiance.
 - **Second facteur imposé** globalement, par autorité ou par utilisateur. *en partie*
-- **Passkeys WebAuthn** : clé de sécurité, empreinte digitale, Windows Hello, comme premier facteur. *en partie*
+- **Passkeys WebAuthn** : clé de sécurité, empreinte digitale, Windows Hello, comme premier facteur. Reste à venir : récupérer un compte dont l'unique passkey est perdue. *en partie*
 - **Fédération OIDC et GitHub** : Entra ID, Okta, Google, Keycloak ou tout fournisseur d'identité conforme, pour le premier facteur.
 - **SAML 2.0** pour les annuaires qui n'offrent rien d'autre (ADFS, Entra ID, Okta, Shibboleth) : assertions signées, et une assertion rejouée refusée sur tous les nœuds. **Enterprise**
 - **LDAP et Active Directory**, et règles de groupe : un groupe de l'annuaire, une équipe GitHub ou un claim OIDC devient une appartenance et des rôles. **Enterprise**
 - **Le fournisseur OpenID de vos autres outils** : une application qui ne sait se connecter qu'à un fournisseur OpenID - la console d'un broker, une interface de base de données - connecte ses utilisateurs par la gateway. La route décide qui et avec quels rôles, le secret d'un client est tiré, fourni par l'application ou absent, et une connexion s'essaie pour n'importe qui depuis la console. [En savoir plus](/docs/auth/oidc-provider) **Enterprise**
 - **Connexion par code reçu par e-mail** : un code à usage unique à la place du mot de passe, valable dix minutes dans le navigateur qui l'a demandé, et le second facteur s'applique toujours. Désactivée tant que vous ne l'activez pas. *en partie*
 - **Jetons d'API**, personnels ou de machine à machine, dont le secret n'est affiché qu'une fois.
-- **Comptes** avec une durée de validité en jours, des champs personnalisés propres à votre métier et transmis aux applications, et une alerte par e-mail lors d'une connexion depuis un nouveau navigateur.
+- **Comptes** avec une durée de validité en jours, des champs personnalisés propres à votre métier et transmis aux applications, et des e-mails de sécurité au titulaire du compte : après des échecs de connexion répétés, et quand le mot de passe ou l'adresse change.
 
 ## Accès et tenants
 
@@ -53,14 +56,16 @@ Qui accède à quoi se décide à la porte, jamais dans chaque application.
 
 Pour en savoir plus : [Authentifier et autoriser](/docs/access/overview).
 
+![Endpoint security dans la console : chaque opération de la description OpenAPI d'une route, avec la règle qui la protège](img/console/endpoint-security.webp)
+
 - **Rôles hiérarchiques** et groupes de rôles par tenant, cumulés ou choisis à la connexion.
-- **Tenants clients** isolés par la gateway, membres administrateurs ou utilisateurs, tenant choisi à la connexion. Le mode à un seul tenant est gratuit, le mode à plusieurs tenants relève d'Enterprise. **Enterprise**
+- **Tenants clients** isolés par la gateway, membres administrateurs ou utilisateurs, tenant choisi à la connexion. Un tenant est gratuit ; plusieurs tenants relèvent d'**Enterprise**.
 - **Accès par route** selon le tenant, le rôle et le compte ; un refus aboutit à une page qui explique, jamais à une ligne de texte.
 - **Sécurité par endpoint** déduite de la spécification OpenAPI du service, et modifiée dans une console à la manière de Swagger.
 - **Les rôles que l'application déclare**, lus dans sa propre spec, affichés par opération, importés au catalogue en un clic et transmis sous les noms de l'application, à ceux seulement qui les détiennent.
 - **Administration déléguée, aux frontières nettes** : super-administrateur, administrateur de l'infrastructure, administrateur des applications, administrateur de tenant, et libre-service pour chaque utilisateur.
-- **Plages horaires d'accès** par tenant, selon le jour, la date et le fuseau horaire. **Enterprise** *en partie*
-- **Identité transmise à vos services** sous forme d'en-têtes, de REMOTE_USER ou d'un JWT signé (ES256, EdDSA, RS256), avec des clés publiées qui changent sans interruption ; vous choisissez les rôles que reçoit chaque service.
+- **Plages horaires d'accès** pour toute la gateway, un tenant, un compte, un membre ou un groupe, selon le jour, la date et le fuseau horaire ; une session se termine à la fermeture de sa plage. **Enterprise**
+- **Identité transmise à vos services** sous forme d'en-têtes, de `REMOTE_USER` (l'en-tête où les applications Spring et CGI lisent l'utilisateur connecté) ou d'un JWT signé (ES256, EdDSA, RS256), avec des clés publiées qui changent sans interruption ; vous choisissez les rôles que reçoit chaque service.
 
 ## Appels planifiés
 
@@ -69,7 +74,9 @@ messages à installer.
 
 **Pourquoi la gateway ?** Un appel planifié est une requête comme une autre : il lui faut une adresse, une identité et les règles placées devant le service. La gateway a déjà les trois et tourne sur chaque nœud : elle passe l'appel sans conteneur cron, sans compte de service ni serveur de messages à côté, et garde l'historique là où se trouve le reste du trafic.
 
-Pour en savoir plus : [Appels planifiés](/docs/operations/scheduler).
+Pour en savoir plus : [Appels planifiés](/product/scheduled-calls), puis [la documentation](/docs/operations/scheduler).
+
+![L'écran Scheduler : chaque planification avec sa cadence, sa prochaine exécution et l'issue de la dernière](img/console/scheduler.webp)
 
 - **Une planification, c'est une route, un chemin et une cadence** : un intervalle, un calendrier cron dans un fuseau horaire, ou une date unique pour une action différée. L'appel passe par la porte d'entrée : toutes les règles placées devant le service s'y appliquent.
 - **Aucun compte de service à créer** : l'appel porte les rôles que demande la planification, et atteint exactement ce qu'atteignent ces rôles. Un service peut créer et gérer ses propres planifications par l'API.
@@ -84,7 +91,9 @@ Un service prévient ses utilisateurs, qui l'apprennent dans l'application qu'il
 
 **Pourquoi la gateway ?** Un service sait ce qui s'est passé, mais pas qui regarde ni où. La gateway sait les deux : qui est connecté, dans quel tenant, avec quels rôles, et quelle page est ouverte devant lui, puisque c'est elle qui l'a servie. Le service dit quoi, la gateway trouve qui et où.
 
-En savoir plus : [Notifier vos utilisateurs](/docs/operations/notifications).
+En savoir plus : [Notifier vos utilisateurs](/product/notifications), puis [la documentation](/docs/operations/notifications).
+
+![Une page d'application avec le tiroir des notifications ouvert depuis la cloche de la barre de navigation : chaque message avec sa source, son heure et son action](img/console/notifications-drawer.webp)
 
 - **Une requête du service** : un titre, un texte, un lien vers le détail et une action, désignés par le service et le chemin qu'il connaît déjà ; la gateway trouve l'adresse publique.
 - **Vue là où l'on travaille** : un compteur sur le bouton de compte ou la barre de portail, un snackbar sur la page ouverte, une notification du bureau quand l'onglet est en arrière-plan, un mail si demandé, et une page qui les liste toutes.
@@ -92,6 +101,22 @@ En savoir plus : [Notifier vos utilisateurs](/docs/operations/notifications).
 - **Acquittée quand il le faut** : par un lecteur pour tous, ou par chacun ; le service est rappelé à chaque acquittement, et la piste d'audit garde qui et quand.
 - **Tous les tenants d'un coup** : un message, un exemplaire par tenant, et une personne membre de plusieurs ne le voit qu'une fois.
 - **Activées à trois endroits** : root, l'administrateur de l'application et l'administrateur de chaque tenant, chacun pouvant les couper pour sa part.
+
+## Vos applications sur le téléphone
+
+L'application Meerkat met vos applications et leurs notifications sur les téléphones et les tablettes de vos utilisateurs, sans publier d'application. **Enterprise**
+
+**Pourquoi la gateway ?** La gateway connecte déjà vos utilisateurs, sait ce que leurs accès ouvrent, sert vos pages et achemine vos notifications. Une seule application qui s'appaire avec elle, publiée par Softwarity, porte tout cela jusqu'au téléphone, et vous n'avez jamais affaire aux stores.
+
+En savoir plus : [Meerkat Companion](/product/companion), puis [la documentation](/docs/mobile/overview).
+
+![Application, Mobile dans la console : les pages offertes sur téléphone, dans l'ordre du menu, et le menu de l'application prévisualisé à côté](img/console/mobile-phone.webp)
+
+- **Vos pages, connectées, sans rien publier** : un menu téléphone et un menu tablette déclarés dans la console, prévisualisés là, chacun ne voyant que ce que ses accès ouvrent, sous l'en-tête de l'application au nom et aux couleurs de la vôtre.
+- **Des notifications natives** : ce que publient vos services atteint le téléphone même application fermée, scellé de bout en bout pour chaque appareil ; l'acquittement et les actions se font depuis le téléphone.
+- **L'approbation des connexions** : un second facteur, deux chiffres affichés par la page de connexion, tapés sur le téléphone, signés par sa biométrie.
+- **Plusieurs comptes et tenants sur un téléphone**, les compteurs de non lues, clair ou sombre et la langue dans l'en-tête de l'application, un raccourci sur l'écran d'accueil par application.
+- **Appairée depuis le profil** : un QR code, puis le code affiché par le téléphone, après que la personne a confirmé que c'est bien elle ; un administrateur voit et retire les téléphones appairés.
 
 ## Routage et protection du trafic
 
@@ -102,16 +127,18 @@ Une API gateway complète, pilotée depuis la console.
 Pour en savoir plus : [Les routes](/docs/concepts/routes), et ce que coûte une
 requête dans [Performance](/product/performance).
 
+![L'écran Routes : chaque route dans l'ordre, ce qu'elle reconnaît, où elle mène et si elle est active](img/console/routes-list.webp)
+
 - **Routes modifiées à chaud**, sans redémarrage, et propagées à tous les nœuds en moins d'une seconde.
 - **11 prédicats et 34 filtres** : chemin, hôte, en-tête, cookie, méthode, poids pour les déploiements canari, fenêtre horaire ; réécriture de la requête et de la réponse.
 - **Limites de débit** par route, utilisateur, jeton, tenant ou adresse, avec plusieurs limites à la fois ; **quotas par endpoint** ; réponse 429 standard. En cluster, chaque nœud compte encore de son côté. *en partie*
 - **Disjoncteur, timeouts** à trois niveaux, et santé des services dans la console : un cœur par route, d'après la découverte ou un test TCP, et d'après le trafic réel.
 - **WebSocket, gRPC et diffusion des corps en flux** de bout en bout ; un appel gRPC est compté d'après son `grpc-status`, et non d'après le 200 qui le transporte. *en partie*
-- **Découverte des services** pour Docker, Swarm et Kubernetes, à la création d'une route. *en partie*
+- **Découverte des services** pour Docker, Swarm et Kubernetes, à la création d'une route : l'éditeur propose les services qu'il trouve, avec leurs ports, et sur Kubernetes les namespaces qu'il peut lire.
 - **Testeur de routage** : composez une requête d'exemple et voyez quelle route la prend, et pourquoi.
 - **Page de maintenance** par route, ou pour toute la plateforme en un seul geste, traduite, avec une porte réservée aux administrateurs.
 - **Réponse depuis un gabarit** : une route peut répondre elle-même un contenu construit à partir de l'utilisateur connecté, au format qu'attend une application - son contrat d'identité se configure au lieu de se coder.
-- **Des fichiers servis par une route** : téléversez une police, une feuille de style, un script ou une image, et la route y répond sous son chemin, avec son type, son ETag et CORS - pour l'interface qui a besoin d'une ressource que rien derrière la gateway ne sert, hors ligne avant tout.
+- **Des fichiers servis par une route** : téléversez une police, une feuille de style, un script ou une image, et la route y répond sous son chemin, avec son type, un validateur pour que le navigateur ne la retélécharge que si elle change (ETag), et les en-têtes qui permettent à d'autres origines de la charger (CORS) - pour l'interface qui a besoin d'une ressource que rien derrière la gateway ne sert, hors ligne avant tout.
 
 ## Dans vos applications, sans y toucher
 
@@ -119,12 +146,14 @@ Ce que la gateway ajoute aux pages qu'elle sert.
 
 **Pourquoi la gateway ?** Elle sert chaque page, elle peut donc ajouter la même chose à toutes au passage : un bouton utilisateur, un menu, une même idée de qui est connecté, sur des applications écrites par des équipes différentes dans des frameworks différents. Fait dans chaque application, c'est à refaire dans chacune, et à garder en phase pour toujours.
 
-Pour en savoir plus : [Ce que la gateway injecte](/docs/concepts/data-plane-chrome).
+Pour en savoir plus : [Dans vos applications](/product/inside-your-applications), puis [ce que la gateway injecte](/docs/concepts/data-plane-chrome).
+
+![Application, Portal dans la console : le mode Portal choisi, les réglages de la barre, et un aperçu en direct de la barre de navigation avec ses modules (Enterprise)](img/console/portal.webp)
 
 - **Bouton utilisateur injecté** : profil, déconnexion, changement de tenant, langue, mode clair ou sombre.
 - **Menu des applications** dans le bouton utilisateur, regroupé par conteneur, qui ne montre que ce qu'autorisent les droits d'accès.
 - **Portail de navigation** entre vos applications, en barre ou en rail. **Enterprise**
-- **Masquage de l'interface selon le rôle**, en CSS pur : les rôles sont inscrits dans la page côté serveur.
+- **Masquage de l'interface selon le rôle**, en CSS pur : la gateway écrit les rôles de l'appelant dans la page qu'elle sert, en noms de classe ou en attribut, si bien qu'une règle de feuille de style cache un bouton à qui n'a pas le rôle, dès le premier affichage.
 - **Votre propre CSS et JavaScript, route par route**, écrits dans la console ou téléversés en fichiers, placés en début ou en fin de head ou en fin de body, dans l'ordre que vous choisissez.
 - **Signalement d'un problème** : capture d'écran, console du navigateur, contexte technique, avec un suivi dans la console d'administration.
 - **Canal temps réel** en WebSocket vers les applications, sans intégration préalable.
@@ -137,6 +166,8 @@ Les briques que l'on installe d'habitude à côté.
 **Pourquoi la gateway ?** Elle tient la bordure : la connexion TLS s'y termine, les secrets dont les routes ont besoin y sont lus, les en-têtes qui protègent le navigateur y sont écrits. Intégrées, ces briques partagent une clé, une console et un journal d'audit, au lieu de trois produits à installer, mettre à jour et raccorder.
 
 Pour en savoir plus : [Le coffre](/docs/operations/vault).
+
+![Le coffre dans la console : secrets scellés au repos et valeurs en clair, chacun référencé par son nom](img/console/vault.webp)
 
 - **Certificats TLS** plan par plan - générés, importés ou signés sur demande, chacun avec ses noms, un joker ou une IP - ajoutés sur la console, les applications ou le plan interne, avec des ports HTTPS ouverts à chaud.
 - **Certificats automatiques** par ACME : Let's Encrypt, ZeroSSL, Google ou votre propre step-ca les émettent et les renouvellent, avec plusieurs autorités côte à côte. **Enterprise**
@@ -152,6 +183,8 @@ Une console qui remplace les fichiers YAML et les pipelines de configuration.
 **Pourquoi la gateway ?** Chaque requête, chaque refus et chaque modification passe par elle : elle peut les compter, les journaliser et les tracer sans que chaque service le fasse de son côté. Et une moitié de l'audit ne peut s'écrire que là : les appels refusés avant d'atteindre le moindre service.
 
 Pour en savoir plus : [Exploitation](/docs/operations/overview).
+
+![L'écran de trafic : requêtes par seconde, latence, refus distingués des échecs, et le classement des routes](img/console/traffic.webp)
 
 - **Configurations versionnées** : versions nommées, deux côte à côte et une troisième composée valeur par valeur, jusqu'à un champ ou un rôle d'une liste, export et import en YAML, point de reprise automatique à chaque changement. Trois à la fois en Community, autant que vous voulez en **Enterprise**.
 - **Aucune modification perdue** : deux administrateurs qui modifient la même chose en même temps en sont avertis, au lieu que l'un efface l'autre sans le savoir.
@@ -179,6 +212,8 @@ Tester sur le vrai cluster sans rien déployer.
 
 Pour en savoir plus : [Mode développement](/product/dev-mode).
 
+![Une page d'application avec le bandeau développeur ouvert en bas : quels services sont servis depuis la machine de quel développeur](img/console/dev-strip.webp)
+
 - **Du poste de travail au cluster** avec **softwarity/plug** : le service qui tourne sur la machine d'un développeur prend la place du service déployé le temps de la session, puis le cluster retrouve exactement son état d'origine. Dans n'importe quel langage, sans modifier le code, depuis Linux, macOS ou Windows. `plug`
 - **plug autonome, avec Community** : plug est gratuit (licence FSL) et tourne seul, comme conteneur agent dans votre déploiement Docker, Swarm ou Kubernetes, à côté de la gateway. Meerkat n'en sait rien : ni clés de développeur, ni noms, ni annonce. `plug`
 - **plug intégré à Meerkat, avec Enterprise** : le tunnel vit dans la gateway, sans rien à déployer à côté ; chaque développeur s'authentifie avec sa clé SSH, et chaque page signale qu'un service est servi depuis un poste de travail. **Enterprise** *en partie*
@@ -191,7 +226,9 @@ L'exploitant demande avec des mots, la gateway exécute et enregistre.
 
 **Pourquoi la gateway ?** Un agent a besoin d'un seul endroit pour lire toute la plateforme et y agir, avec des droits que l'on peut restreindre et des actions qui sont enregistrées. La gateway est cet endroit : elle connaît chaque route, chaque rôle et chaque API, vérifie chaque appel de l'agent, et son journal d'audit garde ce qu'il a fait, sous son nom.
 
-Pour en savoir plus : [Le point d'entrée des agents](/docs/agent/overview).
+Pour en savoir plus : [Pilotée par un agent IA](/product/ai-agent), puis [le point d'entrée des agents](/docs/agent/overview).
+
+![Infra, MCP dans la console : l'interrupteur qui répond aux agents, la commande qui en connecte un, et les agents connectés](img/console/mcp.webp)
 
 - **Serveur MCP intégré** : Claude Code, Gemini CLI, Kimi CLI et Codex CLI se connectent à la gateway pour lire, tester ou modifier les routes, les rôles et les planifications, et importer une configuration entière.
 - **Vos API, pilotées par l'agent** : il lit l'OpenAPI du service derrière une route - opérations, paramètres, corps, et les rôles que l'application exige - puis l'appelle pour de vrai à travers la gateway, ses règles et l'identité qu'elle transmet, sous n'importe quel utilisateur ou rôle. Demandez avec des mots de créer une commande, corriger un enregistrement ou prouver un refus : l'agent trouve l'opération et fait l'appel, et la piste d'audit le garde.

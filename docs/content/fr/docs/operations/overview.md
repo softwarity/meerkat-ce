@@ -13,22 +13,23 @@ chose. À chacune correspond un écran, et cette page vous dit lequel.
 
 ## Où regarder
 
-| La question | Où trouver la réponse |
-|---|---|
-| Le trafic arrive-t-il, et à quel rythme | [L'écran de trafic](/docs/operations/traffic), l'entrée **Metrics** du rail |
-| Ce service répond-il encore | [La santé des upstreams](/docs/operations/upstream-health), et la liste Routes signale ce qui échoue |
-| Pourquoi cet appel a-t-il été refusé avec un `429` | [Les rate limits](/docs/operations/rate-limits) |
-| Qui a modifié cela, et quand | [Le journal d'audit](/docs/operations/audit), qui peut aussi être envoyé à un collecteur |
-| Qui a appelé quoi, et avec quel résultat | [Les journaux](/docs/operations/logs) |
-| Où sont passées les secondes de CETTE requête | [Les traces](/docs/operations/tracing) |
-| L'appel planifié a-t-il eu lieu, et comment s'est-il passé | [Les appels planifiés](/docs/operations/scheduler), l'entrée **Scheduler** du rail |
-| Qu'a dit un service à ses utilisateurs, et qui l'a lu | [Les notifications](/docs/console/notifications), l'entrée **Notifications** du rail |
-| Comment les traces, les métriques, l'audit et les journaux parviennent à mon collecteur | [L'export OpenTelemetry](/docs/operations/tracing#exporter-vers-votre-collecteur), dans **Infra, OpenTelemetry** |
-| Ce nœud est-il prêt à recevoir du trafic | [Les health checks](/docs/operations/health) |
-| Quand ce certificat expire-t-il | [TLS et certificats](/docs/operations/tls) |
-| Que contient réellement une sauvegarde | [Sauvegarde et restauration](/docs/operations/backup-restore) |
-| Une version plus récente existe-t-elle, et que ferait-elle | [La vérification des mises à jour](/docs/operations/updates), coupée tant que root ne l'active pas |
-| Où ce mot de passe est-il rangé | [Le coffre](/docs/operations/vault) |
+| La question | Où trouver la réponse | Dans la console |
+|---|---|---|
+| Le trafic arrive-t-il, et à quel rythme | [L'écran de trafic](/docs/operations/traffic) | **Data plane, Metrics** (`/data-plane/metrics`) |
+| Ce service répond-il encore | [La santé des upstreams](/docs/operations/upstream-health) | le cœur sur **Infra, Routes** (`/infra/routes`) |
+| Pourquoi cet appel a-t-il été refusé avec un `429` | [Les rate limits](/docs/operations/rate-limits) | les **Rate limits** d'une route, ou **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) |
+| Qui a modifié cela, et quand | [Le journal d'audit](/docs/operations/audit), qui peut aussi être envoyé à un collecteur | **Meerkat, Audit** (`/system/audit`) |
+| Qui s'est connecté à une application, et qu'est-ce qui a été refusé | [Le journal d'audit](/docs/operations/audit) | **Data plane, Audit** (`/data-plane/audit`) |
+| Qui a appelé quoi, et avec quel résultat | [Les journaux](/docs/operations/logs) | **Meerkat, Logs** (`/system/logs`) |
+| Où sont passées les secondes de CETTE requête | [Les traces](/docs/operations/tracing) | votre outil de traces, alimenté depuis **Infra, OpenTelemetry** |
+| L'appel planifié a-t-il eu lieu, et comment s'est-il passé | [Les appels planifiés](/docs/operations/scheduler) | **Data plane, Scheduler** (`/data-plane/scheduler`) |
+| Qu'a dit un service à ses utilisateurs, et qui l'a lu | [Les notifications](/docs/console/notifications) | **Data plane, Notifications** (`/data-plane/notifications`) |
+| Comment les traces, les métriques, l'audit et les journaux parviennent à mon collecteur | [L'export OpenTelemetry](/docs/operations/tracing#exporter-vers-votre-collecteur) | **Infra, OpenTelemetry** (`/infra/opentelemetry`) |
+| Ce nœud est-il prêt à recevoir du trafic | [Les health checks](/docs/operations/health) | pas d'écran : `/readyz` sur le port applicatif |
+| Quand ce certificat expire-t-il | [TLS et certificats](/docs/operations/tls) | **Infra, Domains & TLS** (`/infra/tls`) |
+| Que contient réellement une sauvegarde | [Sauvegarde et restauration](/docs/operations/backup-restore) | **Meerkat, Configuration, Database** (`/system/configuration/database`) |
+| Une version plus récente existe-t-elle, et que ferait-elle | [La vérification des mises à jour](/docs/operations/updates), coupée tant que root ne l'active pas | **Meerkat, Release notes** (`/system/release-notes`) |
+| Où ce mot de passe est-il rangé | [Le coffre](/docs/operations/vault) | **Vault** (`/vault`) |
 
 ## Ce que la gateway enregistre, et pour combien de temps
 
@@ -37,7 +38,7 @@ chose. À chacune correspond un écran, et cette page vous dit lequel.
 | Les compteurs de trafic | en mémoire, sur chaque nœud | une heure, perdue au redémarrage |
 | L'historique par endpoint | en mémoire, sur chaque nœud | soixante-dix minutes, un point par minute |
 | Le journal d'audit | dans la base de données | un an par défaut, durée choisie par root (de trois mois à cinq ans), puis purge |
-| Les points de reprise | dans la base de données | conservés, jamais élagués |
+| Les points de reprise | dans la base de données, visibles sur **Meerkat, Configuration, History** | conservés, jamais élagués |
 | Le journal opérationnel | sur la sortie d'erreur, structuré | selon l'outil qui le collecte |
 | Le journal d'accès | sur la sortie standard, structuré, désactivé par défaut | selon l'outil qui le collecte |
 | Les traces | rien ici : elles sont exportées en OTLP | dans le collecteur, quelques jours |
@@ -72,7 +73,7 @@ secrète : ce n'est donc pas une sauvegarde.
 | les compteurs des rate limits | le compteur de tentatives de connexion contre la force brute |
 | les abonnés du canal temps réel (les messages, eux, sont relayés) | les sessions et les jetons d'API |
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > Faire tourner plusieurs instances de la gateway sur une même base PostgreSQL est réservé à l'image
 > Enterprise : c'est elle qui contient le pilote qui ouvre la connexion et attend les
 > notifications. L'image Community vous dit ce qu'elle sait faire, au lieu d'échouer sur un

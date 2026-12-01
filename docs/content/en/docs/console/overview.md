@@ -53,13 +53,14 @@ same scopes on every call.
 | `root` | Everything, including Configuration |
 | `infra admin` | The Infra plane (with Access tokens and MCP), Metrics, Logs, Audit and Issues, the vault's infra scope |
 | `app admin` | The Application plane (with Access tokens), Sessions, Scheduler, Notifications, Audit and Issues, the vault's application scope |
-| `tenant admin` | The tenants they administer, Sessions, Audit and Issues scoped to them |
+| tenant admin (not a flag: the owner or an ADMIN member of a tenant) | The tenants they administer, Sessions, Audit and Issues scoped to them |
 | `tenant creator` | Creating a tenant from the Tenants drawer |
 | `dev` | The developer tooling on the served applications, not a console screen |
 
 Signing in lands you on the first section you may use: Infra on Routes for an
-infra admin, Application on General for an app admin, Tenants otherwise (License
-when there is a single tenant). Capabilities are granted per account on
+infra admin, Application on General for an app admin, Tenants for a tenant admin
+or a tenant creator when there are several tenants, and License for everyone
+else. Capabilities are granted per account on
 [Users](/docs/console/users).
 
 ## The habits of the screens
@@ -106,35 +107,51 @@ Learn these five and the console stops surprising you.
 - **[Groups, Members and Group rules](/docs/console/organisation)** - who is in which group.
 - **[Built-in pages](/docs/console/built-in-pages)** - theme, layout and branding of the pages the gateway serves.
 - **[Portal](/docs/console/portal)** - the application catalogue: a menu in the account button, or a navigation bar the proxied applications wear (Enterprise).
-- **[Sessions](/docs/auth/sessions#seeing-the-sessions)** - who is signed in, and signing a session out.
+- **[Mobile](/docs/mobile/offering)** - the Meerkat Companion app's menus on phones and tablets (Enterprise).
+- **[Security](/docs/console/application#security)** - the password policy, two-factor, passkeys, how long a session lasts.
 - **[Access tokens](/docs/console/access-and-agents)** - console tokens, and everyone's application tokens.
 
 ### Across both
 
 - **[Tenants](/docs/console/tenants)** - one tenant's own administration.
 - **[Vault](/docs/console/vault)** - secrets and values, referenced as `$name`.
+- **[Sessions](/docs/auth/sessions#seeing-the-sessions)** - under Data plane, who is signed in to the applications, and signing a session out; under Meerkat (root), who is signed in to the console.
 - **[Metrics](/docs/console/traffic)** - traffic, latency, the ranking of routes.
 - **[Scheduler](/docs/operations/scheduler)** - the scheduled calls and their runs.
 - **[Notifications](/docs/console/notifications)** - what the services told their users, who may publish, and where users read them (Enterprise).
 - **[Audit and Issues](/docs/console/audit-and-issues)** - the trail of changes, and the reports.
 - **[Logs](/docs/operations/logs#in-the-console)** - the gateway's own lines, live, and its level. One node at a time.
 - **[Configuration](/docs/console/configuration)** (under Meerkat, root only) - configurations, restore points, snapshots and migration: the whole installation, which crosses both planes.
-- **License** (under Meerkat, and open to everybody) - which edition answered, and every Enterprise feature: what it
-  does, how far it is built, and the screen it lives on, or that it has none
-  (the active/active cluster, the deployment files). The list is read from the
-  product's own feature contract, so it cannot drift from it. It is the only
-  screen that talks about editions: everywhere else a locked control carries its
-  badge and links here. On the Enterprise image, root changes the license there:
-  **Change license** takes the file pasted, dropped or chosen, and it is checked
-  before it is kept. On the evaluation image, a valid license makes it Team or
-  Enterprise: the evaluation notice goes with no restart, and the screen shows
-  the licensee, what the license covers and what goes past it. While the gateway
-  serves more tenants than the license covers, the notice stays: going back to a
-  single tenant ends that and deletes nothing. **Remove license**
-  goes back to evaluation: the notice returns, and nothing else moves. A license mounted by the deployment (`MEERKAT_LICENSE_FILE`)
-  is shown instead, and changed where it is mounted.
+- **[License](#license)** (under Meerkat, and open to everybody) - which edition answered, and every Enterprise feature.
+
+## License
+
+**Meerkat > License** says which edition answered, and lists every Enterprise
+feature: what it does, how far it is built, and the screen it lives on, or that it
+has none (the active/active cluster, the deployment files). The list is read from
+the product's own feature contract, so it cannot drift from it. It is the only
+screen that talks about editions: everywhere else a locked control carries its
+badge and links here.
 
 ![The License screen: the edition, then every Enterprise feature with how far it is built and the screen it lives on](img/console/license.webp)
+
+### Change the license
+
+Root, on the Enterprise or evaluation image, with the license file you received.
+
+1. Open **Meerkat > License**.
+2. Click **Change license**.
+3. Paste the file into **License file**, drop it on the dialog, or use **Choose a file**, then **Save**. The file is checked before it is kept, and a refusal says why.
+4. Check: the title shows the new edition (an evaluation image becomes Team or Enterprise, and the evaluation notice goes, with no restart), and **Licensee**, **Covers** and **Updates and support until** show the license's values.
+
+While the gateway serves more tenants or instances than the license covers, the
+screen says so under the license and the notice stays: going back to what it
+covers ends that, and deletes nothing. **Remove license** goes back to evaluation:
+the notice returns, and nothing else moves.
+
+> [!NOTE] **A license mounted by the deployment.**
+> When the license comes from `MEERKAT_LICENSE_FILE`, the screen shows it and
+> **Change license** is greyed out: change the file where the deployment mounts it.
 
 ## Your own account
 
@@ -151,13 +168,12 @@ same way, `2026-10-25T17:41` (with `Z` in UTC), and how long ago shows on hover.
 
 ![The release notes, open on what the next release brings](img/console/release-notes.webp)
 
-**Meerkat, Release notes** says which version runs, and which edition, in its
-title: **Meerkat 1.0.1 EE** (or **CE**). Underneath, the release notes, newest
+**Meerkat > Release notes** says which version runs, and which edition, in its
+title: **Meerkat 1.27.0 EE** (or **CE**). Underneath, the release notes, newest
 first, from that version down to its minor release - the same text as the
 GitHub release. A development build shows the last release it
 carries, with what is coming under **Next release** on top; an empty section
 says *Missing information*.
 
-Right under it, **License** opens the edition's screen: every Enterprise
-feature, how far it is built, and where it lives. Both are open to everybody
-holding the console.
+Right under it, [License](#license) opens the edition's screen. Both are open to
+everybody holding the console.

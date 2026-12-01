@@ -13,7 +13,7 @@ nothing to do.
 
 ## Turning it on
 
-On **Meerkat > Release notes**, root turns on **Check for updates**. The gateway
+On **Meerkat, Release notes** (`/system/release-notes`), root turns on **Check for updates**. The gateway
 reads the list at once, then once a day, on one instance only. A restart does not
 read it again. Turning it off forgets what it found.
 
@@ -35,7 +35,7 @@ gateway with `MEERKAT_UPDATE_FEED`.
 
 ## What the console shows
 
-When a newer version exists, root and gateway administrators see an indicator on
+When a newer version exists, root and infrastructure administrators see an indicator on
 the **Meerkat** entry of the rail and on **Release notes**, on every open console,
 with no reload. Other accounts see nothing: they cannot act on an update.
 

@@ -20,8 +20,9 @@ publiques.
 
 ![L'écran Authentication : l'interrupteur de l'auto-inscription et une ligne par autorité - les comptes locaux, un annuaire et GitHub](img/console/auth-providers.webp)
 
-Une installation toute neuve : l'auto-inscription est désactivée, et il n'y a qu'une
-autorité - les mots de passe détenus ici -, qui est activée.
+L'auto-inscription est désactivée, et trois autorités sont déclarées : les comptes
+locaux et un annuaire d'entreprise, tous deux activés, et GitHub, configuré mais
+désactivé. Le bouton rond **+** en bas à droite en ajoute une.
 
 ## La liste
 
@@ -64,10 +65,10 @@ Le type se choisit en premier, et ne peut plus être modifié ensuite.
 | **OpenID Connect** | Un fournisseur d'identité vers lequel le navigateur est redirigé. Son jeton est vérifié à l'aide des clés qu'il publie |
 | **Directory** | Un annuaire LDAP ou un Active Directory, interrogé directement avec ce que la personne a saisi. Aucun bouton sur la page de connexion |
 | **GitHub** | GitHub atteste le compte mais ne signe rien : la confiance repose sur l'échange et sur TLS |
-| **SAML** | Pas encore disponible |
+| **SAML** | Un fournisseur d'identité qui parle SAML 2.0 : ADFS, Entra ID, Okta, Shibboleth. Sa réponse signée est renvoyée à la passerelle |
 
 > [!NOTE]
-> Édition Enterprise : **Directory** (LDAP et Active Directory).
+> Édition Enterprise : **Directory** (LDAP et Active Directory) et **SAML**.
 
 En haut de l'éditeur, **Register these on the authority** vous fournit les valeurs à
 coller dans le formulaire du fournisseur, sous les libellés que celui-ci emploie,
@@ -96,15 +97,20 @@ locale, le bloc vous avertit : un fournisseur à qui l'on donne une URL de retou
   champ prend la valeur par défaut du dialecte.
 - **Skip the certificate check** - pour un annuaire dont le certificat est auto-signé.
   C'est le seul champ de cet écran qui supprime une protection.
+- **Une adresse qui circule en clair** n'est pas refusée, mais la ligne sous le champ le
+  signale : un annuaire `ldap://` sans StartTLS (les mots de passe circulent en clair),
+  des métadonnées SAML lues en `http` simple (elles peuvent être modifiées en chemin).
 
 ### Policies
 
-Deux questions auxquelles chaque autorité répond pour son propre compte, avec chaque
-fois la possibilité de s'en remettre à l'application :
+Deux questions auxquelles chaque autorité répond pour son propre compte :
 
-- **Self-registration** - hérité, autorisé, refusé.
-- **Two-factor** - hérité, toujours exigé, ou laissé à l'autorité (pour un fournisseur
-  qui demande déjà un second facteur).
+- **Self-registration** - hérité de l'application, autorisé, refusé.
+- **Exempt from Meerkat's two-factor** - cochée, les personnes qui arrivent par cette
+  autorité ne se voient pas demander le second facteur de Meerkat : l'autorité demande le
+  sien. Cochée sur une nouvelle autorité. Décochée, les règles de Meerkat s'appliquent :
+  le réglage du compte, puis celui de l'installation. Voir
+  [Second facteur](/docs/auth/mfa#qui-est-tenu-dutiliser-un-second-facteur).
 
 ## Avant de quitter l'éditeur
 
@@ -113,6 +119,31 @@ fois la possibilité de s'en remettre à l'application :
 **Test the connection** contacte réellement le serveur et affiche sa réponse.
 Lancez ce test avant d'annoncer à qui que ce soit que l'autorité est prête. La
 suppression se trouve dans la zone de danger, tout en bas.
+
+## Ajouter un fournisseur OpenID Connect
+
+Google, Entra ID, Okta, Keycloak et les autres fournisseurs qui parlent OpenID
+Connect s'ajoutent de la même façon. Il faut la capacité infra admin, un compte
+d'administrateur chez le fournisseur, et un nom public pour le plan Application
+(voir [Domains & TLS](/docs/console/tls)) : c'est là que le fournisseur renvoie les
+gens.
+
+![L'éditeur d'une nouvelle autorité OpenID Connect : Register these on the authority en haut, avec la Redirect URI à copier, puis le Name, l'Issuer, le Client ID, le Client secret lu dans le coffre-fort et les domaines e-mail autorisés](img/console/auth-provider-oidc.webp)
+
+1. Sur **Infra > Authentication**, cliquez sur le bouton rond **+** en bas à droite (*New authority*).
+2. Choisissez le genre **OpenID Connect**. Il ne pourra plus être changé.
+3. Saisissez le **Name** que les gens verront sur le bouton de connexion, `Google` par exemple. L'**Identifier** en découle.
+4. Saisissez l'**Issuer**, l'adresse d'où est lu le document de découverte du fournisseur : `https://accounts.google.com` pour Google, `https://login.microsoftonline.com/<tenant id>/v2.0` pour Entra ID.
+5. Dans la console du fournisseur, créez un client OAuth de type *application web*. Copiez dans son formulaire la **Redirect URI** qu'affiche **Register these on the authority** en haut de l'éditeur, `https://<nom public>/login/google/callback`.
+6. De retour dans Meerkat, collez le **Client ID** donné par le fournisseur. Collez le **Client secret**, puis **Move into the vault** : le secret ne peut pas être enregistré en clair.
+7. Remplissez **Allowed e-mail domains** quand le fournisseur est partagé avec des gens qui ne sont pas les vôtres : `acme.example` ne laisse entrer que ces adresses.
+8. Cliquez sur **Save**, puis sur **Test the connection** : il lit le document de découverte et dit ce qui en est revenu.
+9. Vérifiez : ouvrez la page de connexion de l'application dans une fenêtre privée. Un bouton **Google** y figure ; une connexion par ce bouton revient connectée, et le compte apparaît dans **Application > Users**.
+
+Le nouveau compte n'atteint encore rien. Placez-le dans un tenant, à la main dans
+[Members](/docs/console/organisation#members) ou par une
+[règle de groupe](/docs/console/organisation#group-rules), puis accordez-lui des
+rôles. Voir [OpenID Connect](/docs/auth/oidc) pour le détail de chaque fournisseur.
 
 ## Pièges
 

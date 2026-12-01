@@ -7,7 +7,8 @@ summary: The two screens read after the fact - who changed what, who signed in, 
 
 # Audit and Issues
 
-Two transverse screens, side by side in the rail, both read after the fact and
+Two transverse screens: Audit under **Data plane** and under **Meerkat**, Issues
+under **Data plane**. Both are read after the fact and
 both scoped server-side to what the caller administers: root sees everything, an
 infra admin the routing plane, an app admin the identity, a tenant admin their own
 tenants.
@@ -22,7 +23,7 @@ changed by its owner. Read-only.
 ![The Audit screen: a list of events, each with its actor and the fields that moved](img/console/audit.webp)
 
 Two configurations captured, two routes whose rate limits were written, a group
-renamed, a tagline rewritten and a session TTL shortened - each with its before
+renamed, a tagline rewritten and the session duration shortened - each with its before
 struck through and its after beside it.
 
 Each event reads as: when, what action, by whom, on what, and the field-level
@@ -37,14 +38,18 @@ refused sign-in wears the error colour: scrolling for an attack, those are the
 lines to find without reading. The full list of actions and reasons is in
 [the audit trail](/docs/operations/audit).
 
-The trail is read in two places. **Data plane, Audit** shows what happened in
+The trail is read in two places. **Data plane > Audit** shows what happened in
 the applications: their **Sign-ins**, and the **Operations** - the calls of the
 operations a route audits (Enterprise), with the status, the path, the fields
-the operation takes and the body when it keeps one. **Meerkat, Audit** shows the rest, with a toggle:
+the operation takes and the body when it keeps one. **Meerkat > Audit** shows the rest, with a toggle:
 **All**, **Changes** or **Console sign-ins**. Under **Changes**, a **target** kind
 narrows further. Then the **period** (24 hours,
 7 days, 30 days, all time), and a free-text box that narrows what is already
 loaded, reasons and addresses included.
+
+To find one change fast, narrow before you read: who changed a route yesterday
+is **Meerkat > Audit**, **Changes**, **Target** `route`, **Last 24 hours**, then the
+route's name in the text box.
 
 At the top, **Export CSV** (Enterprise) downloads what the filters select, and -
 for root alone, on Meerkat's - **Keep events for** sets how long the trail keeps
@@ -63,6 +68,8 @@ an event. See
 
 The reports your users file from the injected user button: a description, a
 screenshot, and the context the browser captured.
+
+![Report an issue, as a user files it over an application page: the description, the screenshot of the tab cropped to what matters, and Send](img/console/issue-report.webp)
 
 At the top, **Collect issue reports** - an infra admin's switch, shipped **off**.
 It sits here rather than on a screen of miscellaneous toggles, because an empty

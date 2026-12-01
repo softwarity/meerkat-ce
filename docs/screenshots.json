@@ -5,13 +5,15 @@
     "console": "the binary must EMBED the console, or the admin port answers a JSON status page: make ui first, or stage console/dist/console/browser into internal/admin/ui/dist",
     "edition": "Enterprise (-tags ee): the console's EE badges and the Enterprise screens are part of what is shown",
     "upstream": "node scripts/screenshots-upstream.mjs  (keeps running on 127.0.0.1:8099): the instance reaches the routes' services - http://docs:8080 and http://orders-api:8080, names of a stack - through it, as HTTP_PROXY; Billing is left out of the proxy on purpose (NO_PROXY), so the routes list shows a target that is down",
-    "run": "HOSTNAME=meerkat-7d9f8c6b5-x2k4p MEERKAT_VERSION=1.0.1 HTTP_PROXY=http://127.0.0.1:8099 NO_PROXY=billing.svc.acme.internal MEERKAT_TENANCY=multi MEERKAT_ADMIN_PASSWORD=test1234 /tmp/meerkat-doc -addr :8086 -admin-addr 127.0.0.1:9096 -internal-addr 127.0.0.1:7096 -data /tmp/docdata",
+    "run": "HOSTNAME=meerkat-7d9f8c6b5-x2k4p MEERKAT_VERSION=1.0.1 HTTP_PROXY=http://127.0.0.1:8099 NO_PROXY=billing.svc.acme.internal MEERKAT_TENANCY=multi MEERKAT_ADMIN_PASSWORD=test1234 /tmp/meerkat-doc -addr :8086 -admin-addr 127.0.0.1:9096 -internal-addr 127.0.0.1:7096 -tls-addr 127.0.0.1:8496 -admin-tls-addr 127.0.0.1:9496 -internal-tls-addr 127.0.0.1:7496 -data /tmp/docdata",
     "seed": "node scripts/screenshots-seed.mjs  (once, on an EMPTY data directory)",
-    "ports": "8086/9096 and 8087/9097 on purpose: this repository's own dev instance runs on 8082 and 9092 and must never be disturbed",
+    "ports": "8086/9096 and 8087/9097 on purpose: this repository's own dev instance runs on 8082 and 9092 and must never be disturbed. The HTTPS ports are named too, on loopback (8496/9496/7496, 8497/9497/7497): the seed places certificates, which opens them, and their defaults (:8443, :9443, :7443) are often a local cluster's, which a second listener would answer for",
+    "dataTls": "https://gateway.acme.example:8496",
+    "adminTls": "https://gateway.acme.example:9496",
     "admin": "http://gateway.acme.example:9096",
     "data": "http://gateway.acme.example:8086",
     "signIn": "admin / test1234",
-    "dataset": "Acme Corp (the primary organisation, renamed), its logo and tagline. Five routes, their services named as in a stack: Billing, Docs portal, Orders API, Inventory (maintenance), Catch-all. A role tree of nine roles with tags under three top-level roles, five accounts besides admin (one app admin, one infra admin), three groups (Finance, Front desk, Warehouse), a vault with two secrets and a value that routes use, a portal bar, two self-signed certificates and three TLS names, three control-plane tokens and two application tokens, two saved configurations, three schedules (a cadence, a cron line, one date), an OpenTelemetry collector at http://opentelemetry:4318, and the few updates the Audit caption describes. Orders API carries a deposited OpenAPI spec of 14 operations, five endpoint rules (a closed operation with a named exception, two role rules, two rate limits) and two audited operations. All in scripts/screenshots-seed.mjs.",
+    "dataset": "Acme Corp (the primary organisation, renamed), its logo and tagline. Five routes, their services named as in a stack: Billing, Docs portal, Orders API, Inventory (maintenance), Catch-all. A role tree of nine roles with tags under three top-level roles, five accounts besides admin (one app admin, one infra admin), three groups (Finance, Front desk, Warehouse), a vault with two secrets and a value that routes use, a portal bar, two self-signed certificates and three TLS names, three control-plane tokens and two application tokens, two saved configurations, three schedules (a cadence, a cron line, one date), an OpenTelemetry collector at http://opentelemetry:4318, the companion app's two menus (four entries on phones, seven on tablets, each with its icon) and two devices paired with d.okonkwo (an iPhone and a tablet, no push token: nothing reaches the push relay), and the few updates the Audit caption describes. Orders API carries a deposited OpenAPI spec of 14 operations, five endpoint rules (a closed operation with a named exception, two role rules, two rate limits) and two audited operations. All in scripts/screenshots-seed.mjs.",
     "traffic": "the Metrics screen shows the last minute only: screenshots.mjs starts `screenshots-seed.mjs --traffic-only` itself for the shots marked traffic, and takes them last",
     "host": "gateway.acme.example: the name the browser is shown, mapped to 127.0.0.1 by Chromium (--host-resolver-rules), so no capture says localhost. The data plane listens on :8086 without an address, so the console derives the applications' origin from that name",
     "loopback": {
@@ -459,15 +461,84 @@
       "usedBy": [
         "showcase/index"
       ]
+    },
+    {
+      "file": "img/showcase/mobile-phone.webp",
+      "plane": "admin",
+      "path": "/application/mobile",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "usedBy": [
+        "showcase/index"
+      ]
+    },
+    {
+      "file": "img/showcase/mobile-tablet-dark.webp",
+      "plane": "admin",
+      "path": "/application/mobile",
+      "steps": [
+        { "click": "mat-button-toggle[value=tablet]" },
+        { "click": "mat-button-toggle[value=dark]" },
+        { "hover": "h2.title" },
+        { "wait": 800 }
+      ],
+      "viewport": [
+        1600,
+        1000
+      ],
+      "usedBy": [
+        "showcase/index"
+      ]
+    },
+    {
+      "file": "img/showcase/paired-phones.webp",
+      "plane": "admin",
+      "path": "/application/users",
+      "steps": [
+        { "click": "text=d.okonkwo" },
+        { "click": "text=Second factor, password, external authorities" },
+        { "waitFor": "text=Warehouse tablet" }
+      ],
+      "viewport": [
+        1600,
+        1000
+      ],
+      "usedBy": [
+        "showcase/index"
+      ]
+    },
+    {
+      "file": "img/showcase/profile-mobile.webp",
+      "plane": "data",
+      "path": "/profile/mobile",
+      "as": "d.okonkwo",
+      "secure": true,
+      "steps": [
+        { "click": "a.mb-prove" },
+        { "fill": "input[name=password]", "value": "$usersPassword" },
+        { "click": "button:has-text(\"Verify\")" },
+        { "waitFor": ".mb-qr img" }
+      ],
+      "viewport": [
+        1440,
+        900
+      ],
+      "usedBy": [
+        "showcase/index"
+      ]
     }
   ],
   "instances": {
     "single": {
       "why": "Application, Groups and Members exist only when the installation serves one organisation (singleTenantOnly); in multi mode the same tables live under each tenant, with the tenant's own navigation",
-      "run": "HOSTNAME=meerkat-7d9f8c6b5-x2k4p MEERKAT_VERSION=1.0.1 HTTP_PROXY=http://127.0.0.1:8099 NO_PROXY=billing.svc.acme.internal MEERKAT_TENANCY=single MEERKAT_ADMIN_PASSWORD=test1234 /tmp/meerkat-doc -addr :8087 -admin-addr 127.0.0.1:9097 -internal-addr 127.0.0.1:7097 -data /tmp/docdata-single",
+      "run": "HOSTNAME=meerkat-7d9f8c6b5-x2k4p MEERKAT_VERSION=1.0.1 HTTP_PROXY=http://127.0.0.1:8099 NO_PROXY=billing.svc.acme.internal MEERKAT_TENANCY=single MEERKAT_ADMIN_PASSWORD=test1234 /tmp/meerkat-doc -addr :8087 -admin-addr 127.0.0.1:9097 -internal-addr 127.0.0.1:7097 -tls-addr 127.0.0.1:8497 -admin-tls-addr 127.0.0.1:9497 -internal-tls-addr 127.0.0.1:7497 -data /tmp/docdata-single",
       "seed": "node scripts/screenshots-seed.mjs --instance single",
       "admin": "http://gateway.acme.example:9097",
       "data": "http://gateway.acme.example:8087",
+      "dataTls": "https://gateway.acme.example:8497",
+      "adminTls": "https://gateway.acme.example:9497",
       "loopback": {
         "admin": "http://127.0.0.1:9097",
         "internal": "http://127.0.0.1:7097",

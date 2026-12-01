@@ -1,7 +1,7 @@
 ---
 title: What the gateway injects
 section: Concepts
-order: 24
+order: 25
 summary: The user button, the navigation bar, the page agent and the colour scheme are added to proxied pages by the gateway, so the application needs no library.
 ---
 
@@ -28,11 +28,13 @@ language picker without anyone opening its source.
 | Locale hook | a function the gateway calls when the visitor changes language | a route whose locales travel by script |
 
 The user button also carries the entry points to what the gateway holds for that
-person: their applications, their profile, and **Report a problem** when the
+person: their applications, their profile, and **Report an issue** when the
 issue-reporting switch is on. With [notifications](/docs/operations/notifications)
 on (Enterprise), it carries their count of unread ones and a **Notifications**
 entry that opens them in a drawer - unless the portal bar carries its bell -
 and it is what shows a snackbar when one arrives.
+
+![An application page with the user button's menu open: the account and its tenant with the light or dark switch, Notifications with its count, the Applications submenu unfolded, Tenant, Languages, Developer, Report an issue and Sign out](img/console/user-button-menu.webp)
 
 ## The Developer menu
 
@@ -57,8 +59,10 @@ slides it along the edge, out of the way of what it covers. The plug strip at
 the bottom of a page served from a developer machine works the same way, from
 its **plug** tab.
 
+![The developer bar on an application page, in its amber frame: the page served as bob, with the roles ticked for the test, Apply and Exit test](img/console/ui-test-mode.webp)
+
 To close all of it on a production gateway, see
-[the developer surface in production](/docs/deploy/one-gateway).
+[the developer surface in production](/docs/deploy/one-gateway#the-developer-surface-in-production).
 
 ## The page agent
 
@@ -91,6 +95,11 @@ itself, the gateway does three things:
 The third is what makes a framework that reads its theme from storage on startup
 come up in the right one, instead of flashing the wrong one and correcting
 itself.
+
+The second and third are set in the route's **Color scheme** section, on a UI
+route:
+
+![The Color scheme section of Billing: a class on the html tag with a value per mode, and the application's localStorage key written for each mode](img/console/route-editor-color-scheme.webp)
 
 > [!TIP]
 > The theme palette is **not** injected into your page. It travels in the JSON
@@ -210,6 +219,19 @@ about when it does. Nothing is injected when:
 
 A skipped injection is silent: no error, no header, no log line. If the button is
 missing from a page, one of the conditions above is the first place to look.
+Two commands test them from a terminal. The first shows the headers that decide
+(type, compression, caching); the second counts the page agent's tag in the
+page, `1` when the gateway injected, `0` when it did not:
+
+```bash
+curl -s -D - -o /dev/null -H 'Accept: text/html' https://apps.example.com/billing/ \
+  | grep -i 'content-type\|content-encoding\|cache-control'
+curl -s -H 'Accept: text/html' https://apps.example.com/billing/ | grep -c '/meerkat/page.js'
+```
+
+On a route that asks for a signed-in caller, add your session to both, copied
+from the browser: `-b 'MEERKAT_SESSION=...'`. Without it the gateway answers
+with a redirect to the sign-in, and there is no page to look at.
 
 A rewritten response loses the upstream's `ETag`, since the bytes are no longer
 the ones the upstream hashed, and goes out as `no-cache`: the browser asks before

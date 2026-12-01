@@ -38,6 +38,12 @@ The hierarchy is not decoration: **a parent implies its children**. Ticking a
 parent in the groups matrix ticks what hangs under it, so a catalogue shaped like
 your tenant is a catalogue you assign in one click.
 
+### Create a role
+
+1. Click the **+** on the *All roles* row (*New top-level role*), or on a role's row to create a child of it.
+2. Type the **Role name**, `BILLING`, and a **Description**, *Reads and issues invoices*.
+3. Add **Tags** if the catalogue uses them, `billing`, then **Create**. The role appears in the tree, ready to be ticked in a group.
+
 ## The editor
 
 - **Role name** - the technical name, the one a rule or a service reads. It is set

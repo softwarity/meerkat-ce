@@ -8,7 +8,7 @@ summary: Les cinq façons de faire entrer un certificat, les trois portes où le
 # TLS et certificats
 
 Un certificat est détenu une seule fois, et **placé** sur la console, sur
-l'application, sur le plan interne, ou sur plusieurs d'entre eux (SSL-08) - ajouté
+l'application, sur le plan interne, ou sur plusieurs d'entre eux - ajouté
 depuis le menu d'un plan, il arrive sur ce plan. Ses noms lui appartiennent - ce
 sont ceux pour lesquels le certificat lui-même déclare répondre. Un certificat qui porte
 plusieurs noms, un nom générique ou une adresse IP les sert donc tous, et un certificat
@@ -20,10 +20,58 @@ activé sans rien derrière est un interrupteur qui ment.
 
 ![L'écran Domains & TLS](img/console/tls.webp)
 
+## Quel est votre cas
+
+| Votre cas | À lire |
+|---|---|
+| Un portable ou un labo, sans nom public | [Sur une machine locale](#sur-une-machine-locale) |
+| Un nom public, dont la gateway détient le certificat | [Un nom public avec Let's Encrypt](#un-nom-public-avec-lets-encrypt), puis [ACME n'est pas Let's Encrypt](#acme-nest-pas-lets-encrypt) |
+| nginx, un contrôleur d'ingress ou un load balancer cloud devant, qui détient le certificat | [Derrière un proxy qui termine le TLS](#derrire-un-proxy-qui-termine-le-tls) |
+| Un certificat que vous détenez déjà, ou que le runtime monte et renouvelle | [Les façons d'entrer](#les-faons-dentrer), [Un certificat depuis le système de fichiers](#un-certificat-depuis-le-systme-de-fichiers) |
+| Kubernetes, le plan interne | [Un certificat depuis le système de fichiers](#un-certificat-depuis-le-systme-de-fichiers), ou [Demandé à cert-manager](#demand-cert-manager) |
+
+## Un nom public avec Let's Encrypt
+
+Le cas de production le plus courant : `shop.example.com` pointe vers la gateway, et la
+gateway demande son certificat à Let's Encrypt et le renouvelle. Il faut l'image
+Enterprise, et le nom doit atteindre le port HTTPS applicatif de la gateway sur **443** :
+l'autorité vérifie le nom en s'y connectant.
+
+::: steps
+### Ajouter l'autorité
+
+Ouvrez **Infra, Domains & TLS** (`/infra/tls`) et appuyez sur **ACME**. Dans le tiroir
+**ACME authorities**, choisissez le fournisseur **Let's Encrypt**, cochez **I accept the
+authority's terms of service**, puis appuyez sur **Add**.
+
+### Demander le certificat
+
+Sur l'onglet **Application**, appuyez sur **Add certificate**, puis **Ask Let's
+Encrypt**, et tapez le nom, `shop.example.com`. La demande part aussitôt.
+
+### Attendre le cadenas
+
+La ligne du certificat dit où en est la demande. Une fois le certificat émis, l'onglet
+**Application** montre un cadenas fermé : HTTPS est ouvert sur ce plan.
+
+### Activer la redirection
+
+Toujours sur l'onglet **Application**, activez **Force HTTPS** : le HTTP en clair est
+désormais redirigé vers HTTPS (voir [Le port en clair peut rediriger](#le-port-en-clair-peut-rediriger)).
+
+### Vérifier
+
+```bash
+curl -vI https://shop.example.com/ 2>&1 | grep -E "issuer|HTTP/"
+# *  issuer: C=US; O=Let's Encrypt; CN=R11
+# HTTP/2 200
+```
+:::
+
 ## Les façons d'entrer
 
 Aucune n'est facultative, car les environnements où tourne Meerkat ne se ressemblent
-pas (SSL-01) :
+pas :
 
 | Façon | Quand c'est la bonne |
 |---|---|
@@ -40,7 +88,7 @@ pour que vous puissiez télécharger de nouveau la demande en attendant la répo
 ## Les ports
 
 Une porte HTTPS par plan, à côté de la porte en clair, que la gateway ouvre et ferme
-sans s'arrêter (SSL-02) :
+sans s'arrêter :
 
 | Plan | En clair | HTTPS |
 |---|---|---|
@@ -65,7 +113,7 @@ de proposer un lien qui ne mène nulle part. Le chart Helm publie par défaut le
 portes HTTPS (`service.appTlsPort`, `service.adminTlsPort`) et accorde le droit de
 lecture nécessaire (`rbac.read`).
 
-> [!NOTE] Docker Desktop
+> [!NOTE] **Docker Desktop.**
 > Son Kubernetes publie les ports d'un LoadBalancer sur `localhost` à la création du
 > Service, et ignore les ports ajoutés par la suite. Après la mise à niveau d'une
 > release vers un chart qui ajoute les ports HTTPS, supprimez les deux Services et
@@ -79,7 +127,7 @@ déjà pris ne doit pas laisser un exploitant sans HTTPS du tout.
 
 ## Couper le port en clair
 
-HTTPS n'a pas d'interrupteur ; le port en clair en a un (SSL-15). Sur la première ligne de
+HTTPS n'a pas d'interrupteur ; le port en clair en a un. Sur la première ligne de
 l'onglet de chaque plan - Console, Application, Internal -, `HTTP:<port>` s'éteint ou se
 rallume après une confirmation, et le HTTPS d'à côté s'affiche comme un état : un cadenas
 fermé quand un certificat sert HTTPS sur le plan, ouvert sinon.
@@ -171,13 +219,10 @@ que l'appelant ne demande pas explicitement le **remplacement**
 (`PUT /api/certificates/{id}/placement` avec `"replace": true`) : le certificat remplacé
 quitte ce plan et est gardé, sous *Unassigned certificates* s'il n'est sur aucun autre.
 
-Activer TLS sans rien avoir à présenter est refusé : un port qui fonctionne deviendrait
-un port qui refuse tous les visiteurs.
-
 ## Le port en clair peut rediriger
 
 Sur le **plan de données uniquement**, le port en clair peut rediriger vers le port
-HTTPS (SSL-06). Les deux health checks en sont dispensés : un `308` serait interprété
+HTTPS. Les deux health checks en sont dispensés : un `308` serait interprété
 comme "pas prêt". Il en va de même de toute requête destinée à un nom qu'aucun
 certificat placé sur l'application ne porte : un service interne au cluster qui appelle
 `http://meerkat-meerkat.ns.svc:8080` - pour un appel d'API interne - serait renvoyé vers un certificat établi pour un autre nom, signé par une
@@ -203,7 +248,7 @@ définie par un service ou par le filtre
 [security-headers](/docs/filters/security-headers) d'une route, et toujours sans
 `includeSubDomains`.
 
-> [!NOTE] Uniquement sur 443 - une limite des navigateurs
+> [!NOTE] **Uniquement sur 443 : une limite des navigateurs.**
 > HSTS n'est envoyé que lorsque HTTPS est joint sur le port **443**, avec le HTTP en
 > clair sur le port 80. Un navigateur applique la promesse à tous les ports du nom, et
 > lorsqu'il bascule une requête en HTTPS, il conserve le port : avec HSTS sur `8443`, il
@@ -223,6 +268,8 @@ définie par un service ou par le filtre
 
 ## Derrière un proxy qui termine le TLS
 
+![L'onglet Application avec HTTPS served by A proxy in front : les noms publics, les adresses facultatives du proxy, et les certificats qui sécurisent le saut](img/console/tls-proxied.webp)
+
 Souvent, le HTTPS que voit un navigateur n'est pas celui de la gateway : nginx, un
 ingress controller ou un load balancer cloud détient le certificat et transmet à la
 gateway - en HTTP en clair, ou en rechiffrant. La gateway ne peut alors savoir, par sa
@@ -233,7 +280,7 @@ puisqu'un lien n'est envoyé que vers un nom dont la gateway peut se porter gara
 [Un lien, ou un code](/docs/auth/local-accounts#un-lien-ou-un-code)).
 
 Les plans Console et Application disent donc chacun qui sert leurs noms publics,
-**HTTPS served by** (SSL-14) : **Meerkat**, avec les certificats placés sur le plan, ou
+**HTTPS served by** : **Meerkat**, avec les certificats placés sur le plan, ou
 **A proxy in front**. Les deux déclarent leurs **noms publics**, un nom complet à chaque fois
 (`shop.example.com`) ; un nom n'appartient qu'à un plan, et le premier nom de
 l'Application est l'adresse d'un lien envoyé par mail ou du callback d'un fournisseur
@@ -341,9 +388,11 @@ Une gateway passée de l'image Enterprise à l'image Community conserve ce que c
 sa base de données, mais ne sollicite plus aucune autorité, et l'écran Domains & TLS le signale :
 ces certificats ne seront pas renouvelés.
 
+![Le tiroir ACME authorities : le fournisseur, son nom, les conditions à accepter, et Add](img/console/tls-authorities.webp)
+
 Une installation déclare autant d'**autorités** qu'elle en utilise - Let's Encrypt pour
 un domaine, ZeroSSL pour celui d'un client, le `step-ca` de l'entreprise pour les noms
-internes - et chacune est un compte ACME nommé (SSL-05). L'annuaire d'une autorité
+internes - et chacune est un compte ACME nommé. L'annuaire d'une autorité
 personnalisée est une **URL**, et tout est là : la moitié des installations auxquelles
 Meerkat se destine n'ont aucun accès à Internet. Un `step-ca` interne, un EJBCA, une
 autorité Windows dotée du rôle ACME - toutes répondent ici.
@@ -629,12 +678,12 @@ pas cité.
 
 ## Ce qui manque
 
-- **HTTP/3** (SSL-07) : il faudrait une dépendance QUIC extérieure à la bibliothèque
+- **HTTP/3** : il faudrait une dépendance QUIC extérieure à la bibliothèque
  standard, une écoute UDP et `Alt-Svc`.
-- **Les autorités de confiance ne servent qu'aux upstreams** (SSL-09). Les autres
+- **Les autorités de confiance ne servent qu'aux upstreams**. Les autres
  connexions qu'ouvre la gateway - un annuaire en LDAPS, un fournisseur OpenID Connect,
  le relais mail, le collecteur, un emplacement git - ne font encore confiance qu'aux
  autorités publiques ; leur expiration n'est pas encore dans le récapitulatif quotidien.
-- **Un certificat client pour un upstream qui en demande un** (SSL-10, mTLS).
+- **Un certificat client pour un upstream qui en demande un** (mTLS).
 - **Les commandes d'une autorité ACME sur le plan interne** : refusées, puisqu'une
  autorité publique ne voit pas les noms du cluster.

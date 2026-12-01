@@ -31,23 +31,29 @@ La console s'ouvre sur votre tenant. Le rail compte trois entrées : **Tenants**
 
 ## Ce que vous y faites
 
-- **[General](/docs/console/tenants)** : le nom du tenant, ses horaires d'accès, la
-  durée de session de ses membres.
+- **[General](/docs/console/tenants)** : le nom du tenant, sa description et ses
+  horaires d'accès. La durée d'une session se règle pour toute l'installation, sur
+  Application > Security.
 - **[Groups, Members et Group rules](/docs/console/organisation)** : qui appartient au
   tenant, les groupes qui portent leurs rôles, et les règles qui remplissent ces
   groupes à partir d'un annuaire.
 - **[Notifications](/docs/console/notifications)** : si les gens du tenant les reçoivent,
   et ce qui leur a été envoyé.
-- **Danger zone** : les actes sur lesquels on ne revient pas.
-- **[Audit et Issues](/docs/console/audit-and-issues)** et **Sessions** : qui s'est
-  connecté à votre tenant, ce qui y a changé, ce que ses gens ont signalé, qui est
-  connecté maintenant.
+- **[Danger zone](/docs/console/tenants#danger-zone)** : **Transfer ownership** et
+  **Delete this tenant**, les actes sur lesquels on ne revient pas.
+- **[Audit et Issues](/docs/console/audit-and-issues)** : qui s'est connecté à
+  votre tenant, ce qui y a changé, ce que ses gens ont signalé.
+- **[Sessions](/docs/auth/sessions#voir-les-sessions)** : qui est connecté à votre
+  tenant maintenant, et la fin d'une session.
+
+![Data plane > Sessions : qui est connecté, avec le tenant où il travaille, son navigateur et l'heure de sa connexion](img/console/sessions.webp)
 
 ## Ce qui n'est pas de votre ressort
 
 | Vous ne voyez pas | C'est l'affaire de |
 |---|---|
 | Un autre tenant, même par son adresse | ses propres administrateurs |
+| Activer ou désactiver votre tenant | root et l'administrateur applicatif |
 | Les rôles qu'un groupe peut tenir : le catalogue global | l'[administrateur applicatif](/docs/access/app-admin) |
 | Les comptes en tant que tels, les pages servies, les politiques de sécurité | l'administrateur applicatif |
 | Les routes, les autorités, TLS, les métriques, les logs | l'[administrateur infra](/docs/access/infra-admin) |

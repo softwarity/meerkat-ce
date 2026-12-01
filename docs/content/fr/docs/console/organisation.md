@@ -17,6 +17,17 @@ La chaîne est courte : un **rôle** est global, un **groupe** est un ensemble d
 au sein d'un tenant, et une **appartenance** place une personne dans des
 groupes.
 
+## Donner le rôle BILLING à alice, dans l'ordre
+
+Le rôle `BILLING` existe dans [Roles](/docs/console/roles) ; alice a un compte.
+
+1. Sur **Groups**, cochez `BILLING` dans la colonne *Finance*. L'enregistrement se fait au clic.
+2. Sur **Members**, cochez *Finance* sur la ligne d'alice. Si elle n'était pas encore membre, elle le devient.
+3. Vérifiez : sur **Infra > Routes**, **Routing test**, **As tenant** ce tenant et **With roles** `BILLING`, une route qui exige `BILLING` affiche *takes this request* ; ou alice l'ouvre dans son navigateur. Le rôle prend effet en quelques secondes, sans la déconnecter.
+
+L'exemple complet, de la création du rôle à la règle de la route, est dans
+[Authentifier et autoriser](/docs/access/overview#un-exemple-complet-seul-le-groupe-finance-ouvre-billing).
+
 ## Groups
 
 ![L'écran Groups : le catalogue des rôles en lignes, trois colonnes de groupes, et une coche là où un rôle appartient à un groupe](img/console/groups.webp)
@@ -76,11 +87,21 @@ colonnes.
   réinitialisation du mot de passe, limitée à ce tenant : un lien envoyé par mail
   au membre pour en choisir un nouveau (seul root peut afficher un mot de passe
   temporaire à la place). Sans relais de messagerie, ou sans adresse sur le
-  compte, le bouton est grisé et dit pourquoi.
+  compte, la réinitialisation est refusée : le bouton est grisé et dit pourquoi.
 - Deux boutons sur la ligne d'un membre ouvrent **son tiroir**, chacun sur sa page :
   l'horloge sur ses **heures ouvrées** dans ce tenant (Enterprise), propres
   ou héritées, et les dates entre lesquelles son accès court, valables dans les deux
-  cas ; l'historique sur son **historique de connexion** dans ce tenant.
+  cas ; l'historique sur son **historique de connexion** dans ce tenant et aucun
+  autre : passer dans ce tenant depuis un autre y figure aussi.
+- Sur la première page du tiroir, **Paired phones** (Enterprise) liste les téléphones
+  que le membre a appairés avec ce tenant par l'application Meerkat, avec **Remove**,
+  qui désappaire l'appareil et met fin à la session web que son application avait
+  ouverte. Un administrateur de tenant ne voit que les appairages de ce tenant. Voir
+  [Proposer l'application](/docs/mobile/offering#les-tlphones-appairs).
+- Un administrateur de tenant ne peut ni réinitialiser le mot de passe, ni lire les
+  connexions d'un membre qui détient une capacité de la gateway (root, infra admin,
+  app admin, tenant creator, dev) : ce que confie un tenant s'arrête à ses propres
+  membres.
 
 Members et [Users](/docs/console/users) répondent à deux questions différentes et
 restent séparés : Users traite du compte, cet écran de son affectation.
@@ -93,6 +114,13 @@ Ce que déclare une **autorité**, converti ici en appartenance et en groupes. U
 organisation ou une équipe GitHub, un groupe LDAP, une revendication (claim) émise par
 un fournisseur d'identité : une règle énonce *toute personne venant de cette autorité*,
 ou *toute personne dont le groupe est X*, et attribue les groupes indiqués à droite.
+
+La règle de l'image : **Authority** *Corporate directory*, **Upstream group**
+`finance`, **Group** *Finance*. Toute personne qui se connecte par l'annuaire
+d'entreprise avec le groupe `finance` devient membre du tenant, dans le groupe
+*Finance*. **New rule** en écrit une : l'autorité (ou *Any authority*), le groupe
+amont tel que l'autorité l'écrit (vide pour toute personne venant de cette
+autorité), puis le groupe accordé, ou *Membership only*.
 
 L'écran refuse d'afficher un tableau vide avec un bouton qui ne mène nulle part : sans
 autorité activée, il invite à en ajouter une, et sans groupe, à en créer un d'abord.
@@ -108,6 +136,10 @@ Deux caractéristiques des règles qui surprennent :
   prochaine connexion de chaque personne.
 - **Ce qu'un administrateur a attribué à la main est conservé.** Une règle alimente
   les groupes ; ils ne lui appartiennent pas.
+
+À l'écriture d'une règle, le champ du groupe amont propose les groupes que les autorités
+ont déjà rapportés. Un administrateur de tenant ne se voit proposer que ceux des membres
+du tenant : les groupes d'annuaire des autres personnes ne sont pas à lui.
 
 ## Pièges
 

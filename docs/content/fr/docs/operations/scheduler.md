@@ -14,6 +14,135 @@ d'entrée**, avec une identité, et enregistre ce qui a répondu.
 Votre service expose un endpoint - il en expose déjà. Aucune bibliothèque à
 embarquer, aucun protocole maison, aucun broker à installer.
 
+## Votre première planification
+
+Il vous faut une route vers votre service (son identifiant est dans l'adresse de
+l'éditeur de route, `/infra/routes/<id>`), et un rôle que cette route laisse passer.
+
+::: steps
+### Choisir qui peut appeler l'API
+
+Ouvrez **Data plane, Scheduler** (`/data-plane/scheduler`) et appuyez sur **Access**.
+Choisissez le mode : **None**, **Meerkat token** ou **Cluster token** (voir
+[Qui peut l'appeler](#qui-peut-lappeler)). C'est un administrateur infra qui fait ce
+choix.
+
+### Créer le jeton, en mode Meerkat token
+
+Dans le tiroir Access, **Create a token** ouvre **Infra, Access tokens** sur son filtre
+**Internal**. Appuyez sur **New internal token**, nommez-le d'après le service qui le
+détiendra, choisissez le périmètre **Scheduled calls only**, puis appuyez sur
+**Create**. Le jeton ne s'affiche qu'une fois : copiez-le dans le secret du service,
+sous le nom `MEERKAT_TOKEN` ci-dessous.
+
+### Créer la planification, depuis le service
+
+Depuis un pod du cluster, sur le plan interne :
+
+```bash
+curl -X POST http://meerkat:7070/api/schedules \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "orders hourly close",
+    "routeId": "orders-api",
+    "path": "/jobs/close",
+    "roles": ["orders_batch"],
+    "every": "PT1H"
+  }'
+```
+
+La réponse est la planification, avec l'identifiant que prennent tous les autres
+appels :
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "sch_83b4f3a9c1d24e6f9a0b7c5d2e1f4a38", "name": "orders hourly close",
+ "routeId": "orders-api", "route": "Orders API", "roles": ["orders_batch"],
+ "method": "POST", "path": "/jobs/close", "every": "PT1H", "paused": false, ...}
+```
+
+### La vérifier sur l'écran Scheduler
+
+La planification apparaît aussitôt sur **Data plane, Scheduler**. Ouvrez-la et appuyez
+sur **Run now** : l'appel part, et les exécutions du tiroir disent comment il s'est
+terminé, avec ce qui a répondu. Un `403` à cet endroit signifie que la route ne laisse
+pas passer `orders_batch`.
+:::
+
+## Ce que voit l'exploitant
+
+**Data plane, Scheduler** liste tout ce qui est planifié, avec un filtre par
+tenant et par service, et se met à jour en direct : une exécution qui
+démarre, progresse et se termine apparaît sans rien rafraîchir. Les actions qui
+s'y trouvent sont celles dont on a besoin à deux heures du matin : mettre en pause
+(et reprendre), avancer le prochain tour, annuler l'exécution en cours, supprimer
+- et écrire à quoi sert une planification quand son service ne l'a pas dit. Il
+n'y a volontairement aucun
+bouton pour en créer une ou changer ce qu'elle appelle : une planification appartient au service
+qui en a besoin, et c'est lui qui l'écrit par l'API, sur le plan interne, depuis
+ses propres écrans.
+
+![L'écran Scheduler : une cadence, une ligne cron et une date unique, chacune avec ce à quoi elle sert sous son nom, sa prochaine exécution et sa dernière](img/console/scheduler.webp)
+
+Une ligne par planification, **triée par nom**, si bien qu'une ligne reste à sa
+place pendant qu'elle s'exécute : son nom et ce à quoi elle sert, **When**,
+**Next run** et **Last run**. Une barre le long du bas de chaque ligne en donne
+l'état : une piste discrète quand rien ne tourne, en mouvement pendant qu'un
+appel attend sa réponse, qui se remplit avec la progression que le service
+rapporte, et qui défile à l'envers en rouge pour une exécution perdue en attente
+d'être renvoyée. Pendant une exécution, la ligne sous le nom dit en mots où elle
+en est, et **Last run** affiche *running* et depuis quand : le résultat précédent
+contredirait la barre. Il reste en tête des exécutions du tiroir, et la colonne
+montre le nouveau quand l'exécution se termine. Ce qu'elle appelle - méthode, chemin et
+route - est dans son tiroir, avec les rôles avec lesquels elle appelle et
+**Created by**, l'appelant qui l'a écrite. Le tiroir s'ouvre sur sa
+**description**, qu'un exploitant y écrit quand le service n'en a pas donné. **API** explique les appels que fait un service, **Access** décide qui peut
+les faire. Supprimer une planification demande d'en taper le nom : le service qui
+l'a écrite n'en est jamais averti, il n'est simplement plus appelé.
+
+Une exécution en cours indique où elle en est - **calling**, en attente de la
+réponse, **accepted**, le service a pris le travail, ou **lost, to be sent
+again** -, de quelle tentative il s'agit, et ce que le service en a dit en dernier
+("7 233 / 9 882 records"), en direct, sous le nom et dans son tiroir. Son prochain
+tour affiche "after this run" : c'est la clôture qui l'arme, et "Run now" attend
+ce moment. **Cancel run**, dans la section *Run in flight* du tiroir, l'arrête :
+close tout de suite, le service prévenu à son compte rendu suivant.
+
+Le tiroir d'une planification conserve **tous les tours qu'elle a exécutés** :
+quand chacun s'est terminé, comment, ce qui a répondu, quel nœud a effectué
+l'appel, de quelle tentative il s'agissait. En relancer un, c'est **Run now** :
+le même appel, avec le payload d'aujourd'hui.
+
+Une **action différée** déjà partie affiche "finished" et garde son résultat à
+l'écran jusqu'à la purge. Un interrupteur les masque quand un service en envoie
+assez pour noyer le reste, et root choisit juste à côté leur durée de conservation.
+
+Les heures sont affichées dans le **fuseau de l'exploitant** - celui de son profil,
+défini une fois et lu par les deux plans, UTC s'il n'en a choisi aucun : "2:24 AM"
+ne veut rien dire tant que l'on ne sait pas de quel 2:24 il s'agit.
+
+Un bouton **API** ouvre, dans le même tiroir, le mécanisme et l'API : les commandes
+et le contenu de la requête sont déjà remplis avec l'adresse de **cette**
+installation, puisque l'écran ne crée rien et que l'étape suivante est un appel que
+le service effectue lui-même.
+
+Le tiroir d'une planification conserve, replié, le **contenu qui permet de la
+recréer** : les champs qu'une ligne ne peut pas montrer - le corps envoyé, les trois
+réglages - et un exemple complet pour celui qui devra écrire la suivante.
+
+Le filtre **Metadata** de cet écran accepte ce qu'accepte l'API - `station=42`, ou
+`station=~^st-` - parce qu'un exploitant qui cherche une planification dans une
+flotte la cherche d'après ce que le service a écrit dessus.
+
+La création d'une planification n'en fait pas partie, à dessein : qui écrit une
+planification choisit les rôles que portent ses appels, et cela regarde le service,
+borné par qui peut appeler le plan interne - pas un formulaire que n'importe quel
+administrateur remplit. Le plan de la console la refuse également, en toutes
+lettres : écrire une planification revient au service, sur le plan interne.
+
 ## L'appel s'exécute sous le nom `meerkat`, avec les rôles que la planification demande
 
 Tout le modèle de sécurité est là, et il tient en une phrase : **une planification
@@ -25,8 +154,11 @@ gateway effectue l'appel sous le nom `meerkat`, muni de ces rôles, et tout ce q
 se trouve devant le service les lit comme il lit ceux de n'importe qui : les
 prédicats, les filtres, la règle de la route, les règles par endpoint, les horaires
 du tenant. Une planification qui demande le mauvais rôle n'est pas une
-faille : c'est une planification qui échoue chaque nuit, et la console conserve la
-phrase qui l'explique.
+faille : c'est une planification qui échoue. À chaque tour, le `403` est retenté
+deux fois, car il peut n'être qu'un moment (voir
+[Quels échecs sont retentés](#quels-checs-sont-retents)) ; après la troisième
+tentative, le tour se clôt en échec, et la console conserve la phrase qui
+l'explique. Le tour suivant fait de même, jusqu'à ce que le rôle soit corrigé.
 
 ```json
 { "role": "station_fetch", "routeId": "stations-api", "path": "/fetch/station" }
@@ -81,7 +213,7 @@ peut savoir si vous l'avez reçue :
 
 | Ce qui s'est passé | Ce que fait la gateway |
 |---|---|
-| Vous avez répondu, quel que soit le statut | L'exécution se clôt sur cette réponse. Ce même appel n'est **jamais** renvoyé. Quelques échecs donnent droit à une autre TENTATIVE, sous la forme d'une nouvelle exécution dotée d'un nouvel identifiant - voir "Quels échecs sont retentés" |
+| Vous avez répondu, quel que soit le statut | L'exécution se clôt sur cette réponse. Ce même appel n'est **jamais** renvoyé. Quelques échecs donnent droit à une autre tentative, sous la forme d'une nouvelle exécution dotée d'un nouvel identifiant - voir "Quels échecs sont retentés" |
 | Vous avez répondu `202` | Le travail est à vous. Il n'est pas renvoyé, quoi qu'il arrive à la gateway - sauf si vous vous taisez au-delà du bail et que la planification le demande (`retryLost`, voir "Quand le service se tait") |
 | L'instance qui effectuait l'appel s'est arrêtée avant votre réponse | Une autre instance le renvoie, avec le **même identifiant d'exécution** et un `Meerkat-Job-Attempt` augmenté de un |
 
@@ -101,6 +233,8 @@ ce qui permet d'exprimer un traitement de trois heures sans requête HTTP de tro
 heures. Toute autre réponse clôt l'exécution sur-le-champ : 2xx, c'est un succès ;
 le reste, un échec, avec le statut et ce que disait la réponse - une page d'erreur
 est réduite à la phrase qu'un humain y lit, jamais à son doctype.
+
+![Le tiroir d'une planification avec une exécution en cours : Accepted, the service reports its progress, la barre de progression et le détail 1 204 / 3 310 invoices locked, Cancel run, et sous Runs la tentative d'avant, en échec avec le 409 du service et ses mots](img/console/scheduler-run.webp)
 
 ### Le compte rendu
 
@@ -341,9 +475,9 @@ Ce qu'un service présente sur ce port est un réglage : le bouton **Access** de
 l'écran Scheduler, à côté d'**API**, l'ouvre dans un tiroir. Un administrateur de
 l'infrastructure le change ; les autres lecteurs du Scheduler le voient.
 
-![Le tiroir Access du Scheduler : les trois modes avec Meerkat token choisi, son bouton Mint a token, et Only these services avec le jeton orders-api dans la liste](img/console/scheduler-access.webp)
+![Le tiroir Access du Scheduler : les trois modes avec Meerkat token choisi, son bouton Create a token, et Only these services avec le jeton orders-api dans la liste](img/console/scheduler-access.webp)
 
-Ici le mode Meerkat token, avec un seul jeton interne admis. **Mint a token**
+Ici le mode Meerkat token, avec un seul jeton interne admis. **Create a token**
 n'apparaît que sous ce mode, puisque les deux autres n'en demandent aucun, et ouvre
 Access tokens sur son filtre **Internal** ([plus bas](#le-jeton)).
 
@@ -407,8 +541,8 @@ service qui en a besoin.
 
 Un jeton dont le **périmètre est `schedules`**, créé dans la console (Infra,
 Access tokens, filtre **Internal**, **New internal token**, nommé d'après le
-service qui le détient ou `global` ; **Mint a token**, dans le tiroir Access, y
-mène) et utilisé sur le plan interne. C'est ce que demande le mode Meerkat token, et ce
+service qui le détient ou `global`, périmètre **Scheduled calls only** ;
+**Create a token**, dans le tiroir Access, y mène) et utilisé sur le plan interne. C'est ce que demande le mode Meerkat token, et ce
 que None lit quand il est envoyé. Il ouvre cette API et rien
 d'autre - ni la configuration, ni les comptes, ni les routes, et rien du tout
 sur le port de la console. Il est étroit à dessein : il vit dans un manifeste de déploiement, souvent
@@ -716,74 +850,3 @@ moins une fois. Si vous avez besoin du reste, il vous faut un broker.
 > La gateway garde l'identité, le cloisonnement et l'historique ; votre cluster
 > garde le calendrier. Meerkat n'a besoin d'aucun droit sur votre cluster pour
 > cela.
-
-## Ce que voit l'exploitant
-
-**Data plane, Scheduler** liste tout ce qui est planifié, avec un filtre par
-tenant et par service, et se met à jour en direct : une exécution qui
-démarre, progresse et se termine apparaît sans rien rafraîchir. Les actions qui
-s'y trouvent sont celles dont on a besoin à deux heures du matin : mettre en pause
-(et reprendre), avancer le prochain tour, annuler l'exécution en cours, supprimer
-- et écrire à quoi sert une planification quand son service ne l'a pas dit. Il
-n'y a volontairement aucun
-bouton pour en créer une ou changer ce qu'elle appelle : une planification appartient au service
-qui en a besoin, et c'est lui qui l'écrit par l'API, sur le plan interne, depuis
-ses propres écrans.
-
-![L'écran Scheduler : une cadence, une ligne cron et une date unique, chacune avec ce à quoi elle sert sous son nom, sa prochaine exécution et sa dernière](img/console/scheduler.webp)
-
-Une ligne par planification, **triée par nom**, si bien qu'une ligne reste à sa
-place pendant qu'elle s'exécute : son nom et ce à quoi elle sert, **When**,
-**Next run** et **Last run**. Une barre le long du bas de chaque ligne en donne
-l'état : une piste discrète quand rien ne tourne, en mouvement pendant qu'un
-appel attend sa réponse, qui se remplit avec la progression que le service
-rapporte, et qui défile à l'envers en rouge pour une exécution perdue en attente
-d'être renvoyée. Pendant une exécution, la ligne sous le nom dit en mots où elle
-en est, et **Last run** affiche *running* et depuis quand : le résultat précédent
-contredirait la barre. Il reste en tête des exécutions du tiroir, et la colonne
-montre le nouveau quand l'exécution se termine. Ce qu'elle appelle - méthode, chemin et
-route - est dans son tiroir, avec les rôles avec lesquels elle appelle et
-**Created by**, l'appelant qui l'a écrite. Le tiroir s'ouvre sur sa
-**description**, qu'un exploitant y écrit quand le service n'en a pas donné. **API** explique les appels que fait un service, **Access** décide qui peut
-les faire. Supprimer une planification demande d'en taper le nom : le service qui
-l'a écrite n'en est jamais averti, il n'est simplement plus appelé.
-
-Une exécution en cours indique où elle en est - **calling**, en attente de la
-réponse, **accepted**, le service a pris le travail, ou **lost, to be sent
-again** -, de quelle tentative il s'agit, et ce que le service en a dit en dernier
-("7 233 / 9 882 records"), en direct, sous le nom et dans son tiroir. Son prochain
-tour affiche "after this run" : c'est la clôture qui l'arme, et "Run now" attend
-ce moment. **Cancel run**, dans la section *Run in flight* du tiroir, l'arrête :
-close tout de suite, le service prévenu à son compte rendu suivant.
-
-Le tiroir d'une planification conserve **tous les tours qu'elle a exécutés** :
-quand chacun s'est terminé, comment, ce qui a répondu, quel nœud a effectué
-l'appel, de quelle tentative il s'agissait. En relancer un, c'est **Run now** :
-le même appel, avec le payload d'aujourd'hui.
-
-Une **action différée** déjà partie affiche "finished" et garde son résultat à
-l'écran jusqu'à la purge. Un interrupteur les masque quand un service en envoie
-assez pour noyer le reste, et root choisit juste à côté leur durée de conservation.
-
-Les heures sont affichées dans le **fuseau de l'exploitant** - celui de son profil,
-défini une fois et lu par les deux plans, UTC s'il n'en a choisi aucun : "2:24 AM"
-ne veut rien dire tant que l'on ne sait pas de quel 2:24 il s'agit.
-
-Un bouton **API** ouvre, dans le même tiroir, le mécanisme et l'API : les commandes
-et le contenu de la requête sont déjà remplis avec l'adresse de **cette**
-installation, puisque l'écran ne crée rien et que l'étape suivante est un appel que
-le service effectue lui-même.
-
-Le tiroir d'une planification conserve, replié, le **contenu qui permet de la
-recréer** : les champs qu'une ligne ne peut pas montrer - le corps envoyé, les trois
-réglages - et un exemple complet pour celui qui devra écrire la suivante.
-
-Le filtre **Metadata** de cet écran accepte ce qu'accepte l'API - `station=42`, ou
-`station=~^st-` - parce qu'un exploitant qui cherche une planification dans une
-flotte la cherche d'après ce que le service a écrit dessus.
-
-La création d'une planification n'en fait pas partie, à dessein : qui écrit une
-planification choisit les rôles que portent ses appels, et cela regarde le service,
-borné par qui peut appeler le plan interne - pas un formulaire que n'importe quel
-administrateur remplit. Le plan de la console la refuse également, en toutes
-lettres : écrire une planification revient au service, sur le plan interne.

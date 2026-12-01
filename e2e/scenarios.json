@@ -10,8 +10,8 @@
     {
       "id": "infra-admin",
       "username": "gwadmin",
-      "en": "Gateway admin: routes and built-in pages only",
-      "fr": "Admin infra : les routes et les pages intégrées uniquement"
+      "en": "Infrastructure admin: routes, certificates, authorities and the mail relay only",
+      "fr": "Admin infra : les routes, les certificats, les autorités et le relais mail uniquement"
     },
     {
       "id": "app-admin",
@@ -671,8 +671,8 @@
         "fr": "Lire le journal d'audit"
       },
       "description": {
-        "en": "The audit trail is a transverse section scoped by capability (RBAC-05): root sees all, infra-admin the routing plane (routes, themes), app-admin the identity (users, roles, settings), a tenant admin only their tenants' events. Anyone who administers nothing is refused.",
-        "fr": "Le journal d'audit est une section transverse, délimitée par les capacités (RBAC-05) : root voit tout, l'admin infra le plan de routage (routes, thèmes), l'admin applicatif l'identité (utilisateurs, rôles, réglages), et un admin de tenant seulement les événements de ses tenants. Qui n'administre rien est refusé."
+        "en": "The audit trail is a transverse section scoped by capability (RBAC-05): root sees all, infra-admin the routing plane (routes, certificates, authorities), app-admin the identity and the pages (users, roles, settings, themes), a tenant admin only their tenants' events. Anyone who administers nothing is refused.",
+        "fr": "Le journal d'audit est une section transverse, délimitée par les capacités (RBAC-05) : root voit tout, l'admin infra le plan de routage (routes, certificats, autorités), l'admin applicatif l'identité et les pages (utilisateurs, rôles, réglages, thèmes), et un admin de tenant seulement les événements de ses tenants. Qui n'administre rien est refusé."
       }
     },
     {

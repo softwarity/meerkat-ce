@@ -32,8 +32,17 @@ never sit in a shared cache.
 | `/select-group` | which group, in exclusive-group mode |
 | `/account-pending` | the waiting room: an account that exists and has been granted nothing yet |
 | `/refused` | signed in, and turned away. It names the rule that refused and offers what this session *can* open |
-| `/profile/...` | the person's own pages: identity, password, second factor, passkeys, authorities, sign-in history, active sessions, API tokens, leaving a tenant |
+| `/verify-identity` | *Confirm it is you*: a fresh proof asked before something that adds a way into the account, or the second factor asked before an authority is joined to an existing account. See [below](#confirm-it-is-you) |
+| `/profile/...` | the person's own pages: identity, password, second factor, passkeys, authorities, paired phones (Enterprise), sign-in history, active sessions, API tokens |
 | `/meerkat/notifications` | the person's notifications, from all their tenants. Enterprise: see [Notifying your users](/docs/operations/notifications) |
+
+An application's own sign-out button points at `GET /logout` on the data plane.
+From a page served through the gateway it signs out at once, and the person lands
+on the sign-in page:
+
+```html
+<a href="/logout">Sign out</a>
+```
 
 The unavailability page has no path of its own: it answers **any** path with
 `503` while maintenance is on, names the reason from a closed list, and gives an
@@ -79,68 +88,69 @@ that ask for it.
 An account that was on UTC only because nobody had chosen follows the browser
 since this choice exists; whoever wants UTC picks it again.
 
+## Confirm it is you
+
+A session proves that somebody signed in, some time ago, in this browser. It
+does not prove that the person in front of it now is the one who did. So two
+acts on the profile, which add a way into the account that would outlive the
+session, ask for a fresh proof first, on `/verify-identity`:
+
+- **connecting an authority** from the profile's authorities page;
+- **confirming a phone pairing** (Enterprise), when the code the phone shows is
+  confirmed.
+
+The person picks the proof among those their account has:
+
+- a code from their authenticator app, or a backup code;
+- one of their passkeys;
+- a six-digit code mailed to their address, when a mail relay is configured;
+- their password, when the account has a local one;
+- signing in again at an authority already linked to the account.
+
+A proof is good for ten minutes, for that act only, and is used once. An account
+with none of these cannot pair a phone: the page says so.
+
+The same page asks for the second factor when a sign-in through an authority is
+being [joined to an existing account](/docs/auth/overview#joining-an-authority-to-an-existing-account),
+after the mailed code has proved the address.
+
 ## Colours
 
-**Application > Built-in pages > Theme.** A theme is made the way Material Theme
-Builder makes one: six source colours (only the primary is required), a contrast
-level and a "color match", from which every Material 3 role is generated, in light
-and in dark, plus three typefaces the gateway serves itself. The roles are emitted
-as CSS variables - `--mk-primary`, `--mk-surface`, `--mk-on-surface`... - once per
-page, with the light and the dark value side by side, so the visitor's scheme picks
-the palette with no flash and no script.
-
-Several themes can coexist; exactly one is active. Eight built-in themes ship,
-read-only, all on the same base with a different primary; duplicate one to start
-from it. A *Glow* checkbox turns the effects and the gradient off in one gesture
-for a flatter look. Everything else is on [the theme](/docs/customise/theme) page.
+**Application > Built-in pages > Theme.** Six source colours, a contrast level
+and a color match generate every colour of the pages, in light and in dark. See
+[The theme](/docs/customise/theme).
 
 ## Light and dark
 
 The visitor's choice is a three-state button on the page - follow the system,
 light, dark - stored in the `MEERKAT_SCHEME` cookie for a year **and** on the
 account, so a browser that has never seen this person still gets their scheme
-after they sign in.
-
-To take the choice away, untick a scheme above its colour column in the theme
-editor: the remaining one is imposed and the button disappears.
+after they sign in. To take the choice away, untick a scheme in the theme editor:
+the remaining one is imposed and the button disappears.
 
 ## Layout and branding
 
-**Layout** picks the arrangement: *centered*, the card in the middle of the page;
-*split*, a picture over a full-height half; *drawer*, an opaque panel against one
-edge of a full-frame picture; *banner*, a brand band across the top; *bare*, the
-fields on the picture with no card. For *split* and *drawer* you also choose a
-side.
+**Application > Built-in pages > Layout** picks one of five arrangements:
+*centered* (the only one in the community edition), *split*, *drawer*, *banner*
+and *bare*. **Branding** carries the name, the logo, the tab icon and the
+background picture. See [The built-in pages](/docs/customise/built-in-pages) and
+[Branding](/docs/customise/branding).
 
-> [!NOTE] **Enterprise edition.**
-> Only *centered* is in the community image. The other four arrangements come with
-> the Enterprise edition, and so does hiding the *powered by softwarity/meerkat*
-> mark. A community image handed an Enterprise layout draws the centred one rather
-> than a page nothing dresses, and going back to *centered* is always allowed.
-
-**Branding** carries the application name and tagline, the logo (uploaded, drawn
-at normal, large or extra-large size), a browser-tab icon - which follows the
-logo when you leave it empty - and a page background image with its framing
-(cover, contain or tile), a dimming veil, and a separate picture for dark mode if
-you want one.
-
-A page displayed inside somebody's iframe drops the brand and fills the frame by
-itself. That is decided in the browser, so the HTML served is the same for
-everyone.
+::: gallery compact
+![A sign-in page in the centered layout, light](img/login-examples/glimmo-centered-light.webp) *centered*: the card in the middle of the page.
+![A sign-in page in the split layout, light](img/login-examples/halvern-split-light.webp) *split*: a picture over a full-height half.
+![A sign-in page in the drawer layout, light](img/login-examples/velune-drawer-light.webp) *drawer*: a panel against one edge of a full-frame picture.
+![A sign-in page in the banner layout, light](img/login-examples/basketa-banner-light.webp) *banner*: a brand band across the top.
+![A sign-in page in the bare layout, dark](img/login-examples/monoforge-bare-dark.webp) *bare*: the fields on the picture, with no card.
+:::
 
 ## Languages
 
-Twenty-two catalogues are built in: Arabic, German, English, Spanish, French, Hebrew,
-Hindi, Indonesian, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Romanian,
-Russian, Swedish, Thai, Turkish, Ukrainian, Vietnamese and Simplified Chinese. English is the
-reference: a key missing from another catalogue falls back to the English
-sentence rather than showing blank.
-
-Which of them are offered is DERIVED, never declared: it is the union of what
-your routes say they speak (**Routes > a route > Locales**), intersected with
-what is built in. It never ends up empty - English is the floor. Deploy a route
-written in Polish and this page offers Polish; retire it and the offer shrinks
-with it.
+Twenty-two languages are built in, English being the reference. The pages offer
+a language when a route says it speaks it: which are offered is **derived**,
+never declared. To add one, declare it in a route's **Locales** section; to correct
+a sentence or add a language the binary does not carry, use **Application >
+Built-in pages > Locale**. See [Languages](/docs/customise/built-in-pages#languages).
 
 For one request, the language is picked in this order:
 
@@ -151,13 +161,6 @@ For one request, the language is picked in this order:
 Someone's own choice is written to their account and put back into the cookie
 when they sign in, so their language follows them to a new browser. Arabic and
 Hebrew are rendered right to left.
-
-> [!NOTE]
-> The catalogues are compiled into the binary, but they are not frozen:
-> **Application > Built-in pages > Locale** corrects a sentence of an existing
-> language, or adds a language the binary does not carry, with no rebuild. Only
-> what differs from the built-in catalogue is stored, so the corrections a later
-> version ships still come through.
 
 ## What you cannot change
 

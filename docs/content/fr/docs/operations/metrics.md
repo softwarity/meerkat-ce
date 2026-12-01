@@ -67,7 +67,43 @@ adresse, jamais un chemin brut.
 
 ## Garder un historique : l'envoi en OTLP
 
-Activez-le dans **Infra, OpenTelemetry**, onglet **Metrics**. Les compteurs partent vers le
+Il faut l'image Enterprise, le compte root ou la capacité d'administrateur infra, et un
+collecteur qui accepte les métriques (la console en fournit un, voir plus bas).
+
+::: steps
+### Ouvrir l'écran OpenTelemetry
+
+**Infra, OpenTelemetry** (`/infra/opentelemetry`).
+
+![Infra, OpenTelemetry : l'adresse du collecteur et son en-tête, Save et Test, l'interrupteur d'export, et les onglets des traces, des métriques, de l'audit et des journaux](img/console/opentelemetry.webp)
+
+### Donner l'adresse du collecteur
+
+Remplissez **Collector address**, par exemple `http://opentelemetry:4318`, et
+**Auth header** avec **Header value** si votre collecteur en demande un. Appuyez sur
+**Save**, puis activez **Export to an OpenTelemetry collector**.
+
+### Activer les métriques
+
+Dans l'onglet **Metrics**, activez **Metrics**.
+
+### Tester
+
+Appuyez sur **Test**. *The collector answered 200 in 12 ms.* signifie qu'il est joint ;
+*The collector could not be reached.* signifie que l'adresse ou le réseau est en cause.
+
+### Vérifier dans Prometheus
+
+Après une minute de trafic, interrogez Prometheus :
+
+```promql
+sum by (name) (rate(meerkat_requests_total[5m]))
+```
+
+Une ligne par route qui a servi des requêtes : les compteurs arrivent.
+:::
+
+Les compteurs partent vers le
 même collecteur que les traces, avec les mêmes identifiants : toutes les 30 secondes, les
 totaux cumulés depuis le démarrage de la gateway, à raison d'une ressource par nœud
 (`service.instance.id`).
@@ -81,10 +117,33 @@ OpenTelemetry, *No collector yet?*) acheminent déjà les métriques vers Promet
 Il faut un collecteur qui accepte les métriques. Un backend qui ne prend que des traces ne
 convient pas : placez un OpenTelemetry Collector devant lui. Le bouton Test vous le signale.
 
-> [!NOTE] Édition Enterprise
+> [!NOTE] **Édition Enterprise.**
 > L'envoi des compteurs relève de l'édition Enterprise. Les compteurs et l'écran Metrics
 > existent dans les deux éditions ; ce qui est vendu, c'est leur externalisation vers une
 > pile d'outils que vous exploitez déjà.
+
+## Quelques requêtes
+
+Le nom de la route est l'étiquette `name`, la classe de statut l'étiquette `status`.
+
+Le 95e centile du temps de réponse, par route :
+
+```promql
+histogram_quantile(0.95, sum by (name, le) (rate(meerkat_request_duration_seconds_bucket[5m])))
+```
+
+La part des réponses en erreur, par route :
+
+```promql
+sum by (name) (rate(meerkat_requests_total{status=~"4xx|5xx"}[5m]))
+  / sum by (name) (rate(meerkat_requests_total[5m]))
+```
+
+Les requêtes en cours sur toute la gateway, tous les nœuds additionnés :
+
+```promql
+sum(meerkat_requests_in_flight)
+```
 
 ## Le tableau de bord Grafana
 

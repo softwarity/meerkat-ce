@@ -13,17 +13,30 @@ autres peuvent prendre l'apparence de votre produit plutôt que celle du nôtre.
 
 ## Ce qui est personnalisable, et où
 
-| Quoi | Où cela se règle | Portée |
-|---|---|---|
-| [La palette](/docs/customise/theme) | Application > Built-in pages, onglet **Theme** | globale |
-| [La disposition des pages](/docs/customise/built-in-pages) | même écran, onglet **Layout** | globale, Enterprise |
-| [Nom, logo, favicon, fond](/docs/customise/branding) | même écran, onglet **Branding** | globale |
-| Le mode clair ou sombre imposé sur ces pages | même écran, sur l'aperçu | globale |
-| [Le catalogue des applications](/docs/customise/portal) | Application > Portal | globale |
-| Les langues proposées | Routes > une route > Locales | déclarées route par route, l'offre est leur réunion |
-| [La façon dont une application reçoit le clair et le sombre](/docs/customise/color-scheme) | la route | par route |
-| [Du CSS et du JavaScript supplémentaires](/docs/customise/injections) | la route | par route |
-| Le bouton utilisateur, son coin et son menu | la route | par route |
+| Quoi | Où cela se règle | Portée | Édition |
+|---|---|---|---|
+| [La palette](/docs/customise/theme) | **Application, Built-in pages**, onglet **Theme** | globale | toutes |
+| [Clair seulement, sombre seulement, ou les deux](/docs/customise/built-in-pages#clair-sombre-ou-le-choix-du-visiteur) | même onglet, **Schemes offered** : les cases **Dark** et **Light** sous le nom du thème | globale | toutes |
+| [La disposition des pages](/docs/customise/built-in-pages#la-disposition) | même écran, onglet **Layout** | globale | Enterprise |
+| [Nom, logo, favicon, fond](/docs/customise/branding) | même écran, onglet **Branding** | globale | toutes |
+| [Les textes des pages](/docs/customise/built-in-pages#les-langues) | même écran, onglet **Locale** | globale | toutes |
+| [Le catalogue des applications](/docs/customise/portal) | **Application, Portal** | globale | Links : toutes. Barre Portal : Enterprise |
+| [Les langues proposées](/docs/customise/built-in-pages#les-langues) | **Infra, Routes**, une route, section **Locales** | déclarées route par route, l'offre est leur réunion | toutes |
+| [La façon dont une application reçoit le clair et le sombre](/docs/customise/color-scheme) | **Infra, Routes**, une route, section **Color scheme** | par route | toutes |
+| [Du CSS et du JavaScript supplémentaires](/docs/customise/injections) | **Infra, Routes**, une route, section **Custom** | par route | toutes |
+| [Le bouton utilisateur, son coin et son menu](/docs/concepts/data-plane-chrome) | **Infra, Routes**, une route, section **User button** | par route | toutes |
+
+## Par où commencer
+
+Pour que la page de connexion ressemble à votre produit :
+
+1. Onglet **Branding** : saisissez l'**Application name** et la **Tagline**, et déposez votre logo.
+2. Onglet **Theme** : dupliquez un thème intégré et donnez à sa couleur **primaire** celle de
+   votre marque.
+3. Onglet **Layout** (Enterprise) : choisissez la disposition, et la taille du logo.
+4. Parcourez les pages avec le carrousel au-dessus de l'aperçu : la page de connexion, la page
+   introuvable, les e-mails, la barre de portail.
+5. Avec plusieurs applications derrière la gateway, proposez-les dans **Application, Portal**.
 
 ## Six marques, les mêmes pages
 

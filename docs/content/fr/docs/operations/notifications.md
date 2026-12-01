@@ -11,105 +11,64 @@ Un service placé derrière la gateway a quelque chose à dire à ses utilisateu
 une facture est en retard, une chambre froide chauffe, un export est prêt. Il
 envoie **une requête** à la gateway, et les personnes concernées l'apprennent
 dans l'application qu'elles ont ouverte. Aucun service de push à faire tourner,
-aucune liste d'appareils à tenir, aucune page à écrire. Édition Enterprise.
+aucune liste d'appareils à tenir, aucune page à écrire.
 
 Cette page s'adresse au développeur de ce service, et dit ce que voient ses
 utilisateurs. Les écrans de l'administrateur sont décrits dans
 [Notifications dans la console](/docs/console/notifications).
 
-## Ce que voient vos utilisateurs
+> [!NOTE] **Édition Enterprise.**
+> Publier et afficher des notifications viennent avec l'image Enterprise.
 
-- **Un compteur** sur la cloche de la barre de portail, ou, sans la barre, sur
-  le bouton de compte : les notifications du tenant de leur session.
-- **Un tiroir**, par-dessus la page, quand ils appuient sur la cloche ou sur
-  l'entrée **Notifications** du bouton de compte : contre la barre, ou le long
-  du bord de la page opposé au bouton de compte, qui reste visible. Chaque
-  notification montre son niveau, son titre (en gras tant qu'elle n'est pas
-  lue), son texte coupé à deux lignes (un chevron le déplie), qui l'a envoyée
-  et quand. Un clic sur le texte la marque comme lue, la croix la **ferme**.
-  Dessous, à droite, chacun à sa place : votre action, **Ouvrir** et
-  **Acquitter**. Son en-tête mène à la page des notifications, qui ramène
-  ensuite là où ils étaient.
-- **Un snackbar** sur la page qu'ils ont devant eux à l'arrivée d'une
-  notification : l'icône du niveau, le titre, **Ouvrir**, et **Acquitter** quand
-  elle le demande. Il disparaît au bout de 6 secondes, attend tant que le
-  pointeur ou le focus est dessus, et trois s'empilent au plus.
-- **Une notification du bureau** quand l'onglet n'est pas devant eux, une fois
-  qu'ils l'ont activée avec **Afficher sur mon bureau** (la cloche de la barre
-  du haut de leur page de notifications), et seulement sur une adresse sûre (https, ou localhost). Ses
-  boutons sont **Ouvrir**, puis votre action, exécutée en arrière-plan avec son
-  résultat affiché sur la notification, et **Acquitter** quand c'est demandé.
-  Un clic sur elle ouvre la page des notifications.
-- **La page des notifications**, `/meerkat/notifications`, servie par la
-  gateway au thème des pages de connexion. Une liste, les plus
-  récentes d'abord, chaque jour sur une carte, les non lues sur un ton à part,
-  chaque rangée dessinée comme celles du tiroir : l'icône de son niveau, son
-  titre (en gras tant qu'elle n'est pas lue), deux lignes de son texte (un
-  chevron déplie la suite), qui l'a envoyée et quand ; au bout du titre
-  **Fermer** (la croix) ; dessous, toujours
-  visibles, votre action avec son résultat, **Ouvrir** et **Acquitter**. Un
-  clic sur le texte la marque comme lue. Seule la liste défile : la barre du
-  haut, la recherche et les filtres restent en haut de la fenêtre, le pied de
-  page en bas. Sans la barre de portail, la page porte le bouton de compte de
-  l'application d'où vient le lecteur, à sa place, et sa flèche retour mène à
-  la page qu'il a quittée. L'émetteur
-  est nommé pour le lecteur : un service par son nom court (`station-registry`
-  pour le workload `ns/Deployment/station-registry`), un jeton par son nom, un
-  administrateur qui l'a envoyée depuis la console par le nom qu'affiche son
-  compte.
-- **La recherche et les filtres**, sous la barre du haut de la page, qui reste
-  visible avec eux pendant que la liste défile : une barre de recherche, puis
-  **Non lues seulement** et les tenants quand il y en a plusieurs. **Tout
-  marquer comme lu**, **Afficher sur mon bureau** et **Tout fermer** sont
-  des icônes de la barre du haut, nommées quand le pointeur s'y arrête ou que
-  le clavier les atteint ; sur un téléphone, Tout fermer et le bureau
-  passent dans le menu de la barre (les trois points). **Fermées** liste ce
-  que le lecteur a fermé. Ils se combinent, et l'adresse les garde, si bien qu'un
-  rechargement ou un lien gardent la même liste. La recherche cherche chaque
-  mot tapé, sans casse ni accents, dans le titre, le texte et les métadonnées
-  que vous avez jointes ; elle se fait sur la gateway, donc vos métadonnées
-  n'atteignent jamais le navigateur du lecteur, et une notification retirée ne
-  correspond à rien. Un mot écrit `clé=valeur` demande cette métadonnée
-  exactement : `ticket=ZK-4471` trouve les notifications dont le `ticket` vaut
-  `ZK-4471`, toujours sans casse ni accents, et pas `ZK-44710`.
-- **Un mail**, quand vous le demandez et qu'un relais de messagerie est
-  configuré : le texte, et un bouton vers la page des notifications. Jamais
-  d'action.
-- **L'étiquette EXERCICE** devant le titre, partout où elle paraît, sur une
-  notification envoyée [pour s'exercer](#les-exercices).
+## Votre première notification
 
-![Le tiroir ouvert depuis la cloche de la barre de portail : chaque notification avec son niveau, son titre, deux lignes de texte, qui l'a envoyée et quand, la croix qui la ferme, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-drawer.webp)
+::: steps
+### Vérifier que les notifications sont activées
 
-![La page des notifications : la barre du haut et ses actions, la barre de recherche, Non lues seulement et Fermées ; chaque rangée avec son niveau, son titre, son texte, l'émetteur et l'heure, la croix au bout du titre, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-page.webp)
+Ouvrez **Data plane, Notifications** (`/data-plane/notifications`) et appuyez sur
+**Settings**. **Notifications on for the gateway** doit être activé (l'interrupteur de
+root), et le tenant visé doit être coché. Root, l'administrateur de l'application et
+l'administrateur du tenant peuvent chacun couper un tenant ; coupé à n'importe quel
+niveau, publier vers lui est refusé avec *notifications are off for the tenant "...",
+turned off by ...*.
 
-**Lue, fermée.** Un lecteur a deux façons d'en finir avec une notification,
-pour lui seul - l'émetteur et les autres lecteurs gardent la leur :
+![Le tiroir Notification settings : l'interrupteur de toute la gateway, une case par tenant, le plafond d'audience, et l'adresse où les services publient](img/console/notifications-settings.webp)
 
-| | Comment | Où elle va |
-|---|---|---|
-| **Lue** | un clic sur son texte, Ouvrir, ou Tout marquer comme lu | hors du compte, toujours listée |
-| **Fermée** | la croix, dans le tiroir ou sur la page, ou Tout fermer | hors du tiroir et de la liste, lue ; listée sous **Fermées** sur la page, où **Rouvrir** la ramène, jusqu'à son expiration |
+### Choisir qui peut publier, et créer le jeton
 
-On ne supprime pas : une notification vit le temps qu'a dit son émetteur (30
-jours par défaut, 90 au plus), puis la gateway l'efface avec l'état de chaque
-lecteur. **Tout marquer comme lu** et **Tout fermer** agissent sur ce que
-montre la liste : réduite aux non lues ou par une recherche, ils prennent cela
-et rien d'autre. Tout fermer ne demande rien, puisque ce qu'il ferme se
-rouvre. Tout suit en direct, dans chaque onglet et sur chaque appareil du
-lecteur. Une notification qui attend l'acquittement du lecteur ne se ferme pas
-avant qu'il le donne.
+Appuyez sur **Access** et choisissez le mode (voir [Qui peut l'appeler](#publier)). En
+**Meerkat token**, le mode par défaut, créez un jeton interne sur **Infra, Access
+tokens** (`/infra/access-tokens`), filtre **Internal**, **New internal token**,
+périmètre **Notifications only**. Il ne s'affiche qu'une fois : gardez-le dans le
+secret du service, sous le nom `MEERKAT_TOKEN` ci-dessous.
 
-Une notification que son émetteur a **retirée** ou **remplacée** quitte la
-liste et le compte de chaque lecteur, sans rien laisser à sa place : une
-remplaçante tient la place de celle qu'elle remplace. Votre service peut aussi
-dire, pour tous les lecteurs ou pour un seul, qu'une notification est lue ou
-fermée : voir [Quand le travail est fait](#quand-le-travail-est-fait).
+![Le tiroir Access de Data plane, Notifications : Who may publish notifications, le mode Meerkat token choisi avec son bouton Create a token, puis Everyone ou Only these services](img/console/notifications-access.webp)
 
-**Plusieurs tenants.** Un lecteur voit les notifications du tenant de sa
-session ; celles de ses autres tenants l'attendent là-bas, et paraissent quand
-il y bascule. Un message envoyé à tous les tenants n'est **qu'une**
-notification pour lui, lue, fermée et acquittée en une fois pour
-tous ses exemplaires.
+### En envoyer une, depuis le service
+
+Depuis un pod du cluster, sur le plan interne. Un tenant, un titre et un id de votre
+choix suffisent :
+
+```bash
+curl -X POST http://meerkat:7070/api/notifications \
+  -H "Authorization: Bearer $MEERKAT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant": "Acme Logistics", "title": "Stock count closed", "id": "stock-count-2026-12-01"}'
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"id": "stock-count-2026-12-01", "recipients": 12}
+```
+
+### Vérifier qu'elle est arrivée
+
+Un membre de ce tenant qui a une application ouverte voit le compteur de la cloche
+monter et un snackbar avec le titre. Sur **Data plane, Notifications**, la notification
+est listée avec son émetteur et le nombre de personnes qui l'ont lue.
+:::
 
 ## Qui la reçoit
 
@@ -181,10 +140,12 @@ cluster par le nom interne de la gateway, jamais par un navigateur.
 Access** : les trois modes du scheduler (aucun justificatif, un jeton Meerkat,
 le jeton de ServiceAccount du pod sur Kubernetes), puis tout le monde ou
 seulement les appelants listés. Une nouvelle installation demande un **jeton
-Meerkat** : un jeton interne de périmètre `notifications`, émis sous **Infra,
+Meerkat** : un jeton interne de périmètre **Notifications only**, créé sous **Infra,
 Access tokens, Internal**. Il publie des notifications et n'ouvre rien d'autre.
 Le bouton **API**, à côté d'Access, résume cette page pour le développeur d'un
 service.
+
+![Le tiroir API de Data plane, Notifications : l'adresse interne, chaque endpoint avec ce qu'il fait, le jeton qu'il demande, puis des sections repliées pour publier, les réponses, le retrait et le mail](img/console/notifications-api.webp)
 
 Le nom que l'accès donne à votre service est l'**émetteur**. "Les vôtres", sur
 cette page, veut dire envoyées sous ce nom.
@@ -203,9 +164,9 @@ cette page, veut dire envoyées sous ce nom.
 | `level` | `info` (par défaut), `success`, `warning` ou `error` |
 | `exercise` | `true` pour un message envoyé pour s'exercer. Voir [Les exercices](#les-exercices) |
 | `detail` | où elle mène : un [lien](#les-liens-un-service-et-un-chemin), sur une route UI |
-| `actions` | un bouton au plus : un `label` (60 caractères), un lien, et [la façon de l'appeler](#les-actions-method-et-body) |
+| `actions` | deux boutons au plus, chacun : un `label` (60 caractères), un lien, et [la façon de l'appeler](#les-actions-method-et-body) |
 | `mail` | `true` pour l'envoyer aussi par mail. Refusé quand aucun relais de messagerie n'est configuré. Voir [Le mail](#le-mail) |
-| `channels` | où elle se voit : `["web"]` (par défaut), `["mobile"]` ou `["web", "mobile"]`. `mobile` la pousse sur les téléphones appairés de ses lecteurs, scellée pour chaque appareil, et demande l'application mobile proposée (Application, Mobile). Les pushs passent par le relais de Softwarity, `https://push.softwarity.io`, sauf si un autre y est réglé. Envoyée au seul `mobile`, elle reste hors de la page web |
+| `channels` | où elle se voit : `["web"]` (par défaut), `["mobile"]` ou `["web", "mobile"]`. Voir plus bas |
 | `mobile.detail` | le lien propre au téléphone, donné comme `detail` ; absent, le téléphone ouvre `detail`. Il décide aussi qui la reçoit sur le téléphone. Demande `mobile` dans `channels` |
 | `expires` | une durée (`P7D`, `PT12H`) ou une date (`2026-11-01T08:00:00Z`) : 30 jours par défaut, 90 au plus. Ensuite elle quitte toutes les listes |
 | `id` | obligatoire, un UUID de votre choix : il permet de renvoyer sans doublon, de remplacer ou de retirer la notification, et de suivre ses acquittements et ses mails. 200 caractères au plus, lettres, chiffres et `-_.:`. Voir [Son id](#son-id-remplacer-et-retirer) |
@@ -213,6 +174,12 @@ cette page, veut dire envoyées sous ce nom.
 | `meta` | vos étiquettes, comme `{"invoice": "INV-2026-0142"}`, pour retrouver et retirer les vôtres. Jamais montrées aux lecteurs |
 | `ack` | `none` (par défaut), `single` ou `all` : voir [L'acquittement](#lacquittement) |
 | `onAck` | votre service, appelé à chaque acquittement. Exige `ack` |
+
+**Le canal mobile.** `mobile` dans `channels` pousse la notification sur les
+téléphones appairés de ses lecteurs, scellée pour chaque appareil. Il demande
+l'application proposée sur **Application, Mobile**. Les pushs passent par le relais de
+Softwarity, `https://push.softwarity.io` : voir [l'application Meerkat](/docs/mobile/overview).
+Envoyée au seul `mobile`, elle reste hors de la page web.
 
 Les textes sont dans **une seule langue** pour tous les lecteurs : écrivez-les
 dans la langue que partagent vos utilisateurs. Un objet par langue est refusé.
@@ -428,6 +395,11 @@ Content-Type: application/json
 {"id": "overdue-INV-2026-0142", "recipients": 4}
 ```
 
+Le même message, écrit depuis la console : l'écran **Notifications** d'un tenant,
+**New notification**, onglet **JSON**, montre le corps qu'enverrait un service.
+
+![Le tiroir New notification d'un tenant, sur son onglet JSON : le message de la facture en retard avec son lien et son action](img/console/notification-compose-json.webp)
+
 ### Les réponses
 
 | Statut | Corps | Sens |
@@ -469,6 +441,113 @@ Envoyé à tous les tenants, le `201` liste les exemplaires et les tenants
 
 Quand aucun tenant ne l'a reçu, la réponse est un `422` qui nomme chaque tenant
 et pourquoi.
+
+## Ce que voient vos utilisateurs
+
+Dans l'application qu'ils ont ouverte :
+
+- **un compteur** sur la cloche de la barre de portail, ou sur le bouton de compte sans la barre ;
+- **un tiroir** par-dessus la page, ouvert depuis la cloche : chaque notification avec son niveau, son titre, son texte, son émetteur et l'heure, puis votre action, **Ouvrir** et **Acquitter** ;
+- **un snackbar** à l'arrivée, pendant six secondes ;
+- **une notification du bureau** quand l'onglet est en arrière-plan, une fois **Afficher sur mon bureau** activé ;
+- **la page des notifications**, `/meerkat/notifications`, avec une recherche, des filtres et ce qu'ils ont fermé ;
+- **un mail**, quand vous en demandez un et qu'un relais de mail est configuré ;
+- **l'étiquette EXERCICE** avant le titre, sur une notification envoyée [pour s'entraîner](#les-exercices) ;
+- **un push sur leurs téléphones appairés**, quand vous ajoutez le canal mobile (voir [l'application Meerkat](/docs/mobile/overview)).
+
+::: details Tous les détails du tiroir, du snackbar, de la page et de la recherche
+- **Un compteur** sur la cloche de la barre de portail, ou, sans la barre, sur
+  le bouton de compte : les notifications du tenant de leur session.
+- **Un tiroir**, par-dessus la page, quand ils appuient sur la cloche ou sur
+  l'entrée **Notifications** du bouton de compte : contre la barre, ou le long
+  du bord de la page opposé au bouton de compte, qui reste visible. Chaque
+  notification montre son niveau, son titre (en gras tant qu'elle n'est pas
+  lue), son texte coupé à deux lignes (un chevron le déplie), qui l'a envoyée
+  et quand. Un clic sur le texte la marque comme lue, la croix la **ferme**.
+  Dessous, à droite, chacun à sa place : votre action, **Ouvrir** et
+  **Acquitter**. Son en-tête mène à la page des notifications, qui ramène
+  ensuite là où ils étaient.
+- **Un snackbar** sur la page qu'ils ont devant eux à l'arrivée d'une
+  notification : l'icône du niveau, le titre, **Ouvrir**, et **Acquitter** quand
+  elle le demande. Il disparaît au bout de 6 secondes, attend tant que le
+  pointeur ou le focus est dessus, et trois s'empilent au plus.
+- **Une notification du bureau** quand l'onglet n'est pas devant eux, une fois
+  qu'ils l'ont activée avec **Afficher sur mon bureau** (la cloche de la barre
+  du haut de leur page de notifications), et seulement sur une adresse sûre (https, ou localhost). Ses
+  boutons sont **Ouvrir**, puis votre action, exécutée en arrière-plan avec son
+  résultat affiché sur la notification, et **Acquitter** quand c'est demandé.
+  Un clic sur elle ouvre la page des notifications.
+- **La page des notifications**, `/meerkat/notifications`, servie par la
+  gateway au thème des pages de connexion. Une liste, les plus
+  récentes d'abord, chaque jour sur une carte, les non lues sur un ton à part,
+  chaque rangée dessinée comme celles du tiroir : l'icône de son niveau, son
+  titre (en gras tant qu'elle n'est pas lue), deux lignes de son texte (un
+  chevron déplie la suite), qui l'a envoyée et quand ; au bout du titre
+  **Fermer** (la croix) ; dessous, toujours
+  visibles, votre action avec son résultat, **Ouvrir** et **Acquitter**. Un
+  clic sur le texte la marque comme lue. Seule la liste défile : la barre du
+  haut, la recherche et les filtres restent en haut de la fenêtre, le pied de
+  page en bas. Sans la barre de portail, la page porte le bouton de compte de
+  l'application d'où vient le lecteur, à sa place, et sa flèche retour mène à
+  la page qu'il a quittée. L'émetteur
+  est nommé pour le lecteur : un service par son nom court (`station-registry`
+  pour le workload `ns/Deployment/station-registry`), un jeton par son nom, un
+  administrateur qui l'a envoyée depuis la console par le nom qu'affiche son
+  compte.
+- **La recherche et les filtres**, sous la barre du haut de la page, qui reste
+  visible avec eux pendant que la liste défile : une barre de recherche, puis
+  **Non lues seulement** et les tenants quand il y en a plusieurs. **Tout
+  marquer comme lu**, **Afficher sur mon bureau** et **Tout fermer** sont
+  des icônes de la barre du haut, nommées quand le pointeur s'y arrête ou que
+  le clavier les atteint ; sur un téléphone, Tout fermer et le bureau
+  passent dans le menu de la barre (les trois points). **Fermées** liste ce
+  que le lecteur a fermé. Ils se combinent, et l'adresse les garde, si bien qu'un
+  rechargement ou un lien gardent la même liste. La recherche cherche chaque
+  mot tapé, sans casse ni accents, dans le titre, le texte et les métadonnées
+  que vous avez jointes ; elle se fait sur la gateway, donc vos métadonnées
+  n'atteignent jamais le navigateur du lecteur, et une notification retirée ne
+  correspond à rien. Un mot écrit `clé=valeur` demande cette métadonnée
+  exactement : `ticket=ZK-4471` trouve les notifications dont le `ticket` vaut
+  `ZK-4471`, toujours sans casse ni accents, et pas `ZK-44710`.
+- **Un mail**, quand vous le demandez et qu'un relais de messagerie est
+  configuré : le texte, et un bouton vers la page des notifications. Jamais
+  d'action.
+- **L'étiquette EXERCICE** devant le titre, partout où elle paraît, sur une
+  notification envoyée [pour s'exercer](#les-exercices).
+:::
+
+![Le tiroir ouvert depuis la cloche de la barre de portail : chaque notification avec son niveau, son titre, deux lignes de texte, qui l'a envoyée et quand, la croix qui la ferme, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-drawer.webp)
+
+![La page des notifications : la barre du haut et ses actions, la barre de recherche, Non lues seulement et Fermées ; chaque rangée avec son niveau, son titre, son texte, l'émetteur et l'heure, la croix au bout du titre, et dessous l'action, Ouvrir et Acquitter](img/console/notifications-page.webp)
+
+**Lue, fermée.** Un lecteur a deux façons d'en finir avec une notification,
+pour lui seul - l'émetteur et les autres lecteurs gardent la leur :
+
+| | Comment | Où elle va |
+|---|---|---|
+| **Lue** | un clic sur son texte, Ouvrir, ou Tout marquer comme lu | hors du compte, toujours listée |
+| **Fermée** | la croix, dans le tiroir ou sur la page, ou Tout fermer | hors du tiroir et de la liste, lue ; listée sous **Fermées** sur la page, où **Rouvrir** la ramène, jusqu'à son expiration |
+
+On ne supprime pas : une notification vit le temps qu'a dit son émetteur (30
+jours par défaut, 90 au plus), puis la gateway l'efface avec l'état de chaque
+lecteur. **Tout marquer comme lu** et **Tout fermer** agissent sur ce que
+montre la liste : réduite aux non lues ou par une recherche, ils prennent cela
+et rien d'autre. Tout fermer ne demande rien, puisque ce qu'il ferme se
+rouvre. Tout suit en direct, dans chaque onglet et sur chaque appareil du
+lecteur. Une notification qui attend l'acquittement du lecteur ne se ferme pas
+avant qu'il le donne.
+
+Une notification que son émetteur a **retirée** ou **remplacée** quitte la
+liste et le compte de chaque lecteur, sans rien laisser à sa place : une
+remplaçante tient la place de celle qu'elle remplace. Votre service peut aussi
+dire, pour tous les lecteurs ou pour un seul, qu'une notification est lue ou
+fermée : voir [Quand le travail est fait](#quand-le-travail-est-fait).
+
+**Plusieurs tenants.** Un lecteur voit les notifications du tenant de sa
+session ; celles de ses autres tenants l'attendent là-bas, et paraissent quand
+il y bascule. Un message envoyé à tous les tenants n'est **qu'une**
+notification pour lui, lue, fermée et acquittée en une fois pour
+tous ses exemplaires.
 
 ## L'acquittement
 

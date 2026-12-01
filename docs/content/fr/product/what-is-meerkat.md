@@ -109,6 +109,14 @@ Enterprise est listé sur la page [Éditions](/product/editions).
 > demande ni d'embarquer une bibliothèque, ni de parler un protocole qui lui
 > serait propre.
 
+## Quand vous n'en avez pas besoin
+
+Meerkat sert **une** application faite de nombreux services, utilisée par des
+personnes qui ont un nom, des rôles et un tenant. Si votre besoin est
+d'exposer des API à des tiers - un portail pour développeurs, une clé par
+partenaire, une facturation à l'appel - c'est le travail d'une API gateway, et
+le dire ici vous fait gagner du temps.
+
 ## Une seule image
 
 La gateway est écrite en Go pur et se livre en une seule image. Elle se déploie
@@ -117,6 +125,8 @@ l'utiliser : ni base de données à côté, ni cache, ni broker de messages. Ell
 sert vos applications sur un port et sa console d'administration sur un autre.
 
 En chiffres : l'image Community pèse **70 Mo**, l'image Enterprise **200 Mo**.
+
+![La console : chaque route, ce qu'elle reconnaît, où elle mène](img/console/routes-list.webp)
 
 ## Pourquoi ce nom
 

@@ -7,7 +7,7 @@ summary: What serves the installation and what it serves - the instances in sync
 
 # Topology
 
-**Infra, Topology** draws the installation: the Meerkat instances serving it, the
+**Infra > Topology** draws the installation: the Meerkat instances serving it, the
 database they share, and the services the routes point at. It is the first
 entry of the Infra section, before the routes: what serves, before what is served.
 
@@ -23,7 +23,7 @@ On the left, in the **Meerkat** frame, every instance running, oldest first:
   button that copies it;
 - its **version** in the corner, and when it **started** in its tooltip, in the
   zone of your profile;
-- **Not ready**, and why in its tooltip (what its `/readyz` answers), only when
+- **Not ready**, and why in its tooltip (what its `/readyz` answers: the readiness check the platform probes), only when
   it is not; **Past the license** for an instance beyond what the license covers.
 
 The instance that answered the screen wears the frame's colour.

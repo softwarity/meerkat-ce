@@ -10,10 +10,20 @@ summary: Signing in with a one-time code mailed to the address, instead of a pas
 Signing in without a password: the person types their address, receives a
 six-digit code, types it back, and the session opens.
 
-**Application > Security**, the *Allow signing in with an e-mailed code*
-switch. It ships off, and it needs a relay (**Infra > Mail relay**). Off, the link
-is not on the sign-in page and the addresses answer 404: a control that appears
-and then refuses is worse than one that is absent.
+It ships off. To turn it on:
+
+1. Configure a mail relay in **Infra > Mail relay**, and send its test mail.
+2. In **Application > Security**, card **Sign in by e-mail**, turn on **Allow signing in with an e-mailed code**.
+3. Open `https://<data-plane>/login` in a private window: **Sign in with a code by e-mail** is now under the form.
+
+Off, the link is not on the sign-in page and its addresses answer 404.
+
+It is for **local accounts only**: the code stands in for the local password. It
+closes with them - with the *Local accounts* authority disabled in **Infra >
+Authentication**, the link is gone and the addresses answer 404 - and an account
+that exists only through an external authority (an identity provider, a
+directory, GitHub) is never mailed a code. The page it sees is the same as for an
+unknown address.
 
 ## What it moves
 
@@ -36,9 +46,7 @@ not a setting, which is why the switch arrives off.
 | **Throttled twice** | Sending is limited per address, guessing per browser |
 
 > [!NOTE]
-> `code` becomes a reserved authority id. An authority named that would live
-> behind `/login/code`, which is this page: it would be shadowed with nothing
-> saying so. The console refuses the name and says why.
+> An authority cannot use the identifier `code`.
 
 ## What the person sees
 

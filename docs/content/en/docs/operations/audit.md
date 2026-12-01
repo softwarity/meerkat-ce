@@ -7,7 +7,7 @@ summary: Every administrative change with its field-by-field diff, every sign-in
 
 # The audit trail
 
-The trail has two halves, on one screen:
+The trail has two halves:
 
 - **The changes.** Every mutation made through the control plane: who did it,
   what they touched, and - for an update - the exact fields that moved, before
@@ -19,7 +19,47 @@ The trail has two halves, on one screen:
 The log is **append-only**. It knows insertion and purge and nothing else: no
 endpoint can modify an event.
 
-![The audit trail](img/console/audit.webp)
+## Where to read it
+
+| Screen | What it shows |
+|---|---|
+| **Meerkat, Audit** (`/system/audit`) | the changes made through the console, the API or an agent, and the sign-ins to the console |
+| **Data plane, Audit** (`/data-plane/audit`) | the sign-ins to your applications (tab **Sign-ins**) and the calls to the operations you chose to audit (tab **Operations**) |
+
+![Meerkat, Audit: the changes with their actor and target, one of them open on its field-by-field diff](img/console/audit.webp)
+
+### How do I...
+
+- **...find who changed route X?** Open **Meerkat, Audit**, choose **Changes**,
+  type the route's name in **Search**. Each line names the actor (and the token,
+  for an agent or a script); open it to see the fields that moved.
+- **...find why alice was refused?** Open **Data plane, Audit**, tab
+  **Sign-ins**, type `alice` in **Search**. A refused sign-in carries its real
+  reason (see [the refusal reasons](#the-security-of-the-accounts)) and the
+  address it came from.
+- **...hand the trail to an auditor?** Filter the screen on the period and the
+  kind you need, then press **Export CSV** (Enterprise): one row per event, the
+  diff as JSON in its own column.
+
+### One event, as the API returns it
+
+A route turned off by an agent, read with `GET /api/audit`:
+
+```json
+{
+  "id": "019ad8f3a1000000c41e9b2a7f3d5e81",
+  "at": 1764583200,
+  "actorName": "admin",
+  "actorToken": "Claude Code",
+  "action": "route.update",
+  "target": "route",
+  "targetId": "orders-api",
+  "targetName": "Orders API",
+  "changes": [
+    { "field": "enabled", "from": true, "to": false }
+  ]
+}
+```
 
 ## What one event holds
 

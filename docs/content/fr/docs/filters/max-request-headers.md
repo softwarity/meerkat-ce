@@ -34,7 +34,23 @@ filters:
 
 Le refus est un `431`, qui indique à l'appelant quelle moitié de sa requête
 réduire, et il donne les chiffres : ce qui est arrivé et ce que cette route
-accepte.
+accepte. Avec le plafond de 16 KB ci-dessus, une requête qui porte un cookie de
+20 KB :
+
+```bash
+curl -i -b "big=$(head -c 20480 /dev/zero | tr '\0' a)" http://localhost:8080/api/
+```
+
+```text
+HTTP/1.1 431 Request Header Fields Too Large
+Content-Type: text/plain; charset=utf-8
+Cache-Control: no-store
+
+request headers too large: 20.1 KB received, this route accepts 16 KB
+```
+
+Le chiffre reçu compte tout le bloc d'en-têtes : il varie donc un peu selon les
+en-têtes propres au client.
 
 Ce qui est pesé, c'est la ligne de requête plus chaque en-tête tel qu'il serait
 écrit sur le réseau, `Host` compris - le même calcul que celui du serveur de Go.

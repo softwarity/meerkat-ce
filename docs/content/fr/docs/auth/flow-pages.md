@@ -32,8 +32,17 @@ ne doit jamais séjourner dans un cache partagé.
 | `/select-group` | le choix du groupe, en mode groupe exclusif |
 | `/account-pending` | la salle d'attente : un compte qui existe mais auquel rien n'a encore été accordé |
 | `/refused` | la personne est connectée, mais refusée. La page nomme la règle qui a refusé et propose ce que cette session *peut* ouvrir |
-| `/profile/...` | les pages personnelles : identité, mot de passe, second facteur, passkeys, autorités, historique des connexions, sessions actives, jetons d'API, départ d'un tenant |
+| `/verify-identity` | *Confirmer que c'est bien vous* : une preuve fraîche demandée avant un acte qui ajoute un moyen d'entrer dans le compte, ou le second facteur demandé avant qu'une autorité soit rattachée à un compte existant. Voir [plus bas](#confirmer-que-cest-bien-vous) |
+| `/profile/...` | les pages personnelles : identité, mot de passe, second facteur, passkeys, autorités, téléphones appairés (Enterprise), historique des connexions, sessions actives, jetons d'API |
 | `/meerkat/notifications` | les notifications de la personne, de tous ses tenants. Enterprise : voir [Notifier vos utilisateurs](/docs/operations/notifications) |
+
+Le bouton de déconnexion d'une application pointe vers `GET /logout` sur le plan de
+données. Depuis une page servie par la gateway, il déconnecte aussitôt, et la personne
+arrive sur la page de connexion :
+
+```html
+<a href="/logout">Se déconnecter</a>
+```
 
 La page d'indisponibilité n'a pas de chemin propre : pendant une maintenance, elle répond
 `503` sur **tous** les chemins, donne un motif tiré d'une liste fermée et laisse à un
@@ -80,70 +89,69 @@ applications qui le demandent.
 Un compte qui était en UTC seulement parce que personne n'avait choisi suit le
 navigateur depuis que ce choix existe ; qui veut UTC le choisit de nouveau.
 
+## Confirmer que c'est bien vous
+
+Une session prouve que quelqu'un s'est connecté, il y a un certain temps, dans ce
+navigateur. Elle ne prouve pas que la personne qui s'y trouve maintenant est celle qui
+l'a fait. Deux actes du profil, qui ajoutent au compte un moyen d'entrer qui survivrait à
+la session, demandent donc d'abord une preuve fraîche, sur `/verify-identity` :
+
+- **rattacher une autorité** depuis la page des autorités du profil ;
+- **confirmer l'appairage d'un téléphone** (Enterprise), au moment où le code affiché par
+  le téléphone est confirmé.
+
+La personne choisit la preuve parmi celles dont son compte dispose :
+
+- un code de son application d'authentification, ou un code de secours ;
+- l'une de ses passkeys ;
+- un code à six chiffres envoyé à son adresse, quand un relais de messagerie est configuré ;
+- son mot de passe, quand le compte en a un local ;
+- une nouvelle connexion auprès d'une autorité déjà liée au compte.
+
+Une preuve vaut dix minutes, pour cet acte seulement, et ne sert qu'une fois. Un compte
+qui n'a aucun de ces moyens ne peut pas appairer de téléphone : la page le dit.
+
+La même page demande le second facteur quand une connexion par une autorité est en train
+d'être [rattachée à un compte existant](/docs/auth/overview#rattacher-une-autorit-un-compte-existant),
+après que le code envoyé par e-mail a prouvé l'adresse.
+
 ## Les couleurs
 
-**Application > Built-in pages > Theme.** Un thème se construit comme dans Material
-Theme Builder : six couleurs sources (seule la primaire est obligatoire), un niveau de
-contraste et un « color match », d'où sont générés tous les rôles de Material 3, en
-clair et en sombre, plus trois polices que la gateway sert elle-même. Les rôles sont
-émis sous forme de variables CSS - `--mk-primary`, `--mk-surface`, `--mk-on-surface`... -
-une seule fois par page, la valeur claire et la valeur sombre côte à côte. La palette
-suit ainsi le mode d'affichage du visiteur, sans clignotement et sans script.
-
-Plusieurs thèmes peuvent coexister ; un seul est actif. Huit thèmes intégrés sont
-fournis, en lecture seule, tous construits sur la même base avec une primaire
-différente ; dupliquez-en un pour partir de lui. Une case *Glow* désactive d'un seul
-geste les effets et le dégradé, pour un rendu plus sobre. Tout le reste est sur la
-page [le thème](/docs/customise/theme).
+**Application > Built-in pages > Theme.** Six couleurs sources, un niveau de contraste
+et un color match génèrent toutes les couleurs des pages, en clair et en sombre. Voir
+[Le thème](/docs/customise/theme).
 
 ## Clair et sombre
 
 Le visiteur choisit avec un bouton à trois états présent sur la page - suivre le système,
 clair, sombre. Ce choix est conservé pendant un an dans le cookie `MEERKAT_SCHEME` **et**
 sur le compte : un navigateur qui n'a jamais vu cette personne applique donc son mode
-d'affichage dès qu'elle s'est connectée.
-
-Pour retirer ce choix, décochez un mode au-dessus de sa colonne de couleurs dans l'éditeur
-de thème : le mode restant est imposé et le bouton disparaît.
+d'affichage dès qu'elle s'est connectée. Pour retirer ce choix, décochez un mode dans
+l'éditeur de thème : le mode restant est imposé et le bouton disparaît.
 
 ## Disposition et marque
 
-**Layout** détermine la disposition : *centered*, la carte au milieu de la page ; *split*,
-une image sur une moitié de l'écran, sur toute la hauteur ; *drawer*, un panneau opaque
-contre un bord d'une image plein cadre ; *banner*, un bandeau à vos couleurs en haut de la
-page ; *bare*, les champs posés directement sur l'image, sans carte. Pour *split* et
-*drawer*, vous choisissez aussi le côté.
+**Application > Built-in pages > Layout** choisit l'une des cinq dispositions :
+*centered* (la seule de l'édition Community), *split*, *drawer*, *banner* et *bare*.
+**Branding** regroupe le nom, le logo, l'icône d'onglet et l'image de fond. Voir
+[Les pages intégrées](/docs/customise/built-in-pages) et [La marque](/docs/customise/branding).
 
-> [!NOTE] **Édition Enterprise.**
-> Seule la disposition *centered* figure dans l'image Community. Les quatre autres sont
-> fournies avec l'édition Enterprise, de même que la possibilité de masquer la mention
-> *powered by softwarity/meerkat*. Une image Community qui reçoit une disposition
-> Enterprise affiche la disposition centrée plutôt qu'une page sans habillage, et il est
-> toujours possible de revenir à *centered*.
-
-**Branding** regroupe le nom de l'application et son slogan, le logo (téléversé, affiché en
-taille normale, grande ou très grande), l'icône de l'onglet du navigateur - qui reprend le
-logo si vous la laissez vide - et une image de fond de page avec son cadrage (cover,
-contain ou tile), un voile d'assombrissement et, si vous le souhaitez, une image distincte
-pour le mode sombre.
-
-Une page affichée dans l'iframe d'un autre site abandonne la marque et occupe seule tout le
-cadre. Cela se décide dans le navigateur : le HTML servi est donc le même pour tout le
-monde.
+::: gallery compact
+![Une page de connexion en disposition centered, en clair](img/login-examples/glimmo-centered-light.webp) *centered* : la carte au milieu de la page.
+![Une page de connexion en disposition split, en clair](img/login-examples/halvern-split-light.webp) *split* : une image sur une moitié, sur toute la hauteur.
+![Une page de connexion en disposition drawer, en clair](img/login-examples/velune-drawer-light.webp) *drawer* : un panneau contre un bord d'une image plein cadre.
+![Une page de connexion en disposition banner, en clair](img/login-examples/basketa-banner-light.webp) *banner* : un bandeau à vos couleurs en haut.
+![Une page de connexion en disposition bare, en sombre](img/login-examples/monoforge-bare-dark.webp) *bare* : les champs sur l'image, sans carte.
+:::
 
 ## Les langues
 
-Vingt-deux catalogues sont intégrés : arabe, allemand, anglais, espagnol, français, hébreu,
-hindi, indonésien, italien, japonais, coréen, néerlandais, polonais, portugais, roumain,
-russe, suédois, thaï, turc, ukrainien, vietnamien et chinois simplifié. L'anglais sert de référence : une
-clé absente d'un autre catalogue est remplacée par la phrase anglaise au lieu de laisser un
-vide.
-
-Les langues proposées sont DÉDUITES, jamais déclarées : c'est l'union de celles que vos
-routes déclarent parler (**Routes > une route > Locales**), croisée avec celles qui sont
-intégrées. Cette liste n'est jamais vide - l'anglais est le minimum. Déployez une route
-écrite en polonais et cette page propose le polonais ; retirez-la, et l'offre se réduit
-d'autant.
+Vingt-deux langues sont intégrées, l'anglais servant de référence. Les pages proposent une
+langue quand une route dit la parler : les langues proposées sont **déduites**, jamais
+déclarées. Pour en ajouter une, déclarez-la dans la section **Locales** d'une route ; pour
+corriger une phrase ou ajouter une langue que le binaire ne contient pas, utilisez
+**Application > Built-in pages > Locale**. Voir
+[Les langues](/docs/customise/built-in-pages#les-langues).
 
 Pour une requête donnée, la langue est choisie dans cet ordre :
 
@@ -154,13 +162,6 @@ Pour une requête donnée, la langue est choisie dans cet ordre :
 Le choix d'une personne est enregistré sur son compte et replacé dans le cookie à sa
 connexion : sa langue la suit ainsi sur un nouveau navigateur. L'arabe et l'hébreu
 s'affichent de droite à gauche.
-
-> [!NOTE]
-> Les catalogues sont compilés dans le binaire, mais ils ne sont pas figés pour autant :
-> **Application > Built-in pages > Locale** permet de corriger une phrase d'une langue
-> existante, ou d'ajouter une langue que le binaire ne contient pas, sans recompilation.
-> Seul ce qui diffère du catalogue intégré est enregistré : les corrections apportées par
-> une version ultérieure continuent donc de vous parvenir.
 
 ## Ce que vous ne pouvez pas changer
 

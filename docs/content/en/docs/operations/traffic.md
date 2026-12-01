@@ -12,7 +12,7 @@ actually **served**, which is the half somebody needs when they are on call: a
 route that is failing and a route nobody calls look identical in a configuration.
 
 It lives at `/data-plane/metrics` on the control plane, under **Data plane,
-Metrics**, and it needs root or the gateway-admin capability.
+Metrics**, and it needs root or the infrastructure administrator capability.
 
 ![The traffic screen](img/console/traffic.webp)
 

@@ -12,7 +12,11 @@ shows. Two other pieces sit around it - a code by e-mail for the day the
 authenticator is out of reach, and trusted browsers so the challenge is not
 asked on every sign-in.
 
-All of it is in both images.
+The code, its e-mail fallback and trusted browsers are available in the
+community and Enterprise editions; [approving on a phone](#approving-on-a-phone)
+is Enterprise.
+
+![Application > Security: the Two-factor card, with Require two-factor for everyone and Allow a one-time code by e-mail, above Sign in by e-mail and the session duration](img/console/security.webp)
 
 ## Codes from an authenticator app
 
@@ -24,6 +28,19 @@ slightly off still works. The secret is `160` bits.
 drawn by the gateway itself, with nothing fetched from anywhere - and the same
 secret in text for a key you type by hand. Nothing is switched on until you
 prove it works with a live code.
+
+### Enrolling, as a user
+
+Prerequisite: an authenticator app on your phone (Google Authenticator, Microsoft
+Authenticator, 1Password, Bitwarden...).
+
+1. Signed in, open your profile (`/profile`), **Security**, then **Two-factor authentication**. The page is `/profile/mfa`.
+2. **Set up two-factor** shows a QR code. Scan it with the app, or type the **Setup key** shown under it by hand.
+3. Type the 6-digit code the app shows, and click **Verify**.
+4. **Save your backup codes**: ten codes, shown this once. Print them or keep them in a password manager, then click **I've saved them, continue**.
+
+The profile's **Two-factor authentication** line now says *On*, and the next
+sign-in asks for a code after the password.
 
 The QR code names your application, because the issuer it carries is the
 application name from **Application > Built-in pages > Branding**. Change that
@@ -87,8 +104,10 @@ sign-in from it skips the code.
 > off the user agent for your benefit; it is never checked. Whoever holds the
 > cookie skips the challenge, which is why the duration is worth keeping short.
 
-Only the hash of the token is stored. The profile lists the trusted browsers,
-marks the one you are on, and revokes them one at a time or all at once.
+Only the hash of the token is stored. The person sees their trusted browsers on
+`/profile/mfa` (profile, **Security**, **Two-factor authentication**), under
+**Trusted browsers**: the one they are on is marked, and they revoke them one at
+a time or with **Revoke all trusted browsers**.
 Turning the setting off restores the challenge for everyone immediately - the
 policy is re-read on every sign-in.
 
@@ -111,13 +130,54 @@ turn it off afterwards - the self-service disable answers `403` and says why.
 > [!NOTE]
 > There is deliberately **no per-tenant** level: the second factor is
 > asked before the tenant is known, so a rule per tenant could not be
-> read in time. There is **no per-role level either**, for the same reason; it is
-> the piece FEATURES.md still lists as missing on this feature.
+> read in time. There is **no per-role level either**, for the same reason.
 
-An authority can **waive** the challenge for people arriving through it -
-*Two-factor: Left to the authority* on an OIDC, directory or GitHub authority.
-See [OpenID Connect](/docs/auth/oidc) for what that setting does and does not
-do.
+An authority can **waive** the challenge for people arriving through it: the
+box *Exempt from Meerkat's two-factor* on an OIDC, SAML, directory or GitHub
+authority, ticked on a new one. Unticked, Meerkat's rules above apply to those
+people as to anybody else. To make Meerkat ask its own code of everybody who
+comes through GitHub, for instance, require two-factor for everyone and leave
+that authority unticked. See [OpenID Connect](/docs/auth/oidc) for what the box
+does and does not do.
+
+## Require two-factor for everyone
+
+Do the safety step first: a person who loses their phone needs a way back in,
+and an administrator cannot reset a second factor ([below](#the-one-gap-worth-planning-around)).
+
+1. Configure a mail relay in **Infra > Mail relay**, and send its test mail.
+2. In **Application > Security**, card **Two-factor**, turn on **Allow a one-time code by e-mail**.
+3. In the same card, turn on **Require two-factor for everyone**.
+4. Exempt the accounts that must not be asked, if any: **Application > Users**, the account, **Security**, **Two-factor** set to *Optional*.
+
+At their next sign-in, everybody who has no second factor yet lands on
+`/totp-enroll` after their password: the same QR code and backup codes as on the
+profile, before they reach anything. Sessions already open are not interrupted.
+People arriving through an authority with **Exempt from Meerkat's two-factor**
+ticked are not asked (see above).
+
+## Approving on a phone
+
+**Enterprise edition.** Beside the code, a sign-in can be approved on the phone
+paired with the account through the Meerkat app: the sign-in page shows two
+digits, the app asks for them, and the phone's biometrics sign the answer. It
+counts as the second factor. **Application > Security**, *Allow approving
+sign-ins on a paired phone*, then each person turns it on in the app, on a phone
+already paired ([Pair it](/docs/mobile/using#pair-it)).
+
+![The sign-in page after the password, for an account whose phone approves its sign-ins: Approve on your phone, with the two digits the app asks for](img/console/phone-approval.webp)
+
+*Not me*, pressed on the phone, refuses the sign-in and mails the account.
+Three refusals in a row pause the approval for a quarter of an hour; the code
+stays open meanwhile. What the person sees on the phone is on
+[Using the Meerkat app](/docs/mobile/using#approving-your-sign-ins).
+
+**Turning it off** - the switch, or the mobile app altogether - does not leave
+anybody on their password alone. An account whose only second factor was the
+phone is sent to set up an authenticator app at its next sign-in, whether
+two-factor is required for it or not, and is told so by mail when a relay is
+configured. Its phones keep their approval key: turning the approval back on
+gives them back as they were.
 
 ## The one gap worth planning around
 

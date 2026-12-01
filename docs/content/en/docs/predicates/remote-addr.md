@@ -47,4 +47,12 @@ reads the address the last proxy reported.
 > first entry of that header, so switch it on only when a proxy you control
 > rewrites it.
 
+The plane's trusted proxies, declared on **Infra > Domains & TLS** (**HTTPS
+served by**), do **not** apply to this predicate. It reads either the raw
+connection address or, with `useForwarded`, the **leftmost** `X-Forwarded-For`
+entry, whoever wrote it. Behind a trusted proxy that *appends* to the header
+rather than replacing it, the leftmost entry is still the one the client
+wrote. What the gateway believes of forwarded headers elsewhere is explained in
+[Behind a proxy or a load balancer](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer).
+
 A single address is a `/32` range (`/128` in IPv6).

@@ -7,8 +7,7 @@ summary: Transporter la configuration d'une gateway - configurations nommées, p
 
 # Configuration
 
-**Meerkat > Configuration**, réservé à root. Trois onglets, parce que trois questions
-différentes se partageaient une seule page.
+**Meerkat > Configuration**, réservé à root. Trois onglets, une question chacun.
 
 Ce qu'une configuration emporte : **les routes, les rôles, les tenants et leurs
 groupes, les autorités, les clients OIDC, le relais de messagerie, les thèmes et les
@@ -229,11 +228,19 @@ dans un script : un dépôt dont l'historique dit *meerkat* pour chaque changeme
 commit précédent de l'historique. Seul le répertoire de l'emplacement est écrit ; celui
 d'une autre plateforme dans le même dépôt reste intact.
 
+### Créer un emplacement
+
+**Git locations**, le bouton de l'en-tête de la page au-dessus des onglets
+(Enterprise), liste les emplacements de cette installation et en ajoute un : un
+nom, la forge, le dépôt, la branche, le répertoire, et le jeton ci-dessous.
+**Check** le vérifie avant **Save**.
+
 ### Le jeton
 
 HTTPS avec un jeton. Le jeton est une référence au [coffre](/docs/console/vault),
 jamais une valeur en clair - un emplacement est une ligne que la console lit et qu'un
-snapshot emporte.
+snapshot emporte. Une adresse en `http` simple est acceptée, avec un avertissement sous le
+champ : le jeton et la configuration circuleraient en clair.
 
 Les droits à accorder et le **nom d'utilisateur à envoyer avec le jeton** diffèrent
 d'une forge à l'autre - et toutes signalent un nom d'utilisateur erroné par le même
@@ -277,6 +284,8 @@ par jour. Chaque ligne donne d'abord l'heure et la personne, puis les mots qu'a
 employés le [journal d'audit](/docs/console/audit-and-issues) pour la même modification,
 à la même seconde.
 
+![L'onglet History : une journée de points de restauration, du plus récent au plus ancien, chacun avec son heure, l'auteur de la modification et les mots de l'audit, Current sur le plus récent, et le pointeur sur une ligne qui montre ses actions Restore et Save](img/console/configuration-history.webp)
+
 Ouvrez un point pour lire son fichier. **Restore** affiche son plan, comme toute autre
 modification, avant de revenir en arrière, et laisse lui-même un point : l'historique
 ne perd jamais l'état qu'on lui a demandé de quitter. Un point peut aussi être mis en
@@ -287,6 +296,27 @@ Une configuration enregistrée et un point de reprise sont volontairement deux o
 distincts : la première est intentionnelle et nommée (*la configuration d'Acme*), le
 second automatique et horodaté (*l'état à 14 h 32*).
 
+### Annuler la dernière modification
+
+1. Ouvrez **Meerkat > Configuration > History**.
+2. Retrouvez la modification dans le jour le plus récent : chaque ligne donne son heure, son auteur, et les mots du journal d'audit.
+3. Sur la ligne juste en dessous, l'état d'avant cette modification, cliquez sur **Restore** (l'icône d'horloge en bout de ligne).
+4. Lisez le plan : ce qui serait ajouté, modifié et supprimé. Confirmez.
+5. Vérifiez : une nouvelle ligne en haut de History dit que la restauration a eu lieu, et l'écran que touchait la modification la montre telle qu'elle était.
+
+## Copier cette configuration vers une autre gateway
+
+La configuration voyage ; les valeurs du coffre et les comptes, non.
+
+1. Sur cette gateway, ouvrez **Meerkat > Configuration > Compose**. L'écran s'ouvre avec ce qui tourne des deux côtés.
+2. Dans l'en-tête du résultat, **Save > On the filesystem**, puis **As a package with its assets**. La fenêtre liste ce que le fichier laisse derrière lui : avant tout les valeurs du coffre.
+3. Prenez aussi le coffre : **Vault > Export**, sous une phrase secrète que vous gardez à part du fichier.
+4. Sur l'autre gateway, ouvrez **Meerkat > Configuration > Compose**, et déposez le paquet sur la page (ou choisissez **A file...** dans l'en-tête de la colonne de droite). Il arrive à droite.
+5. Tranchez ce qui diffère : la double coche de l'en-tête de la colonne de droite prend le fichier pour tout ce qui n'est pas encore tranché.
+6. **Save > Apply as current**, lisez le plan, et confirmez.
+7. Remplissez les entrées du coffre que listait le bandeau : **Vault > Import** avec le fichier du coffre, ou saisissez chaque valeur sur l'écran Vault.
+8. Vérifiez : les routes sont dans **Infra > Routes**, et **Vault** ne montre aucune entrée marquée *no value*.
+
 ## Database
 
 ![L'onglet Database : la pause, la base sur laquelle tourne la gateway et la plateforme qui la déploie, le téléchargement et les étapes de restauration](img/console/database.webp)
@@ -294,8 +324,7 @@ second automatique et horodaté (*l'état à 14 h 32*).
 Une copie cohérente de **toute la base de données**, prise pendant que la gateway
 tourne : les routes et le coffre, mais aussi les utilisateurs, les tenants, les
 sessions et le journal d'audit. C'est ce que restaure une sauvegarde ; un export de
-configuration, lui, est ce que reproduit une seconde gateway. L'onglet s'appelait
-*Snapshot* tant qu'il ne faisait que sauvegarder ; l'ancienne adresse mène toujours ici.
+configuration, lui, est ce que reproduit une seconde gateway.
 
 Meerkat prend lui-même le snapshot, car copier avec `cp` une base de données en cours
 d'utilisation peut la saisir en pleine écriture, et rien ne le signale avant le jour de
@@ -330,7 +359,7 @@ La gateway se souvient de la copie - où elle est allée et ce qu'elle a emport�
 le mot de passe - si bien qu'un rechargement au milieu d'une migration, sur n'importe
 quel nœud, ramène à la même procédure. **Dismiss** l'oublie ; elle s'efface d'elle-même
 quand la gateway tourne sur cette base. Voir
-[déplacer la base](/docs/operations/backup-restore#dplacer-la-base--embarque-et-postgresql).
+[déplacer la base](/docs/operations/backup-restore#dplacer-la-base-embarque-et-postgresql).
 
 ## Pièges
 
