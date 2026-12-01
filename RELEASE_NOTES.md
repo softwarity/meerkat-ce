@@ -2,6 +2,15 @@
 
 ## NEXT RELEASE
 
+- **Phone test mode** (Enterprise). To try the Meerkat Companion app on a gateway no phone can reach
+  (a laptop, an internal name), an application admin opens a temporary public address from Application,
+  Mobile, for 15 minutes to 4 hours. While it is open, the profile's pairing code carries that address
+  and says until when, and only the app's traffic passes through it; the gateway's own addresses do
+  not change. It closes at its time, on Close, or when its tunnel or the gateway stops; the phones
+  paired through it stay listed, marked "Test address closed". The Enterprise image carries
+  `cloudflared` for it. A deployment forbids it with `MEERKAT_MOBILE_TEST_ADDRESS=off` (Helm:
+  `mobile.testAddress: false`).
+
 ---
 
 ## 1.28.0

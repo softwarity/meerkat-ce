@@ -158,3 +158,49 @@ func TestDevicesGoWithTheRightsThatPairedThem(t *testing.T) {
 		t.Fatal("a deleted tenant takes its devices with it")
 	}
 }
+
+// A device paired through a phone test address (MOBILE-08) remembers it, and
+// is marked, never removed, when that address closes.
+func TestATestAddressPairingIsMarkedAtTheCloseAndKept(t *testing.T) {
+	st, ctx := openPairings(t), context.Background()
+	key := bytes.Repeat([]byte{7}, 32)
+	for _, p := range []MobilePairing{
+		{ID: "own", UserID: "bob", TenantID: "acme", Platform: "ios", Format: "phone", PublicKey: "pk", State: MobileActive, CreatedAt: 100},
+		{ID: "test", UserID: "bob", TenantID: "acme", Platform: "ios", Format: "phone", PublicKey: "pk", State: MobileActive,
+			CreatedAt: 200, TestHost: "fake-test.trycloudflare.com"},
+	} {
+		if err := st.CreateMobilePairing(ctx, p, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.GetMobilePairing(ctx, "test")
+	if err != nil || got.TestAddress != "https://fake-test.trycloudflare.com" || got.TestClosedAt != "" {
+		t.Fatalf("the test address is kept with the pairing: %+v %v", got, err)
+	}
+	n, err := st.CloseMobileTestHost(ctx, "fake-test.trycloudflare.com", 1_800_000_000)
+	if err != nil || n != 1 {
+		t.Fatalf("one pairing marked: %d %v", n, err)
+	}
+	if n, _ := st.CloseMobileTestHost(ctx, "fake-test.trycloudflare.com", 1_900_000_000); n != 0 {
+		t.Fatalf("a pairing is marked once, its first date kept: %d", n)
+	}
+	list, err := st.ListMobilePairings(ctx, "bob", 300)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("both devices still listed: %+v %v", list, err)
+	}
+	for _, p := range list {
+		switch p.ID {
+		case "test":
+			if p.TestClosedAt != "2027-01-15T08:00:00Z" || p.TestClosed != 1_800_000_000 {
+				t.Fatalf("the test pairing is marked closed: %+v", p)
+			}
+		case "own":
+			if p.TestAddress != "" || p.TestClosedAt != "" {
+				t.Fatalf("a pairing through the gateway's own address is untouched: %+v", p)
+			}
+		}
+	}
+	if n, _ := st.CloseMobileTestHost(ctx, "", 1); n != 0 {
+		t.Fatal("no host marks nothing")
+	}
+}

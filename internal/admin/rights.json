@@ -505,6 +505,21 @@
     "guard": "appAdmin"
   },
   {
+    "method": "DELETE",
+    "path": "/api/mobile/test-address",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/mobile/test-address",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/mobile/test-address",
+    "guard": "appAdmin"
+  },
+  {
     "method": "GET",
     "path": "/api/model/account-preferences",
     "guard": "authed"

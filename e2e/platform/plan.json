@@ -2932,6 +2932,19 @@
    "fr": "Non construite (attestation matérielle de la clé d'approbation)."
   },
   {
+   "id": "MOBILE-08",
+   "priority": "P2",
+   "feasibility": "medium",
+   "targets": [
+    "U"
+   ],
+   "editions": [
+    "EE"
+   ],
+   "en": "With cloudflared replaced by a fake that prints a trycloudflare address: the Mobile screen opens the test address for a chosen duration (15 min to 4 h, refused outside), shows it with its end time, and closes it by the button or at the end; the profile's QR and link carry the test address while it is open, whatever host the browser used, and the page says test mode and the end time; on the test host only the pairing, the device-signed calls and the sessions born from /open pass, a request without session is still sent to /login, /login and every other page answer 404; the public address and the issuer do not change; at the close, the pairings made through the test address stay, marked test address closed; opening and closing are in the audit trail; the deployment switch refuses the opening; refused on the community image. By hand at each release: a phone paired through a real quick tunnel against a gateway on a laptop.",
+   "fr": "Avec cloudflared remplacé par un faux qui imprime une adresse trycloudflare : l'écran Mobile ouvre l'adresse de test pour une durée choisie (15 min à 4 h, refus hors de là), la montre avec son heure de fin et la ferme par le bouton ou à l'heure ; le QR et le lien du profil portent l'adresse de test tant qu'elle est ouverte, quelle que soit l'adresse du navigateur, et la page dit le mode test et l'heure de fin ; sur l'adresse de test ne passent que l'appairage, les appels signés par l'appareil et les sessions nées de /open, une requête sans session est toujours renvoyée vers /login, /login et toute autre page répondent 404 ; l'adresse publique et l'émetteur ne changent pas ; à la fermeture, les appairages faits par l'adresse de test restent, marqués adresse de test fermée ; ouverture et fermeture sont dans la piste d'audit ; l'interrupteur de déploiement refuse l'ouverture ; refus sur l'image communautaire. À la main à chaque version : un téléphone appairé par un vrai tunnel rapide sur une passerelle de portable."
+  },
+  {
    "id": "QUOTA-01",
    "priority": "P2",
    "feasibility": "medium",

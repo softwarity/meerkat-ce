@@ -501,6 +501,10 @@
   "mailLinkOutro": "Bu siz değilseniz bu iletiyi yok sayın: bu kod olmadan hiçbir şey bağlanmaz.",
   "mobileProveFirst": "Bir cihaz eşleştirmek hesabınıza yeni bir giriş yolu ekler: önce siz olduğunuzu doğrulayın.",
   "mobileNoProof": "Bu hesabın siz olduğunuzu kanıtlamanın bir yolu yok, bu yüzden cihaz eşleştiremez. Önce bir doğrulama uygulaması veya geçiş anahtarı ayarlayın ya da yöneticinize sorun.",
+  "mobileTestTitle": "Test modu",
+  "mobileTestUntil": "Bu kod, {time} tarihine kadar açık olan geçici bir genel adres kullanır.",
+  "mobileTestKept": "Bununla eşleştirilen cihazlar adres kapandığında çalışmayı durdurur ve listede işaretli olarak kalır.",
+  "mobileTestClosed": "Test adresi kapandı",
   "mailPhoneOffSubject": "%s hesabınız için telefonda onay kapatıldı",
   "mailPhoneOffIntro": "Bir yönetici, eşleştirilmiş telefonda giriş onayını kapattı. Bu, %s hesabınızın ikinci adımıydı.",
   "mailPhoneOffOutro": "Bir sonraki girişinizde bunun yerine bir doğrulama uygulaması ayarlamanız istenecek."

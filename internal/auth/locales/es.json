@@ -501,6 +501,10 @@
   "mailLinkOutro": "Si no eres tú, ignora este mensaje: no se vincula nada sin este código.",
   "mobileProveFirst": "Vincular un dispositivo añade una forma de entrar en tu cuenta: confirma primero que eres tú.",
   "mobileNoProof": "Esta cuenta no tiene forma de demostrar que eres tú, así que no puede vincular un dispositivo. Configura primero una aplicación de autenticación o una clave de acceso, o pregunta a tu administrador.",
+  "mobileTestTitle": "Modo de prueba",
+  "mobileTestUntil": "Este código usa una dirección pública temporal, abierta hasta {time}.",
+  "mobileTestKept": "Los dispositivos vinculados con ella dejan de funcionar cuando se cierra y permanecen en la lista, marcados.",
+  "mobileTestClosed": "Dirección de prueba cerrada",
   "mailPhoneOffSubject": "La aprobación en el teléfono está desactivada para tu cuenta de %s",
   "mailPhoneOffIntro": "Un administrador ha desactivado la aprobación de inicios de sesión en un teléfono vinculado. Era el segundo factor de tu cuenta de %s.",
   "mailPhoneOffOutro": "En tu próximo inicio de sesión, se te pedirá que configures una aplicación de autenticación en su lugar."

@@ -76,6 +76,10 @@ var agentClosedEndpoints = map[string]string{
 	"POST /api/tenants/{id}/notifications": "a notification is a service telling its users about its own " +
 		"objects, and an agent has none; this one is a person trying a message out on a tenant's page, " +
 		"in their own name - reading and withdrawing stay open",
+	"POST /api/mobile/test-address": "a phone test address opens this gateway to the internet through a public " +
+		"tunnel: a person decides that, phone in hand; reading whether one is open stays open",
+	"DELETE /api/mobile/test-address": "closing the phone test address cuts the phone a person is trying the app " +
+		"on: the person who opened it closes it, or its time does",
 }
 
 // agentClosedSettings are the settings a document an agent applies may not

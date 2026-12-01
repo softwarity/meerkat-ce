@@ -12,6 +12,11 @@ import (
 // offers in its menu, on a phone and on a tablet. See MobileConfig.
 const SettingMobile = "mobile"
 
+// SettingMobileTest is the phone test address open right now (MOBILE-08):
+// the temporary public address, until when, who opened it and which node
+// runs its tunnel. A state, not a configuration: empty when none is open.
+const SettingMobileTest = "mobile.test"
+
 // MobileConfig is what the companion app shows once a device is paired: a
 // header with the application's name and a menu of entries. It is GLOBAL, like
 // the web portal, and personalised per person by the same thing - the access

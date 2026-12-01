@@ -501,6 +501,10 @@
   "mailLinkOutro": "Jika itu bukan Anda, abaikan pesan ini: tidak ada yang ditautkan tanpa kode ini.",
   "mobileProveFirst": "Memasangkan perangkat menambah jalan masuk ke akun Anda: konfirmasi dulu bahwa ini Anda.",
   "mobileNoProof": "Akun ini tidak punya cara untuk membuktikan bahwa ini Anda, jadi tidak bisa memasangkan perangkat. Siapkan dulu aplikasi autentikator atau kunci sandi, atau tanyakan administrator Anda.",
+  "mobileTestTitle": "Mode uji",
+  "mobileTestUntil": "Kode ini memakai alamat publik sementara, terbuka hingga {time}.",
+  "mobileTestKept": "Perangkat yang dipasangkan melaluinya berhenti berfungsi saat alamat ditutup, dan tetap ada di daftar dengan tanda.",
+  "mobileTestClosed": "Alamat uji ditutup",
   "mailPhoneOffSubject": "Persetujuan di ponsel dinonaktifkan untuk akun %s Anda",
   "mailPhoneOffIntro": "Administrator menonaktifkan persetujuan masuk di ponsel yang dipasangkan. Itu adalah faktor kedua akun %s Anda.",
   "mailPhoneOffOutro": "Saat Anda masuk berikutnya, Anda akan diminta menyiapkan aplikasi autentikator sebagai gantinya."

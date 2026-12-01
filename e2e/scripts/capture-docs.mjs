@@ -16,7 +16,7 @@
 // Ports are offset again from the e2e ones, so a running `make dev` AND a
 // running suite both stay out of the way.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, readdirSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { homedir, hostname } from 'node:os';
 import { createServer } from 'node:http';
@@ -79,6 +79,11 @@ function startGateway() {
 
   rmSync(DATA_DIR, { recursive: true, force: true });
   mkdirSync(DATA_DIR, { recursive: true });
+  // The phone test address (MOBILE-08) asks cloudflared for a tunnel; the
+  // captures take a stand-in that prints one fixed address and stays up, so
+  // the pictures show the same address every time and nothing leaves.
+  const cloudflared = `${DATA_DIR}/cloudflared`;
+  writeFileSync(cloudflared, '#!/bin/sh\necho "INF |  https://river-demo-tide.trycloudflare.com  |" >&2\nexec sleep 86400\n', { mode: 0o755 });
   const child = spawn(
     bin,
     [
@@ -92,7 +97,7 @@ function startGateway() {
       // The gateway's own log would drown the progress of this script; its
       // failures still surface, because nothing below works without it.
       stdio: ['ignore', 'ignore', 'inherit'],
-      env: { ...process.env, MEERKAT_ADMIN_PASSWORD: PASSWORD },
+      env: { ...process.env, MEERKAT_ADMIN_PASSWORD: PASSWORD, MEERKAT_CLOUDFLARED: cloudflared },
     },
   );
   return child;
@@ -903,6 +908,34 @@ async function seedMobile(page) {
   if (before.ok()) mobileBefore = await before.json();
   const put = await api.put(`${ADMIN}/api/mobile/portal`, { data: MOBILE });
   if (!put.ok()) throw new Error(`mobile menus: ${put.status()} ${await put.text()}`);
+}
+// The phone test address opened for an hour, through the stand-in above,
+// by root; closed by root too, after the profile's shot taken as alice.
+let testAddressBy = null;
+async function openTestAddress(page) {
+  await seedMobile(page);
+  testAddressBy = page;
+  const r = await page.request.post(`${ADMIN}/api/mobile/test-address`, { data: { minutes: 60 } });
+  if (!r.ok()) throw new Error(`test address: ${r.status()} ${await r.text()}`);
+}
+async function closeTestAddress() {
+  if (!testAddressBy) return;
+  await testAddressBy.request.delete(`${ADMIN}/api/mobile/test-address`);
+  await dropMobile(testAddressBy);
+  testAddressBy = null;
+}
+// The profile's page in test mode: the QR drawn once the person proved it is
+// them (already proved by an earlier shot, it is drawn at once).
+async function showTestQr(page) {
+  const prove = page.locator('a.mb-prove');
+  if (await prove.isVisible()) {
+    await prove.click();
+    await page.getByText('My password', { exact: true }).click();
+    await page.locator('input[name=password]').fill('Capture-User-Password-1');
+    await page.locator('input[name=password]').press('Enter');
+  }
+  await page.locator('#mb-qr[src^="data:"]').waitFor();
+  await page.waitForTimeout(600);
 }
 async function dropMobile(page) {
   if (mobileBefore) await page.request.put(`${ADMIN}/api/mobile/portal`, { data: mobileBefore });
@@ -1855,6 +1888,21 @@ const SHOTS = [
   // The next sign-in, stopped on the phone: the two digits to find on it.
   {
     file: 'phone-approval', on: phoneBrowser, prepare: seedMobile, act: approveFromPhone, cleanup: dropPhone,
+  },
+  // Test mode open (MOBILE-08): the Mobile screen with the temporary address,
+  // the time it closes and who opened it, the console's banner above.
+  {
+    file: 'mobile-test-mode', path: '/application/mobile', prepare: openTestAddress, settle: 2000,
+    act: async (page) => {
+      await page.getByText('Test mode', { exact: true }).first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+    },
+  },
+  // The profile's page while it is open: the QR carries the test address,
+  // and the page says until when.
+  {
+    file: 'mobile-pair-test', on: phoneBrowser, path: '/profile/mobile', settle: 1200,
+    act: showTestQr, cleanup: closeTestAddress,
   },
   // The page a browser gets where no route serves - last, since the
   // catch-all has to go for any path to be unserved, and the portal for the

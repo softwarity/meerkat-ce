@@ -1302,6 +1302,10 @@ export interface PairedPhone {
   seenAt?: number;
   notifications: boolean;
   approves: boolean;
+  // Paired through a phone test address (MOBILE-08): the address it used,
+  // and once that address is closed, when (RFC 3339). The pairing stays.
+  testAddress?: string;
+  testClosedAt?: string;
 }
 
 function pairingsBase(userId: string, tenantId: string): string {
@@ -2751,6 +2755,22 @@ export interface MobilePortal {
   tablet: MobileFormat;
 }
 
+// The phone test address (MOBILE-08): a temporary public address through a
+// Cloudflare quick tunnel, for a gateway with no public name, open for a
+// duration chosen among `durations` (minutes). Only the companion app's
+// traffic is accepted on it. `allowed` false says why in `why`.
+export interface MobileTestAddress {
+  allowed: boolean;
+  why?: string;
+  durations: number[];
+  defaultMinutes: number;
+  open: boolean;
+  address?: string;
+  openedAt?: string; // RFC 3339
+  expiresAt?: string; // RFC 3339
+  openedBy?: string;
+}
+
 // A test push to one's own paired devices: what the relay said of each.
 export interface MobilePushTest {
   devices: number;
@@ -3939,6 +3959,20 @@ export class ApiService {
   // A test notification to the caller's own paired devices (MOBILE-04).
   testMobilePush(): Observable<MobilePushTest> {
     return this.http.post<MobilePushTest>('/api/mobile/test', {});
+  }
+
+  // The phone test address (MOBILE-08). 404 on the community image. Opening
+  // waits for the tunnel to answer, which can take tens of seconds.
+  mobileTestAddress(): Observable<MobileTestAddress> {
+    return this.http.get<MobileTestAddress>('/api/mobile/test-address');
+  }
+
+  openMobileTestAddress(minutes: number): Observable<MobileTestAddress> {
+    return this.http.post<MobileTestAddress>('/api/mobile/test-address', { minutes });
+  }
+
+  closeMobileTestAddress(): Observable<MobileTestAddress> {
+    return this.http.delete<MobileTestAddress>('/api/mobile/test-address');
   }
 
   // The notifications (NOTIF-05). 404 on the community image.

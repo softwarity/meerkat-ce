@@ -385,3 +385,41 @@
   width: 22px;
   height: 22px;
 }
+
+// The phone test address: a switch, its duration, and what it goes through.
+.test-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.test-mode .duration {
+  width: 140px;
+}
+.through {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cf {
+  width: 32px;
+  height: 16px;
+}
+.refused {
+  margin: 4px 0 0;
+  color: var(--mat-sys-error);
+}
+.opened {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.address-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.address {
+  user-select: all;
+  overflow-wrap: anywhere;
+}

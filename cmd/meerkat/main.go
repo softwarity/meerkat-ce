@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -125,6 +126,13 @@ func main() {
 	// port is PUBLISHED outside the cluster is a deployment decision anyway.
 	plugAddr := flag.String("plug-addr", envOr("MEERKAT_PLUG_ADDR", devtunnel.DefaultAddr),
 		"developer tunnel (plug) listen address, Enterprise only; it opens only once switched on (console: Infra, Plug) and with an orchestrator reachable")
+	// The phone test address (MOBILE-08, Enterprise): whether an administrator
+	// may open one at all - a public address on the internet, for minutes - and
+	// the tunnel's binary, which the Enterprise image carries.
+	mobileTest := flag.String("mobile-test-address", envOr(mobile.TestVar, "on"),
+		"Enterprise: on lets an administrator open a phone test address (a temporary public address through a Cloudflare quick tunnel, Application, Mobile), off forbids it")
+	cloudflared := flag.String("cloudflared", envOr(mobile.CloudflaredVar, mobile.DefaultCloudflared),
+		"Enterprise: the cloudflared binary the phone test address runs")
 	// What this gateway's own output looks like (OBS-03). Until these existed
 	// Go's default stood - text, at Info, unchangeable. The level sits behind a
 	// slog.LevelVar so it can be turned at run time; nothing does yet.
@@ -167,6 +175,7 @@ func main() {
 		consoleURL: *consoleURL, dataDir: *dataDir, configFile: *configFile,
 		vaultFile: *vaultFile, tenancy: *tenancy, plugAddr: *plugAddr, databaseURL: *databaseURL,
 		licenseFile: *licenseFile, updateFeed: *updateFeed, migratePastLicense: *migratePastLicense,
+		mobileTest: *mobileTest, cloudflared: *cloudflared,
 	}); err != nil {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
@@ -189,6 +198,8 @@ type options struct {
 	licenseFile           string
 	updateFeed            string
 	migratePastLicense    bool
+	mobileTest            string
+	cloudflared           string
 }
 
 func run(o options) error {
@@ -494,6 +505,10 @@ func run(o options) error {
 	// serves the gateway's public name with: the doors are built further
 	// down, and read through this once they are.
 	var appCerts atomic.Pointer[certs.Manager]
+	mobileTestOn, err := switchValue(mobile.TestVar, o.mobileTest)
+	if err != nil {
+		return err
+	}
 	mob := mobile.New(mobile.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(), Pages: authHandler,
 		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData,
 		Certificate: func(host string) *tls.Certificate {
@@ -501,7 +516,13 @@ func run(o options) error {
 				return m.Serving(host)
 			}
 			return nil
-		}})
+		},
+		// The phone test address (MOBILE-08): its tunnel sends what it
+		// receives to this node's plain data door, on the loopback.
+		Test: mobile.TestDeps{Forbidden: !mobileTestOn, Cloudflared: o.cloudflared, Target: loopbackTarget(addr),
+			Node: bus.Node(), Signal: func(ctx context.Context, arg string) { bus.Signal(ctx, store.TopicMobileTest, arg) }}})
+	adminAPI.MobileTest = mob.Test()
+	bus.OnSignal(store.TopicMobileTest, mob.Test().Receive)
 	// Everything of the data plane's own is known now: mount it.
 	mountData(mux, readyz(st, router), authHandler, router, oidc, notify, mob)
 	adminAPI.Notify = notify
@@ -933,7 +954,9 @@ func run(o options) error {
 	// Each plane names its requests, for the forwarded headers to be judged
 	// by what that plane's door says (SSL-14) - outermost, so the redirect
 	// reads it too.
-	srv.Handler = filters.OnPlane(certs.PlaneApp, dataRedirect.Wrap(srv.Handler))
+	// The phone test address lets only the app through (MOBILE-08): inside
+	// OnPlane, so the forwarded headers its tunnel writes are judged.
+	srv.Handler = filters.OnPlane(certs.PlaneApp, mob.Test().Filter(dataRedirect.Wrap(srv.Handler)))
 	adminSrv.Handler = filters.OnPlane(certs.PlaneConsole, doorTraffic.Wrap(certs.PlaneConsole, adminSrv.Handler))
 	internalSrv.Handler = filters.OnPlane(certs.PlaneInternal, internalSrv.Handler)
 	// Where the runtime publishes the HTTPS door, so the plain port sends
@@ -1120,6 +1143,8 @@ func run(o options) error {
 	tunnelCtx, stopTunnel := context.WithCancel(context.Background())
 	defer stopTunnel()
 	go devtunnel.Supervise(tunnelCtx, devtunnel.Deps{Store: st, Registry: served, Addr: o.plugAddr})
+	// The phone test address's heartbeat, and the close of what is over.
+	go mob.Test().Run(tunnelCtx)
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -1165,6 +1190,9 @@ func run(o options) error {
 			sched.Drain(drainCtx)
 		}()
 		defer func() { <-drained }()
+		// A public address with nobody left to run its tunnel is closed now,
+		// its devices marked, rather than left to time out.
+		mob.Test().Stop(shutdownCtx)
 		err := plains[certs.PlaneApp].Shutdown(shutdownCtx)
 		if aerr := plains[certs.PlaneConsole].Shutdown(shutdownCtx); err == nil {
 			err = aerr
@@ -1437,6 +1465,31 @@ func reportHiddenTenants(ctx context.Context, st *store.Store, mode string) {
 	}
 	slog.Warn("single-tenant mode is serving one organisation and holding back the others",
 		"hidden", n-1, "nothing_deleted", true)
+}
+
+// switchValue reads an on/off switch of the deployment.
+func switchValue(name, v string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "true", "yes", "1":
+		return true, nil
+	case "off", "false", "no", "0":
+		return false, nil
+	}
+	return false, fmt.Errorf("%s=%q: allowed are on and off", name, v)
+}
+
+// loopbackTarget is the plain data door as this process reaches it: on the
+// loopback when it listens on every address, which it then does on the
+// loopback too, and on the very address it is bound to otherwise.
+func loopbackTarget(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || port == "" {
+		return ""
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 func envOr(key, fallback string) string {

@@ -501,6 +501,10 @@
   "mailLinkOutro": "Om det inte är du, ignorera meddelandet: inget kopplas utan den här koden.",
   "mobileProveFirst": "Att koppla en enhet lägger till en väg in i ditt konto: bekräfta först att det är du.",
   "mobileNoProof": "Det här kontot har inget sätt att bevisa att det är du och kan därför inte koppla en enhet. Konfigurera först en autentiseringsapp eller en lösenordsnyckel, eller fråga din administratör.",
+  "mobileTestTitle": "Testläge",
+  "mobileTestUntil": "Den här koden använder en tillfällig offentlig adress, öppen till {time}.",
+  "mobileTestKept": "Enheter som parkopplats med den slutar fungera när den stängs och finns kvar i listan, markerade.",
+  "mobileTestClosed": "Testadressen stängd",
   "mailPhoneOffSubject": "Godkännande på telefonen är avstängt för ditt %s-konto",
   "mailPhoneOffIntro": "En administratör har stängt av godkännande av inloggningar på en kopplad telefon. Det var den andra faktorn för ditt %s-konto.",
   "mailPhoneOffOutro": "Vid nästa inloggning blir du ombedd att konfigurera en autentiseringsapp i stället."

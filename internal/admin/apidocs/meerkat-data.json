@@ -5560,6 +5560,15 @@
                           },
                           "appVersion": {
                             "type": "string"
+                          },
+                          "testAddress": {
+                            "type": "string",
+                            "description": "The phone test address the device was paired through, absent for the gateway's own address"
+                          },
+                          "testClosedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "When that test address closed: the device is kept, and reaches the gateway no more through it"
                           }
                         }
                       }

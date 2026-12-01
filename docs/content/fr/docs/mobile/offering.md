@@ -38,6 +38,8 @@ qu'une application placée derrière la gateway doit savoir est sur
   `https://apps.example.com`, jamais sous un chemin comme
   `https://example.com/gateway/` : l'application reçoit le schéma et l'hôte, et
   rien d'autre.
+  Une gateway sans nom public, sur un portable ou un hôte interne, s'essaie
+  quand même avec un téléphone : voir [Mode test](/docs/mobile/test-mode).
 - **Une sortie vers le relais de push**, pour les notifications et les demandes
   de connexion qui atteignent un téléphone application fermée : du HTTPS
   sortant vers `https://push.softwarity.io`, rien d'entrant. Il est fixe : seul

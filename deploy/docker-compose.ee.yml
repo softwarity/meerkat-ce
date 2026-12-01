@@ -35,6 +35,11 @@ services:
       - "22222:22222"
     environment:
       MEERKAT_ADMIN_PASSWORD: ${MEERKAT_ADMIN_PASSWORD:?set a password for the first admin}
+      # The phone test address (Application, Mobile in the console): a
+      # temporary public address through a Cloudflare quick tunnel, to try
+      # the Meerkat Companion app on a gateway no phone reaches otherwise.
+      # Allowed by default; off forbids it.
+      # MEERKAT_MOBILE_TEST_ADDRESS: "off"
     volumes:
       - meerkat-data:/data
       # What lets the agent give a name to a developer's machine: it creates a

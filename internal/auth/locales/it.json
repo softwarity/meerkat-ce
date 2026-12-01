@@ -501,6 +501,10 @@
   "mailLinkOutro": "Se non sei tu, ignora questo messaggio: senza questo codice non viene collegato nulla.",
   "mobileProveFirst": "Associare un dispositivo aggiunge un modo per entrare nel tuo account: conferma prima che sei tu.",
   "mobileNoProof": "Questo account non ha modo di dimostrare che sei tu, quindi non può associare un dispositivo. Configura prima un'app di autenticazione o una passkey, oppure chiedi al tuo amministratore.",
+  "mobileTestTitle": "Modalità di test",
+  "mobileTestUntil": "Questo codice usa un indirizzo pubblico temporaneo, aperto fino a {time}.",
+  "mobileTestKept": "I dispositivi associati tramite esso smettono di funzionare quando si chiude e restano nell'elenco, contrassegnati.",
+  "mobileTestClosed": "Indirizzo di test chiuso",
   "mailPhoneOffSubject": "L'approvazione sul telefono è disattivata per il tuo account %s",
   "mailPhoneOffIntro": "Un amministratore ha disattivato l'approvazione degli accessi su un telefono associato. Era il secondo fattore del tuo account %s.",
   "mailPhoneOffOutro": "Al prossimo accesso ti verrà chiesto di configurare al suo posto un'app di autenticazione."

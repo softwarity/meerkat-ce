@@ -14,6 +14,10 @@ ARG NODE_VERSION=24
 # to its main branch, so an image built from it carries whatever plug was
 # being worked on that morning. Bump this line when plug publishes a release.
 ARG PLUG_VERSION=2.33.0-hosted
+# The tunnel the phone test address runs (MOBILE-08): Cloudflare's own image,
+# a RELEASE, pinned like plug's. cloudflared_test.go refuses anything but a
+# YYYY.M.P version here, and the CI checks the image answers exactly this one.
+ARG CLOUDFLARED_VERSION=2026.11.2
 ARG EDITION=ce
 
 # ONE build for every architecture: the console and the binary are made on the
@@ -77,7 +81,12 @@ RUN mkdir -p /seed/data
 #
 # EE-only, selected by EDITION: an image with no agent has nobody to serve it,
 # and the community one resolves to scratch - nothing copied, nothing carried.
+# cloudflared, for the phone test address (MOBILE-08): a quick tunnel opened
+# from the console for a set length. EE-only as well, from Cloudflare's own
+# image; per TARGET platform, like the plug payload.
+FROM docker.io/cloudflare/cloudflared:${CLOUDFLARED_VERSION} AS cloudflared
 FROM docker.io/softwarity/plug:${PLUG_VERSION} AS payload-ee
+COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
 # Empty, but a real filesystem: a COPY from scratch has nothing to match. Two
 # empty directories have no architecture either, hence the build platform.
 FROM --platform=$BUILDPLATFORM busybox:stable AS payload-ce
@@ -96,7 +105,8 @@ FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=datadir --chown=65532:0 --chmod=775 /seed/data /data
 COPY --from=build /meerkat /meerkat
 # What plug's download account hands out, and plug-agent, from plug's own
-# image. Empty in the community one, where nothing runs an agent.
+# image, and cloudflared for the phone test address. Empty in the community
+# one, where nothing runs an agent and nothing opens a tunnel.
 COPY --from=payload /opt/plug /opt/plug
 COPY --from=payload /usr/local/bin/ /usr/local/bin/
 # The mount helper. When a developer mounts a volume, the agent starts a

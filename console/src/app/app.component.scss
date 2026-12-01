@@ -65,24 +65,38 @@ rail-nav-content {
   --lw-down: var(--mat-sys-error);
 }
 
-/* The pause (Configuration > Database): floating at the foot of the screens,
-   clear of every title, in the error colours, until somebody resumes or the gateway restarts elsewhere. */
+/* The pause (Configuration > Database) and the phone test address (Mobile):
+   floating at the foot of the screens, clear of every title, one above the
+   other when both are on, until somebody ends them or the gateway does. */
 rail-nav-content {
   position: relative;
 }
-.paused {
+.notices {
   position: absolute;
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.paused,
+.test-address {
+  display: flex;
   align-items: center;
   gap: 8px;
   padding: 4px 8px 4px 14px;
   border-radius: 999px;
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
   box-shadow: var(--mat-sys-level2);
   font-size: 0.85rem;
+}
+.paused {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+.test-address {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }

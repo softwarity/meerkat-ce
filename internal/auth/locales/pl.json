@@ -501,6 +501,10 @@
   "mailLinkOutro": "Jeśli to nie ty, zignoruj tę wiadomość: bez tego kodu nic nie zostanie połączone.",
   "mobileProveFirst": "Sparowanie urządzenia dodaje drogę do twojego konta: najpierw potwierdź, że to ty.",
   "mobileNoProof": "To konto nie ma sposobu, by potwierdzić, że to ty, więc nie może sparować urządzenia. Najpierw skonfiguruj aplikację uwierzytelniającą lub klucz dostępu albo zapytaj administratora.",
+  "mobileTestTitle": "Tryb testowy",
+  "mobileTestUntil": "Ten kod używa tymczasowego adresu publicznego, otwartego do {time}.",
+  "mobileTestKept": "Urządzenia sparowane przez niego przestają działać po jego zamknięciu i pozostają na liście, oznaczone.",
+  "mobileTestClosed": "Adres testowy zamknięty",
   "mailPhoneOffSubject": "Zatwierdzanie na telefonie jest wyłączone dla twojego konta %s",
   "mailPhoneOffIntro": "Administrator wyłączył zatwierdzanie logowań na sparowanym telefonie. Był to drugi składnik twojego konta %s.",
   "mailPhoneOffOutro": "Przy następnym logowaniu zostaniesz poproszony o skonfigurowanie w zamian aplikacji uwierzytelniającej."

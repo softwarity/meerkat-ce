@@ -26,6 +26,12 @@ func (a *API) registerMobile(mux Mux) {
 	// The channel end to end, phone in hand: a push to the caller's own
 	// devices, at once, and what the relay said of each.
 	mux.Handle("POST /api/mobile/test", a.appAdmin(a.mobileLinked(a.testMobilePush)))
+	// The phone test address (MOBILE-08): a temporary public address for
+	// trying the app on a gateway with no public name, opened for a set
+	// length. Closing what is not open is no error.
+	mux.Handle("GET /api/mobile/test-address", a.appAdmin(a.mobileLinked(a.getMobileTestAddress)))
+	mux.Handle("POST /api/mobile/test-address", a.appAdmin(a.mobileLinked(a.openMobileTestAddress)))
+	mux.Handle("DELETE /api/mobile/test-address", a.appAdmin(a.mobileLinked(a.closeMobileTestAddress)))
 
 	// The phones paired with an account: every tenant for root and the app
 	// admins, one tenant's for its administrators. Removing one ends the
@@ -195,4 +201,64 @@ func (a *API) testMobilePush(w http.ResponseWriter, r *http.Request, actor store
 	a.auditEvent(ctx, actor, "mobile.test", "mobile", "", "test push", "",
 		fmt.Sprintf("%d devices, %d accepted by the push relay", out.Devices, accepted))
 	writeJSON(w, http.StatusOK, out)
+}
+
+// mobileTest is the phone test address, or false once it answered 404.
+func (a *API) mobileTest(w http.ResponseWriter) (mobile.TestAddress, bool) {
+	if a.MobileTest == nil {
+		writeErr(w, http.StatusNotFound, "the phone test address is part of the Enterprise edition, and this is the Community edition")
+		return nil, false
+	}
+	return a.MobileTest, true
+}
+
+func (a *API) getMobileTestAddress(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if t, ok := a.mobileTest(w); ok {
+		writeJSON(w, http.StatusOK, t.Status(r.Context()))
+	}
+}
+
+// openMobileTestAddress opens it, and waits for cloudflared to give its
+// address: up to 45 seconds. The opening and the close are trailed by the
+// implementation, which closes on its own too (its time, the tunnel dying).
+func (a *API) openMobileTestAddress(w http.ResponseWriter, r *http.Request, actor store.User) {
+	t, ok := a.mobileTest(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		Minutes int `json:"minutes"`
+	}
+	if err := decodeStrict(r, &body); err != nil {
+		writeErr(w, bodyStatus(err), `the body must be {"minutes": 15, 30, 60, 120 or 240}: `+err.Error())
+		return
+	}
+	out, err := t.Open(r.Context(), body.Minutes, actor)
+	if err != nil {
+		a.mobileTestRefused(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) closeMobileTestAddress(w http.ResponseWriter, r *http.Request, actor store.User) {
+	t, ok := a.mobileTest(w)
+	if !ok {
+		return
+	}
+	out, err := t.Close(r.Context(), actor)
+	if err != nil {
+		a.mobileTestRefused(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) mobileTestRefused(w http.ResponseWriter, err error) {
+	var rf *mobile.Refusal
+	if errors.As(err, &rf) {
+		writeErr(w, rf.Status, rf.Message)
+		return
+	}
+	a.internal(w, err)
 }

@@ -139,6 +139,11 @@ spec:
             - name: MEERKAT_LICENSE_FILE
               value: /etc/meerkat/license/{{ .Values.license.existingSecretKey | default "license" }}
             {{- end }}
+            {{- if eq ((.Values.mobile | default dict).testAddress) false }}
+            # The phone test address forbidden (mobile.testAddress: false).
+            - name: MEERKAT_MOBILE_TEST_ADDRESS
+              value: "off"
+            {{- end }}
             {{- if .Values.plug.enabled }}
             - name: MEERKAT_PLUG_ADDR
               value: ":{{ .Values.plug.port }}"

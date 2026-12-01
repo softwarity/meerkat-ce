@@ -27,6 +27,7 @@ import (
 	"github.com/softwarity/meerkat/internal/instances"
 	"github.com/softwarity/meerkat/internal/mail"
 	"github.com/softwarity/meerkat/internal/metrics"
+	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
 	"github.com/softwarity/meerkat/internal/routing"
@@ -46,6 +47,9 @@ type API struct {
 	// what the console reads of them. Nil, or the community image's absent
 	// one, adds nothing.
 	Notify notifier.Notifier
+	// MobileTest is the phone test address (MOBILE-08), the companion app's
+	// own; nil answers 404, like the community image.
+	MobileTest mobile.TestAddress
 	// Served is what the developer tunnel serves and who is plugged in
 	// (DEV-11, DEV-13), merged over the nodes; nil in tests that do not care.
 	Served *devtunnel.Registry

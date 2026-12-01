@@ -44,6 +44,74 @@
         @if (unavailable()) {
           <p class="empty text-muted">{{ unavailable() }}</p>
         } @else {
+          <!-- The phone test address (MOBILE-08): shown when the gateway answers
+               for it, which the community image does not. -->
+          @if (testMode.state(); as t) {
+            <mat-card appearance="outlined" class="test-mode">
+              <div class="row">
+                <mat-slide-toggle [checked]="t.open" [disabled]="testBusy() || (!t.allowed && !t.open)"
+                  (change)="toggleTestMode($event)">
+                  <span i18n="@@MobileTest_toggle">Test mode</span>
+                </mat-slide-toggle>
+                <mat-form-field class="duration" subscriptSizing="dynamic">
+                  <mat-label i18n="@@MobileTest_duration">Duration</mat-label>
+                  <mat-select [value]="minutes()" (selectionChange)="chooseMinutes($event.value)"
+                    [disabled]="testBusy() || t.open || !t.allowed">
+                    @for (m of t.durations; track m) {
+                      <mat-option [value]="m">{{ durationLabel(m) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <span class="grow"></span>
+                <span class="through">
+                  <svg class="cf" viewBox="0 0 48 24" role="img" aria-label="Cloudflare">
+                    <title>Cloudflare</title>
+                    <g fill="#f38020">
+                      <circle cx="14" cy="14" r="6" />
+                      <circle cx="24" cy="10" r="9" />
+                      <rect x="6" y="14" width="28" height="7" rx="3.5" />
+                    </g>
+                    <g fill="#faae40">
+                      <circle cx="37" cy="15" r="5" />
+                      <rect x="31" y="15" width="12" height="6" rx="3" />
+                    </g>
+                  </svg>
+                  <a [href]="testModeDoc" target="_blank" rel="noopener" i18n="@@MobileTest_doc">How test mode works</a>
+                </span>
+              </div>
+              <p class="hint text-muted" i18n="@@MobileTest_hint">
+                Opens a temporary public address through Cloudflare, so a phone can pair with a gateway that
+                has no public name. Only the Companion app can use it.
+              </p>
+              @if (!t.allowed && !t.open && t.why) {
+                <p class="hint">{{ t.why }}</p>
+              }
+              @if (testError()) {
+                <p class="refused" role="alert">{{ testError() }}</p>
+              }
+              <!-- Its place is kept when idle: a progress bar never moves the page. -->
+              <mat-progress-bar mode="indeterminate" [style.visibility]="testBusy() ? 'visible' : 'hidden'" />
+              @if (t.open) {
+                <div class="opened">
+                  <span class="address-line">
+                    <span class="text-muted" i18n="@@MobileTest_address">Address</span>
+                    <code class="address">{{ t.address }}</code>
+                    <button matIconButton (click)="copyAddress(t.address ?? '')"
+                      i18n-aria-label="@@Copy" aria-label="Copy" i18n-matTooltip="@@Copy" matTooltip="Copy">
+                      <mat-icon>content_copy</mat-icon>
+                    </button>
+                  </span>
+                  <span class="text-muted">
+                    <ng-container i18n="@@MobileTest_open_until">Open until</ng-container>
+                    {{ testMode.until() | zoned: zone() }}
+                    @if (t.openedBy) {
+                      - <ng-container i18n="@@MobileTest_opened_by">opened by</ng-container> {{ t.openedBy }}
+                    }
+                  </span>
+                </div>
+              }
+            </mat-card>
+          }
           <div class="layout">
           <div class="menu-col">
           <div class="format-head">

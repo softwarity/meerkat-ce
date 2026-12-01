@@ -501,6 +501,10 @@
   "mailLinkOutro": "如果不是您本人，请忽略此邮件：没有此验证码，任何内容都不会被关联。",
   "mobileProveFirst": "配对设备会为您的账户增加一种登录途径：请先确认是您本人。",
   "mobileNoProof": "此账户没有任何方式证明是您本人，因此无法配对设备。请先设置身份验证器应用或通行密钥，或询问您的管理员。",
+  "mobileTestTitle": "测试模式",
+  "mobileTestUntil": "此代码使用一个临时公共地址，开放至 {time}。",
+  "mobileTestKept": "通过它配对的设备在地址关闭后将停止工作，并以标记形式保留在列表中。",
+  "mobileTestClosed": "测试地址已关闭",
   "mailPhoneOffSubject": "您的 %s 账户已关闭手机批准",
   "mailPhoneOffIntro": "管理员已关闭在已配对手机上批准登录的功能。这是您 %s 账户的第二重验证。",
   "mailPhoneOffOutro": "下次登录时，系统将要求您改为设置身份验证器应用。"

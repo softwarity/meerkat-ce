@@ -36,6 +36,8 @@ gateway should know is on [Applications in the app](/docs/mobile/applications).
   `https://apps.example.com`, never under a path such as
   `https://example.com/gateway/`: the app is given the scheme and the host, and
   nothing else.
+  A gateway with no public name, on a laptop or an internal host, can still be
+  tried with a phone: see [Test mode](/docs/mobile/test-mode).
 - **A way out to the push relay**, for the notifications and the sign-in
   requests that reach a phone with the app closed: outbound HTTPS to
   `https://push.softwarity.io`, nothing coming in. It is fixed: only

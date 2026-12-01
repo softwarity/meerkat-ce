@@ -94,6 +94,18 @@ plug:
     type: ClusterIP
     nodePort: ""
 
+# The phone test address (Enterprise only): from the console (Application,
+# Mobile), an application administrator may open, for 15 minutes to 4 hours,
+# a temporary public address through a Cloudflare quick tunnel, to try the
+# Meerkat Companion app on a gateway no phone can reach otherwise. Only the
+# app's traffic passes through it, and it closes by itself at its time.
+#
+# The pod then reaches out to Cloudflare (outbound HTTPS, nothing inbound),
+# and this gateway is on the internet under a random trycloudflare.com name
+# while it is open. false forbids it: the screen says so, and nothing opens.
+mobile:
+  testAddress: true
+
 service:
   # How the APPLICATION plane is reached: ClusterIP, NodePort or LoadBalancer.
   type: ClusterIP

@@ -3,9 +3,12 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } fro
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggle, MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
@@ -15,6 +18,12 @@ import { LiveChangesService } from '../shared/live-changes.service';
 import { ModuleDraft, ModuleEditorComponent, ModuleFormData } from '../portal/module-editor.component';
 import { SvgIconComponent } from '../portal/svg-icon.component';
 import { errorText } from '../shared/http-error';
+import { MeService } from '../me.service';
+import { TestAddressService } from '../shared/test-address.service';
+import { ZonedDatePipe } from '../shared/zoned-date.pipe';
+
+// Where the documentation explains the phone test mode, in one place.
+export const TEST_MODE_DOC = 'https://meerkat.softwarity.dev/docs/mobile/test-mode';
 
 type FormatName = 'phone' | 'tablet';
 
@@ -36,12 +45,16 @@ type FormatName = 'phone' | 'tablet';
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
+    MatFormFieldModule,
     MatIconModule,
+    MatProgressBarModule,
+    MatSelectModule,
     MatSidenavModule,
     MatSlideToggleModule,
     MatTooltipModule,
     ModuleEditorComponent,
     SvgIconComponent,
+    ZonedDatePipe,
   ],
   templateUrl: './mobile-page.component.html',
   styleUrl: './mobile-page.component.scss',
@@ -68,6 +81,19 @@ export class MobilePageComponent {
   protected readonly noRoutes = $localize`:@@Portal_no_ui_routes:No UI route yet: create one first.`;
 
   protected readonly testing = signal(false);
+
+  // The phone test address (MOBILE-08): the shell's state, so the banner and
+  // this section say the same thing. Hidden when it cannot be read.
+  protected readonly testMode = inject(TestAddressService);
+  protected readonly zone = inject(MeService).timezone;
+  protected readonly testModeDoc = TEST_MODE_DOC;
+  // The duration chosen, until one is: the gateway's default.
+  private readonly chosen = signal<number | null>(null);
+  protected readonly minutes = computed(() => this.chosen() ?? this.testMode.state()?.defaultMinutes ?? 60);
+  // Opening waits for the tunnel, closing for its end: one at a time.
+  protected readonly testBusy = signal(false);
+  // The gateway's sentence when it refused, under the switch until the next try.
+  protected readonly testError = signal('');
 
   // The preview: the application's name, logo and colours as the app shows
   // them, light or dark, and whether the app offers to approve sign-ins.
@@ -126,6 +152,7 @@ export class MobilePageComponent {
     this.load();
     this.loadRoutes();
     this.loadPreview();
+    this.testMode.read();
     // Another administrator changed the menus, or a route moved: read again,
     // never on a timer.
     const live = inject(LiveChangesService);
@@ -333,6 +360,45 @@ export class MobilePageComponent {
         this.snack.open(this.message(err), undefined, { duration: 6000 });
       },
     });
+  }
+
+  protected durationLabel(m: number): string {
+    if (m < 60) return $localize`:@@MobileTest_minutes:${m}:COUNT: min`;
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest
+      ? $localize`:@@MobileTest_hours_minutes:${h}:HOURS: h ${rest}:MINUTES: min`
+      : $localize`:@@MobileTest_hours:${h}:COUNT: h`;
+  }
+
+  protected chooseMinutes(m: number): void {
+    this.chosen.set(m);
+  }
+
+  // On opens the address for the duration chosen, off closes it. A refusal
+  // puts the switch back and says why, in the gateway's words.
+  protected toggleTestMode(ev: MatSlideToggleChange): void {
+    if (this.testBusy()) return;
+    this.testBusy.set(true);
+    this.testError.set('');
+    const call = ev.checked ? this.testMode.openFor(this.minutes()) : this.testMode.close();
+    call.subscribe({
+      next: () => this.testBusy.set(false),
+      error: (err: unknown) => {
+        this.testBusy.set(false);
+        this.putBack(ev.source);
+        this.testError.set(this.message(err));
+      },
+    });
+  }
+
+  private putBack(toggle: MatSlideToggle): void {
+    toggle.checked = this.testMode.open();
+  }
+
+  protected copyAddress(address: string): void {
+    void navigator.clipboard?.writeText(address);
+    this.snack.open($localize`:@@Copied:Copied`, undefined, { duration: 1500 });
   }
 
   private message(err: unknown): string {

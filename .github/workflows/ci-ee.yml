@@ -645,6 +645,30 @@ jobs:
           fi
           echo "PLUG_VERSION=$version" >> "$GITHUB_ENV"
 
+      # The phone test address runs cloudflared (MOBILE-08): the Enterprise
+      # image carries the release the Dockerfile pins, and the community one
+      # carries none. Run from the binary taken out of the image, since the
+      # image has no shell to run it in.
+      - name: The Enterprise image carries the pinned cloudflared, the community one does not
+        run: |
+          set -e
+          want=$(sed -n 's/^ARG CLOUDFLARED_VERSION=//p' docker/Dockerfile)
+          test -n "$want" || { echo "docker/Dockerfile pins no CLOUDFLARED_VERSION"; exit 1; }
+          ee=$(docker create meerkat:ee) && ce=$(docker create meerkat:ce)
+          trap 'docker rm -f "$ee" "$ce" >/dev/null' EXIT
+          dir=$(mktemp -d)
+          docker cp "$ee:/usr/local/bin/cloudflared" - | tar -x -C "$dir" \
+            || { echo "the Enterprise image carries no /usr/local/bin/cloudflared"; exit 1; }
+          said=$("$dir/cloudflared" --version)
+          echo "cloudflared says: $said"
+          case "$said" in
+            "cloudflared version $want "*) ;;
+            *) echo "the image's cloudflared is not $want, the Dockerfile's pin"; exit 1 ;;
+          esac
+          if docker cp "$ce:/usr/local/bin/cloudflared" - >/dev/null 2>&1; then
+            echo "the community image carries cloudflared, which nothing in it runs"; exit 1
+          fi
+
       - name: A cluster, and something to take over from
         run: |
           set -e

@@ -501,6 +501,10 @@
   "mailLinkOutro": "Bent u dat niet, negeer dit bericht dan: zonder deze code wordt niets gekoppeld.",
   "mobileProveFirst": "Een apparaat koppelen voegt een toegang tot uw account toe: bevestig eerst dat u het bent.",
   "mobileNoProof": "Dit account kan niet bewijzen dat u het bent en kan dus geen apparaat koppelen. Stel eerst een authenticator-app of een passkey in, of vraag het uw beheerder.",
+  "mobileTestTitle": "Testmodus",
+  "mobileTestUntil": "Deze code gebruikt een tijdelijk openbaar adres, open tot {time}.",
+  "mobileTestKept": "Apparaten die ermee zijn gekoppeld, werken niet meer zodra het sluit en blijven gemarkeerd in de lijst staan.",
+  "mobileTestClosed": "Testadres gesloten",
   "mailPhoneOffSubject": "Goedkeuren op de telefoon staat uit voor uw %s-account",
   "mailPhoneOffIntro": "Een beheerder heeft het goedkeuren van aanmeldingen op een gekoppelde telefoon uitgeschakeld. Dat was de tweede factor van uw %s-account.",
   "mailPhoneOffOutro": "Bij uw volgende aanmelding wordt u gevraagd in plaats daarvan een authenticator-app in te stellen."

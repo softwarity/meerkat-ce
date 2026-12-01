@@ -75,15 +75,24 @@
     <app-user-menu />
   </rail-nav>
   <rail-nav-content>
-    @if (pause.paused()) {
-      <!-- Over the screens, not above them: a pause is a moment, and it must
-           not move every page down while it lasts. -->
-      <div class="paused" role="status">
-        <mat-icon>pause_circle</mat-icon>
-        <span i18n="@@Gateway_paused">Gateway paused: applications show the maintenance page and changes cannot be saved.</span>
-        <button matButton any-role="root" (click)="pause.set(false)" i18n="@@Resume">Resume</button>
-      </div>
-    }
+    <!-- Over the screens, not above them: a pause or a test address is a
+         moment, and it must not move every page down while it lasts. -->
+    <div class="notices">
+      @if (pause.paused()) {
+        <div class="paused" role="status">
+          <mat-icon>pause_circle</mat-icon>
+          <span i18n="@@Gateway_paused">Gateway paused: applications show the maintenance page and changes cannot be saved.</span>
+          <button matButton any-role="root" (click)="pause.set(false)" i18n="@@Resume">Resume</button>
+        </div>
+      }
+      @if (testAddress.open()) {
+        <div class="test-address" role="status">
+          <mat-icon>phonelink_ring</mat-icon>
+          <span i18n="@@MobileTest_banner">Phone test mode is open until {{ testUntil() }}: a temporary public address through Cloudflare.</span>
+          <a matButton routerLink="/application/mobile" any-role="root app-admin" i18n="@@MobileTest_banner_link">Mobile app</a>
+        </div>
+      }
+    </div>
     <router-outlet />
   </rail-nav-content>
 </rail-nav-container>

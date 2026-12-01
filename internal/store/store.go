@@ -1497,7 +1497,12 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   confirmed_at     BIGINT NOT NULL DEFAULT 0,
   seen_at          BIGINT NOT NULL DEFAULT 0,
   approval_key     TEXT NOT NULL DEFAULT '',
-  group_id         TEXT NOT NULL DEFAULT ''
+  group_id         TEXT NOT NULL DEFAULT '',
+  -- The phone test address the device was paired through (v114, MOBILE-08),
+  -- its host name, '' for the gateway's own address; and when that address
+  -- closed, 0 while it is open. The pairing is kept, marked.
+  test_host        TEXT NOT NULL DEFAULT '',
+  test_closed_at   BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
 -- The signed requests of the paired devices already received: a request is
@@ -1703,7 +1708,10 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 113 has a step: an authority's second-factor policy is an exemption,
 // auth_providers.mfa_required (empty, yes or no) becomes mfa_exempt (true where
 // it said no).
-const schemaVersion = 113
+// 114 carries no step: mobile_pairings.test_host and test_closed_at are filled
+// in by the additive pass, empty - no device was paired through a phone test
+// address before (MOBILE-08).
+const schemaVersion = 114
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

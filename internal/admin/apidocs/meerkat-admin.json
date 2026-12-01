@@ -2927,6 +2927,57 @@
           "users"
         ]
       },
+      "MobileTestAddress": {
+        "type": "object",
+        "required": [
+          "allowed",
+          "why",
+          "durations",
+          "defaultMinutes",
+          "open"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "One may be opened on this gateway."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why not, when it may not: forbidden by the deployment, cloudflared missing. Empty when allowed."
+          },
+          "durations": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The lengths it opens for, in minutes."
+          },
+          "defaultMinutes": {
+            "type": "integer",
+            "description": "The length offered first."
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string",
+            "description": "The temporary public address, while open."
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it closes."
+          },
+          "openedBy": {
+            "type": "string",
+            "description": "The account that opened it."
+          }
+        }
+      },
       "PairedPhone": {
         "type": "object",
         "properties": {
@@ -2991,6 +3042,15 @@
           "approves": {
             "type": "boolean",
             "description": "The device approves this account's sign-ins"
+          },
+          "testAddress": {
+            "type": "string",
+            "description": "The phone test address the device was paired through, absent for the gateway's own address"
+          },
+          "testClosedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When that test address closed: the device is kept, and reaches the gateway no more through it"
           }
         },
         "required": [
@@ -11711,6 +11771,190 @@
           },
           "422": {
             "description": "You have no paired device with notifications on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/test-address": {
+      "get": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Read the phone test address",
+        "operationId": "getMobileTestAddress",
+        "description": "Whether a phone test address may be opened on this gateway (and why not), the lengths it opens for, and the one open now: a temporary public address, through a Cloudflare quick tunnel, for trying the Meerkat Companion app on a gateway with no public name (Enterprise). While it is open the profile's pairing code carries it, and only the app's traffic passes through it. Root or app-admin.",
+        "responses": {
+          "200": {
+            "description": "The phone test address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileTestAddress"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Open the phone test address",
+        "operationId": "openMobileTestAddress",
+        "description": "Starts the tunnel for one of the listed lengths and answers once cloudflared gave its address, within 45 seconds. It closes at its time, on the Close button, when its tunnel stops or when the gateway stops; the devices paired through it are then kept, marked with when it closed. The gateway's own addresses and issuers do not change. Closed to agents: opening this gateway to the internet is a person's decision (Enterprise). Root or app-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "minutes"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "minutes": {
+                    "type": "integer",
+                    "enum": [
+                      15,
+                      30,
+                      60,
+                      120,
+                      240
+                    ],
+                    "description": "How long it stays open."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileTestAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not {\"minutes\": n}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not an application administrator, or forbidden by the deployment (MEERKAT_MOBILE_TEST_ADDRESS=off): the message names the variable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "One is open already: the message says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A length that is not listed: the message lists the allowed ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "cloudflared is missing, failed or gave no address: the message names its path and quotes its last lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Look"
+        ],
+        "summary": "Close the phone test address",
+        "operationId": "closeMobileTestAddress",
+        "description": "Ends the tunnel, on whichever node runs it, and marks the devices paired through it. Closing when nothing is open answers the same. Closed to agents (Enterprise). Root or app-admin.",
+        "responses": {
+          "200": {
+            "description": "Closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileTestAddress"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
             "content": {
               "application/json": {
                 "schema": {

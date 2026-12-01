@@ -501,6 +501,10 @@
   "mailLinkOutro": "Nếu không phải bạn, hãy bỏ qua thư này: không có gì được liên kết nếu thiếu mã này.",
   "mobileProveFirst": "Ghép nối một thiết bị sẽ thêm một đường vào tài khoản của bạn: hãy xác nhận đó là bạn trước.",
   "mobileNoProof": "Tài khoản này không có cách nào để chứng minh đó là bạn, nên không thể ghép nối thiết bị. Hãy thiết lập ứng dụng xác thực hoặc khóa truy cập trước, hoặc hỏi quản trị viên.",
+  "mobileTestTitle": "Chế độ thử nghiệm",
+  "mobileTestUntil": "Mã này dùng một địa chỉ công khai tạm thời, mở đến {time}.",
+  "mobileTestKept": "Các thiết bị ghép nối qua địa chỉ này sẽ ngừng hoạt động khi nó đóng, và vẫn nằm trong danh sách, có đánh dấu.",
+  "mobileTestClosed": "Địa chỉ thử nghiệm đã đóng",
   "mailPhoneOffSubject": "Phê duyệt trên điện thoại đã tắt cho tài khoản %s của bạn",
   "mailPhoneOffIntro": "Quản trị viên đã tắt phê duyệt đăng nhập trên điện thoại đã ghép nối. Đó là yếu tố thứ hai của tài khoản %s của bạn.",
   "mailPhoneOffOutro": "Ở lần đăng nhập tiếp theo, bạn sẽ được yêu cầu thiết lập ứng dụng xác thực thay thế."

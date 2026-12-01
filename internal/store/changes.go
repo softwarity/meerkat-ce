@@ -162,6 +162,12 @@ const (
 	// a moment, and a restart comes back at the manifest's - so a lost one
 	// leaves a node at the level it had, which its own deadline still ends.
 	TopicLogLevel = "log-level"
+	// TopicMobileTest says the phone test address (MOBILE-08) moved: "moved"
+	// when it opened, "close <address>" when it closed, for the node running
+	// its tunnel to end it and for every node to forget the host it let
+	// through. The setting is the truth; a lost one leaves a node a few
+	// seconds late, until it reads the setting again.
+	TopicMobileTest = "mobile-test"
 )
 
 // MaxSignalBytes is what a notification may carry. PostgreSQL refuses a

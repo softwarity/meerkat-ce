@@ -26,6 +26,8 @@ import { PauseService } from './shared/pause.service';
 import { InfrastructureService } from './shared/infrastructure.service';
 import { VaultService } from './shared/vault.service';
 import { UpdatesService } from './shared/updates.service';
+import { TestAddressService } from './shared/test-address.service';
+import { zoned } from './shared/zoned-date.pipe';
 import { errorText } from './shared/http-error';
 
 // Console scopes (CONSOLE-01): Infra (routing, relay, tokens), Application (the
@@ -71,6 +73,11 @@ export class AppComponent {
   // values past their reminder date.
   protected readonly vault = inject(VaultService);
   protected readonly tenants = this.tenantsService.tenants;
+  // The phone test address (MOBILE-08): open, the whole console says so, since
+  // the gateway answers on a public address for as long as it lasts.
+  protected readonly testAddress = inject(TestAddressService);
+  private readonly zone = inject(MeService).timezone;
+  protected readonly testUntil = computed(() => zoned(this.testAddress.until(), this.zone(), 'time'));
 
   private loadTenants(): void {
     this.tenantsService.reload();
@@ -158,6 +165,14 @@ export class AppComponent {
     if (me.isRoot() || me.isInfraAdmin() || me.isAppAdmin()) {
       void this.vault.ensureLoaded();
       inject(LiveChangesService).on('vault', () => void this.vault.reload());
+    }
+    // Only an Enterprise image has a test address, and only a gateway
+    // administrator reads it; a refusal shows nothing. Opened or closed
+    // anywhere, the change comes on the live channel under "mobile" and the
+    // state is read again.
+    if (this.testAddress.mayRead()) {
+      this.testAddress.read();
+      inject(LiveChangesService).on('mobile', () => this.testAddress.read());
     }
   }
 

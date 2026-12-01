@@ -1,5 +1,6 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -17,7 +18,7 @@ import { ZonedDatePipe } from '../shared/zoned-date.pipe';
 // paired again.
 @Component({
   selector: 'app-paired-phones',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, LoadingIndicatorComponent, ZonedDatePipe],
+  imports: [MatButtonModule, MatChipsModule, MatIconModule, MatTooltipModule, LoadingIndicatorComponent, ZonedDatePipe],
   styles: [
     `
       :host {
@@ -48,6 +49,12 @@ import { ZonedDatePipe } from '../shared/zoned-date.pipe';
         font-size: 0.72rem;
         color: var(--mat-sys-on-surface-variant);
       }
+      .name-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
       .empty {
         margin: 0;
         padding: 8px 0;
@@ -62,7 +69,16 @@ import { ZonedDatePipe } from '../shared/zoned-date.pipe';
         <div class="row">
           <mat-icon>{{ p.format === 'tablet' ? 'tablet_android' : 'smartphone' }}</mat-icon>
           <div class="lines">
-            <span class="name">{{ p.name }}</span>
+            <span class="name-line">
+              <span class="name">{{ p.name }}</span>
+              <!-- Paired through the phone test address: kept once it closes,
+                   since the device then reaches the gateway another way. -->
+              @if (p.testClosedAt) {
+                <mat-chip-set><mat-chip disableRipple i18n="@@MobileTest_closed">Test address closed</mat-chip></mat-chip-set>
+              } @else if (p.testAddress) {
+                <mat-chip-set><mat-chip highlighted disableRipple i18n="@@MobileTest_chip">Test address</mat-chip></mat-chip-set>
+              }
+            </span>
             <span class="meta">{{ platformLabel(p.platform) }} - {{ formatLabel(p.format) }}{{ p.model ? ' - ' + p.model : '' }}</span>
             <span class="meta">
               @if (p.state === 'active') {

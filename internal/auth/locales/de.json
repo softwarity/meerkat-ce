@@ -501,6 +501,10 @@
   "mailLinkOutro": "Wenn Sie das nicht sind, ignorieren Sie diese Nachricht: Ohne diesen Code wird nichts verknüpft.",
   "mobileProveFirst": "Das Koppeln eines Geräts schafft einen weiteren Zugang zu Ihrem Konto: Bestätigen Sie zuerst, dass Sie es sind.",
   "mobileNoProof": "Dieses Konto kann nicht nachweisen, dass Sie es sind, und daher kein Gerät koppeln. Richten Sie zuerst eine Authenticator-App oder einen Passkey ein, oder wenden Sie sich an Ihren Administrator.",
+  "mobileTestTitle": "Testmodus",
+  "mobileTestUntil": "Dieser Code verwendet eine temporäre öffentliche Adresse, geöffnet bis {time}.",
+  "mobileTestKept": "Damit gekoppelte Geräte funktionieren nicht mehr, sobald sie geschlossen wird, und bleiben markiert in der Liste.",
+  "mobileTestClosed": "Testadresse geschlossen",
   "mailPhoneOffSubject": "Die Bestätigung per Telefon ist für Ihr %s-Konto ausgeschaltet",
   "mailPhoneOffIntro": "Ein Administrator hat die Bestätigung von Anmeldungen auf einem gekoppelten Telefon ausgeschaltet. Sie war der zweite Faktor Ihres %s-Kontos.",
   "mailPhoneOffOutro": "Bei Ihrer nächsten Anmeldung werden Sie gebeten, stattdessen eine Authenticator-App einzurichten."

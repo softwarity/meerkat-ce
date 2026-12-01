@@ -242,4 +242,8 @@ export const EE_FEATURES: Record<string, EeFeatureCopy> = {
     label: $localize`:@@EE_MOBILE_07:Approval key attestation`,
     what: $localize`:@@EE_MOBILE_07_what:The gateway checks that a phone's approval key lives in the secure chip of a genuine Meerkat app.`,
   },
+  'MOBILE-08': {
+    label: $localize`:@@EE_MOBILE_08:Phone test mode`,
+    what: $localize`:@@EE_MOBILE_08_what:A temporary public address, through a Cloudflare quick tunnel, to pair and try the app on a gateway with no public name.`,
+  },
 };

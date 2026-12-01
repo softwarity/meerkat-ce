@@ -50,6 +50,7 @@ var staysHome = map[string]string{
 	"SettingUpdateCheck":           "whether THIS gateway reaches out to the internet, and what it found there: a decision about this deployment's exposure, and a state, not a configuration",
 	"SettingAgentEnabled":          "whether the agent endpoint is open on THIS gateway, which is a decision about this deployment's exposure",
 	"SettingEmailSignin":           "depends on SMTP being configured here, and SMTP does not travel",
+	"SettingMobileTest":            "the phone test address open right now: a tunnel THIS gateway's process runs, for minutes, and a state, not a configuration",
 
 	// Markers: something already happened, and it happened HERE.
 	"SettingConfigSeed":         "records that this installation was seeded",

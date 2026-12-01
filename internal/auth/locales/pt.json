@@ -501,6 +501,10 @@
   "mailLinkOutro": "Se não for você, ignore esta mensagem: nada é associado sem este código.",
   "mobileProveFirst": "Emparelhar um dispositivo acrescenta uma forma de entrar na sua conta: confirme primeiro que é você.",
   "mobileNoProof": "Esta conta não tem forma de provar que é você, por isso não pode emparelhar um dispositivo. Configure primeiro uma aplicação de autenticação ou uma chave de acesso, ou peça ao seu administrador.",
+  "mobileTestTitle": "Modo de teste",
+  "mobileTestUntil": "Este código usa um endereço público temporário, aberto até {time}.",
+  "mobileTestKept": "Os dispositivos emparelhados com ele deixam de funcionar quando ele fecha e permanecem na lista, marcados.",
+  "mobileTestClosed": "Endereço de teste fechado",
   "mailPhoneOffSubject": "A aprovação no telemóvel está desativada para a sua conta %s",
   "mailPhoneOffIntro": "Um administrador desativou a aprovação de inícios de sessão num telemóvel emparelhado. Era o segundo fator da sua conta %s.",
   "mailPhoneOffOutro": "No próximo início de sessão, ser-lhe-á pedido que configure uma aplicação de autenticação em seu lugar."

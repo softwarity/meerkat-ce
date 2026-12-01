@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // The companion app's pairings (MOBILE-02): the tokens the profile's QR
@@ -72,20 +73,37 @@ type MobilePairing struct {
 	// in a SINGLE tenant the device acts in it (DeviceGroup). "" when that
 	// session acted in none.
 	GroupID string `json:"-"`
+	// TestHost is the phone test address (MOBILE-08) the device was paired
+	// through, its host name: "" for the gateway's own address. TestAddress
+	// is the same, as the address the app was given.
+	TestHost    string `json:"-"`
+	TestAddress string `json:"testAddress,omitempty"`
+	// TestClosed is when that test address closed, unix seconds, 0 while it
+	// is open; TestClosedAt is the same in RFC 3339. The pairing stays, marked:
+	// the address it knows the gateway by leads nowhere any more.
+	TestClosed   int64  `json:"-"`
+	TestClosedAt string `json:"testClosedAt,omitempty"`
 }
 
 const mobilePairingColumns = `id, user_id, tenant_id, platform, format, name, model, public_key, push_token, push_env,
-  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key, group_id`
+  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key, group_id,
+  test_host, test_closed_at`
 
 func scanMobilePairing(row interface{ Scan(...any) error }) (MobilePairing, error) {
 	var p MobilePairing
 	var failures int64
 	err := row.Scan(&p.ID, &p.UserID, &p.TenantID, &p.Platform, &p.Format, &p.Name, &p.Model, &p.PublicKey,
 		&p.PushToken, &p.PushEnv, &p.AppVersion, &p.CodeHash, &failures, &p.State, &p.CreatedAt, &p.ExpiresAt,
-		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID)
+		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID, &p.TestHost, &p.TestClosed)
 	p.Failures = int(failures)
 	p.Notifications = p.PushToken != ""
 	p.Approves = p.ApprovalKey != ""
+	if p.TestHost != "" {
+		p.TestAddress = "https://" + p.TestHost
+	}
+	if p.TestClosed > 0 {
+		p.TestClosedAt = time.Unix(p.TestClosed, 0).UTC().Format(time.RFC3339)
+	}
 	return p, err
 }
 
@@ -162,10 +180,10 @@ func (s *Store) CreateMobilePairing(ctx context.Context, p MobilePairing, notifi
 		p.State = MobilePending
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO mobile_pairings (`+mobilePairingColumns+`, notification_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.UserID, p.TenantID, p.Platform, p.Format, p.Name, p.Model, p.PublicKey, p.PushToken, p.PushEnv,
 		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey,
-		p.GroupID, sealed)
+		p.GroupID, p.TestHost, p.TestClosed, sealed)
 	if err != nil {
 		return fmt.Errorf("store: create pairing: %w", err)
 	}
@@ -460,6 +478,22 @@ func (s *Store) PurgeMobileRequests(ctx context.Context, now int64) (int64, erro
 	res, err := s.db.ExecContext(ctx, `DELETE FROM mobile_requests WHERE expires < ?`, now)
 	if err != nil {
 		return 0, fmt.Errorf("store: purge the signed requests of the devices: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// CloseMobileTestHost marks the pairings made through a phone test address
+// (MOBILE-08) once it closed: kept and listed, with when it closed. It says
+// how many it marked; a pairing already marked keeps its first date.
+func (s *Store) CloseMobileTestHost(ctx context.Context, host string, at int64) (int64, error) {
+	if host == "" {
+		return 0, nil
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE mobile_pairings SET test_closed_at = ? WHERE test_host = ? AND test_closed_at = 0`, at, host)
+	if err != nil {
+		return 0, fmt.Errorf("store: mark the pairings of the test address %s: %w", host, err)
 	}
 	n, _ := res.RowsAffected()
 	return n, nil

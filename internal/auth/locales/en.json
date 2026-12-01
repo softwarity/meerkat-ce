@@ -501,6 +501,10 @@
   "mailLinkOutro": "If it is not you, ignore this message: nothing is joined without this code.",
   "mobileProveFirst": "Pairing a device adds a way into your account: confirm it is you first.",
   "mobileNoProof": "This account has no way to prove it is you, so it cannot pair a device. Set up an authenticator app or a passkey first, or ask your administrator.",
+  "mobileTestTitle": "Test mode",
+  "mobileTestUntil": "This code uses a temporary public address, open until {time}.",
+  "mobileTestKept": "Devices paired with it stop working when it closes, and stay in the list, marked.",
+  "mobileTestClosed": "Test address closed",
   "mailPhoneOffSubject": "Phone approval is off for your %s account",
   "mailPhoneOffIntro": "An administrator turned off sign-in approval on a paired phone. It was the second factor of your %s account.",
   "mailPhoneOffOutro": "At your next sign-in, you will be asked to set up an authenticator app instead."

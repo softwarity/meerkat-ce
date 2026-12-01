@@ -310,6 +310,9 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"PUT /api/mobile/portal":             true,
 		// A test push to the caller's own devices: it goes out.
 		"POST /api/mobile/test": true,
+		// The phone test address: a tunnel started, a state stored, and
+		// stopped with the devices paired through it marked.
+		"POST /api/mobile/test-address": true, "DELETE /api/mobile/test-address": true,
 		// A paired phone removed by an administrator, and its sessions ended.
 		"DELETE /api/users/{id}/pairings/{pairingId}":                    true,
 		"DELETE /api/tenants/{id}/members/{userId}/pairings/{pairingId}": true,

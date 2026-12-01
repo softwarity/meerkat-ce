@@ -501,6 +501,10 @@
   "mailLinkOutro": "Dacă nu sunteți dumneavoastră, ignorați acest mesaj: fără acest cod nu se asociază nimic.",
   "mobileProveFirst": "Asocierea unui dispozitiv adaugă o cale de acces la contul dumneavoastră: confirmați mai întâi că sunteți dumneavoastră.",
   "mobileNoProof": "Acest cont nu are niciun mod de a dovedi că sunteți dumneavoastră, deci nu poate asocia un dispozitiv. Configurați mai întâi o aplicație de autentificare sau o cheie de acces, ori întrebați administratorul.",
+  "mobileTestTitle": "Mod de test",
+  "mobileTestUntil": "Acest cod folosește o adresă publică temporară, deschisă până la {time}.",
+  "mobileTestKept": "Dispozitivele asociate prin ea nu mai funcționează după închiderea ei și rămân în listă, marcate.",
+  "mobileTestClosed": "Adresă de test închisă",
   "mailPhoneOffSubject": "Aprobarea pe telefon este dezactivată pentru contul dumneavoastră %s",
   "mailPhoneOffIntro": "Un administrator a dezactivat aprobarea conectărilor pe un telefon asociat. Era al doilea factor al contului dumneavoastră %s.",
   "mailPhoneOffOutro": "La următoarea conectare vi se va cere să configurați în schimb o aplicație de autentificare."
