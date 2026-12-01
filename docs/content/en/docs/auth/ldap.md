@@ -37,6 +37,7 @@ comes in through the directory only once local accounts are disabled.
 |---|---|
 | Dialect | *Directory (OpenLDAP and friends)* or *Active Directory*. It picks the defaults below |
 | Server URL | the scheme is chosen, not typed: `ldaps://dc1.acme.io:636` or `ldap://...` |
+| Switch to TLS before signing in (StartTLS) | `ldap://` only: the connection turns to TLS before anything is sent. Off by default |
 | Search base | where the search starts, `dc=acme,dc=io` |
 | Service account | the DN that performs the **search**, never a sign-in: `cn=meerkat,ou=services,dc=acme,dc=io`. Leave it empty for an anonymous search |
 | Service password | its password, or a vault reference |
@@ -84,8 +85,10 @@ rule on a tenant.
 
 ## TLS
 
-TLS happens when, and only when, the URL starts with `ldaps://`. The minimum
-version is TLS 1.2. There is no StartTLS on port `389`, no client certificate
+TLS happens when the URL starts with `ldaps://`, or on `ldap://` with **StartTLS** ticked:
+the connection turns to TLS before the bind, with the same settings, and a directory
+that does not offer StartTLS is refused rather than used in clear. The minimum
+version is TLS 1.2. There is no client certificate
 and no custom certificate authority: for a directory with a self-signed
 certificate, the honest option on the screen is *Skip the certificate check*.
 

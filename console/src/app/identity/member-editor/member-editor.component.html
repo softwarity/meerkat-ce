@@ -14,7 +14,9 @@
     }
 
     @default {
-      @if (!member()) {
+      @if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="retry()" />
+      } @else if (!member()) {
         <loading-indicator withContainer />
       } @else {
       <!-- The member's own hours in this organisation (TENANT-04): set, they
@@ -49,6 +51,15 @@
           </button>
         </div>
       </section>
+
+      <!-- The devices this member paired in this tenant: removing one signs
+           it out. Enterprise only, like the companion app. -->
+      @if (enterprise()) {
+        <section>
+          <h3 i18n="@@Paired_phones">Paired phones</h3>
+          <app-paired-phones [userId]="userId()" [tenantId]="tenantId()" />
+        </section>
+      }
       }
     }
   }

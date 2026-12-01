@@ -4,6 +4,8 @@
 }
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
 } @else if (rows().length === 0) {
   <p class="empty" i18n="@@No_users">No users.</p>
 } @else {
@@ -116,7 +118,7 @@
       <ng-container matColumnDef="lastConn" stickyEnd>
         <mat-header-cell *matHeaderCellDef i18n="@@Last_connection">Last connection</mat-header-cell>
         <mat-cell *matCellDef="let u">
-          <span class="last-seen nowrap" [title]="lastSeen(u.lastConnectionAt)">
+          <span class="last-seen nowrap">
             {{ u.lastConnectionAt ? (u.lastConnectionAt | zoned: zone()) : '-' }}
           </span>
           <span rowActions="tonal">
@@ -146,10 +148,10 @@
             </button>
             <button
               matIconButton
-              [disabled]="!isMember(u.id)"
+              disabledInteractive
+              [disabled]="!isMember(u.id) || !!resetLock(u)"
               (click)="resetPassword(u)"
-              i18n-matTooltip="@@Reset_password"
-              matTooltip="Reset password"
+              [matTooltip]="resetLock(u) || resetTooltip"
               i18n-aria-label="@@Reset_password"
               aria-label="Reset password"
             >

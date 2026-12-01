@@ -141,7 +141,7 @@ func TestDeletingACertificateIsNotSilentWhenItIsNotThere(t *testing.T) {
 	}
 }
 
-func TestACMECacheIsSealedAndForgettable(t *testing.T) {
+func TestACMECacheIsSealed(t *testing.T) {
 	st := certStore(t)
 	ctx := context.Background()
 	// This is the account key that signs on the gateway's behalf, and the
@@ -163,14 +163,11 @@ func TestACMECacheIsSealedAndForgettable(t *testing.T) {
 	if _, err := st.ACMECacheGet(ctx, "absent"); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("absence must be ErrNoRows so the cache adapter can translate it: %v", err)
 	}
-	// Changing authority means starting again: an account registered at one
-	// directory is worthless at another, and keeping it is how a renewal fails
-	// months later with an error about an unknown account.
-	if err := st.ForgetACME(ctx); err != nil {
+	if err := st.ACMECacheDelete(ctx, "acme_account+key"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.ACMECacheGet(ctx, "acme_account+key"); !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("ForgetACME left state behind: %v", err)
+		t.Fatalf("ACMECacheDelete left the entry behind: %v", err)
 	}
 }
 

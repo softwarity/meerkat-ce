@@ -1280,6 +1280,35 @@ export interface LoginEvent {
   peer?: string;
   country: string;
   at: number;
+  // The tenant the session entered, when it entered one. A line whose method
+  // is 'tenant' is a switch into it, not a sign-in.
+  tenantId?: string;
+  tenantName?: string;
+}
+
+// A phone or tablet paired with an account through the companion app
+// (Enterprise), in the tenant its session was in.
+export interface PairedPhone {
+  id: string;
+  tenantId?: string;
+  platform: string; // ios | android
+  format: string; // phone | tablet
+  name: string;
+  model?: string;
+  appVersion?: string;
+  state: string; // pending | active
+  createdAt: number;
+  confirmedAt?: number;
+  seenAt?: number;
+  notifications: boolean;
+  approves: boolean;
+}
+
+function pairingsBase(userId: string, tenantId: string): string {
+  const user = encodeURIComponent(userId);
+  return tenantId
+    ? `/api/tenants/${encodeURIComponent(tenantId)}/members/${user}/pairings`
+    : `/api/users/${user}/pairings`;
 }
 
 // One allowed window on one weekday (1=Monday ... 7=Sunday). Hours are
@@ -2321,9 +2350,9 @@ export interface AuthProvider {
   enabled: boolean;
   order: number;
   config: Record<string, unknown>;
-  // '' inherits the application policy, 'yes' or 'no' override it for people
-  // arriving through this authority.
-  mfaRequired: string;
+  // People arriving through this authority skip Meerkat's own second factor:
+  // the authority is trusted to have asked for one.
+  mfaExempt: boolean;
   passkeys: string;
   // A first arrival creates a PENDING account. Every authority answers it,
   // the LOCAL one included - there the arrival is the sign-up form. Tri-state
@@ -3657,6 +3686,17 @@ export class ApiService {
     return this.http.get<LoginEvent[]>(
       `/api/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(userId)}/logins`,
     );
+  }
+
+  // The phones paired with an account (Enterprise): every tenant's without a
+  // tenantId (root, app admin), that tenant's only with one (its admins).
+  pairings(userId: string, tenantId = ''): Observable<PairedPhone[]> {
+    return this.http.get<PairedPhone[]>(`${pairingsBase(userId, tenantId)}`);
+  }
+
+  // Removes a paired phone, and ends the sessions its app opened.
+  removePairing(userId: string, pairingId: string, tenantId = ''): Observable<void> {
+    return this.http.delete<void>(`${pairingsBase(userId, tenantId)}/${encodeURIComponent(pairingId)}`);
   }
 
   // ── RBAC: roles (global) ──────────────────────────────────────────────────

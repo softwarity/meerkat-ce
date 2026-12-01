@@ -19,7 +19,8 @@ import { MeService } from '../me.service';
 import { EntryKind, ModuleEditorComponent, ModuleDraft, ModuleFormData } from './module-editor.component';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // The navigation portal (PORTAL-01): build the header-or-rail bar the proxied
 // applications wear, with a live mock-up beside the editor. On, the bar carries
@@ -45,6 +46,7 @@ import { errorText } from '../shared/http-error';
     MatSlideToggleModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     ModuleEditorComponent,
     EeLockComponent,
   ],
@@ -71,6 +73,9 @@ export class PortalPageComponent {
   private editingPath: { pi: number; ci: number | null } | null = null;
 
   protected readonly loading = signal(true);
+  // The portal could not be read: the editor stays away, or saving it would
+  // write an empty portal over the real one.
+  protected readonly loadError = signal('');
 
   // The rendering mode. ONE catalogue below it, read in "links" and "portal"
   // alike: switching between them must not cost the list (PORTAL-03).
@@ -290,10 +295,19 @@ export class PortalPageComponent {
       next: (s) => {
         this.settings = s;
         this.applyPortal(s.portal);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Portal_unread:Could not read the portal: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
   }
 
   private applyPortal(p: PortalConfig | undefined): void {

@@ -390,6 +390,24 @@ func (s *Store) SetUserEmail(ctx context.Context, userID, email string) error {
 		strings.TrimSpace(email), false, time.Now().Unix(), userID)
 }
 
+// PeekEmailTokenPayload reads a live token and its payload WITHOUT consuming
+// it: a step that is looked at on every page of a flow and spent once at its
+// end.
+func (s *Store) PeekEmailTokenPayload(ctx context.Context, tokenHash, purpose string, now int64) (string, string, error) {
+	var userID, payload string
+	var expires int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT user_id, payload, expires_at FROM email_tokens WHERE token_hash = ? AND purpose = ?`,
+		tokenHash, purpose).Scan(&userID, &payload, &expires)
+	if err != nil {
+		return "", "", fmt.Errorf("store: email token: %w", err)
+	}
+	if expires <= now {
+		return "", "", fmt.Errorf("store: email token: expired")
+	}
+	return userID, payload, nil
+}
+
 // TakeEmailTokenPayload consumes a token and returns its account and payload.
 // Spent even when expired, like TakeEmailToken: a link is used once, or not.
 func (s *Store) TakeEmailTokenPayload(ctx context.Context, tokenHash, purpose string, now int64) (string, string, error) {

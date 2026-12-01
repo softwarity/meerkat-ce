@@ -24,7 +24,8 @@ import {
   UserEditorComponent,
   UserEditorView,
 } from "../user-editor/user-editor.component";
-import { errorText } from "../../shared/http-error";
+import { errorText, isRefusal } from "../../shared/http-error";
+import { LoadFailedComponent } from "../../shared/load-failed.component";
 
 // mfaText renders the resolved global second-factor policy - the label a user's
 // "Inherited" resolves to (the user record sits directly under global).
@@ -50,6 +51,7 @@ function mfaText(required: boolean): string {
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     FormFieldComponent,
     UserCreateComponent,
@@ -104,6 +106,8 @@ export class UsersPageComponent {
   private readonly dialogs = inject(DialogsService);
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal("");
   // Accounts besides root that carry the dev capability: what the button
   // above the table would change.
   protected readonly devCount = computed(() => this.users().filter((u) => u.dev && !u.root).length);
@@ -112,6 +116,25 @@ export class UsersPageComponent {
   // Root's dev badge is drawn on and cannot be clicked: root always has the
   // developer tooling, whatever its flag says (DEV-01).
   protected readonly rootDevTooltip = $localize`:@@Root_always_develops:Root always has the developer tools`;
+
+  // Why a capability badge cannot be clicked by the person signed in, or ""
+  // when it can: the server's own rule (a capability is handed out by somebody
+  // who holds it, never by its holder to themselves, root excepted), said on
+  // the badge before the click rather than after it.
+  protected capabilityLock(u: User, key: "root" | "dev" | "tenantCreator" | "infraAdmin" | "appAdmin"): string {
+    if (key === "dev" && u.root) return this.rootDevTooltip;
+    const me = this.me.user();
+    if (!me) return "";
+    if (me.root) {
+      return key === "root" && u.id === me.id
+        ? $localize`:@@Cannot_drop_own_root:You cannot drop your own root: another root does it`
+        : "";
+    }
+    if (key === "root" || u.root) return $localize`:@@Only_root_changes_root:Only root grants root or edits a root account`;
+    if (u.id === me.id) return $localize`:@@Cannot_change_own_capabilities:You cannot change your own capabilities: another administrator does it`;
+    if (!me[key]) return $localize`:@@Capability_held_to_grant:Only an account that holds this capability, or root, grants or revokes it`;
+    return "";
+  }
   protected readonly users = signal<User[]>([]);
   private readonly settings = signal<Settings | null>(null);
   protected readonly columns = ["identity", "summary"];
@@ -197,9 +220,13 @@ export class UsersPageComponent {
       next: ({ users, settings }) => {
         this.users.set(users);
         this.settings.set(settings);
+        this.loadError.set("");
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Users_unread:Could not read the users: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
   }
 

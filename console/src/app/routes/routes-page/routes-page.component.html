@@ -74,6 +74,8 @@
     <div class="content">
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="load()" />
       } @else if (routes().length === 0) {
         <div class="empty" i18n="@@No_route_yet_create_the_first_one">No route yet. Create the first one.</div>
       } @else if (shown().length === 0) {

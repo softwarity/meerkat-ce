@@ -27,7 +27,8 @@ type RouteHealth struct {
 	mu      sync.Mutex
 	version int64
 
-	// ONE wake channel, created once - same reason as Traffic and Changes.
+	// ONE wake channel, created once - same reason as Traffic: a constant key,
+	// so one read at a time.
 	once sync.Once
 	wake chan struct{}
 }

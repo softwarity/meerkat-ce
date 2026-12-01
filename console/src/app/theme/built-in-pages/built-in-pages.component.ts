@@ -12,6 +12,8 @@ import { ThemePreviewComponent } from '../theme-preview/theme-preview.component'
 import type { AddLocaleResult } from './add-locale-dialog.component';
 import { BuiltInPagesScope } from './built-in-pages.scope';
 import { ChangeRow, LiveChangesService } from '../../shared/live-changes.service';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The pages Meerkat serves, on ONE screen (THEME-02/04/06, PAGE-02).
 //
@@ -34,6 +36,7 @@ import { ChangeRow, LiveChangesService } from '../../shared/live-changes.service
     RouterLinkActive,
     RouterOutlet,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     ThemePreviewComponent,
     ThemeCarouselComponent,
     TemplatePickerComponent,

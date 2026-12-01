@@ -66,6 +66,17 @@ whether each target runs and on which image, as Docker's events say (see
 gateway itself would hand whoever controls the gateway the whole host. Leave the
 proxy out and the gateway runs as before, without either.
 
+> [!NOTE] Keep the client's address
+> Deployed on **Swarm** (`docker stack deploy`), a port published the short way
+> goes through the routing mesh, which rewrites the connection's source: the
+> gateway sees an address of the mesh instead of the caller's, and its
+> per-address bounds, access log and sign-in counters read the wrong one.
+> Publish the ports in **`mode: host`** instead, in the long syntax
+> (`target: 8080`, `published: 8080`, `mode: host`): the client's address
+> survives. The price is that a node answers only while a gateway task runs on
+> it. With `docker compose up` on one host there is no mesh, and the address
+> already reaches the gateway.
+
 ## Opening the developer tunnel
 
 The tunnel plugs a developer's machine into your stack: a service they run on

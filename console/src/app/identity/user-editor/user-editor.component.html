@@ -79,7 +79,13 @@
           <!-- An account born at an authority holds no local password: offering
                to RESET one would promise something that does not exist. Setting
                one is a different, deliberate act - it opens a second way in. -->
-          <button matButton (click)="resetPassword()">
+          <button
+            matButton
+            disabledInteractive
+            [disabled]="!!resetLock()"
+            [matTooltip]="resetLock()"
+            (click)="resetPassword()"
+          >
             <mat-icon>lock_reset</mat-icon>
             @if (user().hasPassword === false) {
               <ng-container i18n="@@Set_a_password">Set a password</ng-container>
@@ -102,6 +108,16 @@
         <h3 i18n="@@External_authorities">External authorities</h3>
         <app-external-identities [userId]="user().id" [hasPassword]="user().hasPassword" />
       </section>
+
+      <!-- The devices paired through the companion app, in every tenant:
+           removing one signs it out. Enterprise only, like the app. -->
+      @if (enterprise()) {
+        <mat-divider />
+        <section>
+          <h3 i18n="@@Paired_phones">Paired phones</h3>
+          <app-paired-phones [userId]="user().id" />
+        </section>
+      }
     }
 
     @case ('history') {

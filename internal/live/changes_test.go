@@ -201,22 +201,39 @@ func TestThePerimeterIsInTheKey(t *testing.T) {
 	}
 }
 
-// The wake channel is created once and shared. livewire calls Wake per pump and
-// offers no way to stop what it hands back, so a fresh channel per subscription
-// would leak one per screen ever opened.
-func TestWakeIsOneChannel(t *testing.T) {
+// Each perimeter's read waits on a channel of its own, and one write wakes every
+// one of them: a single shared channel woke one read per write, and the other
+// perimeter's screen stayed on what it had. A read that stops lets go of its
+// channel, or every screen ever opened would stay in the list.
+func TestAWriteWakesEveryPerimetersRead(t *testing.T) {
 	c := NewChanges()
-	first := c.For([]string{"route"}, nil).Wake()
-	second := c.For([]string{"user"}, nil).Wake()
-	if first != second {
-		t.Fatal("each view woke on a channel of its own")
+	rootCtx, stopRoot := context.WithCancel(context.Background())
+	tenantCtx, stopTenant := context.WithCancel(context.Background())
+	defer stopTenant()
+	root := c.WakeContext(rootCtx)
+	tenant := c.For(nil, []string{"route"}).(*changesView).WakeContext(tenantCtx)
+	if root == tenant {
+		t.Fatal("two reads were handed one wake channel")
 	}
-	c.Record(store.AuditEvent{ID: store.NewEventID(), At: 1, Target: "route"})
-	select {
-	case <-first:
-	default:
-		t.Fatal("a write woke nobody")
+
+	const writes = 4
+	woken := 0
+	for range writes {
+		c.Record(store.AuditEvent{ID: store.NewEventID(), At: 1, Target: "route"})
+		for _, wake := range []<-chan struct{}{root, tenant} {
+			select {
+			case <-wake:
+				woken++
+			default:
+			}
+		}
 	}
+	if woken != 2*writes {
+		t.Fatalf("%d writes woke %d reads, want %d", writes, woken, 2*writes)
+	}
+
+	stopRoot()
+	awaitWakes(t, &c.wakes, 1)
 }
 
 // A configuration import is published to every reader, named or not: it replays

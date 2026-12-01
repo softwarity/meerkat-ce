@@ -2,6 +2,8 @@
 
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
 } @else if (roles().length === 0) {
   <p class="empty" i18n="@@No_roles_catalogue">
     No roles yet: create them in Application / Roles.

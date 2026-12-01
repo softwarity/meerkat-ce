@@ -9,6 +9,9 @@
   <mat-progress-bar mode="indeterminate" />
 }
 <div class="panel-body">
+  @if (loadError()) {
+    <app-load-failed [message]="loadError()" (retry)="retry()" />
+  }
   <p class="workflow" i18n="@@Signing_keys_workflow">
     The keys Meerkat signs identity tokens with, and where services find them: a JWT sent on each
     request, or an OIDC sign-in.
@@ -251,7 +254,9 @@
       </p>
     }
     @if (clients().length === 0) {
-      <p class="idle" i18n="@@No_OIDC_client">None yet.</p>
+      @if (!loadError()) {
+        <p class="idle" i18n="@@No_OIDC_client">None yet.</p>
+      }
     } @else {
       <mat-table [dataSource]="clients()">
         <!-- One line per client, three columns: it has room since the return

@@ -71,6 +71,14 @@ the access rule - a flood is refused without a session being looked up.
 > the route strips a prefix, Meerkat puts it back before matching, so
 > `/orders/{id}` in the document is what you write, whatever the public path is.
 
+> [!WARNING] A backend that ignores case
+> Paths are matched **case-sensitively**, the standard's rule. A service that
+> answers `/Admin/users` and `/admin/users` alike (IIS, a case-insensitive file
+> system, a framework set that way) is reached by a spelling no rule names, and
+> that request falls back to the route's rule. For such a backend, close the
+> route by default (**Nobody**) and open the operations one by one: a spelling
+> nobody wrote then stays shut.
+
 ## Precedence: order, not specificity
 
 **The first rule in the list that matches wins.** There is no most-specific-wins

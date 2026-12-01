@@ -13,7 +13,8 @@ import { AcmeAuthority, AcmeProvider, ApiService } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { SecretFieldComponent } from '../../shared/secret-field.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The ACME authorities (SSL-05), in the TLS screen's drawer: the form at the
 // top, the authorities already there underneath - the same shape as the git
@@ -38,6 +39,7 @@ import { errorText } from '../../shared/http-error';
     RowActionsDirective,
     FormFieldComponent,
     SecretFieldComponent,
+    LoadFailedComponent,
   ],
   styles: [
     `
@@ -275,7 +277,9 @@ import { errorText } from '../../shared/http-error';
       </div>
 
       <div class="list">
-        @if (authorities().length === 0) {
+        @if (loadError()) {
+          <app-load-failed [message]="loadError()" (retry)="reload()" />
+        } @else if (authorities().length === 0) {
           <p class="empty" i18n="@@No_acme_authority">
             None yet. Pick a provider above: each one saved is offered in Add certificate.
           </p>
@@ -325,6 +329,7 @@ export class AuthoritiesPanelComponent {
 
   protected readonly columns = ['name', 'where'];
   protected readonly authorities = signal<AcmeAuthority[]>([]);
+  protected readonly loadError = signal('');
   protected readonly providers = signal<AcmeProvider[]>([]);
   protected readonly editingId = signal('');
   protected readonly form = signal<Partial<AcmeAuthority>>(blank());
@@ -364,13 +369,19 @@ export class AuthoritiesPanelComponent {
   }
 
   reload(): void {
+    this.loadError.set('');
     this.api.listAcmeAuthorities().subscribe({
       next: (r) => {
         this.authorities.set(r.authorities);
         this.providers.set(r.providers);
         this.changed.emit(r.authorities);
       },
-      error: () => this.authorities.set([]),
+      error: (e) => {
+        this.authorities.set([]);
+        if (!isRefusal(e)) {
+          this.loadError.set($localize`:@@Acme_authorities_unread:Could not read the authorities: ${errorText(e)}:reason:`);
+        }
+      },
     });
   }
 

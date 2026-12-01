@@ -28,7 +28,9 @@
   </p>
 }
 
-@if (list().length === 0) {
+@if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
+} @else if (list().length === 0) {
   <div class="empty" i18n="@@No_notifications_sent_to_tenant">No notifications sent to this tenant yet.</div>
 } @else {
   <div class="table-wrap">

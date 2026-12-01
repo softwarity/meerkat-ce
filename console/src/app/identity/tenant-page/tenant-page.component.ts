@@ -16,6 +16,8 @@ import { IdentityDrawer } from '../identity-drawer';
 import { IdentityDrawerPanelComponent } from '../identity-drawer-panel.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { MeService } from '../../me.service';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // One tenant's administration - a routed LAYOUT: every section is a child
 // route (/tenants/:id/general|groups|members|notifications|danger), so deep links work and
@@ -42,6 +44,7 @@ import { MeService } from '../../me.service';
     RouterLinkActive,
     RouterOutlet,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     FormFieldComponent,
   ],
   templateUrl: './tenant-page.component.html',
@@ -57,6 +60,8 @@ export class TenantPageComponent {
   protected readonly me = inject(MeService);
 
   protected readonly loading = signal(true);
+  // A tenant that could not be read: said, rather than a blank page.
+  protected readonly loadError = signal('');
 
   // The active child segment drives the header (which search to show).
   private readonly url = toSignal(
@@ -98,13 +103,21 @@ export class TenantPageComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.api.getTenant(id).subscribe({
       next: (tenant) => {
         this.scope.tenant.set(tenant);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Tenant_unread:Could not read the tenant: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.load(this.id());
   }
 
 }

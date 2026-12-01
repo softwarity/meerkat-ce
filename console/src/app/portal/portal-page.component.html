@@ -1,5 +1,7 @@
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
 } @else {
   <mat-drawer-container class="wrap" autosize>
     <mat-drawer position="end" mode="over" [opened]="!!editing()" (closed)="onClosed()">

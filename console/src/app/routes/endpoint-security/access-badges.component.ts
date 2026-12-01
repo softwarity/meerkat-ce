@@ -118,10 +118,6 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
       .set.delegated .d {
         opacity: 0.32;
       }
-      .d-auth.on {
-        color: #d98420;
-        opacity: 1;
-      }
       .d-users.on {
         color: #2f6feb;
         opacity: 1;
@@ -133,6 +129,12 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
       .d-endpoints.on {
         color: #2f6feb;
         opacity: 1;
+      }
+      // A badge that is a door looks like one. Here and not in the screen
+      // that uses it: a rule there cannot reach inside this component.
+      .lvl.act,
+      .d-limits.act {
+        cursor: pointer;
       }
       // Actionable: this one goes somewhere, so it says so on hover.
       a.act {

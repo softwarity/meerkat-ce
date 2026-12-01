@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -170,20 +171,19 @@ func TestExternalLinksAVerifiedAddressOnly(t *testing.T) {
 		t.Fatal("an unverified address must not take over the local account")
 	}
 
-	// Verified: the SAME account, now reachable through the authority too, so
-	// someone moving to SSO keeps their tenants and their roles.
+	// Verified: the SAME account is named, but NOT joined: the authority's
+	// word on an address is not the account's consent (linkproof.go).
 	got, created, err = h.linkOrCreate(ctx, p, idp.Identity{
 		Subject: "sub-alice", Username: "alice", Email: "alice@acme.io", EmailVerified: true,
 	})
-	if err != nil {
-		t.Fatal(err)
+	if !errors.Is(err, errLinkProof) {
+		t.Fatalf("a verified address must ask the account for a proof, got %v", err)
 	}
 	if created || got.ID != local.ID {
-		t.Fatalf("a verified address must link the existing account, got created=%v id=%s", created, got.ID)
+		t.Fatalf("the account holding the address must be named, got created=%v id=%s", created, got.ID)
 	}
-	linked, err := st.UserByIdentity(ctx, "acme", "sub-alice")
-	if err != nil || linked.ID != local.ID {
-		t.Fatalf("the link was not recorded: %v %+v", err, linked)
+	if _, err := st.UserByIdentity(ctx, "acme", "sub-alice"); err == nil {
+		t.Fatal("the identity was joined without the account's proof")
 	}
 }
 

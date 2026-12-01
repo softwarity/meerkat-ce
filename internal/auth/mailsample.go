@@ -43,6 +43,9 @@ var MailSampleKinds = []MailSampleKind{
 	{"email-change", "New address confirmation", false},
 	{"email-changing", "Address change notice", false},
 	{"otp", "Sign-in code", false},
+	{"stepup-code", "Confirmation code", false},
+	{"link-code", "Joining a sign-in", false},
+	{"phone-off", "Phone approval turned off", false},
 	{"digest", "Expiring accounts", true},
 }
 
@@ -158,6 +161,12 @@ func sampleSpec(kind string, t map[string]string, app, base string) (mail.Spec, 
 			CodeNote:  fmt.Sprintf(t["mailOtpNote"], "10 "+t["minutes"]),
 			Outro:     []string{t["mailOtpOutro"]},
 		}, true
+	case "stepup-code":
+		return stepUpCodeSpec(t, app, "123456"), true
+	case "link-code":
+		return linkCodeSpec(t, app, "Acme SSO", "123456"), true
+	case "phone-off":
+		return phoneWithdrawnSpec(t, app), true
 	case "digest":
 		// English on purpose: the digest speaks to administrators and has no
 		// catalogue (NOTIF-04). The rows are fake but shaped exactly like the

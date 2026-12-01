@@ -31,6 +31,12 @@ services:
     image: ${MEERKAT_IMAGE:-docker.io/softwarity/meerkat:latest}
     ports:
       # Published on the routing mesh: any node answers, whichever task runs.
+      # The mesh rewrites the connection's source, though: the gateway sees an
+      # address of the mesh, not the caller's, and every per-address bound,
+      # the access log and the sign-in counters read that one. To keep the
+      # client's address, publish in mode: host - then a node answers only
+      # where a task runs, and update_config.order below has to be stop-first
+      # (a task started first would find the port still held).
       - target: 8080
         published: 8080
         mode: ingress

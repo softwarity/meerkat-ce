@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,13 +12,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { sessionStored } from '@softwarity/store';
-import { relativeTime } from '../shared/relative-time';
 import { ApiService, Issue, IssueStatus } from '../api.service';
 import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { ZonedDatePipe } from '../shared/zoned-date.pipe';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // The embedded issue tracker (ISSUE-03): the reports users file from the
 // injected user-button panel, with their screenshot and captured context.
@@ -44,6 +44,7 @@ import { errorText } from '../shared/http-error';
     MatSlideToggleModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     ZonedDatePipe,
   ],
   styleUrl: './issues-page.component.scss',
@@ -54,13 +55,14 @@ export class IssuesPageComponent {
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly dialogs = inject(DialogsService);
-  private readonly locale = inject(LOCALE_ID);
   protected readonly zone = inject(MeService).timezone;
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
 
   protected readonly statuses: IssueStatus[] = ['open', 'in-progress', 'closed'];
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   protected readonly issues = signal<Issue[]>([]);
   protected readonly search = signal('');
   // The collection switch: only an infra admin may read or flip it, so only
@@ -123,10 +125,12 @@ export class IssuesPageComponent {
     this.api.listIssues(this.view.$status()).subscribe({
       next: (issues) => {
         this.issues.set(issues);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => {
+      error: (e) => {
         this.issues.set([]);
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Issues_unread:Could not read the issues: ${errorText(e)}:reason:`);
         this.loading.set(false);
       },
     });
@@ -240,10 +244,5 @@ export class IssuesPageComponent {
 
   protected firstLine(text: string): string {
     return text.split('\n', 1)[0];
-  }
-
-  // The moment is written out; how long ago, on hover.
-  protected relWhen(at: number): string {
-    return relativeTime(at, this.locale);
   }
 }

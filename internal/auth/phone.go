@@ -191,6 +191,17 @@ func text(s string) template.HTML {
 
 // redecide moves a session to the second factor its account owes NOW.
 func (h *Handler) redecide(w http.ResponseWriter, r *http.Request, sess store.Session) {
+	// Joining an external identity waits for a second factor, and the phone
+	// is gone: back to the choice of another one, never to the end of the
+	// sign-in without it.
+	if s, ok := h.loadStepUp(r.Context(), h.sm.CurrentHash(r), sess.UserID); ok && s.For == stepUpLink {
+		if err := h.sm.SetPending(r.Context(), r, stepVerify); err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/"+stepVerify, http.StatusSeeOther)
+		return
+	}
 	step, err := h.nextStepAfterPassword(r.Context(), sess.UserID, trustTokenOf(r))
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)

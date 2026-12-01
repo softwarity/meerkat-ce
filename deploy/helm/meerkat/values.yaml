@@ -113,6 +113,20 @@ service:
   # open. On Docker Desktop, LoadBalancer publishes it on localhost.
   adminType: ClusterIP
   adminNodePort: ""
+  # Where a Service of this chart is published OUTSIDE the cluster (type
+  # LoadBalancer or NodePort: the application, the console, the plug), Local
+  # keeps the client's address: with Cluster, a node that receives the
+  # connection may forward it to a pod on another node and rewrites its source
+  # on the way, so the gateway sees a node's address instead of the caller's -
+  # and its per-address bounds, its access logs, the address ranges an API
+  # token is allowed from and the sign-in counters all read the wrong one.
+  # The trade-off: only the nodes running a gateway pod take traffic (the load
+  # balancer checks each node and drops the others), the balancing is per
+  # node rather than per pod, and when a pod moves to another node the load
+  # balancer needs a few seconds to notice. Cluster puts the old behaviour
+  # back; "" leaves the field out (Kubernetes then uses Cluster). Ignored on a
+  # ClusterIP Service, which has no outside traffic to keep anything of.
+  externalTrafficPolicy: Local
   # The INTERNAL plane: what the services behind the gateway call - the JWKS
   # their JWT verifies against, the scheduler's API. Always a ClusterIP, with
   # no setting to change it: nothing outside the cluster has a reason to reach

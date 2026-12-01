@@ -309,6 +309,13 @@ offers there a PEM pair, the file system, a keystore and **Ask cert-manager**.
   balancer such as Google Cloud's (`130.211.0.0/22`, `35.191.0.0/16`). They
   replace the private ranges: name a private proxy too if one stands between.
 
+The address a proxy forwards is only as good as the one it received: a
+Kubernetes Service with `externalTrafficPolicy: Cluster`, or a port on Swarm's
+routing mesh, hands over a node's address instead of the caller's, and no
+setting here can bring it back. Keep it where it arrives - `externalTrafficPolicy:
+Local` (the chart's default on a published Service) or ports in `mode: host` on
+Swarm, see [Kubernetes cluster](/docs/deploy/kubernetes#what-sits-in-front).
+
 A plane nobody said anything about keeps the old rule, the private ranges. See
 [Behind a proxy or a load balancer](/docs/deploy/one-gateway#behind-a-proxy-or-a-load-balancer)
 and [Behind a proxy that terminates TLS](/docs/operations/tls#behind-a-proxy-that-terminates-tls).

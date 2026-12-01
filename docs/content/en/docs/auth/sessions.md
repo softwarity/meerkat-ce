@@ -64,6 +64,17 @@ polling an endpoint. They hold a deadline and nothing else.
 A session from one plane is never accepted on the other. The answer to a
 data-plane cookie on the admin port is not "forbidden", it is "no session".
 
+## What the application receives
+
+None of Meerkat's cookies. Before a request leaves for the application, the
+gateway removes the session and its deadline, the trusted-browser mark, the
+cookies of a sign-in in progress (e-mail code, external provider, passkey), the
+maintenance pass and a UI test's cookie, on either scheme. The application's
+own cookies go through exactly as the browser wrote them, and so do the
+language and colour-scheme cookies, which are the visitor's choice and not a
+credential. There is no setting to keep them: an application that needs to know
+who is calling reads the identity its route forwards.
+
 ## How long a session lives
 
 The lifetime is **idle time, not total time**: every request pushes the deadline

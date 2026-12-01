@@ -2,9 +2,11 @@
   <app-form-field class="name-field" subscriptSizing="dynamic" i18n-label="@@Name" label="Name">
     <input matInput [value]="name()" (input)="name.set($any($event.target).value)" />
   </app-form-field>
-  <mat-slide-toggle [checked]="enabled()" (change)="enabled.set($event.checked)">
-    <ng-container i18n="@@Enabled">Enabled</ng-container>
-  </mat-slide-toggle>
+  <span [matTooltip]="enabledLock()">
+    <mat-slide-toggle [checked]="enabled()" [disabled]="!!enabledLock()" (change)="enabled.set($event.checked)">
+      <ng-container i18n="@@Enabled">Enabled</ng-container>
+    </mat-slide-toggle>
+  </span>
 </div>
 @if (scope.tenant(); as t) {
   <p class="meta">

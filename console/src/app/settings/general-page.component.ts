@@ -13,7 +13,8 @@ import { DialogsService } from '../shared/dialogs.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { BusinessAccessFormComponent } from '../identity/business-access-form.component';
 import { LiveChangesService } from '../shared/live-changes.service';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // Application-level General settings (root only): the GLOBAL working hours, the
 // value every tenant inherits unless it overrides. Saved through
@@ -26,6 +27,7 @@ import { errorText } from '../shared/http-error';
     MatButtonModule,
     MatCardModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     BusinessAccessFormComponent,
     EeLockComponent,
     MatIconModule,
@@ -42,6 +44,9 @@ export class GeneralPageComponent {
   private readonly dialogs = inject(DialogsService);
 
   protected readonly loading = signal(true);
+  // Settings that could not be read are not blank ones: the form stays away,
+  // or saving it would write the blanks over the real hours.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   protected readonly switching = signal(false);
   protected readonly multiTenant = this.me.multiTenant;
@@ -69,15 +74,24 @@ export class GeneralPageComponent {
       next: (s) => {
         this.settings.set(s);
         this.businessAccess.set(s.businessAccess ?? { inherited: false });
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Settings_unread:Could not read the settings: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
   }
 
   protected save(): void {
     const s = this.settings();
-    if (!s) return;
+    if (!s || this.loadError()) return;
     this.saving.set(true);
     this.api
       .updateSettings({ businessAccess: { ...this.businessAccess(), inherited: false } })

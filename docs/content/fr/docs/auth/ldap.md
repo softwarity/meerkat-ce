@@ -38,6 +38,7 @@ locaux désactivés.
 |---|---|
 | Dialect | *Directory (OpenLDAP and friends)* ou *Active Directory*. Il fixe les valeurs par défaut ci-dessous |
 | Server URL | le schéma se choisit, il ne se saisit pas : `ldaps://dc1.acme.io:636` ou `ldap://...` |
+| Switch to TLS before signing in (StartTLS) | `ldap://` seulement : la connexion passe en TLS avant que rien ne soit envoyé. Désactivé par défaut |
 | Search base | le point de départ de la recherche, `dc=acme,dc=io` |
 | Service account | le DN qui effectue la **recherche**, jamais une connexion : `cn=meerkat,ou=services,dc=acme,dc=io`. Laissez-le vide pour une recherche anonyme |
 | Service password | son mot de passe, ou une référence au coffre |
@@ -86,8 +87,10 @@ sur un tenant.
 
 ## TLS
 
-TLS s'applique quand l'URL commence par `ldaps://`, et seulement dans ce cas. La version
-minimale est TLS 1.2. Il n'y a ni StartTLS sur le port `389`, ni certificat client, ni
+TLS s'applique quand l'URL commence par `ldaps://`, ou sur `ldap://` avec **StartTLS**
+coché : la connexion passe en TLS avant l'authentification, avec les mêmes réglages, et un
+annuaire qui ne propose pas StartTLS est refusé plutôt qu'utilisé en clair. La version
+minimale est TLS 1.2. Il n'y a ni certificat client, ni
 autorité de certification personnalisée : pour un annuaire au certificat auto-signé, la
 seule option que propose l'écran, sans détour, est *Skip the certificate check*.
 

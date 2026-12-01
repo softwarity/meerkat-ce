@@ -10,7 +10,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, LocaleString } from '../../api.service';
 import { BuiltInPagesScope } from './built-in-pages.scope';
 import { pickFiles } from '../../shared/file-pick';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 import { saveText } from '../../shared/save-text';
 
 // The Locale tab: the strings of the page on the right, in the language on the
@@ -38,6 +39,7 @@ const GROUP_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-locale-tab',
   imports: [
+    LoadFailedComponent,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -56,6 +58,8 @@ export class LocaleTabComponent {
 
   protected readonly strings = signal<LocaleString[]>([]);
   protected readonly loading = signal(false);
+  // The strings could not be read: not a screen with nothing to translate.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   // Key to the value on screen, for the rows that were touched. Only these are
   // sent: a screen saves what it edited, not the whole catalogue.
@@ -90,16 +94,31 @@ export class LocaleTabComponent {
       const code = this.scope.previewLocale();
       const tpl = this.scope.template();
       if (!code || !tpl) return;
-      this.loading.set(true);
-      this.edits.set({});
-      this.api.localeStrings(code, tpl).subscribe({
-        next: (r) => {
-          this.strings.set(r.strings);
-          this.loading.set(false);
-        },
-        error: () => this.loading.set(false),
-      });
+      this.read(code, tpl);
     });
+  }
+
+  private read(code: string, tpl: string): void {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.edits.set({});
+    this.api.localeStrings(code, tpl).subscribe({
+      next: (r) => {
+        this.strings.set(r.strings);
+        this.loading.set(false);
+      },
+      error: (e) => {
+        this.strings.set([]);
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Locale_strings_unread:Could not read the texts: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected retry(): void {
+    const code = this.scope.previewLocale();
+    const tpl = this.scope.template();
+    if (code && tpl) this.read(code, tpl);
   }
 
   // Why the number is there, said in full: the count alone reads as a score.

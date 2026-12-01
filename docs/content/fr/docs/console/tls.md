@@ -326,6 +326,13 @@ cert-manager**.
   `35.191.0.0/16`). Elles remplacent les plages privées : nommez aussi un proxy
   privé s'il y en a un entre les deux.
 
+L'adresse qu'un proxy transmet ne vaut que celle qu'il a reçue : un Service Kubernetes
+en `externalTrafficPolicy: Cluster`, ou un port sur le routing mesh de Swarm, transmet
+l'adresse d'un nœud au lieu de celle de l'appelant, et aucun réglage ici ne peut la
+retrouver. Gardez-la là où elle arrive : `externalTrafficPolicy: Local` (la valeur par
+défaut du chart sur un Service publié) ou des ports en `mode: host` sur Swarm, voir
+[Cluster Kubernetes](/docs/deploy/kubernetes#ce-qui-se-trouve-devant).
+
 Un plan dont personne n'a rien dit garde l'ancienne règle, les plages privées.
 Voir [Derrière un proxy ou un load balancer](/docs/deploy/one-gateway#derrire-un-proxy-ou-un-load-balancer)
 et [Derrière un proxy qui termine le TLS](/docs/operations/tls#derrire-un-proxy-qui-termine-le-tls).

@@ -49,17 +49,30 @@ and leaves to others - in [Infrastructure administrator](/docs/access/infra-admi
 - Security: the password policy, the throttle, two-factor, passkeys, tokens, the session lifetime
 - Built-in pages: theme, layout, branding - and the navigation portal
 - On a single-tenant installation, that tenant's groups, members and group rules
+- The switch between one tenant and several
+- Forcing a password change on every account at once
+- Switching a tenant on or off
+
+**infra admin or app admin**, each for their own plane:
+
+- Access tokens for the control plane, and connecting an agent
 
 **root only**, on top of both:
 
-- Access tokens for the control plane, and connecting an agent
 - The configuration: export, import, restore points, history, backup
-- The switch between one tenant and several
-- Forcing a password change on every account at once
 - Granting or revoking **root**, and editing a root account at all
+- Resetting a password to a temporary one, shown once: anybody else's reset
+  mails the person a link to choose a new one, and needs a mail relay
 
 The last enabled root cannot be demoted or disabled. The gateway keeps one door
 open for itself.
+
+## Who grants a capability
+
+Root grants and revokes any of them. Anybody else grants or revokes a
+capability **they hold themselves** - an app admin makes another app admin, not
+an infra admin - and never changes their **own**: another administrator does
+it, or root.
 
 ![An account and the capabilities it carries, on the Users screen](img/console/users.webp)
 

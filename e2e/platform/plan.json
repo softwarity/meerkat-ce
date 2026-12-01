@@ -2915,6 +2915,17 @@
    "fr": "Avec un client de test qui joue le téléphone : la connexion d'un compte dont l'appareil appairé approuve les connexions s'arrête à l'étape du téléphone, avant le tenant ; la page montre deux chiffres, dans data-approval-number et en toutes lettres ; le push porte le navigateur, l'adresse et l'heure, jamais le nombre, scellé pour chaque appareil qui approuve ; l'application ouverte sans le push lit la connexion en attente ; une réponse signée par la clé d'appareil et non par la clé d'approbation est refusée ; le bon nombre approuve, la page l'apprend par son canal live (sur l'un ou l'autre plan) et continue une fois, pour sa seule session, l'historique disant mot de passe + téléphone ; un mauvais nombre ou Ce n'était pas moi refuse, Ce n'était pas moi écrit au compte ; trois refus de suite suspendent l'approbation 15 minutes, la page disant jusqu'à quand, le code restant offert ; une nouvelle tentative remplace celle en attente et sa page l'apprend ; passer au code retire la demande ; un appareil retiré ou l'approbation coupée décide de nouveau l'étape (le code, son enrôlement quand le MFA est obligatoire, ou rien) ; l'approbation compte comme second facteur obligatoire ; la clé d'approbation est à part, refusée si c'est la clé d'appareil ou tant que l'approbation est coupée sur la passerelle ; l'interrupteur de l'écran Security est refusé sur l'image communautaire. À la main à chaque version de l'application : une connexion approuvée sur un iPhone et sur un téléphone Android."
   },
   {
+   "id": "MOBILE-07",
+   "priority": "-",
+   "feasibility": "blocked",
+   "targets": [],
+   "editions": [
+    "EE"
+   ],
+   "en": "Not built (hardware attestation of the approval key).",
+   "fr": "Non construite (attestation matérielle de la clé d'approbation)."
+  },
+  {
    "id": "QUOTA-01",
    "priority": "P2",
    "feasibility": "medium",

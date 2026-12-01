@@ -105,7 +105,7 @@
    editing" and "what is served" is invisible, and an admin leaves believing
    they shipped. (THEME-06) */
 .current-pill.warn {
-  outline: 2px solid var(--mat-sys-tertiary, #b58b00);
+  outline: 2px solid var(--mat-sys-tertiary);
   outline-offset: 2px;
 }
 
@@ -117,7 +117,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--mat-sys-tertiary, #b58b00);
+  background: var(--mat-sys-tertiary);
   border: 1px solid var(--mat-sys-surface);
 }
 

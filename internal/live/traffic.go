@@ -40,7 +40,8 @@ type Traffic struct {
 	// each time would leak one per subscription ever opened, and the sampler
 	// would walk every one of them on every tick. A constant Key means at most
 	// one pump at a time, so one channel is both correct and the only shape
-	// that does not accumulate.
+	// that does not accumulate. A source read under several keys is another
+	// matter: one channel wakes one of its reads per send (see fanout).
 	once sync.Once
 	wake <-chan struct{}
 }

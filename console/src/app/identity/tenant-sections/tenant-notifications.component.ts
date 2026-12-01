@@ -16,7 +16,8 @@ import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { offByText } from '../../notifications/notify-levels';
 import { IdentityDrawer } from '../identity-drawer';
 import { TenantScope } from '../tenant-scope';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The tenant's notifications (NOTIF-05), its administrator's level: a switch
 // that can only take away what root and the application admin allowed, and
@@ -25,6 +26,7 @@ import { errorText } from '../../shared/http-error';
 @Component({
   selector: 'app-tenant-notifications',
   imports: [
+    LoadFailedComponent,
     EeLockComponent,
     MatRippleModule,
     MatButtonModule,
@@ -50,6 +52,8 @@ export class TenantNotificationsComponent {
 
   protected readonly view = signal<TenantNotify | null>(null);
   protected readonly list = signal<SentNotification[]>([]);
+  // The switch or the list could not be read: said, not drawn as empty.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   // Why the switch cannot be turned on: a level above turned it off.
   protected readonly reason = computed(() => {
@@ -75,13 +79,29 @@ export class TenantNotificationsComponent {
   }
 
   private load(id: string): void {
-    this.api.tenantNotify(id).subscribe((v) => this.view.set(v));
-    this.api.tenantNotifications(id).subscribe((l) => {
-      this.list.set(l);
-      const open = this.drawer.notification();
-      const fresh = open && l.find((n) => n.id === open.id);
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(open)) this.drawer.openNotification(fresh);
+    this.loadError.set('');
+    this.api.tenantNotify(id).subscribe({
+      next: (v) => this.view.set(v),
+      error: (e: unknown) => this.unread(e),
     });
+    this.api.tenantNotifications(id).subscribe({
+      next: (l) => {
+        this.list.set(l);
+        const open = this.drawer.notification();
+        const fresh = open && l.find((n) => n.id === open.id);
+        if (fresh && JSON.stringify(fresh) !== JSON.stringify(open)) this.drawer.openNotification(fresh);
+      },
+      error: (e: unknown) => this.unread(e),
+    });
+  }
+
+  private unread(e: unknown): void {
+    if (!isRefusal(e)) this.loadError.set($localize`:@@Notifications_unread:Could not read the notifications: ${errorText(e)}:reason:`);
+  }
+
+  protected retry(): void {
+    const t = this.scope.tenant();
+    if (t) this.load(t.id);
   }
 
   protected set(e: MatSlideToggleChange): void {

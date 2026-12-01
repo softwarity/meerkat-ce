@@ -194,9 +194,11 @@ without `includeSubDomains`.
 > `http://name:8080` to `https://name:8080` - a plain port - and every address in
 > the clear under that name, the console's included, would stop answering. On
 > other ports the redirect alone does the work, on every visit, and HTTPS answers
-> carry `max-age=0`, which makes a browser forget a promise made before. The same
-> `max-age=0` is sent when Force HTTPS is switched off, so browsers stop insisting
-> at their next HTTPS visit rather than when the duration runs out.
+> carry no HSTS at all: a `max-age=0` there would cancel, for the whole name, the
+> promise 443 makes. `max-age=0`, which makes a browser forget a promise made
+> before, is sent only once Force HTTPS is switched off, by both planes, so
+> browsers stop insisting at their next HTTPS visit rather than when the duration
+> runs out.
 
 > [!WARNING]
 > A browser keeps the promise for the whole duration, even if the certificates

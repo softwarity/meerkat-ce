@@ -2581,6 +2581,17 @@ func (h *Handler) Register(raw Mux) {
 	mux.HandleFunc("GET /profile/passkeys", h.showPasskeys)
 	mux.HandleFunc("GET /profile/authorities", h.showAuthorities)
 	mux.HandleFunc("GET /profile/connect/{provider}", h.showConnect)
+	// "Prove it is you" (stepup.go), for the signed in and the half signed in:
+	// on both planes, like the profile and the sign-in steps it serves.
+	mux.HandleFunc("GET /"+stepVerify, h.showStepUp)
+	mux.HandleFunc("POST /"+stepVerify, h.doStepUp)
+	mux.HandleFunc("POST /"+stepVerify+"/passkey/start", h.stepUpPasskeyStart)
+	mux.HandleFunc("POST /"+stepVerify+"/passkey/finish", h.stepUpPasskeyFinish)
+	mux.HandleFunc("GET /"+stepVerify+"/provider/{provider}", h.stepUpProvider)
+	// The code that proves an account's address before an external sign-in
+	// is joined to it (linkproof.go).
+	mux.HandleFunc("GET /link-account", h.showLinkAccount)
+	mux.HandleFunc("POST /link-account", h.doLinkAccount)
 	mux.HandleFunc("POST /profile/disconnect/{provider}", h.doDisconnect)
 	mux.HandleFunc("GET /profile/history", h.showProfileHistory)
 	// The account's live sessions, each closable (AUTH-14, SEC-07).
@@ -3067,6 +3078,17 @@ func (h *Handler) nextStepAfterPassword(ctx context.Context, userID, trustToken 
 	if required {
 		return stepTOTPEnroll, nil
 	}
+	// The phone WAS this account's second factor, and an administrator turned
+	// its approval (or the app) off: an authenticator app takes its place at
+	// once, required or not. Otherwise a policy change would quietly bring
+	// the account down to its password alone (phonewithdrawn.go).
+	withdrawn, err := h.phoneWithdrawn(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	if withdrawn {
+		return stepTOTPEnroll, nil
+	}
 	return "", nil
 }
 
@@ -3129,6 +3151,7 @@ func (h *Handler) continueAfterStep(w http.ResponseWriter, r *http.Request, user
 			return
 		}
 		h.boundSession(w, r, until)
+		h.recordTenant(r, userID, "", memberships[0].TenantID)
 		if h.applyGroupStep(r, userID, memberships[0].TenantID) {
 			next = "/select-group"
 		}
@@ -3236,6 +3259,14 @@ func (h *Handler) advanceAfterPassword(w http.ResponseWriter, r *http.Request, s
 // finishFlow clears the login-flow step and resumes tenant resolution - the
 // terminal transition once every AUTH-05 step (password, MFA) is satisfied.
 func (h *Handler) finishFlow(w http.ResponseWriter, r *http.Request, sess store.Session) {
+	// A half sign-in that was joining an external identity to this account
+	// (linkproof.go) and chose the code or the phone for its second factor:
+	// the factor is given, the identity is joined now.
+	if sess.Pending == stepTOTP || sess.Pending == stepPhone {
+		if !h.joinWaitingLink(w, r, sess) {
+			return
+		}
+	}
 	if err := h.sm.ClearPending(r.Context(), r); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -3249,7 +3280,7 @@ func (h *Handler) finishFlow(w http.ResponseWriter, r *http.Request, sess store.
 		method = loginMethodPassword
 	}
 	switch sess.Pending {
-	case stepTOTP, stepTOTPEnroll:
+	case stepTOTP, stepTOTPEnroll, stepVerify:
 		method = withSecondFactor(method)
 	case stepPhone:
 		method = withPhone(method)
@@ -3457,10 +3488,21 @@ func (h *Handler) doProfilePassword(w http.ResponseWriter, r *http.Request) {
 	current := r.PostFormValue("current")
 	password := r.PostFormValue("password")
 	confirm := r.PostFormValue("confirm")
-	switch {
-	case bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil:
+	// The current password is checked under the same per-account counter as
+	// the address change (doProfileEmail): a session somebody else holds must
+	// not become a way to try passwords at leisure.
+	key := "pwcheck|" + sess.UserID
+	if h.regLimit.count(r.Context(), key, 15*time.Minute) >= 5 {
+		h.renderProfilePassword(w, r, h.tr(r, "errTooManyAttempts"), http.StatusTooManyRequests)
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil {
+		h.regLimit.hit(r.Context(), key)
 		h.renderProfilePassword(w, r, h.tr(r, "errPwCurrentWrong"), http.StatusUnprocessableEntity)
 		return
+	}
+	h.regLimit.reset(r.Context(), key)
+	switch {
 	case !h.passwordPolicy(r.Context()).Accepts(password):
 		h.renderProfilePassword(w, r, h.tr(r, "errPwPolicy"), http.StatusUnprocessableEntity)
 		return
@@ -4000,6 +4042,12 @@ func (h *Handler) activeMemberships(ctx context.Context, userID string) ([]store
 // the hours of the group they then choose bound the session (doSelectGroup).
 func (h *Handler) hours(ctx context.Context, userID, tenantID string) (bool, int64) {
 	gid, choice := h.groupForTenant(ctx, userID, tenantID)
+	return h.hoursIn(ctx, userID, tenantID, gid, choice)
+}
+
+// hoursIn is hours once the group is decided: gid's hours, or with a choice
+// still owed, open when one of the person's groups is.
+func (h *Handler) hoursIn(ctx context.Context, userID, tenantID, gid string, choice bool) (bool, int64) {
 	if !choice {
 		return h.windowHours(ctx, userID, tenantID, gid)
 	}
@@ -4119,6 +4167,7 @@ func (h *Handler) showSelectTenant(w http.ResponseWriter, r *http.Request) {
 		}
 		h.boundSession(w, r, until)
 		h.securityOfIn(r, secSigninTenant, sess.UserID, memberships[0].TenantID, memberships[0].TenantName)
+		h.recordTenant(r, sess.UserID, sess.TenantID, memberships[0].TenantID)
 		if h.applyGroupStep(r, sess.UserID, memberships[0].TenantID) {
 			next = "/select-group"
 		}
@@ -4181,6 +4230,7 @@ func (h *Handler) doSelectTenant(w http.ResponseWriter, r *http.Request) {
 	// Entering an organisation - at sign-in, or switching later - is a line
 	// of its own, stamped with it: its administrators see who came in.
 	h.securityOfIn(r, secSigninTenant, sess.UserID, chosen.TenantID, chosen.TenantName)
+	h.recordTenant(r, sess.UserID, sess.TenantID, chosen.TenantID)
 	// Groups are per tenant: the switch reset the active group; in exclusive
 	// mode with several groups the user picks again for THIS tenant.
 	if h.applyGroupStep(r, sess.UserID, chosen.TenantID) {

@@ -22,7 +22,8 @@ import { RouteEditorComponent } from '../route-editor/route-editor.component';
 import { RoutesTableComponent } from '../routes-table/routes-table.component';
 import { GlobalPanelComponent } from '../global-panel/global-panel.component';
 import { SigningKeysPanelComponent } from '../signing-keys/signing-keys-panel.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 @Component({
   selector: 'app-routes-page',
@@ -35,6 +36,7 @@ import { errorText } from '../../shared/http-error';
     MatSidenavModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RoutesTableComponent,
     RouteEditorComponent,
     FormFieldComponent,
@@ -53,6 +55,8 @@ export class RoutesPageComponent {
   private readonly ar = inject(ActivatedRoute);
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   protected readonly routes = signal<Route[]>([]);
   // 157 routes on a real estate: the list is unusable without this. Matched on
   // what someone actually knows about a route - its name, where it sends, and
@@ -364,9 +368,13 @@ export class RoutesPageComponent {
       next: ({ catalog, routes }) => {
         this.catalog.set(catalog);
         this.routes.set(this.mindTheOpenEditor(routes, adopt));
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Routes_unread:Could not read the routes: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
   }
 

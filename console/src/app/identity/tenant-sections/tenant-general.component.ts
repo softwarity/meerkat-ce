@@ -6,6 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, BusinessAccess, Settings } from '../../api.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
@@ -30,6 +31,7 @@ import { errorText } from '../../shared/http-error';
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
+    MatTooltipModule,
     FormFieldComponent,
     BusinessAccessFormComponent,
     UserFieldsFormComponent,
@@ -47,6 +49,13 @@ export class TenantGeneralComponent {
   private readonly me = inject(MeService);
   protected readonly zone = this.me.timezone;
   protected readonly fieldsReadonly = computed(() => !this.me.isAppAdmin());
+  // Switching the tenant on or off is the application's decision (root, app
+  // admin): its own administrators would be the ones to switch it back on.
+  protected readonly enabledLock = computed(() =>
+    this.me.isAppAdmin()
+      ? ''
+      : $localize`:@@Tenant_switch_app_admin_only:Only root or an app admin switches a tenant on or off`,
+  );
 
   protected readonly saving = signal(false);
   private readonly settings = signal<Settings | null>(null);

@@ -93,6 +93,8 @@
           <router-outlet />
         </div>
       </div>
+    } @else if (loadError()) {
+      <app-load-failed [message]="loadError()" (retry)="retry()" />
     }
   </mat-drawer-content>
 

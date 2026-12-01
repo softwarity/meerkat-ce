@@ -991,7 +991,24 @@ type ReceivedFilter struct {
 	Closed bool
 	// Before pages: only what was created before this instant.
 	Before int64
-	Limit  int
+	// After pages without skipping: only what sorts after this row in the
+	// listing's order (newest first, then the id, descending), a row of the
+	// page before. It wins over Before.
+	After *ReceivedCursor
+	Limit int
+}
+
+// ReceivedCursor is a row of a listing, where the next page starts: two
+// notifications created in the same second are told apart by their id.
+type ReceivedCursor struct {
+	CreatedAt int64
+	ID        string
+}
+
+// Above says a row of that time and id comes before c in a listing: it was
+// on a page before the one c starts.
+func (c ReceivedCursor) Above(createdAt int64, id string) bool {
+	return createdAt > c.CreatedAt || (createdAt == c.CreatedAt && id > c.ID)
 }
 
 // ReceivedNotifications is what a user was given and still holds: not
@@ -1025,11 +1042,15 @@ func (s *Store) ReceivedNotifications(ctx context.Context, userID string, f Rece
 		q += ` AND n.level = ?`
 		args = append(args, f.Level)
 	}
-	if f.Before > 0 {
+	switch {
+	case f.After != nil:
+		q += ` AND (n.created_at < ? OR (n.created_at = ? AND n.id < ?))`
+		args = append(args, f.After.CreatedAt, f.After.CreatedAt, f.After.ID)
+	case f.Before > 0:
 		q += ` AND n.created_at < ?`
 		args = append(args, f.Before)
 	}
-	q += ` ORDER BY n.created_at DESC, n.id`
+	q += ` ORDER BY n.created_at DESC, n.id DESC`
 	limit := f.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 500

@@ -192,8 +192,16 @@ func (a *API) deleteGroupRule(w http.ResponseWriter, r *http.Request, actor stor
 // remembered name is how a mapping silently matches nothing:
 // "cn=Developers,OU=Groups" and "cn=developers,ou=groups" look the same to a
 // human and are two different strings here.
-func (a *API) reportedGroups(w http.ResponseWriter, r *http.Request, _ store.User) {
-	names, err := a.st.ReportedGroups(r.Context())
+//
+// Root and the app admins read every name; a tenant's administrator reads the
+// names reported for the tenant's own members only - another tenant's people,
+// and the directory groups they belong to, are not theirs to learn.
+func (a *API) reportedGroups(w http.ResponseWriter, r *http.Request, actor store.User) {
+	scope := r.PathValue("id")
+	if actor.Root || actor.AppAdmin {
+		scope = ""
+	}
+	names, err := a.st.ReportedGroups(r.Context(), scope)
 	if err != nil {
 		a.internal(w, err)
 		return

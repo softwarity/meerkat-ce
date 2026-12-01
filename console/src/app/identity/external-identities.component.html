@@ -31,7 +31,9 @@
          account, and one born at an authority whose link was never written -
          the second cannot sign in at all, and saying "local password only"
          would send the admin looking in the wrong place. -->
-    @if (hasPassword() === false) {
+    @if (loadError()) {
+      <app-load-failed [message]="loadError()" (retry)="retry()" />
+    } @else if (hasPassword() === false) {
       <p class="empty error" i18n="@@No_authority_and_no_password">
         This account cannot sign in: link an authority or set a password.
       </p>

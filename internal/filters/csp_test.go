@@ -2,6 +2,7 @@ package filters
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -120,9 +121,67 @@ func TestAdmitNonce(t *testing.T) {
 			"default-src 'self' https://cdn.example.com; script-src 'self' https://cdn.example.com 'nonce-N'; style-src 'self' https://cdn.example.com 'nonce-N'"},
 		{"default-src inline", "default-src 'self' 'unsafe-inline'", "default-src 'self' 'unsafe-inline'"},
 	} {
-		if got := admitNonce(c.in, "N"); got != c.want {
+		if got := admitNonce(c.in, "N", ""); got != c.want {
 			t.Errorf("%s: admitNonce(%q) = %q, want %q", c.name, c.in, got, c.want)
 		}
+	}
+}
+
+// With the page's origin known, a policy is opened to the gateway's own
+// prefix on it, never to the whole origin: an application that kept its own
+// same-origin scripts out of its policy keeps them out.
+func TestOnlyTheGatewaysPrefixIsAdmitted(t *testing.T) {
+	const o = "https://app.example.com"
+	calls := "connect-src " + o + "/meerkat/ " + o + "/logout " + o + "/select-tenant " + o + "/select-group"
+	for _, c := range []struct{ name, in, want string }{
+		{"none", "script-src 'none'", "script-src 'nonce-N' " + o + "/meerkat/"},
+		{"a CDN only", "script-src https://cdn.example.com", "script-src https://cdn.example.com 'nonce-N' " + o + "/meerkat/"},
+		{"'self' admits it already", "script-src 'self'", "script-src 'self' 'nonce-N'"},
+		{"told before", "script-src " + o + "/meerkat/", "script-src " + o + "/meerkat/ 'nonce-N'"},
+		{"strict-dynamic", "script-src 'strict-dynamic'", "script-src 'strict-dynamic' 'nonce-N'"},
+		{"calls restricted", "script-src 'self' 'unsafe-inline'; connect-src https://api.example.com",
+			"script-src 'self' 'unsafe-inline'; connect-src https://api.example.com " + o + "/meerkat/ " + o + "/logout " + o + "/select-tenant " + o + "/select-group"},
+		{"calls closed", "default-src 'none'",
+			"default-src 'none'; script-src 'nonce-N' " + o + "/meerkat/; style-src 'nonce-N'; " + calls},
+		{"calls to the origin already", "connect-src 'self'", "connect-src 'self'"},
+	} {
+		if got := admitNonce(c.in, "N", o); got != c.want {
+			t.Errorf("%s: admitNonce(%q) =\n %q, want\n %q", c.name, c.in, got, c.want)
+		}
+	}
+}
+
+// The origin is the one the browser used: from the forwarding headers on a
+// request that went upstream, from the request itself on an answer the route
+// wrote, and unknown (the whole origin, 'self') when neither says.
+func TestThePagesOriginIsTheBrowsers(t *testing.T) {
+	out, _ := http.NewRequest("GET", "http://10.0.0.5:3000/app/", nil)
+	out.Header.Set("X-Forwarded-Host", "app.example.com")
+	out.Header.Set("X-Forwarded-Proto", "https")
+	if got := pageOrigin(out); got != "https://app.example.com" {
+		t.Errorf("proxied: %q", got)
+	}
+	out.Header.Del("X-Forwarded-Host")
+	if got := pageOrigin(out); got != "" {
+		t.Errorf("proxied, no forwarding header: %q", got)
+	}
+	in := httptest.NewRequest("GET", "/app/", nil)
+	in.Host = "app.example.com:8080"
+	if got := pageOrigin(in); got != "http://app.example.com:8080" {
+		t.Errorf("own answer: %q", got)
+	}
+	if got := pageOrigin(nil); got != "" {
+		t.Errorf("no request: %q", got)
+	}
+
+	res := htmlResponse(`<html><head></head><body></body></html>`, http.Header{cspHeader: {"script-src 'none'; connect-src 'none'"}})
+	res.Request = in
+	if err := InjectAfterHead(agent)(res); err != nil {
+		t.Fatal(err)
+	}
+	got := res.Header.Get(cspHeader)
+	if !strings.Contains(got, "http://app.example.com:8080/meerkat/") || strings.Contains(got, "'self'") {
+		t.Errorf("the policy must name the gateway's prefix on the page's origin, got %q", got)
 	}
 }
 

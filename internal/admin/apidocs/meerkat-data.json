@@ -2146,10 +2146,19 @@
             }
           },
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The next page: the next of the page before, as answered. Every notification once, in a stable order (newest first, then by id); it wins over before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
-            "description": "Unix seconds: the next page",
+            "description": "Unix seconds: only what was created before. Pages by the second: prefer cursor",
             "schema": {
               "type": "integer",
               "format": "int64"
@@ -3829,7 +3838,7 @@
           "Pages"
         ],
         "summary": "Connect an external provider",
-        "description": "Sends the browser to the provider; back to `/profile/authorities` once connected.",
+        "description": "Asks a fresh step-up proof first (to /verify-identity, which comes back here), then sends the browser to the provider; back to /profile/authorities once connected.",
         "operationId": "connectAuthority",
         "responses": {
           "303": {
@@ -5061,7 +5070,7 @@
         ],
         "summary": "Make a pairing QR code",
         "operationId": "newMobilePairingToken",
-        "description": "Two minutes, one use, bound to the account, its tenant and this session.",
+        "description": "Two minutes, one use, bound to the account and its tenant. The link's g is the gateway's scheme and host, never a path: a gateway is served at the root of its host.",
         "security": [
           {
             "session": []
@@ -5376,7 +5385,7 @@
         ],
         "summary": "Type the code the device shows",
         "operationId": "confirmMobilePairing",
-        "description": "Five wrong codes cancel the pairing.",
+        "description": "Requires a fresh step-up proof for the pairing (GET /verify-identity?for=pair), checked before the code and spent with the pairing. Five wrong codes cancel the pairing.",
         "security": [
           {
             "session": []
@@ -5427,11 +5436,23 @@
             }
           },
           "403": {
-            "description": "Cross-site write refused",
+            "description": "Cross-site write refused; or no fresh proof: stepUp names the page that asks for one; or the account has no way to prove it is you",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "stepUp": {
+                      "type": "string",
+                      "description": "The step-up page to open, then come back"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -5729,7 +5750,7 @@
         "summary": "Read the app's menu (the app)",
         "operationId": "mobilePortal",
         "x-meerkat-edition": "enterprise",
-        "description": "The menu built in the console (Application > Mobile) for the device's format, or the one ?format= asks (a foldable opened as a tablet), with the entries the person's roles in the tenant open; an entry whose route is turned off comes greyed (off). Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "description": "The menu built in the console (Application > Mobile) for the format the device declared when it scanned, or the one ?format= asks when that one is offered too (a foldable paired as a phone and opened as a tablet), with the entries the person's roles in the tenant open; an entry whose route is turned off comes greyed (off). Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
         "parameters": [
           {
             "name": "format",
@@ -5871,7 +5892,7 @@
             }
           },
           "409": {
-            "description": "The device is not paired yet, or its format is no longer offered",
+            "description": "The device is not paired yet, or the format it declared when it scanned is no longer offered, whatever ?format= asks",
             "content": {
               "application/json": {
                 "schema": {
@@ -6077,7 +6098,7 @@
         "summary": "Open the session (the app's web view)",
         "operationId": "mobileOpen",
         "x-meerkat-edition": "enterprise",
-        "description": "Spends the address /session gave: the session cookie, then the page asked. Same lifetime and hours as a sign-in in that tenant; refused when the account, the membership or the tenant no longer let the person in.",
+        "description": "Spends the address /session gave, in the app's web view only (its User-Agent holds MeerkatCompanion/): the session cookie, then the page asked. Same lifetime and hours as a sign-in in that tenant; refused when the account, the membership or the tenant no longer let the person in. Loaded anywhere else, a page says to open it from the app, and nothing is spent or signed in. When the pairing's group is no longer the account's and it holds several, the page asked is reached through the group chooser.",
         "parameters": [
           {
             "name": "t",
@@ -6109,7 +6130,7 @@
             "description": "No t"
           },
           "403": {
-            "description": "The account, the membership, the tenant or the hours refuse it"
+            "description": "Not the app's web view (a page that says to open it from the app), or the account, the membership, the tenant or the hours refuse it"
           },
           "410": {
             "description": "Already used, too old, or the device is no longer paired"
@@ -6318,7 +6339,7 @@
         "summary": "Download the shortcut's profile (Safari)",
         "operationId": "mobileShortcutProfile",
         "x-meerkat-edition": "enterprise",
-        "description": "The Web Clip configuration profile, downloaded from the shortcut's page: Safari hands it to Settings, where the person installs it. It can be downloaded again for the ten minutes the address lives.",
+        "description": "The Web Clip configuration profile, downloaded from the shortcut's page: Safari hands it to Settings, where the person installs it. It can be downloaded again for the ten minutes the address lives. Signed (CMS SignedData, DER, the profile inside, the chain included) with the certificate and key the data plane serves the gateway's public name with, when it holds one: Settings then shows it verified when a public authority issued that certificate. Unsigned otherwise (a plist).",
         "parameters": [
           {
             "name": "t",
@@ -6347,7 +6368,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The profile",
+            "description": "The profile, signed or not",
             "content": {
               "application/x-apple-aspen-config": {
                 "schema": {
@@ -6455,7 +6476,7 @@
         ],
         "summary": "Approve this account's sign-ins on this device (the app)",
         "operationId": "setMobileApprovalKey",
-        "description": "The approval key: a P-256 key of its own, made in the device's secure hardware with the person's presence required (biometrics or the device's code), base64 of its SubjectPublicKeyInfo DER. From then on the device approves its account's sign-ins, in every tenant. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
+        "description": "The approval key: a P-256 key of its own, made in the device's secure hardware with the person's presence required (biometrics or the device's code), base64 of its SubjectPublicKeyInfo DER, and signature, the proof the device holds it: base64 of the DER ECDSA-SHA256 signature by that new key of \"meerkat-approval-key/v1\", the pairing id and the publicKey exactly as sent, one per line (no newline at the end). From then on the device approves its account's sign-ins, in every tenant. Signed by the device: X-Meerkat-Pairing, X-Meerkat-Time (unix seconds, 5 minutes off at most) and X-Meerkat-Signature, the base64 DER ECDSA-SHA256 of METHOD, path with query, time and hex SHA-256 of the body, one per line. The protocol: meerkat-mobile's PROTOCOL.md.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6463,10 +6484,14 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "publicKey"
+                  "publicKey",
+                  "signature"
                 ],
                 "properties": {
                   "publicKey": {
+                    "type": "string"
+                  },
+                  "signature": {
                     "type": "string"
                   }
                 }
@@ -6509,7 +6534,7 @@
             }
           },
           "422": {
-            "description": "Not a P-256 key, or the device key itself",
+            "description": "Not a P-256 key, or the device key itself (field publicKey); a signature missing or not by that key (field signature)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6768,6 +6793,14 @@
           },
           {
             "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {
@@ -7247,6 +7280,318 @@
           }
         },
         "x-meerkat-edition": "enterprise"
+      }
+    },
+    "/verify-identity": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Show the step-up: confirm it is you",
+        "description": "A fresh proof asked before an action that adds a way into the account: connecting a provider, confirming a phone pairing, or joining an external sign-in to the account that holds its address. Offers the proofs the account has: authenticator app code, passkey, code mailed to the address (with a mail relay), password, signing in again at a linked provider. When joining an external sign-in, only the second factors (authenticator app, passkey, paired phone). A proof is kept for the session, for ten minutes, for one purpose, and spent once. The page posts its own form to the same path.",
+        "operationId": "stepUpPage",
+        "parameters": [
+          {
+            "name": "for",
+            "in": "query",
+            "required": false,
+            "description": "pair: start a step-up for a phone pairing (signed in only)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pair"
+              ]
+            }
+          },
+          {
+            "name": "back",
+            "in": "query",
+            "required": false,
+            "description": "Path of this gateway to return to once proved (with for)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "way",
+            "in": "query",
+            "required": false,
+            "description": "The proof to give: totp, password or mail. Without it, the list",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "totp",
+                "password",
+                "mail"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "303": {
+            "description": "Proved already: back where it was asked from. Nothing asked: the profile. Not signed in: the sign-in page",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "400": {
+            "description": "A half sign-in whose step-up expired: the sign-in page, with the error",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/verify-identity/provider/{provider}": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Prove it is you at a linked provider",
+        "description": "Sends the browser to a provider linked to the account; its answer comes back to the ordinary callback and proves the step-up only if it names this very account.",
+        "operationId": "stepUpProvider",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "description": "The provider's id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To the provider, or onward when nothing is asked",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "404": {
+            "description": "Not a provider linked to this account: the step-up page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Provider unreachable: the step-up page with an error",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/verify-identity/passkey/start": {
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Start a passkey step-up",
+        "operationId": "stepUpPasskeyStart",
+        "description": "Returns a single-use challenge (5 minutes) and the options for navigator.credentials.get(), limited to this account's passkeys, user verification required. Byte fields are base64url.",
+        "responses": {
+          "200": {
+            "description": "The challenge and its options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyLoginStart"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No passkey to confirm with, or cross-site",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing waits for a proof on this session",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/verify-identity/passkey/finish": {
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Finish a passkey step-up",
+        "operationId": "stepUpPasskeyFinish",
+        "description": "Verifies the passkey for this account. A signature counter gone backwards is refused and written to the security trail.",
+        "parameters": [
+          {
+            "name": "challenge",
+            "in": "query",
+            "required": true,
+            "description": "Challenge id from /verify-identity/passkey/start",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAssertion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Proved: back where it was asked from, or, joining an external sign-in, onward with the sign-in",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "400": {
+            "description": "Unreadable assertion, with the reason",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or passkey not verified",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Challenge drawn for another account, or cross-site",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing waits for a proof on this session",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Challenge expired or used: start again",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/link-account": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Join an external sign-in: the code page",
+        "description": "Shown only as the answer of an external sign-in whose verified address an account here holds: a code went to that account's address, and the page's form posts it here. Nothing is joined on the provider's word. Reached directly, it sends to the sign-in page.",
+        "operationId": "linkAccountPage",
+        "responses": {
+          "303": {
+            "description": "To the sign-in page",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          }
+        },
+        "security": []
       }
     }
   },
@@ -8434,11 +8779,15 @@
           },
           "more": {
             "type": "boolean",
-            "description": "More pages: ask again with `before` the last `createdAt`"
+            "description": "More pages: ask again with cursor set to next"
+          },
+          "next": {
+            "type": "string",
+            "description": "Present when more is: the cursor of the next page, opaque"
           },
           "tenants": {
             "type": "array",
-            "description": "First page only (no `before`): every tenant the reader holds notifications in, by name, whatever `tenant` asked. Offer a filter when there are two or more",
+            "description": "First page only (no `before`, no `cursor`): every tenant the reader holds notifications in, by name, whatever `tenant` asked. Offer a filter when there are two or more",
             "items": {
               "$ref": "#/components/schemas/NotificationTenantCount"
             }

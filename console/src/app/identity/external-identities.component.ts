@@ -6,6 +6,8 @@ import { catchError, of } from 'rxjs';
 import { ApiService, UserIdentities } from '../api.service';
 import { MeService } from '../me.service';
 import { ZonedDatePipe } from '../shared/zoned-date.pipe';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // The authorities a person can sign in through (AUTH-19), and what each one
 // last said about them. Read-only, and deliberately raw.
@@ -18,7 +20,7 @@ import { ZonedDatePipe } from '../shared/zoned-date.pipe';
 // that: what is displayed has to be exactly what a mapping would match.
 @Component({
   selector: 'app-external-identities',
-  imports: [MatIconModule, MatTooltipModule, LoadingIndicatorComponent, ZonedDatePipe],
+  imports: [LoadFailedComponent, MatIconModule, MatTooltipModule, LoadingIndicatorComponent, ZonedDatePipe],
   styleUrl: './external-identities.component.scss',
   templateUrl: './external-identities.component.html',
 })
@@ -31,6 +33,8 @@ export class ExternalIdentitiesComponent {
   private readonly api = inject(ApiService);
   protected readonly zone = inject(MeService).timezone;
   protected readonly identities = signal<UserIdentities | null>(null);
+  // Not read is not "signs in with its local password only".
+  protected readonly loadError = signal('');
 
   constructor() {
     effect(() => {
@@ -41,10 +45,22 @@ export class ExternalIdentitiesComponent {
 
   private load(userId: string): void {
     this.identities.set(null);
+    this.loadError.set('');
     this.api
       .userIdentities(userId)
-      .pipe(catchError(() => of<UserIdentities>({ identities: [], localSignIn: true })))
+      .pipe(
+        catchError((e: unknown) => {
+          if (!isRefusal(e)) {
+            this.loadError.set($localize`:@@Identities_unread:Could not read the authorities of this account: ${errorText(e)}:reason:`);
+          }
+          return of<UserIdentities>({ identities: [], localSignIn: true });
+        }),
+      )
       .subscribe((view) => this.identities.set(view));
+  }
+
+  protected retry(): void {
+    this.load(this.userId());
   }
 
   // The icon says at a glance which kind of authority answered.

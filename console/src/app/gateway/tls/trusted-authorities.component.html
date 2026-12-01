@@ -42,6 +42,10 @@
       </button>
     </div>
   } @empty {
-    <p class="none" i18n="@@Trust_none">No authority beyond the public ones.</p>
+    @if (loadError()) {
+      <app-load-failed [message]="loadError()" (retry)="load()" />
+    } @else {
+      <p class="none" i18n="@@Trust_none">No authority beyond the public ones.</p>
+    }
   }
 </section>

@@ -84,6 +84,11 @@ and the long tail **shares one counter**. Refusing the untracked outright would 
 anybody deny service by rotating addresses; letting them through unbounded would let
 anybody bypass the bound the same way.
 
+An IPv4 client is counted by its address, an **IPv6 client by its /64**: that prefix is
+what one subscriber or one machine is given, and it draws new addresses inside it at
+will. Counted address by address, one IPv6 client would have a fresh budget on every
+request.
+
 ## What a reload does
 
 Counters are built when a route is compiled, so **saving a route resets them** and a

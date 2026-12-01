@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, LOCALE_ID, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
@@ -8,17 +8,18 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
-import { relativeTime } from '../../shared/relative-time';
 import { catchError, concatMap, forkJoin, from, Observable, of, tap } from 'rxjs';
 import { ApiService, Group, Member, User } from '../../api.service';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
-import { resetAccess } from '../reset-access';
+import { resetAccess, resetLockReason } from '../reset-access';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { PresenceComponent, PresenceService } from '../../shared/presence';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
 import { errorText } from '../../shared/http-error';
 import { isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 interface UserRow {
   id: string;
@@ -48,6 +49,7 @@ interface UserRow {
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     ZonedDatePipe,
   ],
@@ -67,10 +69,13 @@ export class MembersMatrixComponent {
   private readonly api = inject(ApiService);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
-  private readonly locale = inject(LOCALE_ID);
   protected readonly zone = inject(MeService).timezone;
 
   protected readonly loading = signal(true);
+  // The matrix could not be read: said in its place. Drawn anyway, its boxes
+  // would be unticked for groups people are in, and ticking one would write
+  // that blank over their real groups.
+  protected readonly loadError = signal('');
   protected readonly rows = signal<UserRow[]>([]);
   protected readonly groups = signal<Group[]>([]);
   // userId -> their full membership (type, overrides) when a member.
@@ -128,6 +133,7 @@ export class MembersMatrixComponent {
   private load(quiet = false): void {
     if (!quiet) this.loading.set(true);
     this.unread.set('');
+    this.loadError.set('');
     forkJoin({
       // listUsers is root-only; a tenant admin falls back to the members
       // list. Any other failure falls back too, and says so: the accounts
@@ -162,8 +168,19 @@ export class MembersMatrixComponent {
         this.loadMemberGroups(members.map((m) => m.userId));
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        this.failed(e);
+        this.loading.set(false);
+      },
     });
+  }
+
+  private failed(e: unknown): void {
+    if (!isRefusal(e)) this.loadError.set($localize`:@@Members_unread:Could not read the members: ${errorText(e)}:reason:`);
+  }
+
+  protected retry(): void {
+    this.load();
   }
 
   private loadMemberGroups(memberIds: string[]): void {
@@ -172,7 +189,7 @@ export class MembersMatrixComponent {
       return;
     }
     const calls = Object.fromEntries(memberIds.map((id) => [id, this.api.memberGroups(this.tenantId(), id)]));
-    forkJoin(calls).subscribe({ next: (map) => this.memberGroups.set(map) });
+    forkJoin(calls).subscribe({ next: (map) => this.memberGroups.set(map), error: (e) => this.failed(e) });
   }
 
   protected isMember(userId: string): boolean {
@@ -327,16 +344,25 @@ export class MembersMatrixComponent {
 
   // ── last connection + tenant-scoped password reset ────────────────────────
 
-  // The moment is written in the cell; how long ago, on hover.
-  protected lastSeen(ts: number): string {
-    if (!ts) return '';
-    return relativeTime(ts, this.locale);
+  private readonly isRoot = inject(MeService).isRoot;
+  private readonly edition = toSignal(this.api.edition());
+  protected readonly resetTooltip = $localize`:@@Reset_password:Reset password`;
+
+  // Why the reset is greyed out for the person signed in, or '': only root
+  // hands out a temporary password, a tenant administrator mails the link.
+  protected resetLock(u: UserRow): string {
+    return resetLockReason(this.isRoot(), this.memberships().get(u.id)?.email ?? '', this.edition());
   }
 
   protected resetPassword(u: UserRow): void {
     const email = this.memberships().get(u.id)?.email ?? '';
-    void resetAccess(this.api, this.dialog, this.snack, { username: u.username, email }, (byMail) =>
-      this.api.resetMemberPassword(this.tenantId(), u.id, byMail),
+    void resetAccess(
+      this.api,
+      this.dialog,
+      this.snack,
+      { username: u.username, email },
+      (byMail) => this.api.resetMemberPassword(this.tenantId(), u.id, byMail),
+      !this.isRoot(),
     );
   }
 }

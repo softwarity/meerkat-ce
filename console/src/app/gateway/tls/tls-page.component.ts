@@ -51,7 +51,8 @@ import type {
   CertificateDoor,
 } from './certificate-dialog.component';
 import { FileButtonComponent, FileDropDirective } from '../../shared/file-pick';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 import { saveText } from '../../shared/save-text';
 
 // A pool, then a placement.
@@ -97,6 +98,7 @@ type Os = 'macos' | 'linux' | 'windows';
     MatSlideToggleModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     FormFieldComponent,
     SnippetComponent,
     AuthoritiesPanelComponent,
@@ -113,6 +115,9 @@ export class TlsPageComponent {
   private readonly zone = inject(MeService).timezone;
 
   protected readonly loading = signal(true);
+  // The settings or the certificates could not be read: said instead of a
+  // page whose planes would look bare.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   protected readonly certificates = signal<Certificate[]>([]);
   protected readonly tls = signal<TlsSettings | null>(null);
@@ -258,7 +263,12 @@ export class TlsPageComponent {
       next: (list) => {
         this.certificates.set(list);
       },
-      error: () => this.certificates.set([]),
+      error: (e) => {
+        this.certificates.set([]);
+        if (!isRefusal(e)) {
+          this.loadError.set($localize`:@@Certificates_unread:Could not read the certificates: ${errorText(e)}:reason:`);
+        }
+      },
     });
   }
 
@@ -271,14 +281,24 @@ export class TlsPageComponent {
 
   private load(): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.loadCertificates();
     this.api.getTls().subscribe({
       next: (t) => {
         this.apply(t);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) {
+          this.loadError.set($localize`:@@Tls_unread:Could not read the TLS settings: ${errorText(e)}:reason:`);
+        }
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected reread(): void {
+    this.load();
   }
 
   // The door state follows the certificates: re-read after a placement, so
@@ -1019,7 +1039,9 @@ export class TlsPageComponent {
     }
     const days = Math.floor(DateTime.fromSeconds(c.info.notAfter).diffNow('days').days);
     if (days < 0) return $localize`:@@Expired_on:Expired on ${this.day(c.info.notAfter)}`;
-    if (days <= 30) return $localize`:@@Expires_in_N_days:Expires in ${days} days`;
+    // Soon is said by the row's mark (level 'soon'); the text gives the day,
+    // not a count of days that would be wrong tomorrow.
+    if (days <= 30) return $localize`:@@Expires_on_DATE:Expires on ${this.day(c.info.notAfter)}`;
     return $localize`:@@Valid_until_DATE:Valid until ${this.day(c.info.notAfter)}`;
   }
 

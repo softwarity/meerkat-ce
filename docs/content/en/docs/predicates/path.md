@@ -43,6 +43,14 @@ Boundaries are real: `/demo/**` matches `/demo` and `/demo/x`, never
 `/demolition`. A single trailing slash is ignored, so `/orders/` and `/orders`
 are the same route.
 
+Matching is **case-sensitive**, as the HTTP standard says a path is: `/Orders`
+is not `/orders`. Most services agree, but some answer a path in any case (an
+IIS or Windows backend, a case-insensitive file system, some frameworks set
+that way). In front of one of those, a rule written for `/admin/**` does not
+cover `/ADMIN/users`, which the service serves all the same. Write the rules for
+what the backend accepts: close the route by default and open the paths you
+mean, or add a rule for each spelling a caller could use.
+
 > [!WARNING]
 > A single `*` is **not** a wildcard. `/orders/*` matches the literal path
 > `/orders/*` and nothing else. Write `{id}` for one segment and `**` for a tail.

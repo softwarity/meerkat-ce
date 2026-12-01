@@ -13,7 +13,8 @@ import { ApiService, PlugState } from '../api.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { FormFieldComponent } from '../shared/form-field.component';
 import { SnippetComponent } from '../shared/snippet.component';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // The developer tunnel (DEV-11): Infra, Plug.
 //
@@ -28,6 +29,7 @@ type Os = 'macos' | 'linux' | 'windows';
 @Component({
   selector: 'app-plug-page',
   imports: [
+    LoadFailedComponent,
     MatCardModule,
     EeLockComponent,
     FormFieldComponent,
@@ -51,6 +53,8 @@ export class PlugPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly state = signal<PlugState | undefined>(undefined);
+  // The setting could not be read: said, rather than a page with no switch.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   // The address as being typed; saved with its own button, since saving on
@@ -124,10 +128,20 @@ export class PlugPageComponent {
   }
 
   private load() {
+    this.loadError.set('');
     this.api
       .plugSetting()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((s) => this.take(s));
+      .subscribe({
+        next: (s) => this.take(s),
+        error: (e: unknown) => {
+          if (!isRefusal(e)) this.loadError.set($localize`:@@Plug_unread:Could not read the plug setting: ${errorText(e)}:reason:`);
+        },
+      });
+  }
+
+  protected retry(): void {
+    this.load();
   }
 
   private take(s: PlugState) {

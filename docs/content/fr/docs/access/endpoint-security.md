@@ -76,6 +76,14 @@ qu'aucune session soit recherchée.
 > route retire un préfixe, Meerkat le remet avant de comparer : vous écrivez
 > donc `/orders/{id}`, comme dans le document, quel que soit le chemin public.
 
+> [!WARNING] Un backend qui ignore la casse
+> Les chemins se comparent **en respectant la casse**, la règle du standard. Un
+> service qui répond de la même façon à `/Admin/users` et à `/admin/users` (IIS, un
+> système de fichiers insensible à la casse, un framework configuré ainsi) est atteint
+> par une graphie qu'aucune règle ne nomme, et cette requête retombe sur la règle de la
+> route. Pour un tel backend, fermez la route par défaut (**Nobody**) et ouvrez les
+> opérations une à une : une graphie que personne n'a écrite reste alors fermée.
+
 ## Priorité : l'ordre, pas la précision
 
 **La première règle de la liste qui correspond l'emporte.** Il n'y a pas de

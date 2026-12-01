@@ -27,7 +27,8 @@ import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { zoned } from '../shared/zoned-date.pipe';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // One row of the common table: a control-plane token of the caller's, an
 // internal one (perimeter schedules, which a service presents on the internal
@@ -61,6 +62,7 @@ type TokenRow = (AdminToken | DataToken) & {
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
   ],
   styleUrl: './access-tokens-page.component.scss',
   templateUrl: './access-tokens-page.component.html',
@@ -73,6 +75,9 @@ export class AccessTokensPageComponent {
 
   protected readonly me = inject(MeService);
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be rather than drawn as
+  // an empty one.
+  protected readonly loadError = signal('');
   protected readonly tokens = signal<AdminToken[]>([]);
   // Every account's application tokens (AUTH-09), for those who administer
   // the applications: seen and revoked here, minted by their owner only.
@@ -114,8 +119,12 @@ export class AccessTokensPageComponent {
   }
 
   private load(): void {
+    this.loadError.set('');
     if (this.me.isAppAdmin()) {
-      this.api.listDataTokens().subscribe({ next: (list) => this.dataTokens.set(list) });
+      this.api.listDataTokens().subscribe({
+        next: (list) => this.dataTokens.set(list),
+        error: (e) => this.unread(e),
+      });
     }
     this.api.listAdminTokens().subscribe({
       next: (tokens) => {
@@ -125,8 +134,21 @@ export class AccessTokensPageComponent {
         this.tokens.set(tokens.filter((t) => !t.clientId));
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        this.loading.set(false);
+        this.unread(e);
+      },
     });
+  }
+
+  private unread(e: unknown): void {
+    if (isRefusal(e)) return;
+    this.loadError.set($localize`:@@Tokens_unread:Could not read the tokens: ${errorText(e)}:reason:`);
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
   }
 
   // Under the Internal filter, a token for a service to call the scheduler:

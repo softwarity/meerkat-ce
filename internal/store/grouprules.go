@@ -128,9 +128,17 @@ func (s *Store) DeleteGroupRule(ctx context.Context, tenantID, id string) (bool,
 // rule written against a remembered name matches nothing, silently, and
 // "cn=Developers,OU=Groups" and "cn=developers,ou=groups" look identical to
 // the person writing them.
-func (s *Store) ReportedGroups(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT groups FROM user_identities WHERE groups != ''`)
+//
+// tenantID narrows it to the identities of that tenant's members: a tenant's
+// administrators learn nothing of the directory groups of people who are not
+// theirs. "" is every identity.
+func (s *Store) ReportedGroups(ctx context.Context, tenantID string) ([]string, error) {
+	query, args := `SELECT groups FROM user_identities WHERE groups != ''`, []any{}
+	if tenantID != "" {
+		query += ` AND user_id IN (SELECT user_id FROM memberships WHERE tenant_id = ?)`
+		args = append(args, tenantID)
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: reported groups: %w", err)
 	}

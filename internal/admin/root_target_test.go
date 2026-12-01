@@ -50,8 +50,8 @@ func TestAppAdminCannotTouchARootAccount(t *testing.T) {
 	}
 
 	// The same acts on an ordinary account stay the app admin's.
-	if code, out := f.call(t, "POST", "/api/users/bob/reset-password", "", appC); code != http.StatusOK {
-		t.Fatalf("app admin resets an ordinary account: %d %s", code, out)
+	if code, out := f.call(t, "POST", "/api/users/bob/must-change-password", "", appC); code != http.StatusOK {
+		t.Fatalf("app admin flags an ordinary account: %d %s", code, out)
 	}
 	// And root still edits a root account.
 	if code, out := f.call(t, "POST", "/api/users/root2/must-change-password", "", f.rootC); code != http.StatusOK {
@@ -103,8 +103,8 @@ func TestTenantAdminCannotResetACapabilityHolder(t *testing.T) {
 	}
 
 	// An ordinary member stays the tenant admin's to help.
-	if code, out := f.call(t, "POST", "/api/tenants/t1/members/carol/reset-password", "", bobC); code != http.StatusOK {
-		t.Fatalf("tenant admin resets an ordinary member: %d %s", code, out)
+	if code, out := f.call(t, "POST", "/api/tenants/t1/members/carol/reset-password", "", bobC); code != http.StatusUnprocessableEntity || !strings.Contains(out, "no e-mail address") {
+		t.Fatalf("tenant admin resets an ordinary member without an address: %d %s, want the refusal past the capability guard", code, out)
 	}
 	if code, out := f.call(t, "GET", "/api/tenants/t1/members/carol/logins", "", bobC); code != http.StatusOK {
 		t.Fatalf("tenant admin reads an ordinary member's sign-ins: %d %s", code, out)

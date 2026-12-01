@@ -10,6 +10,9 @@ export class VaultService {
   private readonly api = inject(ApiService);
 
   readonly entries = signal<VaultEntry[]>([]);
+  // Why the last read failed, or undefined. The pickers ignore it; the vault
+  // screen says it rather than showing an empty vault.
+  readonly failure = signal<unknown>(undefined);
   // The entries this reader can fix that want a look: a name an import brought
   // without its value, or a value past its reminder date. What the rail's
   // badge counts. An inherited entry is not this reader's to fill.
@@ -23,10 +26,12 @@ export class VaultService {
       this.loading = firstValueFrom(this.api.listVault())
         .then((list) => {
           this.entries.set(list);
+          this.failure.set(undefined);
           return list;
         })
-        .catch(() => {
+        .catch((e: unknown) => {
           this.entries.set([]);
+          this.failure.set(e ?? new Error());
           return [];
         });
     }

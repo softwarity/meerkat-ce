@@ -210,10 +210,11 @@ définie par un service ou par le filtre
 > réécrirait `http://name:8080` en `https://name:8080` - un port en clair - et toutes
 > les adresses en clair sous ce nom, celle de la console comprise, cesseraient de
 > répondre. Sur les autres ports, la redirection fait le travail à elle seule, à chaque
-> visite, et les réponses HTTPS portent `max-age=0`, ce qui fait oublier au navigateur
-> une promesse antérieure. Le même `max-age=0` est envoyé quand Force HTTPS est
-> désactivé : les navigateurs cessent ainsi d'insister dès leur prochaine visite en
-> HTTPS, sans attendre la fin de la durée.
+> visite, et les réponses HTTPS ne portent aucun HSTS : un `max-age=0` y annulerait,
+> pour tout le nom, la promesse faite sur 443. `max-age=0`, qui fait oublier au
+> navigateur une promesse antérieure, n'est envoyé qu'une fois Force HTTPS désactivé,
+> par les deux plans : les navigateurs cessent ainsi d'insister dès leur prochaine
+> visite en HTTPS, sans attendre la fin de la durée.
 
 > [!WARNING]
 > Un navigateur tient la promesse pendant toute la durée, même si les certificats sont

@@ -41,8 +41,8 @@ n'a à le choisir. Avec plusieurs, ils appartiennent à chaque tenant, sous
 - **[General et Security](/docs/console/application)** : ce qu'est l'installation, les
   langues qu'elle parle, la politique de mots de passe, la double authentification,
   les passkeys, la durée des sessions.
-- **[Users](/docs/console/users)** : les comptes et les capacités qu'ils portent - sauf
-  root, que seul root accorde.
+- **[Users](/docs/console/users)** : les comptes, et les capacités que vous détenez vous-même -
+  jamais les vôtres, ni root, que seul root accorde.
 - **[Roles](/docs/console/roles)** : le catalogue global des rôles que demandent les routes.
 - **[Built-in pages](/docs/console/built-in-pages)** et **[Portal](/docs/console/portal)** :
   l'allure des pages de connexion et de compte, et la barre qui fait passer d'une

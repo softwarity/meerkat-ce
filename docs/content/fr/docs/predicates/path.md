@@ -43,6 +43,15 @@ Les frontières de segment sont respectées : `/demo/**` accepte `/demo` et
 `/demo/x`, jamais `/demolition`. Une barre oblique finale est ignorée : `/orders/`
 et `/orders` désignent la même route.
 
+La comparaison **respecte la casse**, comme le standard HTTP le dit d'un chemin :
+`/Orders` n'est pas `/orders`. La plupart des services sont d'accord, mais certains
+répondent à un chemin quelle que soit sa casse (un backend IIS ou Windows, un système
+de fichiers insensible à la casse, certains frameworks configurés ainsi). Devant l'un
+d'eux, une règle écrite pour `/admin/**` ne couvre pas `/ADMIN/users`, que le service
+sert pourtant. Écrivez les règles pour ce que le backend accepte : fermez la route par
+défaut et ouvrez les chemins voulus, ou ajoutez une règle pour chaque graphie qu'un
+appelant pourrait employer.
+
 > [!WARNING]
 > Un `*` seul n'est **pas** un joker. `/orders/*` accepte le chemin littéral
 > `/orders/*` et rien d'autre. Écrivez `{id}` pour un segment et `**` pour une fin

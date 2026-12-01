@@ -155,6 +155,13 @@ the content, so the browser keeps the file for good and fetches it again only
 when you upload a new one. Only the files a block names are served there, and a
 file the list stops naming is deleted at the next save.
 
+A file is read on the same terms as the page that links it: only on the route's
+host names, and under its access rule (a route for signed-in people gives its
+files to them alone, and the browser keeps them in its private cache only). A
+file a browser would display as a document - HTML, SVG, XML - is served with
+`Content-Security-Policy: sandbox`: opened directly, it cannot run any script
+with the visitor's session.
+
 A route written before this list had two free blocks, CSS and JavaScript; they
 became its first two entries, at the start of the head where they were injected,
 so no page changed.
@@ -169,6 +176,24 @@ scripts are cached for five minutes; anything carrying an identity is
 > [!WARNING]
 > `/meerkat/` is reserved. A route whose predicates cover it will never be
 > reached for those paths.
+
+## Under the application's Content-Security-Policy
+
+An application that sends a Content-Security-Policy, as a header or in a
+`<meta>`, did not write the gateway's scripts into it. The gateway tells the
+policy about them, and about nothing else:
+
+- each injected `<script>` and `<style>` carries a nonce drawn for that
+  response, and the policy is given that nonce;
+- where the policy judges script files by where they come from (no
+  `'strict-dynamic'`), it is given `https://<your host>/meerkat/`, the gateway's
+  own prefix, never the whole origin: a same-origin script the application kept
+  out of its policy stays out;
+- where it restricts what scripts may call (`connect-src`), it is given the same
+  prefix and the three endpoints the user button calls outside it, `/logout`,
+  `/select-tenant` and `/select-group`.
+
+A policy that already admits the whole origin (`'self'`) is left as written.
 
 ## When nothing is injected
 

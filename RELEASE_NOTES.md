@@ -52,6 +52,70 @@
 - **The console keeps settings from overwriting each other.** Each change re-reads the settings before it
   is written, and changes on one screen are written one after the other. Branding and the user fields can
   no longer be wiped by a read that failed. Times are shown as times, never "3 days ago". Angular 22.3.
+- **Sign-in and accounts, tightened.**
+  - **Joining an external sign-in to an account:** a sign-in at an external authority no longer joins an
+    existing account because the verified address matches, for every account including root. With a mail
+    relay, a code goes to the account's own address, then the account's second factor is asked if it has
+    one. Without a relay, the person signs in with the existing account and connects the authority from
+    the profile.
+  - **Confirm it is you:** connecting an authority from the profile and confirming a phone pairing ask
+    for a fresh proof (authenticator code, passkey, mailed code, password or the linked authority), valid
+    ten minutes and used once. An account with no way to prove itself cannot pair a phone.
+  - **Authorities:** the three-way "Two-factor" setting becomes "Exempt from Meerkat's two-factor"
+    (`mfaExempt`). Existing authorities keep their behaviour ("Left to the authority" becomes exempt, the
+    others not exempt); a new authority starts exempt. The admin API refuses `mfaRequired`; older
+    configuration files still import.
+  - **Sign-in by mailed code** is for local accounts only: it closes with the local accounts, and an
+    account that exists only through an external authority gets no code.
+  - **Passkeys** must verify their user (PIN or biometrics). A security key without a PIN can no longer be
+    registered, and a passkey already registered on one fails at sign-in. A passkey whose counter goes
+    backwards is refused and written to the security trail.
+  - **Profile password change:** five wrong current passwords lock it for fifteen minutes.
+  - **Phone approval turned off:** accounts that relied on the phone alone set up an authenticator app at
+    their next sign-in, and are told by mail when a relay is configured.
+  - **Capabilities:** nobody but root changes their own capabilities, and an administrator grants or
+    revokes only a capability they hold.
+  - **Password reset:** only root hands out a temporary password. An application admin or a tenant admin
+    mails the reset link; without a relay or an address, the reset is refused.
+  - **Tenants:** only root and application admins switch a tenant on or off. Deleting a tenant also
+    deletes its sessions, tokens, schedules and notifications.
+  - **Sign-in history:** a tenant admin sees a member's sign-ins into that tenant only; tenant switches
+    are recorded. A tenant admin sees the directory groups of the tenant's own members only.
+- **Paired phones in the console** (Enterprise): an account's drawer and a member's drawer list the paired
+  phones, with Remove, which also ends the device's web session.
+- **LDAP StartTLS** (Enterprise): an ldap:// directory can switch to TLS before the password is sent. The
+  console warns under an address that travels in clear (ldap:// without StartTLS, SAML metadata or a git
+  location over http).
+- **Settings are saved partially:** `PUT /api/settings` keeps every field the body does not name, and a
+  failed save saves nothing. Lists are replaced whole.
+- **Data plane.**
+  - Applications no longer receive any Meerkat cookie (sessions, trusted browser, sign-in flow, passkey,
+    maintenance pass, UI test) nor any value shaped like a Meerkat API token. Language and colour-scheme
+    cookies still go through.
+  - Files added to a route are served on the route's hosts only, under its access rule; HTML, SVG and XML
+    files are sandboxed.
+  - While Force HTTPS is on, HSTS is never withdrawn; it is withdrawn only once Force HTTPS is off.
+  - An application's CSP is opened to the gateway's `/meerkat/` prefix (plus `/logout`, `/select-tenant`,
+    `/select-group` for connections) instead of the whole site.
+  - Per-address rate limits count an IPv6 client by its /64.
+  - Helm chart: `service.externalTrafficPolicy` is `Local` by default on a LoadBalancer or NodePort
+    Service, so the gateway sees the client's real address. Upgrading such an installation changes its
+    Services in place: only nodes running a gateway pod take traffic. `Cluster` brings the old behaviour
+    back.
+- **Phone app protocol** (the apps are updated in step).
+  - The approval key signs its own hand-over when approval is turned on.
+  - Sealed pushes carry their time and expiry; an expired one is not shown as valid.
+  - Notification lists page by a cursor (`next`, `cursor=`) that never skips nor repeats a line.
+  - The portal is refused when the format the device declared at pairing is no longer offered.
+  - `/meerkat/mobile/v1/open` signs in only inside the app; elsewhere it answers a page.
+  - In a single-group tenant, the phone acts in the group of the session that paired it.
+  - The gateway is an address without a path.
+  - The shortcut's profile is signed with the certificate of the gateway's public name when it has one.
+- **Live screens:** with two operators of different perimeters, or two scheduler screens with different
+  filters, a change now refreshes every screen, not one of them.
+- **Console:** a screen whose read failed says so, with Retry, instead of an empty list or a blank form
+  that saving would write over the real settings. The maintenance badge and a certificate's expiry show
+  dates.
 
 - **The Mobile screen previews the app** (Enterprise). Beside the menu, a phone (or a
   tablet) shows the app's menu as a person who may open every page sees it, with the

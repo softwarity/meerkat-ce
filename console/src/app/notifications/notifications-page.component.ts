@@ -28,7 +28,8 @@ import { DialogsService } from "../shared/dialogs.service";
 import { LiveChangesService } from "../shared/live-changes.service";
 import { NotificationsApiComponent } from "./notifications-api.component";
 import { mailText, offByText } from "./notify-levels";
-import { errorText } from "../shared/http-error";
+import { errorText, isRefusal } from "../shared/http-error";
+import { LoadFailedComponent } from "../shared/load-failed.component";
 
 // One level's decision on a tenant, while the drawer is open: turned off,
 // allowed again, or forced on (what the levels below decided is cleared).
@@ -56,6 +57,7 @@ interface Box {
 @Component({
   selector: "app-notifications-page",
   imports: [
+    LoadFailedComponent,
     EeLockComponent,
     MatRippleModule,
     ZonedDatePipe,
@@ -84,6 +86,8 @@ export class NotificationsPageComponent {
   protected readonly settings = signal<NotifySettings | null>(null);
   // Why the screen cannot show anything: the community image, mostly.
   protected readonly unavailable = signal("");
+  // The sent notifications could not be read: not "none sent yet".
+  protected readonly loadError = signal("");
   protected readonly list = signal<SentNotification[]>([]);
 
   protected readonly columns = computed(() =>
@@ -129,22 +133,34 @@ export class NotificationsPageComponent {
 
   private reload(): void {
     if (!this.settings()) return;
-    this.api.sentNotifications().subscribe((l) => {
-      this.list.set(l);
-      const open = this.selected();
-      const fresh = open && l.find((n) => n.id === open.id);
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(open)) {
-        this.selected.set(fresh);
-        this.api.notificationReaders(fresh.id).subscribe((r) => this.readers.set(r));
-      }
+    this.api.sentNotifications().subscribe({
+      next: (l) => {
+        this.list.set(l);
+        this.loadError.set("");
+        const open = this.selected();
+        const fresh = open && l.find((n) => n.id === open.id);
+        if (fresh && JSON.stringify(fresh) !== JSON.stringify(open)) {
+          this.selected.set(fresh);
+          this.api.notificationReaders(fresh.id).subscribe((r) => this.readers.set(r));
+        }
+      },
+      error: (e: unknown) => this.unread(e),
     });
   }
 
+  private unread(e: unknown): void {
+    if (!isRefusal(e)) this.loadError.set($localize`:@@Notifications_unread:Could not read the notifications: ${errorText(e)}:reason:`);
+  }
+
   protected load(): void {
+    this.loadError.set("");
     this.api.notifySettings().subscribe({
       next: (s) => {
         this.settings.set(s);
-        this.api.sentNotifications().subscribe((l) => this.list.set(l));
+        this.api.sentNotifications().subscribe({
+          next: (l) => this.list.set(l),
+          error: (e: unknown) => this.unread(e),
+        });
       },
       error: (e: HttpErrorResponse) => this.unavailable.set(errorText(e, e.message)),
     });

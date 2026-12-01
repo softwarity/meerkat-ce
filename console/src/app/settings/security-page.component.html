@@ -1,5 +1,12 @@
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <div class="banner">
+    <h1 i18n="@@Security">Security</h1>
+  </div>
+  <div class="content">
+    <app-load-failed [message]="loadError()" (retry)="retry()" />
+  </div>
 } @else {
   <div class="banner">
     <h1 i18n="@@Security">Security</h1>

@@ -16,6 +16,9 @@ import { LiveChangesService } from './live-changes.service';
 export class InfrastructureService {
   private readonly api = inject(ApiService);
   readonly state = signal<Infrastructure | null>(null);
+  // Why the last read failed, or undefined. The rail's badge ignores it; the
+  // Topology screen says it rather than spinning for ever.
+  readonly failure = signal<unknown>(undefined);
   // What deserves the badge.
   readonly warnings = computed(() => {
     const s = this.state();
@@ -55,6 +58,12 @@ export class InfrastructureService {
   }
 
   read(): void {
-    this.api.infrastructure().subscribe({ next: (s) => this.state.set(s), error: () => {} });
+    this.api.infrastructure().subscribe({
+      next: (s) => {
+        this.state.set(s);
+        this.failure.set(undefined);
+      },
+      error: (e: unknown) => this.failure.set(e ?? new Error()),
+    });
   }
 }

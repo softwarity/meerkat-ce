@@ -78,7 +78,9 @@ Three pages in one drawer, and the first is the only one you **fill**.
   sets its own. Not offered on a root account, which is never held to hours.
 - **Password** - *Reset password* asks how: a temporary password to hand over, or
   a link mailed to the account to choose a new one (the current password keeps
-  working until it is followed). *Force a change
+  working until it is followed). Only root may hand out a temporary password: for
+  anybody else the reset is the mailed link, and the button is greyed out, with
+  the reason, when no link can be mailed. *Force a change
   at next sign-in* keeps the password the person already knows and refuses to go
   further with it, which saves a phone call per person. An account born at an
   authority holds no local password, so the button reads *Set a password*: doing

@@ -13,7 +13,8 @@ import { LiveTopic, LivewireClient } from '@softwarity/livewire';
 import { ApiService, LogEntry, LogLevel, LogsAnswer } from '../api.service';
 import { MeService } from '../me.service';
 import { zoned, zonedClock } from '../shared/zoned-date.pipe';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 import { saveText } from '../shared/save-text';
 
 // How many lines the screen keeps: what the gateway keeps.
@@ -42,6 +43,7 @@ const LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error'];
     MatSelectModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
   ],
   styleUrl: './logs-page.component.scss',
   templateUrl: './logs-page.component.html',
@@ -53,6 +55,9 @@ export class LogsPageComponent {
 
   protected readonly levels = LEVELS;
   protected readonly loading = signal(true);
+  // The last read failed: said above the lines held, which are not all
+  // there is.
+  protected readonly loadError = signal('');
   protected readonly entries = signal<LogEntry[]>([]);
   protected readonly state = signal<LogsAnswer | undefined>(undefined);
 
@@ -114,10 +119,18 @@ export class LogsPageComponent {
           this.entries.update((held) => (restarted ? fresh : [...held, ...fresh]).slice(-KEPT));
           if (this.following()) queueMicrotask(() => this.toBottom());
         }
+        this.loadError.set('');
         this.done();
       },
-      error: () => this.done(),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Logs_unread:Could not read the log: ${errorText(e)}:reason:`);
+        this.done();
+      },
     });
+  }
+
+  protected retry(): void {
+    this.read();
   }
 
   private done(): void {

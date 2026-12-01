@@ -406,6 +406,7 @@ func Unmarshal(data []byte) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
+	legacyProviderPolicy(tree)
 	raw, err := json.Marshal(tree)
 	if err != nil {
 		return nil, fmt.Errorf("config: read: %w", err)
@@ -422,6 +423,37 @@ func Unmarshal(data []byte) (*Document, error) {
 			doc.Version, Version)
 	}
 	return &doc, nil
+}
+
+// legacyProviderPolicy reads an authority written before its second-factor
+// policy became an exemption: mfaRequired "no" said Meerkat's factor was not
+// asked, which is mfaExempt true; "" and "yes" let Meerkat's rules decide,
+// which is mfaExempt false. A file kept in a repository from an older export
+// still imports, instead of being refused for a field this build renamed. A
+// file that carries both says what it means with the new one.
+func legacyProviderPolicy(tree any) {
+	root, ok := tree.(map[string]any)
+	if !ok {
+		return
+	}
+	list, ok := root["authProviders"].([]any)
+	if !ok {
+		return
+	}
+	for _, item := range list {
+		p, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		old, had := p["mfaRequired"]
+		if !had {
+			continue
+		}
+		delete(p, "mfaRequired")
+		if _, set := p["mfaExempt"]; !set {
+			p["mfaExempt"] = old == store.PolicyNo
+		}
+	}
 }
 
 // readable turns the encoding/json wording into something an admin staring at

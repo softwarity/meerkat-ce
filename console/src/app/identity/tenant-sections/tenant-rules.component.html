@@ -18,6 +18,8 @@
 
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
 } @else if (blocker() === 'authority') {
   <div class="empty" i18n="@@Rules_need_an_authority">
     No authority is enabled yet: configure one in Infra, Authentication.

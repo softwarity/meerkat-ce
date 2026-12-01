@@ -103,6 +103,17 @@ Swarm services, and the Routes list shows each target's ready replicas and
 image, from the events of every node: a container's events come only from the
 node it runs on.
 
+> [!NOTE] Keep the client's address
+> The stack publishes its ports on the routing mesh (`mode: ingress`): any node
+> answers, but the mesh rewrites the connection's source, so the gateway sees an
+> address of the mesh instead of the caller's - and its per-address bounds,
+> access log and sign-in counters read the wrong one. Publish them in
+> **`mode: host`** to keep the client's address. Then a node answers only while
+> a gateway task runs on it, so whatever is in front (DNS, a load balancer)
+> lists those nodes, and a rolling update has to free the port before the new
+> task takes it: `update_config.order: stop-first`, since a task started first
+> would find the port still held.
+
 > [!WARNING]
 > Three pods on the embedded store are three gateways: three sets of routes,
 > three sets of accounts, and a console showing whichever one your request

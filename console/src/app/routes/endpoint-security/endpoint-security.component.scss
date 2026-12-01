@@ -209,7 +209,7 @@ table.ops {
   }
   &.open {
     // One notch past the hover, same family, same direction.
-    background: color-mix(in srgb, #000 20%, transparent);
+    background: color-mix(in srgb, var(--mat-sys-shadow) 20%, transparent);
   }
   // The override accent rides the first CELL (not the row): a cell box-shadow
   // paints above the row's hover background, so it survives hover.
@@ -385,6 +385,21 @@ mat-drawer {
   font-size: 0.78rem;
   color: var(--mat-sys-on-surface-variant);
   word-break: break-all;
+}
+/* The operationId, for whoever looks the operation up in the service's code:
+   the key in the muted tone, the id in mono, above the first section. */
+.detail-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+.detail-meta code {
+  font-family: var(--mk-mono);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
 }
 .op-panel section {
   padding: 16px 0 20px;

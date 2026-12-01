@@ -17,7 +17,8 @@ import { MeService } from '../me.service';
 import { ZonedDatePipe } from '../shared/zoned-date.pipe';
 import type { VaultFileDialogComponent, VaultFileDialogData } from './vault-file-dialog.component';
 import { LiveChangesService } from '../shared/live-changes.service';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 type Trouble = 'unreadable' | 'empty' | 'expired';
 const TROUBLES: Trouble[] = ['unreadable', 'empty', 'expired'];
@@ -39,6 +40,7 @@ const SHOWN_USES = 3;
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     VaultEntryFormComponent,
    ZonedDatePipe],
@@ -54,6 +56,13 @@ export class VaultPageComponent {
 
   protected readonly loading = signal(true);
   protected readonly entries = computed(() => this.vault.entries());
+  // A vault that could not be read is not an empty one.
+  protected readonly loadError = computed(() => {
+    const e = this.vault.failure();
+    return e === undefined || isRefusal(e)
+      ? ''
+      : $localize`:@@Vault_unread:Could not read the vault: ${errorText(e)}:reason:`;
+  });
   protected readonly unreadable = computed(() => this.entries().filter((e) => e.unreadable).length);
   // The holes an import leaves (its configuration names what its routes
   // expect, never a value) and the values past their reminder date.
@@ -121,12 +130,17 @@ export class VaultPageComponent {
   protected readonly editor = signal<VaultEntryFormData | null>(null);
 
   constructor() {
-    void this.vault.reload().then(() => this.loading.set(false));
+    this.retry();
     // Somebody else's write (CONSOLE-13). Through the SHARED service, which is
     // what every field offering the vault picker reads: an entry created on
     // another screen must not still be missing from the picker two screens
     // away.
     inject(LiveChangesService).on('vault', () => void this.vault.reload());
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    void this.vault.reload().then(() => this.loading.set(false));
   }
 
   // The encrypted vault file: taking the values somewhere else, or bringing

@@ -9,6 +9,8 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService, PlatformAuthorities, TrustedAuthority } from '../../api.service';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 import { MeService } from '../../me.service';
 
 // The authorities the gateway trusts when IT calls (SSL-09): an upstream in
@@ -21,7 +23,7 @@ import { MeService } from '../../me.service';
 // or, on a cluster, picked among the authorities it publishes.
 @Component({
   selector: 'app-trusted-authorities',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule, ZonedDatePipe],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule, ZonedDatePipe, LoadFailedComponent],
   templateUrl: './trusted-authorities.component.html',
   styleUrl: './trusted-authorities.component.scss',
 })
@@ -32,6 +34,8 @@ export class TrustedAuthoritiesComponent {
   private readonly snack = inject(MatSnackBar);
 
   protected readonly list = signal<TrustedAuthority[]>([]);
+  // A list that could not be read is not "none beyond the public ones".
+  protected readonly loadError = signal('');
   // What the cluster publishes, asked once the section opens: the search
   // dials every route in https, which takes seconds, so the button shows at
   // once, disabled with a spinner, and the dialog opens on the answer instead
@@ -56,8 +60,17 @@ export class TrustedAuthoritiesComponent {
     });
   }
 
-  private load(): void {
-    this.api.listTrustedAuthorities().subscribe({ next: (l) => this.list.set(l), error: () => this.list.set([]) });
+  protected load(): void {
+    this.loadError.set('');
+    this.api.listTrustedAuthorities().subscribe({
+      next: (l) => this.list.set(l),
+      error: (e) => {
+        this.list.set([]);
+        if (!isRefusal(e)) {
+          this.loadError.set($localize`:@@Trusted_authorities_unread:Could not read the trusted authorities: ${errorText(e)}:reason:`);
+        }
+      },
+    });
   }
 
   protected async add(): Promise<void> {

@@ -2,7 +2,7 @@ import { Component, computed, inject, linkedSignal, signal } from "@angular/core
 import { FormField, form, maxLength } from "@angular/forms/signals";
 import { TextFieldModule } from "@angular/cdk/text-field";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { catchError, of } from "rxjs";
+import { catchError, of, tap } from "rxjs";
 import { httpResource } from "@angular/common/http";
 import { MatButtonModule } from "@angular/material/button";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
@@ -35,6 +35,7 @@ import {
 } from "./schedules.service";
 import { errorText } from "../shared/http-error";
 import { isRefusal } from "../shared/http-error";
+import { LoadFailedComponent } from "../shared/load-failed.component";
 
 // The scheduled calls (SCHED-01): what this gateway calls on a timer, for
 // whom, and how the last run ended.
@@ -50,6 +51,7 @@ import { isRefusal } from "../shared/http-error";
 @Component({
   selector: "app-scheduler-page",
   imports: [
+    LoadFailedComponent,
     MatRippleModule,
     FormField,
     FormFieldComponent,
@@ -137,6 +139,9 @@ export class SchedulerPageComponent {
   // whole screen down with it. Any other failure is said, under the banner: an
   // empty filter would otherwise read as "nothing to filter on".
   protected readonly unread = signal<string[]>([]);
+  // The schedules themselves could not be read: said in place of the list,
+  // not as "nothing is scheduled".
+  protected readonly loadError = signal("");
   protected readonly tenants = toSignal(
     this.api.listTenants().pipe(
       catchError((e: unknown) => {
@@ -366,16 +371,26 @@ export class SchedulerPageComponent {
     // empty list - which reads as "there are no schedules" rather than "that
     // is not a filter". So it is said here, and nothing is asked for.
     if (meta === null) return;
+    this.loadError.set("");
     this.source.reset((offset, limit) =>
-      this.schedules.window(
-        {
-          tenant: this.tenant(),
-          route: this.route(),
-          meta,
-        },
-        offset,
-        limit,
-      ),
+      this.schedules
+        .window(
+          {
+            tenant: this.tenant(),
+            route: this.route(),
+            meta,
+          },
+          offset,
+          limit,
+        )
+        .pipe(
+          tap({
+            error: (e: unknown) => {
+              if (!isRefusal(e))
+                this.loadError.set($localize`:@@Schedules_unread:Could not read the schedules: ${errorText(e)}:reason:`);
+            },
+          }),
+        ),
     );
   }
 

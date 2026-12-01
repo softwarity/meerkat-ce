@@ -2927,6 +2927,84 @@
           "users"
         ]
       },
+      "PairedPhone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string",
+            "description": "The tenant the device was paired in"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "tablet"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The device's name, as it gave it"
+          },
+          "model": {
+            "type": "string"
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active"
+            ],
+            "description": "pending: waiting for the code the app shows"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds"
+          },
+          "confirmedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Paired, unix seconds"
+          },
+          "seenAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Last activity, unix seconds"
+          },
+          "notifications": {
+            "type": "boolean",
+            "description": "The device receives notifications"
+          },
+          "approves": {
+            "type": "boolean",
+            "description": "The device approves this account's sign-ins"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "format",
+          "name",
+          "state",
+          "createdAt",
+          "notifications",
+          "approves"
+        ],
+        "description": "A phone or tablet paired with an account through the mobile app."
+      },
       "LoginEvent": {
         "type": "object",
         "properties": {
@@ -2935,7 +3013,7 @@
           },
           "method": {
             "type": "string",
-            "description": "e.g. password, totp, passkey"
+            "description": "e.g. password, totp, passkey; tenant for a switch into another tenant, which is not a sign-in"
           },
           "label": {
             "type": "string",
@@ -2957,6 +3035,14 @@
             "type": "integer",
             "description": "Unix seconds",
             "format": "int64"
+          },
+          "tenantId": {
+            "type": "string",
+            "description": "The tenant the session entered; absent when it entered none"
+          },
+          "tenantName": {
+            "type": "string",
+            "description": "That tenant's name"
           }
         },
         "required": [
@@ -2967,7 +3053,7 @@
           "country",
           "at"
         ],
-        "description": "A sign-in."
+        "description": "A sign-in, or a switch into another tenant."
       },
       "UserIdentity": {
         "type": "object",
@@ -7295,17 +7381,12 @@
           "config": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Settings of the kind. Secret fields (clientSecret, bindPassword, spKey) take a vault reference ($name, returned) or a literal (never returned). Keys: oidc: issuer, clientId, clientSecret, scopes, usernameClaim, groupsClaim, useUserinfo, allowedDomains; github: clientId, clientSecret, allowedOrgs; ldap: url, dialect, bindDn, bindPassword, baseDn, userFilter, usernameAttr, nameAttr, emailAttr, upnSuffix, memberOfAttr, groupBaseDn, groupFilter, groupIdAttr, nestedGroups, insecureSkipVerify; saml: metadataUrl, metadataXml, entityId, nameIdFormat, signRequests, spCert, spKey, subjectAttribute, usernameAttribute, nameAttribute, emailAttribute, groupsAttribute, allowedDomains; local: none (null).",
+            "description": "Settings of the kind. Secret fields (clientSecret, bindPassword, spKey) take a vault reference ($name, returned) or a literal (never returned). Keys: oidc: issuer, clientId, clientSecret, scopes, usernameClaim, groupsClaim, useUserinfo, allowedDomains; github: clientId, clientSecret, allowedOrgs; ldap: url, dialect, bindDn, bindPassword, baseDn, userFilter, usernameAttr, nameAttr, emailAttr, upnSuffix, memberOfAttr, groupBaseDn, groupFilter, groupIdAttr, nestedGroups, insecureSkipVerify, startTls (ldap:// only: switch to TLS before the bind, refused when the directory does not offer it); saml: metadataUrl, metadataXml, entityId, nameIdFormat, signRequests, spCert, spKey, subjectAttribute, usernameAttribute, nameAttribute, emailAttribute, groupsAttribute, allowedDomains; local: none (null).",
             "nullable": true
           },
-          "mfaRequired": {
-            "type": "string",
-            "description": "Second factor required. Empty inherits the installation setting",
-            "enum": [
-              "",
-              "yes",
-              "no"
-            ]
+          "mfaExempt": {
+            "type": "boolean",
+            "description": "Exempt from Meerkat's two-factor: after a sign-in through this provider, Meerkat's own second factor is skipped. False: the account's and the installation's rules apply. A new provider is exempt unless the body says false"
           },
           "passkeys": {
             "type": "string",
@@ -7368,7 +7449,7 @@
           "enabled",
           "order",
           "config",
-          "mfaRequired",
+          "mfaExempt",
           "passkeys",
           "autoCreate",
           "captcha",
@@ -21770,7 +21851,7 @@
         ],
         "summary": "Replace the installation settings",
         "operationId": "putSettings",
-        "description": "Send back the whole GET document; read-only fields are ignored. Community edition: working hours, page layouts and the `portal` mode are refused. Root or app-admin.",
+        "description": "Partial: a field the body does not name keeps its stored value, an object named in part keeps the rest of it, and a list is replaced whole. Read-only fields are ignored. Saved in one transaction: a refusal or a failure saves nothing. Community edition: working hours, page layouts and the `portal` mode are refused. Root or app-admin.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23380,7 +23461,7 @@
         ],
         "summary": "Update a tenant",
         "operationId": "updateTenant",
-        "description": "The owner is changed with POST /api/tenants/{id}/owner. Own working hours need the Enterprise edition; custom fields need root or app-admin. Root, its owner or an ADMIN member.",
+        "description": "The owner is changed with POST /api/tenants/{id}/owner. Own working hours need the Enterprise edition; custom fields need root or app-admin, and so does changing enabled (403 otherwise). Root, its owner or an ADMIN member.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -23577,7 +23658,7 @@
         ],
         "summary": "List the group names providers reported",
         "operationId": "listReportedGroups",
-        "description": "Every group name seen at a sign-in, sorted, without duplicates. Root, the tenant's owner or an ADMIN member.",
+        "description": "Every group name seen at a sign-in, sorted, without duplicates: for root and app-admin, every identity's; for the tenant's owner or an ADMIN member, the identities of its own members only.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -24176,7 +24257,7 @@
         ],
         "summary": "Read a member's sign-in history",
         "operationId": "listMemberLogins",
-        "description": "Newest first, 50 at most. Root, its owner or an ADMIN member.",
+        "description": "This tenant's lines only: the sign-ins that entered it and the switches into it. Newest first, 50 at most for the account. Root, its owner or an ADMIN member; an account holding a capability of the gateway needs root.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -24211,6 +24292,103 @@
         }
       }
     },
+    "/api/tenants/{id}/members/{userId}/pairings": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List a member's paired phones",
+        "operationId": "listMemberPairings",
+        "description": "The member's phones paired in this tenant only (Enterprise). Root, its owner or an ADMIN member; an account holding a capability of the gateway needs root.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/userId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paired phones, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PairedPhone"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such account, member or paired phone; or the Community edition, which has no mobile app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenants/{id}/members/{userId}/pairings/{pairingId}": {
+      "delete": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Remove a member's paired phone",
+        "operationId": "deleteMemberPairing",
+        "description": "As DELETE /api/users/{id}/pairings/{pairingId}, for a phone paired in this tenant (Enterprise). Root, its owner or an ADMIN member; an account holding a capability of the gateway needs root.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/userId"
+          },
+          {
+            "name": "pairingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The paired phone, as listed"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such account, member or paired phone; or the Community edition, which has no mobile app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tenants/{id}/members/{userId}/reset-password": {
       "post": {
         "tags": [
@@ -24218,7 +24396,7 @@
         ],
         "summary": "Reset a member's password",
         "operationId": "resetMemberPassword",
-        "description": "As POST /api/users/{id}/reset-password. Root, its owner or an ADMIN member; a root account needs root.",
+        "description": "As POST /api/users/{id}/reset-password: anybody but root mails the reset link, and nothing is returned but where it went. Root, its owner or an ADMIN member; a root account, or one holding a capability of the gateway, needs root.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -25554,7 +25732,7 @@
         ],
         "summary": "Read a user's sign-in history",
         "operationId": "listUserLogins",
-        "description": "Newest first, 50 at most. Root or app-admin.",
+        "description": "The whole history: every tenant, none, and the tenant switches (method tenant). Newest first, 50 at most. Root or app-admin.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -25582,6 +25760,97 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/users/{id}/pairings": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List an account's paired phones",
+        "operationId": "listUserPairings",
+        "description": "The phones and tablets paired through the mobile app, in every tenant (Enterprise). Root or app-admin.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paired phones, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PairedPhone"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such account, member or paired phone; or the Community edition, which has no mobile app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/pairings/{pairingId}": {
+      "delete": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Remove a paired phone",
+        "operationId": "deleteUserPairing",
+        "description": "Forgets the device and ends the sessions its app opened: it has to be paired again (Enterprise). Root or app-admin.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "pairingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The paired phone, as listed"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such account, member or paired phone; or the Community edition, which has no mobile app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -25632,7 +25901,7 @@
         ],
         "summary": "Reset a user's password",
         "operationId": "resetUserPassword",
-        "description": "Sets a temporary password, shown once, to change at next sign-in. With send=mail, a reset link is mailed and the current password works until it is used. Root or app-admin.",
+        "description": "Root: sets a temporary password, shown once, to change at next sign-in; with send=mail, a reset link is mailed instead. Anybody else: the reset link is always mailed, no password is set nor returned, and the current one works until the link is used; without a mail relay or an address on the account it is refused (422). Root or app-admin; a root account needs root.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"

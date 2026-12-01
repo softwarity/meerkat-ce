@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,7 +18,8 @@ import { UrlInputComponent } from '../../shared/url-input.component';
 import { isRef } from '../../shared/vault-ref';
 import { zoned } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // Which config field of each kind holds a secret. Mirrors idp.SecretFields:
 // the server enforces it (a literal never comes back), this side is what tells
@@ -77,6 +79,7 @@ function freeId(wanted: string, taken: string[]): string {
     EeLockComponent,
     MatButtonModule,
     MatButtonToggleModule,
+    MatCheckboxModule,
     MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
@@ -84,6 +87,7 @@ function freeId(wanted: string, taken: string[]): string {
     MatSelectModule,
     MatSlideToggleModule,
     FormFieldComponent,
+    LoadFailedComponent,
     SecretFieldComponent,
     UrlInputComponent,
   ],
@@ -112,7 +116,9 @@ export class AuthProviderEditorComponent {
   protected readonly name = signal('');
   protected readonly enabled = signal(false);
   protected readonly autoCreate = signal('');
-  protected readonly mfaRequired = signal('');
+  // Checked by default on a new authority: it is trusted to ask for its own
+  // second factor, and asking a second time is a code too many.
+  protected readonly mfaExempt = signal(true);
   protected readonly passkeys = signal('');
   protected readonly saving = signal(false);
   protected readonly checking = signal(false);
@@ -183,7 +189,7 @@ export class AuthProviderEditorComponent {
       this.name.set(p?.name ?? '');
       this.enabled.set(p?.enabled ?? false);
       this.autoCreate.set(p?.autoCreate ?? '');
-      this.mfaRequired.set(p?.mfaRequired ?? '');
+      this.mfaExempt.set(p ? !!p.mfaExempt : true);
       this.passkeys.set(p?.passkeys ?? '');
       this.config.set({ ...(p?.config ?? {}) });
     });
@@ -276,6 +282,23 @@ export class AuthProviderEditorComponent {
 
   // cfg/setCfg keep the template honest: one accessor pair for every
   // kind-specific field, whatever its name.
+  // The directory is reached over ldaps://: TLS from the first byte, and
+  // StartTLS has nothing to add.
+  protected readonly ldaps = computed(() => /^ldaps:\/\//i.test(String(this.config()['url'] ?? '').trim()));
+
+  // Warnings, not refusals, said on the line under the field: an address
+  // that crosses the network in clear.
+  protected readonly ldapUrlHint = computed(() =>
+    /^ldap:\/\//i.test(String(this.config()['url'] ?? '').trim()) && !this.cfgBool('startTls')
+      ? $localize`:@@Ldap_plain_warning:ldap:// without StartTLS: passwords travel in clear`
+      : this.ldapHint,
+  );
+  protected readonly samlMetadataHint = computed(() =>
+    /^http:\/\//i.test(String(this.config()['metadataUrl'] ?? '').trim())
+      ? $localize`:@@Saml_metadata_plain_warning:Plain http: the metadata can be altered on the way`
+      : $localize`:@@Saml_metadata_url_hint:Read again every hour, so a new signing certificate is picked up`,
+  );
+
   protected cfg(key: string): string {
     const v = this.config()[key];
     if (Array.isArray(v)) return v.join(', ');
@@ -312,7 +335,7 @@ export class AuthProviderEditorComponent {
       enabled: this.enabled(),
       order: this.provider()?.order ?? 0,
       config: this.config(),
-      mfaRequired: this.mfaRequired(),
+      mfaExempt: this.mfaExempt(),
       passkeys: this.passkeys(),
       autoCreate: this.autoCreate(),
     };
@@ -339,6 +362,8 @@ export class AuthProviderEditorComponent {
   // groups, read when an existing authority is opened; and, for a directory,
   // what it says about anyone, asked on demand.
   protected readonly people = signal<LinkedPerson[]>([]);
+  // Who signed in could not be read: said, rather than "nobody yet".
+  protected readonly peopleError = signal('');
   protected readonly lookupName = signal('');
   protected readonly looking = signal(false);
   protected readonly lookedUp = signal<DirectoryPerson | null>(null);
@@ -346,9 +371,23 @@ export class AuthProviderEditorComponent {
     const p = this.provider();
     this.people.set([]);
     this.lookedUp.set(null);
-    if (!p) return;
-    this.api.authProviderPeople(p.id).subscribe({ next: (list) => this.people.set(list), error: () => {} });
+    if (p) this.readPeople(p.id);
   });
+
+  protected retryPeople(): void {
+    const p = this.provider();
+    if (p) this.readPeople(p.id);
+  }
+
+  private readPeople(id: string): void {
+    this.peopleError.set('');
+    this.api.authProviderPeople(id).subscribe({
+      next: (list) => this.people.set(list),
+      error: (e) => {
+        if (!isRefusal(e)) this.peopleError.set($localize`:@@Authority_people_unread:Could not read who signed in: ${errorText(e)}:reason:`);
+      },
+    });
+  }
 
   protected lookup(): void {
     const p = this.provider();

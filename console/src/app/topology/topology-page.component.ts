@@ -11,6 +11,8 @@ import { InfraInstance, InfraService } from '../api.service';
 import { InfrastructureService } from '../shared/infrastructure.service';
 import { ZonedDatePipe, zoned } from '../shared/zoned-date.pipe';
 import { MeService } from '../me.service';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // What serves the installation and what it serves, drawn. On the left the
 // Meerkat instances, in sync with each other, each wired to the database below
@@ -50,6 +52,7 @@ const LANE_CLEAR = 6;
     MatTooltipModule,
     RouterLink,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
   ],
   template: `
     <div class="banner">
@@ -206,6 +209,10 @@ const LANE_CLEAR = 6;
           </div>
         </mat-card>
 
+      </div>
+    } @else if (loadError()) {
+      <div class="content">
+        <app-load-failed [message]="loadError()" (retry)="infra.read()" />
       </div>
     } @else {
       <loading-indicator withContainer />
@@ -691,6 +698,14 @@ export class TopologyPageComponent {
     if (!s?.over || !s.covers) return false;
     return s.instances.findIndex((n) => n.id === id) >= s.covers;
   }
+
+  // A topology that could not be read: said, rather than a spinner for ever.
+  protected readonly loadError = computed(() => {
+    const e = this.infra.failure();
+    return e === undefined || isRefusal(e)
+      ? ''
+      : $localize`:@@Topology_unread:Could not read the topology: ${errorText(e)}:reason:`;
+  });
 
   constructor() {
     // Fresh on arrival: the badge's copy may be from before a word was lost.

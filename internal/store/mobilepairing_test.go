@@ -55,13 +55,13 @@ func TestAPairingIsConfirmedOnceAndItsKeyIsSealed(t *testing.T) {
 	if err != nil || !bytes.Equal(got, key) {
 		t.Fatalf("key opens to what was given: %x %v", got, err)
 	}
-	if err := st.ConfirmMobilePairing(ctx, "p1", 500); !errors.Is(err, ErrMobileNotPending) {
+	if err := st.ConfirmMobilePairing(ctx, "p1", "", 500); !errors.Is(err, ErrMobileNotPending) {
 		t.Fatalf("a pending pairing past its time cannot be confirmed, got %v", err)
 	}
-	if err := st.ConfirmMobilePairing(ctx, "p1", 300); err != nil {
+	if err := st.ConfirmMobilePairing(ctx, "p1", "", 300); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ConfirmMobilePairing(ctx, "p1", 300); !errors.Is(err, ErrMobileNotPending) {
+	if err := st.ConfirmMobilePairing(ctx, "p1", "", 300); !errors.Is(err, ErrMobileNotPending) {
 		t.Fatalf("confirmed twice: %v", err)
 	}
 	list, _ := st.ListMobilePairings(ctx, "bob", 10_000)
@@ -82,7 +82,7 @@ func TestFiveWrongCodesCancelAPairing(t *testing.T) {
 	if p, _ := st.GetMobilePairing(ctx, "p2"); p.State != MobileCancelled {
 		t.Fatalf("five wrong codes cancel: %s", p.State)
 	}
-	if err := st.ConfirmMobilePairing(ctx, "p2", 10); !errors.Is(err, ErrMobileNotPending) {
+	if err := st.ConfirmMobilePairing(ctx, "p2", "", 10); !errors.Is(err, ErrMobileNotPending) {
 		t.Fatalf("a cancelled pairing cannot be confirmed: %v", err)
 	}
 	// Guesses in parallel: the fifth wrong one counted, its cancel not
@@ -91,7 +91,7 @@ func TestFiveWrongCodesCancelAPairing(t *testing.T) {
 	if _, err := st.db.ExecContext(ctx, `UPDATE mobile_pairings SET failures = ? WHERE id = 'p3'`, MobileMaxFailures); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ConfirmMobilePairing(ctx, "p3", 10); !errors.Is(err, ErrMobileNotPending) {
+	if err := st.ConfirmMobilePairing(ctx, "p3", "", 10); !errors.Is(err, ErrMobileNotPending) {
 		t.Fatalf("a pairing that took %d wrong codes cannot be confirmed: %v", MobileMaxFailures, err)
 	}
 }

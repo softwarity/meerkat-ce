@@ -9,6 +9,9 @@ export interface ResetChoiceData {
   // Whether a link can be mailed at all, and why not (from the edition).
   mailReady: boolean;
   mailWhy?: string;
+  // The person signed in is not root: the link is the only way, and the
+  // dialog only confirms it.
+  mailOnly?: boolean;
 }
 
 // How a person gets back in after a reset (AUTH-25): a temporary password
@@ -20,20 +23,29 @@ export interface ResetChoiceData {
   template: `
     <h2 mat-dialog-title i18n="@@Reset_password_USERNAME">Reset password for "{{ data.username }}"?</h2>
     <mat-dialog-content>
-      <p i18n="@@Reset_choice_hint">
-        Show a temporary password to give to the person, or mail them a link to choose a new one.
-        With the link, the current password works until the link is used.
-      </p>
+      @if (data.mailOnly) {
+        <p i18n="@@Reset_mail_only_hint">
+          The person is mailed a link to choose a new password. Their current password works
+          until the link is used.
+        </p>
+      } @else {
+        <p i18n="@@Reset_choice_hint">
+          Show a temporary password to give to the person, or mail them a link to choose a new one.
+          With the link, the current password works until the link is used.
+        </p>
+      }
       @if (why) {
         <p class="why">{{ why }}</p>
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton mat-dialog-close i18n="@@Cancel">Cancel</button>
-      <button matButton [mat-dialog-close]="'show'">
-        <mat-icon>password</mat-icon>
-        <ng-container i18n="@@Show_a_temporary_password">Show a temporary password</ng-container>
-      </button>
+      @if (!data.mailOnly) {
+        <button matButton [mat-dialog-close]="'show'">
+          <mat-icon>password</mat-icon>
+          <ng-container i18n="@@Show_a_temporary_password">Show a temporary password</ng-container>
+        </button>
+      }
       <button matButton="filled" [disabled]="!!why" [mat-dialog-close]="'mail'">
         <mat-icon>forward_to_inbox</mat-icon>
         <ng-container i18n="@@Mail_a_reset_link">Mail a reset link</ng-container>

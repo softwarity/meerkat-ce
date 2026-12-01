@@ -68,6 +68,16 @@ cible tourne et sur quelle image, d'après les événements de Docker (voir
 gateway elle-même donnerait l'hôte entier à quiconque contrôle la gateway. Sans le
 proxy, la gateway fonctionne comme avant, sans l'un ni l'autre.
 
+> [!NOTE] Garder l'adresse du client
+> Déployé sur **Swarm** (`docker stack deploy`), un port publié en syntaxe courte passe
+> par le routing mesh, qui réécrit la source de la connexion : la gateway voit une
+> adresse du mesh au lieu de celle de l'appelant, et ses bornes par adresse, son
+> journal d'accès et ses compteurs de connexion lisent la mauvaise. Publiez plutôt les
+> ports en **`mode: host`**, en syntaxe longue (`target: 8080`, `published: 8080`,
+> `mode: host`) : l'adresse du client est conservée. Le prix : un nœud ne répond que
+> tant qu'une tâche de la gateway y tourne. Avec `docker compose up` sur un seul hôte,
+> il n'y a pas de mesh, et l'adresse arrive déjà jusqu'à la gateway.
+
 ## Ouvrir le tunnel développeur
 
 Le tunnel branche la machine d'un développeur sur votre stack : un service

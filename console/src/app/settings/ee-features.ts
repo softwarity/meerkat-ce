@@ -238,4 +238,8 @@ export const EE_FEATURES: Record<string, EeFeatureCopy> = {
     label: $localize`:@@EE_MOBILE_06:Sign-in approval`,
     what: $localize`:@@EE_MOBILE_06_what:A sign-in made in any browser is approved on the paired phone, by typing the number the page shows.`,
   },
+  'MOBILE-07': {
+    label: $localize`:@@EE_MOBILE_07:Approval key attestation`,
+    what: $localize`:@@EE_MOBILE_07_what:The gateway checks that a phone's approval key lives in the secure chip of a genuine Meerkat app.`,
+  },
 };

@@ -9,6 +9,7 @@ package mobile
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 	"strings"
 
@@ -84,6 +85,10 @@ type Deps struct {
 	// Push sends sealed messages to paired devices at once (the
 	// notifications' relay).
 	Push func(ctx context.Context, pushes []notifier.DevicePush) []notifier.PushTestResult
+	// Certificate is the certificate, with its key, the data plane serves
+	// host with, nil when it holds none for it: the shortcut's profile is
+	// signed with the one of the gateway's public name.
+	Certificate func(host string) *tls.Certificate
 }
 
 // Plane is the companion app on the data plane.

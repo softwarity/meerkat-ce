@@ -77,6 +77,7 @@ func admitScripts(res *http.Response, body, frag []byte) ([]byte, []byte) {
 	if !inHeader && !inBody {
 		return body, frag
 	}
+	origin := pageOrigin(res.Request)
 	nonce := res.Header.Get(nonceHeader)
 	if nonce == "" {
 		raw := make([]byte, 18)
@@ -106,7 +107,7 @@ func admitScripts(res *http.Response, body, frag []byte) ([]byte, []byte) {
 			// each is enforced on its own, so each has to be told.
 			policies := strings.Split(v, ",")
 			for i, p := range policies {
-				policies[i] = admitNonce(p, nonce)
+				policies[i] = admitNonce(p, nonce, origin)
 			}
 			res.Header.Add(name, strings.Join(policies, ","))
 		}
@@ -119,17 +120,102 @@ func admitScripts(res *http.Response, body, frag []byte) ([]byte, []byte) {
 				if len(m[2]) > 0 && m[2][0] == '\'' {
 					quote, policy = `'`, string(m[4])
 				}
-				return []byte(string(m[1]) + quote + admitNonce(policy, nonce) + quote)
+				return []byte(string(m[1]) + quote + admitNonce(policy, nonce, origin) + quote)
 			})
 		})
 	}
 	return body, frag
 }
 
+// pageOrigin is the origin the browser loaded the page from, "" when it
+// cannot be told. A proxied answer carries the request that went upstream,
+// whose URL names the upstream: the caller's origin is in the forwarding
+// headers the gateway wrote on it (SetXForwarded, TellUpstream). An answer the
+// route wrote itself carries the request as it arrived.
+func pageOrigin(req *http.Request) string {
+	if req == nil {
+		return ""
+	}
+	if req.URL != nil && req.URL.Host == "" {
+		if req.Host == "" {
+			return ""
+		}
+		return Origin(req)
+	}
+	host := req.Header.Get("X-Forwarded-Host")
+	if host == "" {
+		return ""
+	}
+	scheme := req.Header.Get("X-Forwarded-Proto")
+	if scheme != "https" {
+		scheme = "http"
+	}
+	return scheme + "://" + host
+}
+
+// gatewayPrefix is where everything the gateway injects lives on a page's
+// origin: its scripts, the files a route's blocks link, the endpoints they
+// call.
+const gatewayPrefix = "/meerkat/"
+
+// gatewayCalls are the gateway's endpoints outside gatewayPrefix that the user
+// button calls from an application's page: signing out, switching tenant or
+// group. Exact paths: a source without a trailing slash names one path.
+var gatewayCalls = []string{"/logout", "/select-tenant", "/select-group"}
+
+// scriptSources is what a policy is told the gateway's script files come
+// from: the gateway's own prefix on the page's origin, not the whole origin -
+// an application that kept its own same-origin scripts out of its policy
+// keeps them out. Without an origin to name, the origin itself ('self').
+func scriptSources(origin string) []string {
+	if origin == "" {
+		return []string{"'self'"}
+	}
+	return []string{origin + gatewayPrefix}
+}
+
+// connectSources is what a policy is told the gateway's scripts call: the
+// same prefix, and the few endpoints of the user button that live outside it.
+func connectSources(origin string) []string {
+	if origin == "" {
+		return []string{"'self'"}
+	}
+	out := []string{origin + gatewayPrefix}
+	for _, p := range gatewayCalls {
+		out = append(out, origin+p)
+	}
+	return out
+}
+
+// admitsAll says whether sources already let in everything in want: the
+// whole origin ('self'), any origin (*), or each source itself.
+func admitsAll(sources, want []string) bool {
+	if has(sources, "'self'") || has(sources, "*") {
+		return true
+	}
+	for _, w := range want {
+		if !has(sources, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// addMissing appends to sources what they do not carry yet.
+func addMissing(sources, want []string) []string {
+	for _, w := range want {
+		if !has(sources, w) {
+			sources = append(sources, w)
+		}
+	}
+	return sources
+}
+
 // admitNonce returns policy with nonce admitted for script and style elements,
-// and the page's own origin admitted for what those scripts fetch. A policy that says
-// nothing about scripts is returned as it is: it refuses none.
-func admitNonce(policy, nonce string) string {
+// and the gateway's own prefix on the page's origin admitted for its script
+// files and for what those scripts fetch. A policy that says nothing about
+// scripts is returned as it is: it refuses none.
+func admitNonce(policy, nonce, origin string) string {
 	source := "'nonce-" + nonce + "'"
 	if strings.Contains(policy, source) {
 		return policy // a second fragment on the same page
@@ -142,22 +228,22 @@ func admitNonce(policy, nonce string) string {
 	// (a style-src) is written from it rather than touching default-src
 	// itself - a nonce there would switch off 'unsafe-inline' for everything
 	// else that falls back on it.
-	if admit(&directives, source, "script-src", true, "script-src-elem", "script-src", "default-src") {
+	if admit(&directives, source, "script-src", scriptSources(origin), "script-src-elem", "script-src", "default-src") {
 		changed = true
 	}
 	// The injected scripts' own <style> elements (the user button, the
 	// portal's bar) and the CSS blocks a route injects. Inline, so no host is
 	// added: a nonce is all they need.
-	if admit(&directives, source, "style-src", false, "style-src-elem", "style-src", "default-src") {
+	if admit(&directives, source, "style-src", nil, "style-src-elem", "style-src", "default-src") {
 		changed = true
 	}
 
 	// What the admitted scripts call: the gateway's own endpoints, on the
-	// page's origin (the account, the portal's menu).
+	// page's origin (the account, the portal's menu), and nothing else of it.
 	if at, from := governing(directives, "connect-src", "default-src"); at >= 0 {
 		sources := directives[at].sources
-		if !has(sources, "'self'") && !has(sources, "*") {
-			sources = append(without(sources, "'none'"), "'self'")
+		if want := connectSources(origin); !admitsAll(sources, want) {
+			sources = addMissing(without(sources, "'none'"), want)
 			if from == "default-src" {
 				directives = append(directives, directive{name: "connect-src", sources: sources})
 			} else {
@@ -189,14 +275,17 @@ func admitNonce(policy, nonce string) string {
 // admit puts the nonce into the directive governing one kind of element, and
 // says whether it changed anything. Written from default-src, it becomes a
 // directive of its own named created: a copy of default-src plus the nonce,
-// never the nonce alone, or the page would lose its own sources for it.
-func admit(directives *[]directive, source, created string, scripts bool, names ...string) bool {
+// never the nonce alone, or the page would lose its own sources for it. files
+// are where the gateway's files of that kind come from (nil: it injects none,
+// the nonce is all it needs).
+func admit(directives *[]directive, source, created string, files []string, names ...string) bool {
 	at, from := governing(*directives, names...)
 	if at < 0 {
 		return false // nothing restricts this kind of element
 	}
 	d := *directives
 	sources := without(d[at].sources, "'none'")
+	kept := len(sources)
 	// The nonce goes in unless the policy lets everything inline run: a
 	// browser that sees a nonce or a hash IGNORES 'unsafe-inline', so adding
 	// ours to "script-src 'self' 'unsafe-inline'" would switch off the
@@ -206,12 +295,14 @@ func admit(directives *[]directive, source, created string, scripts bool, names 
 	}
 	// Without 'strict-dynamic', a script from a file is judged by its host,
 	// and so is what an admitted script loads in turn: the gateway's scripts
-	// come from the page's own origin.
-	if scripts && !has(sources, "'strict-dynamic'") && !has(sources, "'self'") && !has(sources, "*") {
-		sources = append(sources, "'self'")
+	// come from its own prefix on the page's origin.
+	if files != nil && !has(sources, "'strict-dynamic'") && !admitsAll(sources, files) {
+		sources = addMissing(sources, files)
 	}
 	// Nothing added: this policy admits them already, and stays as written.
-	if len(sources) == len(d[at].sources) {
+	// Counted against what it keeps, not what it wrote: a 'none' traded for
+	// the nonce is the same length and still a change.
+	if len(sources) == kept {
 		return false
 	}
 	if from == "default-src" {

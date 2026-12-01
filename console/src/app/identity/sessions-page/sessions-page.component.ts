@@ -1,4 +1,4 @@
-import { Component, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,12 +12,12 @@ import { ActivatedRoute } from '@angular/router';
 import { LivewireClient, LiveTopic } from '@softwarity/livewire';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
-import { relativeTime } from '../../shared/relative-time';
 import { ApiService, LiveSession } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // Who is signed in where, right now (CONSOLE-08, CONSOLE-01), and a way to
 // end any one session - the laptop left open at a client's, the account being
@@ -39,6 +39,7 @@ import { errorText } from '../../shared/http-error';
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     ZonedDatePipe,
   ],
@@ -65,6 +66,8 @@ import { errorText } from '../../shared/http-error';
     <div class="content">
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="retry()" />
       } @else {
         <div class="table-wrap">
           <mat-table [dataSource]="rows()">
@@ -94,7 +97,7 @@ import { errorText } from '../../shared/http-error';
             <ng-container matColumnDef="since">
               <mat-header-cell *matHeaderCellDef i18n="@@Signed_in">Signed in</mat-header-cell>
               <mat-cell *matCellDef="let s">
-                <span class="when nowrap" [title]="rel(s.createdAt)">{{ s.createdAt | zoned: zone() }}</span>
+                <span class="when nowrap">{{ s.createdAt | zoned: zone() }}</span>
                 <span rowActions="tonal">
                   @if (!s.current) {
                     <button
@@ -131,7 +134,6 @@ export class SessionsPageComponent {
   private readonly api = inject(ApiService);
   private readonly dialogs = inject(DialogsService);
   private readonly snack = inject(MatSnackBar);
-  private readonly locale = inject(LOCALE_ID);
   protected readonly zone = inject(MeService).timezone;
 
   protected readonly plane = (inject(ActivatedRoute).snapshot.data['sessions'] as 'data' | 'admin') ?? 'data';
@@ -139,6 +141,8 @@ export class SessionsPageComponent {
   protected readonly rows = signal<LiveSession[]>([]);
   protected readonly total = signal(0);
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   protected readonly search = signal('');
   protected readonly pageSize = signal(50);
   protected readonly pageIndex = signal(0);
@@ -169,6 +173,11 @@ export class SessionsPageComponent {
     this.load();
   }
 
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
+  }
+
   private load(): void {
     this.api
       .listSessions({
@@ -181,9 +190,13 @@ export class SessionsPageComponent {
         next: (p) => {
           this.rows.set(p.sessions);
           this.total.set(p.total);
+          this.loadError.set('');
           this.loading.set(false);
         },
-        error: () => this.loading.set(false),
+        error: (e) => {
+          if (!isRefusal(e)) this.loadError.set($localize`:@@Sessions_unread:Could not read the sessions: ${errorText(e)}:reason:`);
+          this.loading.set(false);
+        },
       });
   }
 
@@ -200,10 +213,5 @@ export class SessionsPageComponent {
       error: (e) =>
         this.snack.open(errorText(e), undefined, { duration: 4000 }),
     });
-  }
-
-  // The moment is written in the cell; how long ago, on hover.
-  protected rel(at: number): string {
-    return relativeTime(at, this.locale);
   }
 }

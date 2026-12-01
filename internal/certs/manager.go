@@ -1,7 +1,9 @@
 package certs
 
 import (
+	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"slices"
 	"strings"
@@ -119,6 +121,47 @@ func (m *Manager) Answers(host string) bool {
 		return true
 	}
 	return byHost[host] != nil
+}
+
+// Serving is the certificate, with its key, a handshake for host is served
+// with, and that is valid now: one placed here made for host, or the one an
+// authority issued for it, read from its cache. nil when there is none.
+// Nothing is ever ordered here, and the fallback does not count: it is not
+// made for host. Something outside a handshake signs as that name with it
+// (a configuration profile, MOBILE-03), in memory.
+func (m *Manager) Serving(host string) *tls.Certificate {
+	m.mu.RLock()
+	materials, byHost := m.materials, m.acme
+	m.mu.RUnlock()
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if host == "" {
+		return nil
+	}
+	now := time.Now()
+	if mat := pick(materials, host, now); mat != nil && live(mat, now) {
+		return mat.TLS()
+	}
+	am := byHost[host]
+	if am == nil || am.Cache == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// What autocert keeps for a name: its key, then the chain, in PEM.
+	raw, err := am.Cache.Get(ctx, host)
+	if err != nil {
+		return nil
+	}
+	pair, err := tls.X509KeyPair(raw, raw)
+	if err != nil {
+		return nil
+	}
+	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil || leaf.VerifyHostname(host) != nil || now.Before(leaf.NotBefore) || !now.Before(leaf.NotAfter) {
+		return nil
+	}
+	pair.Leaf = leaf
+	return &pair
 }
 
 // GetCertificate is the TLS callback. The order it tries things in is the

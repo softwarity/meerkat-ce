@@ -2648,8 +2648,10 @@ export class RouteEditorComponent {
           error: (err: HttpErrorResponse) => {
             this.saving.set(false);
             this.error.set(
-              err.error?.error ??
-                "the file could not be read as an OpenAPI specification",
+              errorText(
+                err,
+                $localize`:@@Spec_unreadable:The file could not be read as an OpenAPI specification`,
+              ),
             );
           },
         });
@@ -2682,7 +2684,7 @@ export class RouteEditorComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(err.error?.error ?? "the file could not be removed");
+        this.error.set(errorText(err, $localize`:@@Spec_remove_failed:The file could not be removed`));
       },
     });
   }

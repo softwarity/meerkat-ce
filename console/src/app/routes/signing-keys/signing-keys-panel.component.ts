@@ -16,7 +16,8 @@ import { ApiService, OIDCClient, Route, SigningKeys } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The identity JWT signing keys (signed-jwt): the JWKS the backends should
 // verify against (the recommended path), plus each algorithm's PUBLIC key as a
@@ -36,6 +37,7 @@ import { errorText } from '../../shared/http-error';
 @Component({
   selector: 'app-signing-keys-panel',
   imports: [
+    LoadFailedComponent,
     EeLockComponent,
     MatButtonModule,
     MatExpansionModule,
@@ -93,6 +95,9 @@ export class SigningKeysPanelComponent {
   protected readonly enterprise = inject(DOCUMENT).body.classList.contains('ee');
 
   protected readonly loading = signal(true);
+  // The keys or the clients could not be read: said, rather than a bare panel
+  // or a list of clients that looks empty.
+  protected readonly loadError = signal('');
   protected readonly renewing = signal(false);
   protected readonly confirming = signal(false);
   protected readonly data = signal<SigningKeys | null>(null);
@@ -172,7 +177,10 @@ export class SigningKeysPanelComponent {
   private reloadClients(): void {
     this.api.oidcClients().subscribe({
       next: (c) => this.clients.set(c ?? []),
-      error: () => this.clients.set([]),
+      error: (e) => {
+        this.clients.set([]);
+        this.unread(e, $localize`:@@Oidc_clients_unread:Could not read the OIDC clients: ${errorText(e)}:reason:`);
+      },
     });
   }
 
@@ -234,8 +242,21 @@ export class SigningKeysPanelComponent {
         this.data.set(d);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        this.unread(e, $localize`:@@Signing_keys_unread:Could not read the signing keys: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  private unread(e: unknown, line: string): void {
+    if (!isRefusal(e)) this.loadError.set(line);
+  }
+
+  protected retry(): void {
+    this.loadError.set('');
+    this.reload();
+    this.reloadClients();
   }
 
   protected copy(text: string): void {

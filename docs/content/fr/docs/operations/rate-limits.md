@@ -91,6 +91,11 @@ Refuser d'emblée ceux qui ne sont pas suivis permettrait à n'importe qui de pr
 déni de service en changeant d'adresse ; les laisser passer sans borne permettrait à
 n'importe qui de contourner la borne de la même manière.
 
+Un client IPv4 est compté par son adresse, un **client IPv6 par son /64** : ce préfixe est
+ce qu'on attribue à un abonné ou à une machine, qui y tire de nouvelles adresses à
+volonté. Compté adresse par adresse, un client IPv6 aurait un budget neuf à chaque
+requête.
+
 ## L'effet d'un rechargement
 
 Les compteurs sont créés à la compilation d'une route : **enregistrer une route les

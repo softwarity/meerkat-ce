@@ -91,7 +91,8 @@ func TestHSTSFollowsTheRedirect(t *testing.T) {
 
 // A browser keeps the port when HSTS switches it to HTTPS, so a promise made
 // on 8443 sends http://name:8080 to https://name:8080, a plain port. Off 443
-// the promise is withdrawn instead, and the redirect does the work.
+// nothing is said while Force HTTPS is on - a max-age=0 there would withdraw
+// the promise 443 makes for the whole name - and the redirect does the work.
 func TestHSTSIsPromisedOnlyOn443(t *testing.T) {
 	d := NewRedirect()
 	d.SetHSTS(86400)
@@ -99,7 +100,7 @@ func TestHSTSIsPromisedOnlyOn443(t *testing.T) {
 	for host, want := range map[string]string{
 		"app.example.com":      "max-age=86400",
 		"app.example.com:443":  "max-age=86400",
-		"app.example.com:8443": "max-age=0",
+		"app.example.com:8443": "",
 	} {
 		r := httptest.NewRequest("GET", "https://"+host+"/", nil)
 		r.Host = host
@@ -132,23 +133,37 @@ func TestTheRedirectGoesToThePublishedPort(t *testing.T) {
 	}
 }
 
-// The console's HTTPS never promises HSTS and always withdraws one: it is
-// often where somebody lands after switching Force HTTPS off.
-func TestTheConsoleWithdrawsHSTS(t *testing.T) {
-	h := ForgetHSTS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	r := httptest.NewRequest("GET", "https://app.example:9443/", nil)
-	r.Host = "app.example:9443"
-	r.TLS = &tls.ConnectionState{}
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, r)
-	if got := rec.Header().Get("Strict-Transport-Security"); got != "max-age=0" {
-		t.Fatalf("got %q", got)
+// The console's HTTPS never promises HSTS, and withdraws one while Force
+// HTTPS is off: it is often where somebody lands after switching it off.
+// While it is on the console says nothing, or it would cancel for the whole
+// name the promise the application plane makes.
+func TestTheConsoleWithdrawsHSTSOnlyWhenHTTPSIsNotForced(t *testing.T) {
+	d := NewRedirect()
+	h := d.ForgetHSTS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	secure := func() string {
+		r := httptest.NewRequest("GET", "https://app.example:9443/", nil)
+		r.Host = "app.example:9443"
+		r.TLS = &tls.ConnectionState{}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec.Header().Get("Strict-Transport-Security")
+	}
+	if got := secure(); got != "max-age=0" {
+		t.Fatalf("Force HTTPS off: got %q, want the promise withdrawn", got)
 	}
 	plain := httptest.NewRequest("GET", "http://app.example:9090/", nil)
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, plain)
 	if got := rec.Header().Get("Strict-Transport-Security"); got != "" {
 		t.Fatalf("sent over plain HTTP: %q", got)
+	}
+	d.SetHSTS(86400)
+	if got := secure(); got != "" {
+		t.Fatalf("Force HTTPS on: the console sent %q", got)
+	}
+	d.SetHSTS(0)
+	if got := secure(); got != "max-age=0" {
+		t.Fatalf("Force HTTPS off again: got %q", got)
 	}
 }
 
@@ -156,7 +171,7 @@ func TestTheConsoleWithdrawsHSTS(t *testing.T) {
 // was a 101 then a 500 because the hijack was not forwarded.
 func TestHSTSLetsAWebsocketHijack(t *testing.T) {
 	var hijacked bool
-	h := ForgetHSTS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := NewRedirect().ForgetHSTS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hj, ok := w.(http.Hijacker)
 		if !ok {
 			t.Fatal("the HSTS wrapper hides http.Hijacker")

@@ -50,6 +50,8 @@
 
   @if (loading()) {
     <p class="text-muted" i18n="@@Loading">Loading...</p>
+  } @else if (loadError()) {
+    <app-load-failed [message]="loadError()" (retry)="retry()" />
   } @else if (!strings().length) {
     <p class="text-muted" i18n="@@Locale_no_strings">No text to translate on this screen.</p>
   } @else {

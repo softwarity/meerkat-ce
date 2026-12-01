@@ -41,6 +41,8 @@
     <div class="content">
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="load()" />
       } @else {
         <div class="table-wrap">
           <mat-table

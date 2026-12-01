@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 
@@ -166,6 +167,13 @@ func (h *Handler) doSelectGroup(w http.ResponseWriter, r *http.Request) {
 	if err := h.sm.SetGroup(r.Context(), r, chosen.ID); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
+	}
+	// A paired device's session: the device acts in that group from now on,
+	// and does not land here again at its next opening.
+	if sess.PairingID != "" {
+		if err := h.st.SetMobilePairingGroup(r.Context(), sess.PairingID, chosen.ID); err != nil {
+			slog.Warn("auth: the group chosen on a device was not kept for it", "pairing", sess.PairingID, "err", err)
+		}
 	}
 	h.boundSession(w, r, until)
 	http.Redirect(w, r, next, http.StatusSeeOther)

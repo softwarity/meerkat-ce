@@ -4,6 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { ApiService, PlugPeople } from '../api.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { PlugSessionsComponent } from './plug-sessions.component';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // The people of the developer tunnel (DEV-13): Application, Plug.
 //
@@ -16,7 +18,7 @@ import { PlugSessionsComponent } from './plug-sessions.component';
 // empty.
 @Component({
   selector: 'app-plug-people-page',
-  imports: [MatCardModule, MatIconModule, PlugSessionsComponent],
+  imports: [LoadFailedComponent, MatCardModule, MatIconModule, PlugSessionsComponent],
   styleUrl: './plug-people-page.component.scss',
   template: `
     <div class="banner">
@@ -58,6 +60,8 @@ import { PlugSessionsComponent } from './plug-sessions.component';
             </ul>
           }
         </mat-card>
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="load()" />
       }
     </div>
   `,
@@ -65,6 +69,8 @@ import { PlugSessionsComponent } from './plug-sessions.component';
 export class PlugPeoplePageComponent {
   private readonly api = inject(ApiService);
   protected readonly people = signal<PlugPeople | undefined>(undefined);
+  // The developers could not be read: said, rather than a blank page.
+  protected readonly loadError = signal('');
 
   constructor() {
     this.load();
@@ -75,7 +81,13 @@ export class PlugPeoplePageComponent {
     live.on('settings', () => this.load());
   }
 
-  private load(): void {
-    this.api.plugDevelopers().subscribe({ next: (p) => this.people.set(p) });
+  protected load(): void {
+    this.loadError.set('');
+    this.api.plugDevelopers().subscribe({
+      next: (p) => this.people.set(p),
+      error: (e: unknown) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Plug_developers_unread:Could not read the developers: ${errorText(e)}:reason:`);
+      },
+    });
   }
 }

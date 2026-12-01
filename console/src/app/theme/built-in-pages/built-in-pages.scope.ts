@@ -4,7 +4,7 @@ import { ApiService, Background, FontCatalogue, LogoSize, LocaleView, PageLayout
 import { Contrast, CoreKey, themeSchemes } from '../m3';
 import { CORE_DRIVES, cssVar } from '../theme-tokens';
 import { PRESET_PREFIX } from '../theme-carousel/theme-carousel.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
 
 type Fit = 'cover' | 'contain' | 'tile';
 
@@ -23,6 +23,9 @@ export class BuiltInPagesScope {
   private readonly snack = inject(MatSnackBar);
 
   readonly loading = signal(true);
+  // The themes could not be read: the page says so rather than offering an
+  // empty carousel to edit.
+  readonly loadError = signal('');
   readonly saving = signal(false);
   // Bumped after every write: the frames re-fetch what the gateway now serves
   // instead of keeping the copy that was pushed into them.
@@ -298,9 +301,13 @@ export class BuiltInPagesScope {
         const wanted = keepSelection ? this.selectedId() : '';
         const pick = themes.find((t) => t.id === wanted) ?? themes.find((t) => t.active) ?? themes[0];
         if (pick) this.select(pick);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Themes_unread:Could not read the themes: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
   }
 

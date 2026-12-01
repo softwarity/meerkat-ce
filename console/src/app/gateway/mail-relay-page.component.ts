@@ -16,7 +16,8 @@ import { FormFieldComponent } from '../shared/form-field.component';
 import { SecretFieldComponent } from '../shared/secret-field.component';
 import { isRef } from '../shared/vault-ref';
 import { LiveChangesService } from '../shared/live-changes.service';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // Enough to catch a typo, not to rule on RFC 5322: the relay itself is the real
 // judge, and the point here is only to stop a pointless round-trip.
@@ -39,6 +40,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     MatSelectModule,
     MatSlideToggleModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     FormFieldComponent,
     SecretFieldComponent,
   ],
@@ -51,6 +53,9 @@ export class MailRelayPageComponent {
   private readonly me = inject(MeService);
 
   protected readonly loading = signal(true);
+  // A relay that could not be read is not an empty one: the form stays away,
+  // or saving it would write the blanks over the real settings.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   protected readonly testing = signal(false);
 
@@ -184,10 +189,21 @@ export class MailRelayPageComponent {
     this.api.mailRelay().subscribe({
       next: (r) => {
         this.apply(r);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) {
+          this.loadError.set($localize`:@@Mail_relay_unread:Could not read the mail relay: ${errorText(e)}:reason:`);
+        }
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.reload();
   }
 
   private apply(r: MailRelay): void {

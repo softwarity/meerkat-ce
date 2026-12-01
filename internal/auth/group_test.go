@@ -236,3 +236,33 @@ func TestAClosedGroupIsShownAndRefused(t *testing.T) {
 		t.Fatalf("the session is not bound by the group's hours: %+v %v", sess, err)
 	}
 }
+
+// A paired device's session that lands on the group chooser (its pairing's
+// group is no longer the account's): the group chosen there is the device's
+// from then on, so its next opening does not land there again.
+func TestAGroupChosenOnADeviceIsTheDevicesGroup(t *testing.T) {
+	mux, sm, st := groupSetup(t)
+	ctx := context.Background()
+	if err := st.CreateMobilePairing(ctx, store.MobilePairing{ID: "mp_1", UserID: "u1", TenantID: "t1", Platform: "ios",
+		Format: "phone", PublicKey: "k", State: store.MobileActive, GroupID: "g-gone"}, make([]byte, 32)); err != nil {
+		t.Fatal(err)
+	}
+	if gid, choose := st.DeviceGroup(ctx, "u1", "t1", "g-gone"); gid != "" || !choose {
+		t.Fatalf("a group the account left, among several: %q %v, want a choice", gid, choose)
+	}
+	rec := httptest.NewRecorder()
+	if _, err := sm.IssueForDevice(ctx, rec, httptest.NewRequest("GET", "/", nil), "mp_1", "u1", "t1", "", time.Hour, LoginMethodDevice, 0); err != nil {
+		t.Fatal(err)
+	}
+	cookie := sessionCookieOf(rec)
+	if got := do(t, mux, "POST", "/select-group", url.Values{"group": {"g-sales"}, "next": {"/salesapp/"}}, cookie); got.Code != http.StatusSeeOther {
+		t.Fatalf("pick sales on the device: %d", got.Code)
+	}
+	pr, err := st.GetMobilePairing(ctx, "mp_1")
+	if err != nil || pr.GroupID != "g-sales" {
+		t.Fatalf("the device's group: %q %v, want g-sales", pr.GroupID, err)
+	}
+	if gid, choose := st.DeviceGroup(ctx, "u1", "t1", pr.GroupID); gid != "g-sales" || choose {
+		t.Fatalf("the device acts in its group: %q %v", gid, choose)
+	}
+}

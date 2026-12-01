@@ -8,6 +8,7 @@ metadata:
   labels: {{- include "meerkat.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
+  {{- include "meerkat.externalTrafficPolicy" (list . .Values.service.type) }}
   selector: {{- include "meerkat.selectorLabels" . | nindent 4 }}
   ports:
     - name: app
@@ -37,6 +38,7 @@ spec:
   # a port-forward ties a tunnel to ONE pod, so every rollout breaks it, and an
   # operator ends up relaunching a command instead of opening a bookmark.
   type: {{ .Values.service.adminType | default "ClusterIP" }}
+  {{- include "meerkat.externalTrafficPolicy" (list . (.Values.service.adminType | default "ClusterIP")) }}
   selector: {{- include "meerkat.selectorLabels" . | nindent 4 }}
   ports:
     - name: admin
@@ -87,6 +89,7 @@ metadata:
   labels: {{- include "meerkat.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.plug.service.type }}
+  {{- include "meerkat.externalTrafficPolicy" (list . .Values.plug.service.type) }}
   selector: {{- include "meerkat.selectorLabels" . | nindent 4 }}
   ports:
     - name: plug

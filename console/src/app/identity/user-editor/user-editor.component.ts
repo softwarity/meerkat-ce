@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -13,7 +14,9 @@ import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { ExternalIdentitiesComponent } from '../external-identities.component';
 import { LoginHistoryComponent } from '../login-history.component';
 import { MfaSelectComponent } from '../mfa-select.component';
-import { resetAccess } from '../reset-access';
+import { PairedPhonesComponent } from '../paired-phones.component';
+import { resetAccess, resetLockReason } from '../reset-access';
+import { MeService } from '../../me.service';
 import { UserFieldsComponent } from '../user-fields.component';
 import { errorText } from '../../shared/http-error';
 
@@ -42,6 +45,7 @@ export type UserEditorView = 'account' | 'security' | 'history';
     ExternalIdentitiesComponent,
     LoginHistoryComponent,
     MfaSelectComponent,
+    PairedPhonesComponent,
     UserFieldsComponent,
   ],
   templateUrl: './user-editor.component.html',
@@ -106,9 +110,24 @@ export class UserEditorComponent {
     });
   }
 
+  private readonly isRoot = inject(MeService).isRoot;
+  protected readonly enterprise = inject(MeService).enterprise;
+  private readonly edition = toSignal(this.api.edition());
+  // Why the reset button is greyed out for the person signed in, or ''.
+  protected readonly resetLock = computed(() =>
+    resetLockReason(this.isRoot(), this.user().email, this.edition()),
+  );
+
   protected resetPassword(): void {
     const u = this.user();
-    void resetAccess(this.api, this.dialog, this.snack, u, (byMail) => this.api.resetPassword(u.id, byMail));
+    void resetAccess(
+      this.api,
+      this.dialog,
+      this.snack,
+      u,
+      (byMail) => this.api.resetPassword(u.id, byMail),
+      !this.isRoot(),
+    );
   }
 
   // Keeps the password the person already knows and refuses to go further with

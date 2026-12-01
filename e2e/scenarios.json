@@ -1073,6 +1073,50 @@
       }
     },
     {
+      "id": "api-tenant-member-pairings",
+      "domain": "tenant",
+      "kind": "api",
+      "edition": "ee",
+      "probe": {
+        "method": "GET",
+        "path": "/api/tenants/{tenantId}/members/{aliceId}/pairings"
+      },
+      "allowed": [
+        "root",
+        "tenant-admin"
+      ],
+      "title": {
+        "en": "List a member's paired phones",
+        "fr": "Lister les téléphones appairés d'un membre"
+      },
+      "description": {
+        "en": "The phones a member paired through the mobile app in THIS tenant: root and that tenant's owner or ADMIN read them, and may remove one, nobody else. Another tenant's devices are not listed.",
+        "fr": "Les téléphones qu'un membre a appairés avec l'application mobile dans CE tenant : root et le propriétaire ou un ADMIN de ce tenant les consultent, et peuvent en retirer un, personne d'autre. Les appareils d'un autre tenant n'y figurent pas."
+      }
+    },
+    {
+      "id": "api-user-pairings",
+      "domain": "app",
+      "kind": "api",
+      "edition": "ee",
+      "probe": {
+        "method": "GET",
+        "path": "/api/users/{aliceId}/pairings"
+      },
+      "allowed": [
+        "root",
+        "app-admin"
+      ],
+      "title": {
+        "en": "List an account's paired phones",
+        "fr": "Lister les téléphones appairés d'un compte"
+      },
+      "description": {
+        "en": "Every phone an account paired, in every tenant: root and the application administrators read them, and may remove one, which ends the sessions its app opened.",
+        "fr": "Tous les téléphones appairés par un compte, dans tous les tenants : root et les administrateurs applicatifs les consultent, et peuvent en retirer un, ce qui met fin aux sessions ouvertes par son application."
+      }
+    },
+    {
       "id": "api-tenant-transfer-owner",
       "domain": "tenant",
       "kind": "api",

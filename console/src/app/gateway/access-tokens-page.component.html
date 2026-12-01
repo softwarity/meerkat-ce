@@ -53,6 +53,8 @@
     <div class="content">
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="retry()" />
       } @else if (rows().length === 0) {
         <p class="empty" i18n="@@No_access_tokens">No access token yet.</p>
       } @else {

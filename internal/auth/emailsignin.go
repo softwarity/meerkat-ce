@@ -26,6 +26,10 @@ import (
 //     account belongs to - the whole flow is simply not mounted there.
 //   - SHIPS OFF, and needs a relay. An administrator turns it on knowing what
 //     it moves.
+//   - LOCAL ACCOUNTS ONLY. It replaces the local password, so it closes when
+//     the local authority is disabled, and an account that exists only
+//     through an external authority never gets a code (same page, nothing
+//     mailed).
 //   - BOUND TO THE BROWSER that asked. What is stored is the hash of a random
 //     request id - held in an HttpOnly cookie - AND the code, so a code read
 //     out over the telephone opens nothing on the caller's machine. This is
@@ -122,11 +126,39 @@ const signinSentBody = `    <form method="post" action="/login/code/verify">
     <p class="back"><a href="/login">{{.T.backToLogin}}</a></p>
 `
 
-// emailSigninOpen says whether the door is open at all. Four conditions, and
+// emailSigninOpen says whether the door is open at all. Five conditions, and
 // the first is not a setting: the control plane never offers this.
+//
+// The last is the local authority itself (AUTH-24): a mailed code stands in
+// for the LOCAL password, so it closes with it. Leaving it open would keep a
+// door into every account the administrator meant to hand to the remaining
+// authorities.
 func (h *Handler) emailSigninOpen(r *http.Request) bool {
 	return !h.adminPlane && h.Mailer != nil &&
-		h.st.EmailSigninEnabled(r.Context()) && h.st.GetSMTP(r.Context()).Configured()
+		h.st.EmailSigninEnabled(r.Context()) && h.st.GetSMTP(r.Context()).Configured() &&
+		h.st.LocalSignInEnabled(r.Context())
+}
+
+// externalOnly says the account exists only through an external authority:
+// no local password, and at least one authority linked. Such an account comes
+// in through its authority, which may have closed it, demand a factor of its
+// own, or log the attempt: a mailed code would walk around all three. It is
+// not a local account, and a mailed code replaces a local password only.
+//
+// An account with no password and no authority (passkeys only) IS local: it
+// keeps the mailed code.
+func (h *Handler) externalOnly(r *http.Request, u store.User) bool {
+	if u.PasswordHash != "" {
+		return false
+	}
+	links, err := h.st.IdentitiesOfUser(r.Context(), u.ID)
+	if err != nil {
+		// Unknown: refused, the safe side. The visitor sees the same page
+		// whatever happens here.
+		slog.Error("sign-in code: the account's authorities could not be read", "user", u.Username, "err", err)
+		return true
+	}
+	return len(links) > 0
 }
 
 func (h *Handler) showEmailSignin(w http.ResponseWriter, r *http.Request) {
@@ -184,7 +216,8 @@ func (h *Handler) doEmailSignin(w http.ResponseWriter, r *http.Request) {
 	if h.regLimit.count(r.Context(), key, signinResend) == 0 {
 		if userID, err := h.st.UserIDByEmail(r.Context(), email); err == nil {
 			if u, err := h.st.GetUserByID(r.Context(), userID); err == nil &&
-				u.Enabled && (!u.SelfRegistered || u.EmailVerified) && u.ValidityReason(time.Now()) == "" {
+				u.Enabled && (!u.SelfRegistered || u.EmailVerified) && u.ValidityReason(time.Now()) == "" &&
+				!h.externalOnly(r, u) {
 				if err := h.mailSigninCode(r, u.ID, u.Email, u.Locale, reqID); err != nil {
 					slog.Error("sign-in code e-mail failed", "user", u.Username, "err", err)
 				}
@@ -270,6 +303,13 @@ func (h *Handler) doEmailSigninVerify(w http.ResponseWriter, r *http.Request) {
 	user, err := h.st.GetUserByID(r.Context(), userID)
 	if err != nil || !user.Enabled {
 		h.security(r, secSigninRefused, user, refusedDisabled)
+		h.renderSigninSent(w, r, next, h.tr(r, "errSigninCode"), http.StatusUnauthorized)
+		return
+	}
+	// Linked to an authority since the code was mailed, its password gone:
+	// the code was for a local account, and this is no longer one.
+	if h.externalOnly(r, user) {
+		h.security(r, secSigninRefused, user, refusedCredentials)
 		h.renderSigninSent(w, r, next, h.tr(r, "errSigninCode"), http.StatusUnauthorized)
 		return
 	}

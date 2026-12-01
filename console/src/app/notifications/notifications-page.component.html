@@ -40,6 +40,8 @@
     <div class="body">
       @if (unavailable()) {
         <div class="empty">{{ unavailable() }}</div>
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="load()" />
       } @else if (list().length === 0) {
         <div class="empty" i18n="@@No_notifications_sent">
           No notifications sent yet. Services publish them on the internal

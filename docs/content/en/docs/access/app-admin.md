@@ -39,8 +39,8 @@ has to choose it. With several, they are each tenant's, under **Tenants**.
 - **[General and Security](/docs/console/application)**: what the installation is,
   the languages it speaks, the password policy, two-factor, passkeys, the
   session lifetime.
-- **[Users](/docs/console/users)**: the accounts and the capabilities they carry -
-  except root, which only root grants.
+- **[Users](/docs/console/users)**: the accounts, and the capabilities you hold yourself -
+  never your own, and never root, which only root grants.
 - **[Roles](/docs/console/roles)**: the global role catalogue routes ask for.
 - **[Built-in pages](/docs/console/built-in-pages)** and **[Portal](/docs/console/portal)**:
   the look of the sign-in and account pages, and the bar that moves people

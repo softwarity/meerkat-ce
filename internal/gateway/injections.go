@@ -3,6 +3,7 @@ package gateway
 import (
 	"bytes"
 	"html"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -125,27 +126,98 @@ func injectedFiles(r store.Route, files []store.RouteFile) map[string]store.Rout
 	return out
 }
 
-// serveRouteAsset answers RouteAssetPath<route id>/<name>. Public like the
-// page that loads it, cached for a year when the version matches - the URL
-// changes with the content - and revalidated by its ETag otherwise.
+// routeAssets is what RouteAssetPath serves for one route: the files its
+// blocks name, and the two things that decide who may read them - the same
+// as for the page that links them.
+type routeAssets struct {
+	files map[string]store.RouteFile
+	// hosts are the route's host predicates (routing.HostNames): a file is
+	// served on the names the route itself answers on, and nowhere else.
+	hosts [][]string
+	// access is the route's rule. A page behind a rule links its files from
+	// that page; whoever may not open the page may not read them either.
+	access store.Access
+}
+
+// onHost says whether the request arrived on a name the route answers on. A
+// route with no host predicate answers on every name.
+func (a routeAssets) onHost(req *http.Request) bool {
+	host := req.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	for _, names := range a.hosts {
+		if !routing.HostMatches(names, host) {
+			return false
+		}
+	}
+	return true
+}
+
+// serveRouteAsset answers RouteAssetPath<route id>/<name>, on the route's own
+// hosts and under the route's own access rule: the file is a piece of the
+// page that links it, and it is read on the same terms. Cached for a year
+// when the version matches - the URL changes with the content - and
+// revalidated by its ETag otherwise; privately when the route has a rule, so
+// no shared cache hands it to somebody the rule would turn away.
 func (rt *Router) serveRouteAsset(w http.ResponseWriter, req *http.Request) {
 	rest := strings.TrimPrefix(req.URL.Path, store.RouteAssetPath)
 	routeID, name, _ := strings.Cut(rest, "/")
 	rt.mu.RLock()
-	f, ok := rt.assets[routeID][name]
+	a, ok := rt.assets[routeID]
+	f, named := a.files[name]
 	rt.mu.RUnlock()
-	if !ok {
+	// Another host, or a file the route does not name: the same 404, so a
+	// name the route does not answer on learns nothing about its files.
+	if !ok || !named || !a.onHost(req) {
 		http.NotFound(w, req)
 		return
+	}
+	if !a.access.Empty() {
+		// A running UI test poses its identity on the tested route's files
+		// as on its pages, or the test would be judged on the developer.
+		hit := rt.applyUISim(req, routeID)
+		d, ok := rt.sessionIdentity(hit)
+		who := rt.caller(hit, d, ok)
+		if !ok || !a.access.Grants(who) {
+			// A file is never a page to be sent to: the plain refusal.
+			rt.refuse(w, hit, a.access, false, ok, who, d.UserID)
+			return
+		}
 	}
 	h := w.Header()
 	h.Set("Content-Type", f.ContentType)
 	h.Set("X-Content-Type-Options", "nosniff")
+	// A document opened from here - an HTML page, an SVG image, an XML file
+	// with a stylesheet - would run its scripts on the route's origin, with
+	// the visitor's session. Sandboxed, it is a unique origin with no script:
+	// still readable, harmless. A stylesheet or a script the page links is
+	// unaffected (a policy on a subresource does not apply to it).
+	if documentType(f.ContentType) {
+		h.Set("Content-Security-Policy", "sandbox")
+	}
 	h.Set("ETag", `"`+f.SHA+`"`)
+	scope := "public"
+	if !a.access.Empty() {
+		scope = "private"
+	}
 	if v := req.URL.Query().Get("v"); v != "" && strings.HasPrefix(f.SHA, v) {
-		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		h.Set("Cache-Control", scope+", max-age=31536000, immutable")
 	} else {
-		h.Set("Cache-Control", "public, max-age=0, must-revalidate")
+		h.Set("Cache-Control", scope+", max-age=0, must-revalidate")
 	}
 	http.ServeContent(w, req, "", time.Unix(f.UpdatedAt, 0), bytes.NewReader(f.Data))
+}
+
+// documentType says whether a browser opening a file of that Content-Type
+// renders it as a document that can run script: HTML, XHTML, SVG and every
+// XML type.
+func documentType(contentType string) bool {
+	mt, _, _ := strings.Cut(contentType, ";")
+	mt = strings.ToLower(strings.TrimSpace(mt))
+	switch mt {
+	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml", "text/xsl":
+		return true
+	}
+	return strings.HasSuffix(mt, "+xml")
 }

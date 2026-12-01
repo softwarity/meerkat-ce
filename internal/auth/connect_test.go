@@ -43,8 +43,24 @@ func TestConnectAttachesToTheSignedInAccount(t *testing.T) {
 		t.Fatalf("the authorities page offers no way to connect one:\n%.600s", page)
 	}
 
-	// The link is the ordinary redirect, started in LINK mode.
+	// A fresh proof first: the session alone does not add a door.
 	start := do(t, mux, "GET", "/profile/connect/acme", nil, sc)
+	if start.Code != http.StatusSeeOther || start.Header().Get("Location") != "/verify-identity" {
+		t.Fatalf("connect start: %d %q, want the step-up", start.Code, start.Header().Get("Location"))
+	}
+	if page := bodyString(do(t, mux, "GET", "/verify-identity", nil, sc)); !strings.Contains(page, `name="password"`) {
+		t.Fatalf("the only way this account has (its password) is not asked:\n%.800s", page)
+	}
+	if rec := do(t, mux, "POST", "/verify-identity", url.Values{"way": {"password"}, "password": {"wrong"}}, sc); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("a wrong password proved it: %d", rec.Code)
+	}
+	proved := do(t, mux, "POST", "/verify-identity", url.Values{"way": {"password"}, "password": {"s3cret"}}, sc)
+	if proved.Code != http.StatusSeeOther || proved.Header().Get("Location") != "/profile/connect/acme" {
+		t.Fatalf("proved: %d %q", proved.Code, proved.Header().Get("Location"))
+	}
+
+	// Then the link is the ordinary redirect, started in LINK mode.
+	start = do(t, mux, "GET", "/profile/connect/acme", nil, sc)
 	if start.Code != http.StatusSeeOther {
 		t.Fatalf("connect start: %d", start.Code)
 	}
@@ -83,6 +99,44 @@ func TestConnectAttachesToTheSignedInAccount(t *testing.T) {
 	}
 	if _, err := st.UserByIdentity(ctx, "acme", "octocat"); err == nil {
 		t.Fatal("the identity survived a disconnect")
+	}
+}
+
+// The proof is checked where the identity is joined: an attempt whose state
+// says LINK (the browser holds that state, and may forge it) attaches nothing
+// without a fresh proof for that authority, and a proof is spent once.
+func TestConnectWithoutAFreshProofAttachesNothing(t *testing.T) {
+	mux, st := setupWithStore(t)
+	sm := session.NewManager(st)
+	ctx := context.Background()
+	if err := st.SaveAuthProvider(ctx, store.AuthProvider{
+		ID: "acme", Kind: store.ProviderGitHub, Name: "Acme SSO", Enabled: true,
+		Config: map[string]any{"clientId": "meerkat", "clientSecret": "s3cret"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sc := sessionCookieOf(postLogin(t, mux, url.Values{"username": {"admin"}, "password": {"s3cret"}}))
+	h := New(st, sm)
+	attach := func(subject string) int {
+		req := httptest.NewRequest("GET", "/login/acme/callback", nil)
+		req.AddCookie(sc)
+		rec := httptest.NewRecorder()
+		h.completeConnect(rec, req, store.AuthProvider{ID: "acme", Name: "Acme SSO"}, idp.Identity{Subject: subject})
+		return rec.Code
+	}
+	if code := attach("octocat"); code != http.StatusForbidden {
+		t.Fatalf("no proof: %d, want 403", code)
+	}
+	if _, err := st.UserByIdentity(ctx, "acme", "octocat"); err == nil {
+		t.Fatal("an identity was attached without a fresh proof")
+	}
+	do(t, mux, "GET", "/profile/connect/acme", nil, sc)
+	do(t, mux, "POST", "/verify-identity", url.Values{"way": {"password"}, "password": {"s3cret"}}, sc)
+	if code := attach("octocat"); code != http.StatusSeeOther {
+		t.Fatalf("with a proof: %d", code)
+	}
+	if code := attach("octocat-2"); code != http.StatusForbidden {
+		t.Fatalf("a proof used twice: %d, want 403", code)
 	}
 }
 

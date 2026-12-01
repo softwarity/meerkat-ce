@@ -59,7 +59,22 @@ func (h *Handler) webAuthnFor(r *http.Request) (*webauthn.WebAuthn, error) {
 		RPID:          host,
 		RPDisplayName: brand.AppName,
 		RPOrigins:     []string{scheme + "://" + r.Host},
+		// User verification REQUIRED, at registration and at every sign-in: a
+		// passkey stands for both factors here, which holds only if the
+		// authenticator checked a PIN, a fingerprint or a face. A key that
+		// only proves someone touched it is something one has, not someone
+		// one is.
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			UserVerification: protocol.VerificationRequired,
+		},
 	})
+}
+
+// passkeyUnverified says the authenticator answered without verifying its
+// user. Read before the library refuses it in its own words, so the person is
+// told what to do about it, in their language.
+func passkeyUnverified(parsed *protocol.ParsedCredentialCreationData) bool {
+	return !parsed.Response.AttestationObject.AuthData.Flags.UserVerified()
 }
 
 // webauthnUser adapts a store.User (+ its credentials) to the library. The
@@ -212,6 +227,10 @@ func (h *Handler) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "malformed credential: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	if passkeyUnverified(parsed) {
+		http.Error(w, h.tr(r, "errPasskeyNoUV"), http.StatusUnprocessableEntity)
+		return
+	}
 	wa, err := h.webAuthnFor(r)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -259,6 +278,23 @@ func (h *Handler) passkeyDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	h.securityOf(r, secPasskeyRemove, sess.UserID, "")
 	http.Redirect(w, r, "/profile/security", http.StatusSeeOther)
+}
+
+// passkeyCloned refuses a passkey whose signature counter went backwards (or
+// stood still while counting): two copies of the same key exist, and the one
+// in front of us may be the copy. The sign-in is refused and the trail says
+// why; the stored counter is left where it was, so the genuine key, still
+// counting from there, keeps working. Authenticators that do not count (the
+// counter stays at zero, as synced passkeys do) never trip it.
+func (h *Handler) passkeyCloned(r *http.Request, u store.User, cred *webauthn.Credential) bool {
+	if cred == nil || !cred.Authenticator.CloneWarning {
+		return false
+	}
+	credID := protocol.URLEncodedBase64(cred.ID).String()
+	slog.Warn("passkey refused: its signature counter went backwards, the key may have been copied",
+		"user", u.Username, "credential", credID, "stored", cred.Authenticator.SignCount)
+	h.security(r, secPasskeyClone, u, credID)
+	return true
 }
 
 // passkeyLoginStart begins the usernameless assertion: anyone may ask, the
@@ -368,6 +404,10 @@ func (h *Handler) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 			"user", matched.Username, "reason", why)
 		h.security(r, secSigninRefused, matched, "not-recognised")
 		http.Error(w, why, http.StatusForbidden)
+		return
+	}
+	if h.passkeyCloned(r, matched, cred) {
+		http.Error(w, "the passkey could not be verified", http.StatusUnauthorized)
 		return
 	}
 	if blob, err := json.Marshal(cred); err == nil {

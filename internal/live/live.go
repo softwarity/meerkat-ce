@@ -142,3 +142,14 @@ func (g gated) ReadQuery(raw json.RawMessage, opening *http.Request) (any, error
 	}
 	return g.Source.ReadQuery(raw)
 }
+
+// WakeContext carries the wrapped source's own channel per read through the
+// wrapper, which would otherwise hide it from livewire: a source read under
+// several keys (Schedules, one per filter) needs it, or one read per change
+// is woken. A source without one is woken through Wake, as before.
+func (g gated) WakeContext(ctx context.Context) <-chan struct{} {
+	if w, ok := g.Source.(livewire.WakerWithContext); ok {
+		return w.WakeContext(ctx)
+	}
+	return g.Wake()
+}

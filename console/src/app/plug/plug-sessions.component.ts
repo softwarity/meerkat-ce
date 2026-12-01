@@ -10,7 +10,8 @@ import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { zoned } from '../shared/zoned-date.pipe';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // Who is plugged into the cluster, now (DEV-13): one row per plug run, merged
 // over the gateway's replicas, with what it serves - or nothing, for a client
@@ -22,11 +23,13 @@ import { errorText } from '../shared/http-error';
 // trail under the kind 'plug', and the list is read again.
 @Component({
   selector: 'app-plug-sessions',
-  imports: [MatButtonModule, MatIconModule, MatTableModule, MatTooltipModule, RowActionsDirective],
+  imports: [LoadFailedComponent, MatButtonModule, MatIconModule, MatTableModule, MatTooltipModule, RowActionsDirective],
   styleUrl: './plug-sessions.component.scss',
   template: `
     <h3 class="group" i18n="@@Plug_group_sessions">Plugged in now</h3>
-    @if (rows().length === 0) {
+    @if (loadError()) {
+      <app-load-failed [message]="loadError()" (retry)="load()" />
+    } @else if (rows().length === 0) {
       <p class="hint" i18n="@@Plug_no_sessions">Nobody is plugged in.</p>
     } @else {
       <table mat-table [dataSource]="rows()">
@@ -139,14 +142,22 @@ export class PlugSessionsComponent {
 
   protected readonly columns = ['who', 'serves', 'from', 'since'];
   protected readonly rows = signal<PlugSession[]>([]);
+  // The sessions could not be read: not "nobody is plugged in".
+  protected readonly loadError = signal('');
 
   constructor() {
     this.load();
     inject(LiveChangesService).on('plug', () => this.load());
   }
 
-  private load(): void {
-    this.api.plugSessions().subscribe({ next: (s) => this.rows.set(s) });
+  protected load(): void {
+    this.loadError.set('');
+    this.api.plugSessions().subscribe({
+      next: (s) => this.rows.set(s),
+      error: (e: unknown) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Plug_sessions_unread:Could not read the sessions: ${errorText(e)}:reason:`);
+      },
+    });
   }
 
   protected async close(s: PlugSession): Promise<void> {

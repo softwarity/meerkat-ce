@@ -117,6 +117,8 @@ var notAnAPI = map[string]map[string]string{
 		"POST /totp-enroll":             "the form of the page GET /totp-enroll",
 		"POST /totp/email":              "the 'mail me a code' button of the page GET /totp",
 		"POST /update-password":         "the form of the page GET /update-password",
+		"POST /verify-identity":         "the forms of the page GET /verify-identity (a code, a password, mail me a code, approve on the phone)",
+		"POST /link-account":            "the code form of the page an external sign-in answers with when an account holds its address",
 	},
 }
 

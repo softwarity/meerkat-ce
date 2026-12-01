@@ -246,6 +246,8 @@
       <a routerLink="/application/plug">Application, Plug</a>.
     </p>
   }
+} @else if (loadError()) {
+  <app-load-failed [message]="loadError()" (retry)="retry()" />
 }
 </div>
 

@@ -12,7 +12,8 @@ import { ApiService, ConfigForge, ConfigRemote, ConfigRemoteCheck } from '../../
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { SecretFieldComponent } from '../../shared/secret-field.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The named git locations (CFG-07), in the drawer: the form at the top, the
 // locations already there underneath.
@@ -47,6 +48,7 @@ import { errorText } from '../../shared/http-error';
     MatTooltipModule,
     RowActionsDirective,
     FormFieldComponent,
+    LoadFailedComponent,
     SecretFieldComponent,
   ],
   styles: [
@@ -253,6 +255,9 @@ import { errorText } from '../../shared/http-error';
     </header>
 
     <div class="body">
+      @if (forgesError()) {
+        <app-load-failed [message]="forgesError()" (retry)="readForges()" />
+      }
       <div class="form">
         <!-- The forge first: it decides what is left to type, the username sent
              beside the token, and how that token is made. -->
@@ -317,6 +322,7 @@ import { errorText } from '../../shared/http-error';
             label="Repository URL"
             i18n-info="@@Repository_URL_info"
             info="An https URL. SSH is not supported."
+            [hint]="plainRemote()"
           >
             <input
               matInput
@@ -467,7 +473,9 @@ import { errorText } from '../../shared/http-error';
       </div>
 
       <div class="list">
-        @if (remotes().length === 0) {
+        @if (loadError()) {
+          <app-load-failed [message]="loadError()" (retry)="reload()" />
+        } @else if (remotes().length === 0) {
           <p class="empty" i18n="@@No_git_location">
             None yet. Fill the form above.
           </p>
@@ -546,6 +554,10 @@ export class GitLocationsPanelComponent {
 
   protected readonly columns = ['name', 'where'];
   protected readonly remotes = signal<ConfigRemote[]>([]);
+  // A list that could not be read is not an empty one ("None yet"), and a
+  // forge list that could not be read leaves the picker with nothing to offer.
+  protected readonly loadError = signal('');
+  protected readonly forgesError = signal('');
   // The row being edited, "" for a new one. The form is always there; this only
   // says whether saving adds or replaces.
   protected readonly editingId = signal('');
@@ -577,6 +589,13 @@ export class GitLocationsPanelComponent {
   protected readonly host = signal('');
   protected readonly path = signal('');
   protected readonly urlPreview = computed(() => this.form().url || (this.provider().path ?? ''));
+  // A warning, not a refusal: a plain http:// remote carries the token and
+  // the whole configuration in clear.
+  protected readonly plainRemote = computed(() =>
+    /^http:\/\//i.test((this.form().url ?? '').trim())
+      ? $localize`:@@Git_remote_plain_http:Plain http: the token and the configuration travel in clear`
+      : '',
+  );
 
   // The token page of THIS repository, once enough is typed to name it.
   protected readonly createLink = computed(() => {
@@ -623,20 +642,32 @@ export class GitLocationsPanelComponent {
 
   constructor() {
     this.reload();
+    this.readForges();
+  }
+
+  protected readForges(): void {
+    this.forgesError.set('');
     this.api.configForges().subscribe({
       next: (t) => {
         this.forges.set(t.forges);
         this.generic.set(t.generic);
         if (!this.form().provider) this.pick('github');
       },
-      error: () => this.forges.set([]),
+      error: (e) => {
+        this.forges.set([]);
+        if (!isRefusal(e)) this.forgesError.set($localize`:@@Git_forges_unread:Could not read the forges: ${errorText(e)}:reason:`);
+      },
     });
   }
 
-  private reload(): void {
+  protected reload(): void {
+    this.loadError.set('');
     this.api.configRemotes().subscribe({
       next: (list) => this.remotes.set(list),
-      error: () => this.remotes.set([]),
+      error: (e) => {
+        this.remotes.set([]);
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Git_locations_unread:Could not read the git locations: ${errorText(e)}:reason:`);
+      },
     });
   }
 

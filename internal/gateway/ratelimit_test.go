@@ -125,6 +125,37 @@ func TestPerAddressCountsCallersApart(t *testing.T) {
 	}
 }
 
+// An IPv6 client is counted by its /64: one machine drawing a fresh address
+// per request inside its prefix is still one caller. Another /64 is another.
+func TestPerAddressCountsAnIPv6ClientByItsPrefix(t *testing.T) {
+	rt := newRouter(t, limitedRoute(echoUpstream(t).URL,
+		store.RateLimit{Per: store.PerIP, Requests: 2, Window: "PT1M"}))
+	srv := httptest.NewServer(rt)
+	t.Cleanup(srv.Close)
+
+	get := func(forwarded string) int {
+		req, _ := http.NewRequest("GET", srv.URL+"/x", nil)
+		req.Header.Set("X-Forwarded-For", forwarded)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	for i, addr := range []string{"2001:db8:1:2::1", "2001:db8:1:2::2"} {
+		if got := get(addr); got != http.StatusOK {
+			t.Fatalf("request %d from %s answered %d", i, addr, got)
+		}
+	}
+	if got := get("2001:db8:1:2:ffff::9"); got != http.StatusTooManyRequests {
+		t.Fatalf("a third address of the same /64 answered %d, want it counted with the other two", got)
+	}
+	if got := get("2001:db8:1:3::1"); got != http.StatusOK {
+		t.Fatalf("another /64 answered %d, want its own budget", got)
+	}
+}
+
 // The bypass the audit reproduced (P0-02): a caller reaching the gateway
 // DIRECTLY wrote X-Forwarded-For and a new address per request was a new
 // budget per request. From a public peer the header is not read at all, so the

@@ -474,6 +474,20 @@ placée devant un contrôleur Ingress, répondent à ce besoin. C'est une décis
 d'infrastructure, pas un réglage de Meerkat : la gateway se joint de la même
 manière quelle que soit la solution retenue.
 
+**Garder l'adresse du client.** Avec `externalTrafficPolicy: Cluster`, la valeur
+par défaut de Kubernetes, un nœud qui reçoit une connexion peut la confier à un pod
+d'un autre nœud, et réécrit sa source au passage : la gateway voit alors l'adresse
+d'un nœud au lieu de celle de l'appelant, et chaque borne par adresse, le journal
+d'accès, les plages d'adresses d'un jeton d'API et les compteurs de connexion lisent
+la mauvaise. `externalTrafficPolicy: Local` la conserve, et le chart la pose par
+défaut sur chacun de ses Services publié en `LoadBalancer` ou en `NodePort`
+(`service.externalTrafficPolicy`). Le prix : seuls les nœuds qui portent un pod de
+la gateway reçoivent du trafic, la répartition se fait par nœud et non par pod, et
+quand un pod change de nœud, le load balancer met quelques secondes à s'en
+apercevoir. `--set service.externalTrafficPolicy=Cluster` remet l'ancien
+comportement. Derrière un contrôleur Ingress, la même question se pose sur le
+Service du contrôleur lui-même.
+
 > [!NOTE] Traefik n'en remplace que la moitié
 > Traefik - comme nginx, HAProxy ou Envoy - **est** un contrôleur Ingress : il
 > remplace l'objet Ingress ci-dessus, et vous écririez à la place un

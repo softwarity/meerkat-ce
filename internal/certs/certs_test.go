@@ -350,6 +350,41 @@ func TestManagerPrefersTheLivingCertificateDuringARenewal(t *testing.T) {
 	}
 }
 
+// Serving answers the certificate a name is served with, for something that
+// signs as that name outside a handshake: placed or issued by an authority
+// (read from its cache, never ordered), valid now, made for that name. The
+// fallback, made for another, is not one.
+func TestServingIsTheCertificateMadeForTheName(t *testing.T) {
+	placed := mustSelfSigned(t, Request{DNSNames: []string{"app.example.com"}})
+	expired, err := SelfSigned(Request{DNSNames: []string{"old.example.com"}, Days: 1}, time.Now().AddDate(0, 0, -400))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issued := mustSelfSigned(t, Request{DNSNames: []string{"auto.example.com"}})
+	cache := autocert.DirCache(t.TempDir())
+	if err := cache.Put(context.Background(), "auto.example.com", []byte(issued.KeyPEM+"\n"+issued.CertPEM)); err != nil {
+		t.Fatal(err)
+	}
+	m := New()
+	m.Set([]*Material{placed, expired}, placed)
+	m.SetACME(map[string]*autocert.Manager{
+		"auto.example.com":    {Cache: cache},
+		"ordered.example.com": {Cache: cache},
+	})
+	if got := m.Serving("APP.example.com."); got != placed.TLS() {
+		t.Fatal("the placed certificate of the name")
+	}
+	if got := m.Serving("auto.example.com"); got == nil || got.Leaf == nil || got.Leaf.VerifyHostname("auto.example.com") != nil ||
+		got.PrivateKey == nil {
+		t.Fatalf("the authority's certificate, read from its cache with its key: %+v", got)
+	}
+	for _, host := range []string{"old.example.com", "ordered.example.com", "nowhere.example.com", ""} {
+		if got := m.Serving(host); got != nil {
+			t.Errorf("%q: nothing, got %v", host, got.Leaf.DNSNames)
+		}
+	}
+}
+
 func TestACMERefusesWhatWouldFailLater(t *testing.T) {
 	base := ACMEOptions{Hosts: []string{"app.example.com"}, AcceptTOS: true}
 

@@ -132,9 +132,10 @@ type Router struct {
 	// strays what their pages asked for outside it (strays.go).
 	watches []*strayWatch
 	strays  strayBook
-	// assets are the files a UI route's custom code names, by route id then
-	// name, served at store.RouteAssetPath (injections.go).
-	assets map[string]map[string]store.RouteFile
+	// assets are the files a UI route's custom code names, by route id, with
+	// the hosts and the access rule they are served under, at
+	// store.RouteAssetPath (injections.go).
+	assets map[string]routeAssets
 
 	// signing holds the gateway's identity signing keys (signed-jwt). Loaded
 	// at Reload; nil until a route uses signed-jwt or the admin generates them.
@@ -331,7 +332,7 @@ func (rt *Router) Reload(ctx context.Context) error {
 	// What each route that will NOT be served says for itself. Replaced whole on
 	// every reload, so a route that was mended stops being listed.
 	problems := map[string]string{}
-	assets := map[string]map[string]store.RouteFile{}
+	assets := map[string]routeAssets{}
 	compiled := make([]compiledRoute, 0, len(stored))
 	var allPreds []*routing.CompiledPredicates
 	var watches []*strayWatch
@@ -395,7 +396,7 @@ func (rt *Router) Reload(ctx context.Context) error {
 		}
 		needDraw = needDraw || cr.preds.HasWeight()
 		if named := injectedFiles(r, files[raw.ID]); named != nil {
-			assets[raw.ID] = named
+			assets[raw.ID] = routeAssets{files: named, hosts: routing.HostNames(r.Predicates), access: r.Access}
 		}
 	}
 	if err := routing.ResolveWeights(allPreds); err != nil {
@@ -584,21 +585,6 @@ func (rt *Router) adminOrigin(r *http.Request, origin string) bool {
 		hostname = h
 	}
 	return originPort == adminPort && strings.EqualFold(u.Hostname(), hostname)
-}
-
-// stripGatewayCookies removes Meerkat's own session cookies from an outgoing
-// upstream request, keeping every other cookie the application may rely on.
-func stripGatewayCookies(r *http.Request) {
-	cookies := r.Cookies()
-	r.Header.Del("Cookie")
-	for _, c := range cookies {
-		// Both spellings: a session set over HTTPS carries the __Host- prefix.
-		name := strings.TrimPrefix(c.Name, session.SecurePrefix)
-		if name == session.CookieName || name == session.AdminCookieName {
-			continue
-		}
-		r.AddCookie(c)
-	}
 }
 
 // simKey returns the key the test tokens are signed with. Read under the lock
@@ -1121,7 +1107,7 @@ func (rt *Router) compile(r store.Route, deposited []byte, files []store.RouteFi
 		if portalOn && r.IsUI {
 			unavailable = unavailablePage(pageAgentFragment(r, localeCodes) + auth.Bar().Fragment(r, localeCodes))
 		}
-		handler, err = buildProxy(r, filters, rt.defaultTimeouts, unavailable)
+		handler, err = buildProxy(r, filters, rt.defaultTimeouts, unavailable, rt.consumesToken)
 		if err != nil {
 			return compiledRoute{}, err
 		}
@@ -1887,6 +1873,14 @@ func (rt *Router) roleTags(req *http.Request) map[string][]string {
 	}
 	rt.tagsCache = byRole
 	return byRole
+}
+
+// consumesToken says whether the request's Bearer token is a Meerkat API
+// token this gateway authenticates with: Meerkat's credential, kept from the
+// upstream (cookieStrippingTransport). Answered from the same cache as the
+// access check that just read it.
+func (rt *Router) consumesToken(req *http.Request) bool {
+	return rt.sm.AuthenticatesWithToken(req.Context(), req)
 }
 
 // hasIdentity is the cheap gate for the page stamp: a completed session exists.
@@ -3392,26 +3386,39 @@ func transportFor(connect, response time.Duration) http.RoundTripper {
 	return t
 }
 
-// cookieStrippingTransport removes Meerkat's own session cookies at the very
-// last moment before the wire: they are gateway-internal credentials and must
-// never reach an upstream (cookies are host-scoped, not port-scoped, so on a
-// same-host deployment the browser sends them with every data-plane request -
-// identity travels through the route's Identity mechanism instead). Stripping
-// here, after every proxy hook, keeps the original request on the response so
+// cookieStrippingTransport removes Meerkat's own credentials at the very last
+// moment before the wire: they are gateway-internal and must never reach an
+// upstream (cookies are host-scoped, not port-scoped, so on a same-host
+// deployment the browser sends them with every data-plane request - identity
+// travels through the route's Identity mechanism instead). Stripping here,
+// after every proxy hook, keeps the original request on the response so
 // ModifyResponse (pageStamp) still resolves the session.
-type cookieStrippingTransport struct{ base http.RoundTripper }
+//
+// What goes: every cookie of session.IsGatewayCookie, the simulation knobs, a
+// test token, an API token (Bearer mk_...) the gateway authenticated the
+// caller with, and any value shaped exactly like one Meerkat mints, live or
+// not (session.HasMeerkatToken). tokens answers that last question; nil means no API token is
+// ever Meerkat's (a router without sessions). There is no per-route way to
+// keep any of them: an application that needs to know who calls reads the
+// identity its route forwards.
+type cookieStrippingTransport struct {
+	base   http.RoundTripper
+	tokens func(*http.Request) bool
+}
 
 func (t cookieStrippingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if !carriesGatewayInternals(req) {
+	consumedToken := session.HasMeerkatToken(req) ||
+		(t.tokens != nil && session.HasAPIToken(req) && t.tokens(req))
+	if !consumedToken && !carriesGatewayInternals(req) {
 		return t.base.RoundTrip(req)
 	}
 	clone := req.Clone(req.Context())
-	stripGatewayCookies(clone)
+	session.StripGatewayCookies(clone.Header)
 	// Same story for the simulation knobs: gateway-internal, already
 	// consumed - the upstream sees the resulting identity, not the knobs.
 	clone.Header.Del(SimulateUserHeader)
 	clone.Header.Del(SimulateRolesHeader)
-	if strings.HasPrefix(clone.Header.Get("Authorization"), "Bearer "+SimTokenPrefix) {
+	if consumedToken || strings.HasPrefix(clone.Header.Get("Authorization"), "Bearer "+SimTokenPrefix) {
 		clone.Header.Del("Authorization")
 	}
 	// A simulated call is a TEST through swagger, not a genuine user action:
@@ -3430,15 +3437,13 @@ func (t cookieStrippingTransport) RoundTrip(req *http.Request) (*http.Response, 
 	return res, err
 }
 
-// carriesGatewayInternals says whether RoundTrip has anything to take out:
-// a session cookie, a simulation knob, a test token, a simulation mark to add.
-// A request with none of them - every anonymous call, every API call on a
-// token - goes out as it is, without the clone of its headers that stripping
-// needs. A false positive (a cookie merely containing the name) only takes
-// the careful path.
+// carriesGatewayInternals says whether RoundTrip has anything to take out
+// besides an API token: one of Meerkat's cookies, a simulation knob, a test
+// token, a simulation mark to add. A request with none of them - every
+// anonymous call, every API call on the application's own credentials - goes
+// out as it is, without the clone of its headers that stripping needs.
 func carriesGatewayInternals(req *http.Request) bool {
-	if c := req.Header.Get("Cookie"); c != "" &&
-		(strings.Contains(c, session.CookieName) || strings.Contains(c, session.AdminCookieName)) {
+	if session.HasGatewayCookie(req.Header) {
 		return true
 	}
 	if req.Header.Get(SimulateUserHeader) != "" || req.Header.Get(SimulateRolesHeader) != "" {
@@ -3451,7 +3456,7 @@ func carriesGatewayInternals(req *http.Request) bool {
 	return simulated
 }
 
-func buildProxy(r store.Route, cf routing.CompiledFilters, defaults store.RouteTimeouts, unavailable string) (http.Handler, error) {
+func buildProxy(r store.Route, cf routing.CompiledFilters, defaults store.RouteTimeouts, unavailable string, tokens func(*http.Request) bool) (http.Handler, error) {
 	forwards := r.Identity != nil && r.Identity.Mechanism != ""
 	target, err := url.Parse(r.Upstream)
 	if err != nil {
@@ -3472,7 +3477,7 @@ func buildProxy(r store.Route, cf routing.CompiledFilters, defaults store.RouteT
 	}
 	proxy := &httputil.ReverseProxy{
 		BufferPool: proxyBuffers,
-		Transport:  tracedTransport{cookieStrippingTransport{rt}},
+		Transport:  tracedTransport{cookieStrippingTransport{base: rt, tokens: tokens}},
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetXForwarded()
 			// What the gateway believes about the browser's hop, not what

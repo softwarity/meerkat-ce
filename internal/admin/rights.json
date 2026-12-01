@@ -1075,6 +1075,16 @@
     "guard": "tenantScoped"
   },
   {
+    "method": "GET",
+    "path": "/api/tenants/{id}/members/{userId}/pairings",
+    "guard": "tenantScoped"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tenants/{id}/members/{userId}/pairings/{pairingId}",
+    "guard": "tenantScoped"
+  },
+  {
     "method": "POST",
     "path": "/api/tenants/{id}/members/{userId}/reset-password",
     "guard": "tenantScoped"
@@ -1257,6 +1267,16 @@
   {
     "method": "POST",
     "path": "/api/users/{id}/must-change-password",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/users/{id}/pairings",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/users/{id}/pairings/{pairingId}",
     "guard": "appAdmin"
   },
   {

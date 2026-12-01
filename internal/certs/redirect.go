@@ -121,21 +121,15 @@ func (d *Redirect) Wrap(next http.Handler) http.Handler {
 			// http://name:8080 to https://name:8080 - a plain port - and every
 			// address in the clear under that name, the console's included,
 			// stops answering. Off 443 the redirect alone does the work, on
-			// every visit.
+			// every visit, and nothing is said: a max-age=0 there would
+			// withdraw the promise 443 makes for the same name, every port
+			// included, the moment somebody opened the other door.
 			//
-			// And everywhere else, max-age=0: the standard way to make a
-			// browser FORGET a promise made earlier - when Force HTTPS is
-			// switched off, or by a gateway that used to make it on 8443.
-			// Without it the browser keeps refusing plain HTTP for the whole
-			// length it was told, whatever the setting says now.
-			d.mu.RLock()
-			hsts := d.hsts
-			d.mu.RUnlock()
-			if hstsHost(r.Host) {
-				value := "max-age=0"
-				if hsts > 0 && standardHTTPS(r.Host) {
-					value = "max-age=" + strconv.Itoa(hsts)
-				}
+			// With Force HTTPS off, max-age=0: the standard way to make a
+			// browser FORGET a promise made earlier. Without it the browser
+			// keeps refusing plain HTTP for the whole length it was told,
+			// whatever the setting says now. Never while it is on.
+			if value := d.hstsValue(r.Host); value != "" {
 				w = &hstsWriter{ResponseWriter: w, value: value}
 			}
 			next.ServeHTTP(w, r)
@@ -318,16 +312,48 @@ func hstsHost(hostport string) bool {
 	return net.ParseIP(host) == nil
 }
 
+// hstsValue is the Strict-Transport-Security an HTTPS answer for that host
+// carries on the application plane, "" for none: the promise on 443 while
+// Force HTTPS is on, nothing elsewhere while it is on, and max-age=0 - forget
+// it - only once it is off.
+func (d *Redirect) hstsValue(hostport string) string {
+	if !hstsHost(hostport) {
+		return ""
+	}
+	d.mu.RLock()
+	hsts := d.hsts
+	d.mu.RUnlock()
+	switch {
+	case hsts <= 0:
+		return "max-age=0"
+	case standardHTTPS(hostport):
+		return "max-age=" + strconv.Itoa(hsts)
+	}
+	return ""
+}
+
 // ForgetHSTS stamps max-age=0 on the HTTPS answers of a plane that never
-// promises HSTS - the console's. A promise made by the application plane on
-// the same name covers the console's ports too, and the console's HTTPS is
-// often the first page somebody opens after switching Force HTTPS off: it has
-// to be able to withdraw the promise, not only the application's door.
-func ForgetHSTS(next http.Handler) http.Handler {
+// promises HSTS - the console's - while Force HTTPS is off. A promise made by
+// the application plane on the same name covers the console's ports too, and
+// the console's HTTPS is often the first page somebody opens after switching
+// Force HTTPS off: it has to be able to withdraw the promise, not only the
+// application's door. While Force HTTPS is on it says nothing: a max-age=0
+// from the console would cancel, for the whole name, the promise the
+// application plane is making.
+func (d *Redirect) ForgetHSTS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if filters.Secure(r) && hstsHost(r.Host) {
+		if filters.Secure(r) && hstsHost(r.Host) && !d.forcing() {
 			w = &hstsWriter{ResponseWriter: w, value: "max-age=0"}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// forcing says whether Force HTTPS is in effect: the supervisor sets a
+// promise exactly when it arms the redirect (Settings.HSTS), and takes both
+// down together.
+func (d *Redirect) forcing() bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.hsts > 0
 }

@@ -69,6 +69,17 @@ Une session d'un plan n'est jamais acceptée sur l'autre. À un cookie du plan d
 présenté sur le port d'administration, la réponse n'est pas "interdit" mais "pas de
 session".
 
+## Ce que reçoit l'application
+
+Aucun des cookies de Meerkat. Avant qu'une requête parte vers l'application, la gateway
+retire la session et son échéance, la marque de navigateur de confiance, les cookies
+d'une connexion en cours (code par e-mail, fournisseur externe, passkey), le laissez-passer
+de maintenance et le cookie d'un test d'interface, quel que soit le schéma. Les cookies de
+l'application passent tels que le navigateur les a écrits, de même que les cookies de
+langue et de mode d'affichage, qui sont le choix du visiteur et pas un moyen
+d'authentification. Aucun réglage ne permet de les garder : une application qui doit
+savoir qui l'appelle lit l'identité que sa route lui transmet.
+
 ## Combien de temps vit une session
 
 La durée de vie est un **temps d'inactivité, pas une durée totale** : chaque requête

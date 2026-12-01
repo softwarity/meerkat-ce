@@ -83,3 +83,20 @@ certificate (SSL-09), and its Secret. */}}
 {{- end -}}
 {{- end }}
 
+{{/*
+externalTrafficPolicy of a published Service (service.externalTrafficPolicy,
+see values.yaml for why Local is the default): written only on a LoadBalancer
+or a NodePort Service, which are the ones with outside traffic. Called with
+(list $ <service type>).
+*/}}
+{{- define "meerkat.externalTrafficPolicy" -}}
+{{- $root := index . 0 -}}
+{{- $type := index . 1 -}}
+{{- $policy := $root.Values.service.externalTrafficPolicy -}}
+{{- if and $policy (has $type (list "LoadBalancer" "NodePort")) }}
+{{- if not (has $policy (list "Local" "Cluster")) }}
+{{- fail (printf "service.externalTrafficPolicy is %q: allowed are Local (keeps the client's address, the default), Cluster, or \"\" to leave it to Kubernetes" $policy) }}
+{{- end }}
+  externalTrafficPolicy: {{ $policy }}
+{{- end }}
+{{- end }}

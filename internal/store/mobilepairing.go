@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // The companion app's pairings (MOBILE-02): the tokens the profile's QR
@@ -21,13 +22,18 @@ const (
 // MobileMaxFailures is how many wrong codes cancel a pending pairing.
 const MobileMaxFailures = 5
 
-// MobilePairingToken is what one QR stands for.
+// MobilePairingToken is what one single-use address stands for: a QR's
+// token, bound to an account and a tenant, or (prefixed apart by the caller)
+// the address that opens a paired device's web view session or downloads its
+// shortcut, bound to that pairing as well.
 type MobilePairingToken struct {
 	// Hash is the SHA-256 of the token, hex: the token itself is never kept.
-	Hash      string
-	UserID    string
-	TenantID  string
-	SessionID string
+	Hash     string
+	UserID   string
+	TenantID string
+	// PairingID is the pairing an opening or a shortcut address is for, ""
+	// for a QR's token: the pairing does not exist yet when it is drawn.
+	PairingID string
 	ExpiresAt int64
 }
 
@@ -61,17 +67,22 @@ type MobilePairing struct {
 	ApprovalKey string `json:"-"`
 	// Approves says the device approves the account's sign-ins.
 	Approves bool `json:"approves"`
+	// GroupID is the group the web session that confirmed the pairing acted
+	// in, or the one the person chose since on the device (/select-group):
+	// in a SINGLE tenant the device acts in it (DeviceGroup). "" when that
+	// session acted in none.
+	GroupID string `json:"-"`
 }
 
 const mobilePairingColumns = `id, user_id, tenant_id, platform, format, name, model, public_key, push_token, push_env,
-  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key`
+  app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key, group_id`
 
 func scanMobilePairing(row interface{ Scan(...any) error }) (MobilePairing, error) {
 	var p MobilePairing
 	var failures int64
 	err := row.Scan(&p.ID, &p.UserID, &p.TenantID, &p.Platform, &p.Format, &p.Name, &p.Model, &p.PublicKey,
 		&p.PushToken, &p.PushEnv, &p.AppVersion, &p.CodeHash, &failures, &p.State, &p.CreatedAt, &p.ExpiresAt,
-		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey)
+		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID)
 	p.Failures = int(failures)
 	p.Notifications = p.PushToken != ""
 	p.Approves = p.ApprovalKey != ""
@@ -90,8 +101,8 @@ func (s *Store) CreateMobilePairingToken(ctx context.Context, t MobilePairingTok
 		return fmt.Errorf("store: sweep pending pairings: %w", err)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO mobile_pairing_tokens (hash, user_id, tenant_id, session_id, expires_at) VALUES (?, ?, ?, ?, ?)`,
-		t.Hash, t.UserID, t.TenantID, t.SessionID, t.ExpiresAt)
+		`INSERT INTO mobile_pairing_tokens (hash, user_id, tenant_id, pairing_id, expires_at) VALUES (?, ?, ?, ?, ?)`,
+		t.Hash, t.UserID, t.TenantID, t.PairingID, t.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("store: create pairing token: %w", err)
 	}
@@ -136,8 +147,8 @@ func (s *Store) ReadMobilePairingToken(ctx context.Context, hash string, now int
 func (s *Store) mobilePairingToken(ctx context.Context, hash string) (MobilePairingToken, error) {
 	var t MobilePairingToken
 	err := s.db.QueryRowContext(ctx,
-		`SELECT hash, user_id, tenant_id, session_id, expires_at FROM mobile_pairing_tokens WHERE hash = ?`, hash).
-		Scan(&t.Hash, &t.UserID, &t.TenantID, &t.SessionID, &t.ExpiresAt)
+		`SELECT hash, user_id, tenant_id, pairing_id, expires_at FROM mobile_pairing_tokens WHERE hash = ?`, hash).
+		Scan(&t.Hash, &t.UserID, &t.TenantID, &t.PairingID, &t.ExpiresAt)
 	return t, err
 }
 
@@ -151,9 +162,10 @@ func (s *Store) CreateMobilePairing(ctx context.Context, p MobilePairing, notifi
 		p.State = MobilePending
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO mobile_pairings (`+mobilePairingColumns+`, notification_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.UserID, p.TenantID, p.Platform, p.Format, p.Name, p.Model, p.PublicKey, p.PushToken, p.PushEnv,
-		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey, sealed)
+		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey,
+		p.GroupID, sealed)
 	if err != nil {
 		return fmt.Errorf("store: create pairing: %w", err)
 	}
@@ -203,14 +215,16 @@ func (s *Store) ListMobilePairings(ctx context.Context, userID string, now int64
 // waiting for one gets: already active, cancelled, or past its time.
 var ErrMobileNotPending = errors.New("store: the pairing is not waiting for its code")
 
-// ConfirmMobilePairing turns a pending pairing active. Only one confirmation
-// wins: the update names the state it leaves. Nor one past MobileMaxFailures
-// wrong codes: guesses sent in parallel all read the pairing pending, and the
-// cancel that the fifth wrong one writes may come after a right one is read.
-func (s *Store) ConfirmMobilePairing(ctx context.Context, id string, now int64) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET state = ?, confirmed_at = ?, seen_at = ?, expires_at = 0
+// ConfirmMobilePairing turns a pending pairing active, and records the group
+// the confirming web session acts in (groupID, "" for none). Only one
+// confirmation wins: the update names the state it leaves. Nor one past
+// MobileMaxFailures wrong codes: guesses sent in parallel all read the
+// pairing pending, and the cancel that the fifth wrong one writes may come
+// after a right one is read.
+func (s *Store) ConfirmMobilePairing(ctx context.Context, id, groupID string, now int64) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET state = ?, confirmed_at = ?, seen_at = ?, expires_at = 0, group_id = ?
 		WHERE id = ? AND state = ? AND expires_at >= ? AND failures < ?`,
-		MobileActive, now, now, id, MobilePending, now, MobileMaxFailures)
+		MobileActive, now, now, groupID, id, MobilePending, now, MobileMaxFailures)
 	if err != nil {
 		return fmt.Errorf("store: confirm pairing: %w", err)
 	}
@@ -251,6 +265,29 @@ func (s *Store) DeleteMobilePairing(ctx context.Context, id string) error {
 	return nil
 }
 
+// RemoveMobilePairing forgets one device as an administrator removes it: the
+// sessions its app opened end with it, in the same transaction, and the
+// caches drop them (sessionsChanged) - the same order as dropMobilePairings,
+// for one pairing. Its keys and push token go with the row.
+func (s *Store) RemoveMobilePairing(ctx context.Context, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: remove pairing: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE pairing_id = ?`, id); err != nil {
+		return fmt.Errorf("store: end the device sessions of pairing %s: %w", id, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mobile_pairings WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("store: remove pairing %s: %w", id, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: remove pairing %s: %w", id, err)
+	}
+	s.sessionsChanged()
+	return nil
+}
+
 // SetMobilePushToken records the device's fresh push token.
 func (s *Store) SetMobilePushToken(ctx context.Context, id, token, env string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET push_token = ?, push_env = ? WHERE id = ?`, token, env, id)
@@ -258,6 +295,39 @@ func (s *Store) SetMobilePushToken(ctx context.Context, id, token, env string) e
 		return fmt.Errorf("store: set push token: %w", err)
 	}
 	return nil
+}
+
+// SetMobilePairingGroup records the group a device acts in from now on: the
+// one the person chose on it, on the group chooser its session landed on.
+func (s *Store) SetMobilePairingGroup(ctx context.Context, id, groupID string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET group_id = ? WHERE id = ? AND state = ?`,
+		groupID, id, MobileActive); err != nil {
+		return fmt.Errorf("store: set the group of the device %q: %w", id, err)
+	}
+	return nil
+}
+
+// DeviceGroup is the group a paired device acts in, in the tenant it was
+// paired in: none ("") when the tenant is not SINGLE, as for any session
+// there. In a SINGLE tenant, recorded (the pairing's group) while the account
+// is still a member of it, otherwise its lone group; choose says it holds
+// several and none is the device's any more: its session then lands on the
+// group chooser, as a sign-in does.
+func (s *Store) DeviceGroup(ctx context.Context, userID, tenantID, recorded string) (groupID string, choose bool) {
+	if tenantID == "" || s.EffectiveGroupMode(ctx, tenantID) != GroupModeSingle {
+		return "", false
+	}
+	ids, err := s.MemberGroupIDs(ctx, tenantID, userID)
+	if err != nil || len(ids) == 0 {
+		return "", false
+	}
+	if recorded != "" && slices.Contains(ids, recorded) {
+		return recorded, false
+	}
+	if len(ids) == 1 {
+		return ids[0], false
+	}
+	return "", true
 }
 
 // TouchMobilePairing notes the device was seen.
@@ -326,6 +396,27 @@ func (s *Store) SetMobileApprovalKey(ctx context.Context, id, key string) error 
 		return sql.ErrNoRows
 	}
 	return nil
+}
+
+// UsersWithApprovalPairings are the accounts that have at least one device
+// approving their sign-ins (an active pairing holding an approval key),
+// whether the approval is currently on or not.
+func (s *Store) UsersWithApprovalPairings(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT user_id FROM mobile_pairings
+		WHERE state = ? AND approval_key <> '' ORDER BY user_id`, MobileActive)
+	if err != nil {
+		return nil, fmt.Errorf("store: the accounts whose devices approve their sign-ins: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // ApprovalPairings are the devices that approve an account's sign-ins: its

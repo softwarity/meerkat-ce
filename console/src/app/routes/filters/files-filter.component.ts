@@ -216,8 +216,8 @@ export class FilesFilterComponent {
       }
       this.load(id);
     } catch (e) {
-      const msg = e instanceof HttpErrorResponse ? e.error?.error : (e as Error)?.message;
-      this.error.set(msg || $localize`:@@Files_upload_failed:The file could not be uploaded`);
+      const failed = $localize`:@@Files_upload_failed:The file could not be uploaded`;
+      this.error.set(e instanceof HttpErrorResponse ? errorText(e, failed) : (e as Error)?.message || failed);
     } finally {
       this.busy.set(false);
     }

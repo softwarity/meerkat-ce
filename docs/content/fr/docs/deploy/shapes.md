@@ -105,6 +105,17 @@ routes propose les services Swarm, et la liste des routes montre les répliques 
 et l'image de chaque cible, à partir des événements de chaque nœud : les événements
 d'un conteneur ne viennent que du nœud qui l'exécute.
 
+> [!NOTE] Garder l'adresse du client
+> La stack publie ses ports sur le routing mesh (`mode: ingress`) : n'importe quel nœud
+> répond, mais le mesh réécrit la source de la connexion, si bien que la gateway voit
+> une adresse du mesh au lieu de celle de l'appelant - et ses bornes par adresse, son
+> journal d'accès et ses compteurs de connexion lisent la mauvaise. Publiez-les en
+> **`mode: host`** pour garder l'adresse du client. Un nœud ne répond alors que tant
+> qu'une tâche de la gateway y tourne : ce qui est devant (DNS, load balancer) liste
+> ces nœuds-là, et une mise à jour progressive doit libérer le port avant que la
+> nouvelle tâche le prenne : `update_config.order: stop-first`, car une tâche démarrée
+> d'abord trouverait le port encore occupé.
+
 > [!WARNING]
 > Trois pods sur le stockage embarqué sont trois gateways : trois jeux de
 > routes, trois jeux de comptes, et une console qui montre celle des trois

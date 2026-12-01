@@ -416,18 +416,6 @@ func (s *Store) ACMECacheDelete(ctx context.Context, key string) error {
 	return nil
 }
 
-// ForgetACME empties the whole ACME state - the account key included. It is
-// what "start again with another authority" means: keeping an account key
-// registered at one directory while pointing at another is how a renewal fails
-// months later with an error about an unknown account.
-func (s *Store) ForgetACME(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM acme_cache`)
-	if err != nil {
-		return fmt.Errorf("store: forget acme state: %w", err)
-	}
-	return nil
-}
-
 // RawTLS reads the TLS settings AS STORED, references unexpanded: an admin
 // form showing a resolved secret would send that secret back on the next save
 // and quietly replace the reference with its value (VAULT-05).

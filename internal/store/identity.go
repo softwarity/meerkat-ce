@@ -288,12 +288,45 @@ func (s *Store) DeleteTenant(ctx context.Context, id string) (bool, error) {
 		if !gone {
 			return nil
 		}
-		return dropMobilePairingsOn(ctx, tx, "tenant "+id, "tenant_id = ?", id)
+		if err := dropMobilePairingsOn(ctx, tx, "tenant "+id, "tenant_id = ?", id); err != nil {
+			return err
+		}
+		return dropTenantRows(ctx, tx, id)
 	})
 	if gone && err == nil {
 		s.sessionsChanged()
 	}
 	return gone && err == nil, err
+}
+
+// dropTenantRows deletes, inside the transaction that deletes a tenant, the
+// rows that carry its id with no foreign key to cascade them: the sessions
+// open in it, the API tokens scoped to it (their refresh tokens cascade), its
+// schedules with their history, its notifications with their readers and
+// pushes, and the OIDC codes and refresh tokens issued in it. Left behind, a
+// session or a token would keep answering for a tenant that no longer exists,
+// and a schedule would keep calling on its behalf.
+//
+// The sign-in history is the person's before it is the tenant's: its lines
+// lose the tenant's id and stay in the account's whole history.
+func dropTenantRows(ctx context.Context, ex execer, id string) error {
+	for _, del := range []struct{ what, query string }{
+		{"sessions", `DELETE FROM sessions WHERE tenant_id = ?`},
+		{"API tokens", `DELETE FROM api_tokens WHERE tenant_id = ?`},
+		{"schedule history", `DELETE FROM schedule_runs WHERE schedule_id IN (SELECT id FROM schedules WHERE tenant_id = ?)`},
+		{"schedules", `DELETE FROM schedules WHERE tenant_id = ?`},
+		{"notification readers", `DELETE FROM notification_recipients WHERE notification_id IN (SELECT id FROM notifications WHERE tenant_id = ?)`},
+		{"notification pushes", `DELETE FROM notification_pushes WHERE notification_id IN (SELECT id FROM notifications WHERE tenant_id = ?)`},
+		{"notifications", `DELETE FROM notifications WHERE tenant_id = ?`},
+		{"OIDC codes", `DELETE FROM oidc_codes WHERE tenant_id = ?`},
+		{"OIDC refresh tokens", `DELETE FROM oidc_refresh WHERE tenant_id = ?`},
+		{"sign-in history", `UPDATE login_events SET tenant_id = '' WHERE tenant_id = ?`},
+	} {
+		if _, err := ex.ExecContext(ctx, del.query, id); err != nil {
+			return fmt.Errorf("store: delete tenant %q: its %s: %w", id, del.what, err)
+		}
+	}
+	return nil
 }
 
 // inTx runs fn in a transaction, committed when fn succeeds and rolled back
@@ -800,6 +833,39 @@ func (s *Store) SetSetting(ctx context.Context, key string, value any) error {
 		key, string(encoded))
 	if err != nil {
 		return fmt.Errorf("store: set setting %q: %w", key, err)
+	}
+	return nil
+}
+
+// Setting is one key and its value, for SetSettings.
+type Setting struct {
+	Key   string
+	Value any
+}
+
+// SetSettings writes several settings in ONE transaction: a screen saved in
+// one request is saved whole or not at all, never half applied with an error
+// in the caller's hands.
+func (s *Store) SetSettings(ctx context.Context, settings ...Setting) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: set settings: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, st := range settings {
+		encoded, err := json.Marshal(st.Value)
+		if err != nil {
+			return fmt.Errorf("store: setting %q: %w", st.Key, err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO settings (key, value) VALUES (?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			st.Key, string(encoded)); err != nil {
+			return fmt.Errorf("store: set setting %q: %w", st.Key, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: set settings: %w", err)
 	}
 	return nil
 }

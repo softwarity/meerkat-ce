@@ -17,7 +17,8 @@ import { ConfigurationYamlComponent } from './configuration-yaml.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { ZonedDatePipe, zoned } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 import { saveText } from '../../shared/save-text';
 
 // The tape (CFG-06): one restore point per change, newest first.
@@ -34,6 +35,7 @@ import { saveText } from '../../shared/save-text';
 @Component({
   selector: 'app-configuration-history',
   imports: [
+    LoadFailedComponent,
     ZonedDatePipe,
     MatButtonModule,
     MatChipsModule,
@@ -141,7 +143,9 @@ import { saveText } from '../../shared/save-text';
           </p>
         </div>
 
-        @if (!points().length) {
+        @if (loadError()) {
+          <app-load-failed [message]="loadError()" (retry)="reload()" />
+        } @else if (!points().length) {
           <p class="empty" i18n="@@No_restore_point">
             Nothing recorded yet: no change since the gateway started.
           </p>
@@ -265,6 +269,8 @@ export class ConfigurationHistoryComponent {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly points = signal<RestorePoint[]>([]);
+  // The restore points could not be read: not "nothing recorded yet".
+  protected readonly loadError = signal('');
   protected readonly busy = signal(false);
   protected readonly document = signal('');
   protected readonly live = signal('');
@@ -348,10 +354,14 @@ export class ConfigurationHistoryComponent {
     return zoned(p.at, this.zone(), 'long');
   }
 
-  private reload(): void {
+  protected reload(): void {
+    this.loadError.set('');
     this.api.configHistory().subscribe({
       next: (list) => this.points.set(list),
-      error: () => this.points.set([]),
+      error: (e: unknown) => {
+        this.points.set([]);
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Restore_points_unread:Could not read the restore points: ${errorText(e)}:reason:`);
+      },
     });
   }
 

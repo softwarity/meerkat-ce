@@ -58,10 +58,15 @@ type AuthProvider struct {
 	// references: they are resolved when the provider is USED, never stored
 	// expanded.
 	Config map[string]any `json:"config"`
-	// MFARequired / Passkeys override the application policy for people
-	// arriving through this authority ("" inherits).
-	MFARequired string `json:"mfaRequired"`
-	Passkeys    string `json:"passkeys"`
+	// MFAExempt spares the people arriving through this authority Meerkat's
+	// own second factor: the authority is trusted to have asked for one. Not
+	// exempt, Meerkat's rules apply as they do behind a password (the
+	// account's own answer, then the gateway's). A new authority starts
+	// exempt (the admin API's default): most of them already ask.
+	MFAExempt bool `json:"mfaExempt"`
+	// Passkeys overrides the application policy for people arriving through
+	// this authority ("" inherits).
+	Passkeys string `json:"passkeys"`
 	// AutoCreate lets a first arrival create a PENDING account. Every authority
 	// answers the same question, the LOCAL one included - there the arrival is
 	// the sign-up form rather than a first sign-in.
@@ -183,7 +188,7 @@ func (s *Store) SaveAuthProvider(ctx context.Context, p AuthProvider) error {
 		return fmt.Errorf("store: auth provider %q: unknown kind %q (allowed: %s, %s, %s)",
 			p.Name, p.Kind, ProviderOIDC, ProviderLDAP, ProviderSAML)
 	}
-	if !ValidPolicy(p.MFARequired) || !ValidPolicy(p.Passkeys) {
+	if !ValidPolicy(p.Passkeys) {
 		return fmt.Errorf("store: auth provider %q: a policy must be empty (inherit), %q or %q",
 			p.Name, PolicyYes, PolicyNo)
 	}
@@ -193,29 +198,29 @@ func (s *Store) SaveAuthProvider(ctx context.Context, p AuthProvider) error {
 	}
 	now := time.Now().Unix()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO auth_providers (id, kind, name, enabled, ord, config, mfa_required, passkeys, auto_create, captcha, created_at, updated_at, rev)
+		`INSERT INTO auth_providers (id, kind, name, enabled, ord, config, mfa_exempt, passkeys, auto_create, captcha, created_at, updated_at, rev)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 		 ON CONFLICT(id) DO UPDATE SET
 		   kind = excluded.kind, name = excluded.name, enabled = excluded.enabled,
-		   ord = excluded.ord, config = excluded.config, mfa_required = excluded.mfa_required,
+		   ord = excluded.ord, config = excluded.config, mfa_exempt = excluded.mfa_exempt,
 		   passkeys = excluded.passkeys, auto_create = excluded.auto_create,
 		   captcha = excluded.captcha, updated_at = excluded.updated_at,
 		   rev = auth_providers.rev + 1`,
 		p.ID, p.Kind, p.Name, p.Enabled, p.Order, string(cfg),
-		p.MFARequired, p.Passkeys, p.AutoCreate, p.Captcha, now, now)
+		p.MFAExempt, p.Passkeys, p.AutoCreate, p.Captcha, now, now)
 	if err != nil {
 		return fmt.Errorf("store: save auth provider %q: %w", p.Name, err)
 	}
 	return nil
 }
 
-const providerCols = `id, kind, name, enabled, ord, config, mfa_required, passkeys, auto_create, captcha, created_at, updated_at, rev`
+const providerCols = `id, kind, name, enabled, ord, config, mfa_exempt, passkeys, auto_create, captcha, created_at, updated_at, rev`
 
 func scanProvider(sc scanner) (AuthProvider, error) {
 	var p AuthProvider
 	var cfg string
 	if err := sc.Scan(&p.ID, &p.Kind, &p.Name, &p.Enabled, &p.Order, &cfg,
-		&p.MFARequired, &p.Passkeys, &p.AutoCreate, &p.Captcha, &p.CreatedAt, &p.UpdatedAt, &p.Rev); err != nil {
+		&p.MFAExempt, &p.Passkeys, &p.AutoCreate, &p.Captcha, &p.CreatedAt, &p.UpdatedAt, &p.Rev); err != nil {
 		return p, err
 	}
 	if cfg != "" {

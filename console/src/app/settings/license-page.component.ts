@@ -12,7 +12,8 @@ import { ApiService, Edition } from '../api.service';
 import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { EE_FEATURES } from './ee-features';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // What this installation IS, in one place - and the only screen that talks
 // about editions at all. Everywhere else, an Enterprise control simply carries
@@ -41,6 +42,7 @@ interface FeatureRow {
     MatIconModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RouterLink,
   ],
   template: `
@@ -50,6 +52,10 @@ interface FeatureRow {
 
     @if (loading()) {
       <loading-indicator withContainer />
+    } @else if (loadError()) {
+      <div class="content">
+        <app-load-failed [message]="loadError()" (retry)="retry()" />
+      </div>
     } @else if (edition(); as e) {
       <div class="content">
         <mat-card appearance="outlined" class="edition">
@@ -363,6 +369,8 @@ export class LicensePageComponent {
   protected readonly fromFile = $localize`:@@License_from_file:Set by the deployment (MEERKAT_LICENSE_FILE). Change it there.`;
 
   protected readonly loading = signal(true);
+  // The license could not be read: said, rather than an empty page.
+  protected readonly loadError = signal('');
   protected readonly edition = signal<Edition | null>(null);
   protected readonly hidden = computed(() => this.edition()?.hiddenTenants ?? 0);
 
@@ -433,12 +441,25 @@ export class LicensePageComponent {
   }
 
   constructor() {
+    this.load();
+  }
+
+  private load(): void {
     this.api.edition().subscribe({
       next: (e) => {
         this.edition.set(e);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@License_unread:Could not read the license: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
   }
 }

@@ -57,6 +57,12 @@ there is none.
 the account, the tenant and the group, so a role granted tomorrow applies
 to a token minted today, and a role withdrawn stops applying at once.
 
+**The application never sees it.** A token the gateway signed the caller in
+with is removed from the request before it leaves: the application receives the
+identity its route forwards, not a credential it could replay. A `Bearer` value
+the gateway does not accept as one of its tokens is the application's own and
+goes through untouched.
+
 **Revoking** is on the same page: disable to park it, revoke to destroy it.
 Either takes effect across every instance within seconds. A token also stops the
 moment its owner is disabled, falls outside their access window, or is deleted.

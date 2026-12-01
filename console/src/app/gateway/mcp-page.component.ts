@@ -12,7 +12,8 @@ import { AdminToken, ApiService } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { SnippetComponent } from '../shared/snippet.component';
 import { LiveChangesService } from '../shared/live-changes.service';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 import { MeService } from '../me.service';
 import { zoned } from '../shared/zoned-date.pipe';
 
@@ -136,6 +137,7 @@ const CLIENTS: AgentClient[] = [
     MatSlideToggleModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RouterLink,
     SnippetComponent,
   ],
@@ -149,6 +151,9 @@ export class McpPageComponent {
   private readonly me = inject(MeService);
 
   protected readonly loading = signal(true);
+  // A read that failed, said in place of what it would have shown: an
+  // endpoint that could not be read is not an endpoint that is off.
+  protected readonly loadError = signal('');
   protected readonly enabled = signal(false);
   protected readonly agents = signal<AdminToken[]>([]);
 
@@ -180,14 +185,18 @@ export class McpPageComponent {
   protected readonly trustCommand = computed(() => TRUST[this.trustKind()][this.os()]);
 
   constructor() {
-    this.api.getAgentEndpoint().subscribe({
-      next: (s) => this.enabled.set(s.enabled),
-      error: () => undefined,
-    });
+    this.readEndpoint();
     this.load();
     // Somebody else's write (CONSOLE-13): an agent that connected, renewed or
     // was cut off elsewhere. A list, so it reloads quietly.
     inject(LiveChangesService).on('token', () => this.load());
+  }
+
+  private readEndpoint(): void {
+    this.api.getAgentEndpoint().subscribe({
+      next: (s) => this.enabled.set(s.enabled),
+      error: (e) => this.unread(e, $localize`:@@Agent_endpoint_unread:Could not read whether agents are accepted: ${errorText(e)}:reason:`),
+    });
   }
 
   private load(): void {
@@ -198,8 +207,22 @@ export class McpPageComponent {
         this.agents.set(tokens.filter((t) => !!t.clientId));
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        this.loading.set(false);
+        this.unread(e, $localize`:@@Agents_unread:Could not read the connected agents: ${errorText(e)}:reason:`);
+      },
     });
+  }
+
+  private unread(e: unknown, line: string): void {
+    if (!isRefusal(e)) this.loadError.set(line);
+  }
+
+  protected retry(): void {
+    this.loadError.set('');
+    this.loading.set(true);
+    this.readEndpoint();
+    this.load();
   }
 
   protected setEnabled(enabled: boolean): void {

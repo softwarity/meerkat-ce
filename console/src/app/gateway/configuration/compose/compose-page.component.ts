@@ -18,7 +18,8 @@ import { LiveChangesService } from '../../../shared/live-changes.service';
 import { FileDropDirective, pickFiles } from '../../../shared/file-pick';
 import { ComposeBlockComponent, Media, PickEvent } from './compose-block.component';
 import { Entity, KINDS, Recipe, entities } from './compose.model';
-import { errorText } from '../../../shared/http-error';
+import { errorText, isRefusal } from '../../../shared/http-error';
+import { LoadFailedComponent } from '../../../shared/load-failed.component';
 import { saveText } from '../../../shared/save-text';
 
 // One configuration composed from two (CFG-08): the loom.
@@ -56,6 +57,7 @@ function base64(file: File): Promise<string> {
   imports: [
     ComposeBlockComponent,
     FileDropDirective,
+    LoadFailedComponent,
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
@@ -108,6 +110,9 @@ function base64(file: File): Promise<string> {
         align-items: flex-start;
         gap: 12px;
         font-size: 0.8rem;
+      }
+      .shelf-unread {
+        margin: 0 16px;
       }
       .alerts mat-icon {
         color: var(--mat-sys-error);
@@ -322,6 +327,9 @@ function base64(file: File): Promise<string> {
     <div class="progress">
       <mat-progress-bar mode="indeterminate" [style.visibility]="busy() ? 'visible' : 'hidden'" />
     </div>
+    @if (shelfError()) {
+      <app-load-failed class="shelf-unread" [message]="shelfError()" (retry)="readShelf()" />
+    }
     @if (alerts().length) {
       <div class="alerts" role="alert">
         <mat-icon>warning</mat-icon>
@@ -392,7 +400,7 @@ function base64(file: File): Promise<string> {
                 <button mat-menu-item (click)="saveOnShelf()">
                   <mat-icon>inventory_2</mat-icon>
                   <span i18n="@@On_the_shelf">On the shelf</span>
-                  @if (cap()) {
+                  @if (cap() && !shelfError()) {
                     <span class="cap" [class.full]="full()" i18n="@@Configurations_shelf">{{ saved().length }} of {{ cap() }} saved</span>
                   }
                 </button>
@@ -504,6 +512,9 @@ export class ComposePageComponent {
   private readonly files = signal(new Map<'left' | 'right', { name: string; src: ComposeSource }>());
 
   protected readonly saved = signal<SavedConfiguration[]>([]);
+  // A shelf that could not be read is not an empty one: "0 of 10 saved" and
+  // a side list without its saved rows would both say otherwise.
+  protected readonly shelfError = signal('');
   protected readonly remotes = signal<ConfigRemote[]>([]);
 
   // What a side can show: what runs, the shelf, the git locations, the file
@@ -535,17 +546,16 @@ export class ComposePageComponent {
     const loaded = () => {
       if (!this.answer()) this.preview();
     };
-    const readShelf = () => this.api.configurations().subscribe({ next: (l) => (this.saved.set(l), loaded()), error: () => undefined });
     const readRemotes = () => {
       if (this.me.enterprise()) this.api.configRemotes().subscribe({ next: (l) => (this.remotes.set(l), loaded()), error: () => undefined });
     };
-    readShelf();
+    this.readShelf();
     readRemotes();
     this.api.edition().subscribe({ next: (e) => this.cap.set(e.configurationCap ?? 0), error: () => undefined });
     // The lists follow what the gateway announces (a row renamed in another
     // session, a location added): the live channel, never a timer.
     const live = inject(LiveChangesService);
-    live.on('configuration', readShelf);
+    live.on('configuration', () => this.readShelf());
     live.on('config-remote', readRemotes);
     // One preview in flight at a time, the last click wins.
     this.ask
@@ -645,6 +655,21 @@ export class ComposePageComponent {
     const right = this.sourceOf(this.rightKey(), 'right');
     if (!left || !right) return null;
     return { left, right, pairs: this.recipe.pairs, picks: this.recipe.list() };
+  }
+
+  // The shelf, read again after each change made to it. A side named in the
+  // URL resolves once it is here: the first preview waits for it.
+  protected readShelf(): void {
+    this.api.configurations().subscribe({
+      next: (l) => {
+        this.saved.set(l);
+        this.shelfError.set('');
+        if (!this.answer()) this.preview();
+      },
+      error: (e) => {
+        if (!isRefusal(e)) this.shelfError.set($localize`:@@Configurations_unread:Could not read the saved configurations: ${errorText(e)}:reason:`);
+      },
+    });
   }
 
   protected preview(): void {
@@ -865,7 +890,7 @@ export class ComposePageComponent {
     this.api.renameConfiguration(c.id, name, c.description ?? '').subscribe({
       next: () => {
         this.snack.open($localize`:@@Renamed:Renamed`, undefined, { duration: 2500 });
-        this.api.configurations().subscribe({ next: (l) => this.saved.set(l), error: () => undefined });
+        this.readShelf();
       },
       error: (err: unknown) => this.fail(err),
     });
@@ -885,7 +910,7 @@ export class ComposePageComponent {
     this.api.deleteConfiguration(c.id).subscribe({
       next: () => {
         this.snack.open($localize`:@@Deleted:Deleted`, undefined, { duration: 2500 });
-        this.api.configurations().subscribe({ next: (l) => this.saved.set(l), error: () => undefined });
+        this.readShelf();
         void this.router.navigate([], { relativeTo: this.route, queryParams: { [side]: 'running' }, queryParamsHandling: 'merge' });
       },
       error: (err: unknown) => this.fail(err),
@@ -969,7 +994,7 @@ export class ComposePageComponent {
       next: (c) => {
         this.busy.set(false);
         this.snack.open($localize`:@@Saved_as_NAME:Saved as ${c.name}:name:`, undefined, { duration: 2500 });
-        this.api.configurations().subscribe({ next: (l) => this.saved.set(l), error: () => undefined });
+        this.readShelf();
       },
       error: async (err: unknown) => {
         this.busy.set(false);

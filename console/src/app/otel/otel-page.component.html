@@ -64,6 +64,9 @@
 </div>
 
 <div class="content">
+@if (loadError()) {
+<app-load-failed [message]="loadError()" (retry)="retry()" />
+} @else {
 <p class="lead" i18n="@@Tracing_lead">
   Send this gateway's <b>traces</b>, <b>metrics</b>, <b>audit</b> and <b>logs</b> to one
   OpenTelemetry collector.
@@ -433,6 +436,7 @@
 
 @if (error()) {
   <p class="failed">{{ error() }}</p>
+}
 }
 
 </div>

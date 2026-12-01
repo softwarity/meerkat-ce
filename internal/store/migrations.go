@@ -57,6 +57,60 @@ var migrations = []migration{
 	{Version: 95, Name: "a zone nobody chose follows the browser", Up: zoneUnchosen},
 	{Version: 102, Name: "a notification has one id for its sender", Up: notificationRefs},
 	{Version: 103, Name: "an application's secret is recognised by its hash, not its start", Up: oidcSecretFingerprints},
+	{Version: 110, Name: "a device's single-use address names its pairing", Up: pairingTokensNamePairing},
+	{Version: 113, Name: "an authority's second factor is an exemption", Up: providersExemptFromMFA},
+}
+
+// providersExemptFromMFA turns an authority's tri-state second-factor policy
+// into an exemption (v113). "no" said Meerkat's own factor was not asked after
+// a sign-in through it: that is an exemption. "" (inherit) and "yes" both let
+// Meerkat's rules decide, which is what not exempt means now. The column it
+// needs is added here: the additive pass runs after the ledger.
+func providersExemptFromMFA(ctx context.Context, tx *transaction) error {
+	old, err := tx.hasColumn(ctx, "auth_providers", "mfa_required")
+	if err != nil || !old {
+		return err
+	}
+	has, err := tx.hasColumn(ctx, "auth_providers", "mfa_exempt")
+	if err != nil {
+		return err
+	}
+	var steps []string
+	if !has {
+		steps = append(steps, `ALTER TABLE auth_providers ADD COLUMN mfa_exempt BOOLEAN NOT NULL DEFAULT FALSE`)
+	}
+	steps = append(steps,
+		`UPDATE auth_providers SET mfa_exempt = TRUE WHERE mfa_required = 'no'`,
+		`ALTER TABLE auth_providers DROP COLUMN mfa_required`)
+	for _, q := range steps {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("auth providers: %w (running: %s)", err, firstLine(q))
+		}
+	}
+	return nil
+}
+
+// pairingTokensNamePairing renames mobile_pairing_tokens.session_id to
+// pairing_id (v110): for the addresses a paired device asks for (its web
+// view's session, its shortcut) the column held that pairing's id, and a QR's
+// token is bound to an account and a tenant, never read by its web session.
+// What a QR's token kept there, a web session's id, is emptied: pairing ids
+// start with mp_. The rows live minutes, the column alone matters.
+func pairingTokensNamePairing(ctx context.Context, tx *transaction) error {
+	has, err := tx.hasColumn(ctx, "mobile_pairing_tokens", "session_id")
+	if err != nil {
+		return fmt.Errorf("mobile_pairing_tokens: %w", err)
+	}
+	if !has {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `ALTER TABLE mobile_pairing_tokens RENAME COLUMN session_id TO pairing_id`); err != nil {
+		return fmt.Errorf("mobile_pairing_tokens: renaming session_id to pairing_id: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE mobile_pairing_tokens SET pairing_id = '' WHERE substr(pairing_id, 1, 3) <> 'mp_'`); err != nil {
+		return fmt.Errorf("mobile_pairing_tokens: emptying the web sessions a QR kept: %w", err)
+	}
+	return nil
 }
 
 // zoneUnchosen empties the zone of the accounts that hold UTC (v95). UTC was

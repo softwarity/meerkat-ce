@@ -18,7 +18,8 @@ import type {
 } from '../group-dialog.component';
 import { IdentityDrawer } from '../identity-drawer';
 import { LiveChangesService } from '../../shared/live-changes.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The per-tenant groups matrix (RBAC-02): rows are the GLOBAL role catalogue,
 // columns are this tenant's groups, a cell checkbox = the role belongs to the
@@ -40,6 +41,7 @@ type RoleRow = FilteredRoleRow;
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     TreePrefixComponent,
   ],
   templateUrl: './groups-matrix.component.html',
@@ -64,6 +66,8 @@ export class GroupsMatrixComponent {
   private readonly dialog = inject(MatDialog);
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   // Both lines, for the row whose column cut them.
   protected roleTip(role: { name: string; description?: string }): string {
     return role.description ? `${role.description}\n${role.name}` : role.name;
@@ -123,10 +127,18 @@ export class GroupsMatrixComponent {
       next: ({ roles, groups }) => {
         this.roles.set(roles);
         this.groups.set(groups);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Groups_unread:Could not read the groups: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.load();
   }
 
   private ancestorsOf(id: string): string[] {

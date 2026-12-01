@@ -10,17 +10,19 @@ import (
 
 // Connecting an authority to the account one is ALREADY signed in to.
 //
-// The alternative was matching on a verified e-mail address, which is what a
-// first sign-in still tries: an authority vouches for an address, an account
-// holds it, they are joined. It works right up to the moment someone's address
-// at the authority is not the one an administrator typed here - and then there
-// is nothing anybody can do about it, on either side.
+// The alternative is matching on a verified e-mail address, which a first
+// sign-in still notices: an authority vouches for an address, an account holds
+// it. It no longer joins them on that word (linkproof.go asks the account to
+// prove it first), and it never worked once someone's address at the
+// authority is not the one an administrator typed here.
 //
 // This closes it from the other end. The person signs in with what they have,
-// goes through the authority's own dance, and comes back attached. No address
-// to match, no confirmation mail, no address anyone could claim on someone
-// else's behalf: the session says who this is, and the authority says who they
-// are over there. Both halves are proved at the moment they are joined.
+// proves it is them once more (a step-up, stepup.go: a session left open is
+// not enough to add a door that outlives it), goes through the authority's
+// own dance, and comes back attached. No address to match, no address anyone
+// could claim on someone else's behalf: the session and its fresh proof say
+// who this is, and the authority says who they are over there. Both halves
+// are proved at the moment they are joined.
 
 // showConnect starts the authority's flow in LINK mode. Same dance as a
 // sign-in, and deliberately so - a second implementation of an OAuth redirect
@@ -43,6 +45,13 @@ func (h *Handler) showConnect(w http.ResponseWriter, r *http.Request) {
 		// A directory is asked with a username and a password, not with a
 		// round trip: there is no page to send anyone to.
 		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errSignInUnavailable"), http.StatusBadRequest)
+		return
+	}
+	// A fresh proof first, for this authority: once given, the step-up page
+	// sends the person back here, and the round trip starts.
+	if s, ok := h.loadStepUp(r.Context(), h.sm.CurrentHash(r), sess.UserID); !ok ||
+		s.For != stepUpConnect || !s.Proved || s.Provider != id {
+		h.askStepUp(w, r, sess, stepUp{For: stepUpConnect, Back: "/profile/connect/" + id, Provider: id})
 		return
 	}
 	req := idp.AuthRequest{
@@ -83,7 +92,15 @@ func (h *Handler) completeConnect(w http.ResponseWriter, r *http.Request,
 		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errIdentityTaken"), http.StatusConflict)
 		return
 	}
-	if err := h.st.LinkIdentity(r.Context(), p.ID, identity.Subject, sess.UserID, identity.Groups); err != nil {
+	// The proof is checked HERE, at the moment of joining, and spent: the
+	// attempt's state lives in the browser, so the mode it carries proves
+	// nothing on its own.
+	if s, ok := h.spendStepUp(r.Context(), h.sm.CurrentHash(r), sess.UserID); !ok ||
+		s.For != stepUpConnect || !s.Proved || s.Provider != p.ID {
+		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errStepUpExpired"), http.StatusForbidden)
+		return
+	}
+	if err := h.joinIdentity(r, sess.UserID, p.ID, identity.Subject, identity.Groups); err != nil {
 		slog.Error("identity link failed", "provider", p.ID, "err", err)
 		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errSignInUnavailable"), http.StatusInternalServerError)
 		return

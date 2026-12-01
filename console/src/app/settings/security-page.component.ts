@@ -13,7 +13,8 @@ import { DialogsService } from '../shared/dialogs.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { humanDuration } from '../shared/duration';
 import { LiveChangesService } from '../shared/live-changes.service';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 /** The settings this screen saves the moment they change. */
 type ImmediateKey = 'mfaRequired' | 'mfaEmailOtp' | 'mfaPhoneApproval' | 'emailSignin' | 'passkeysAllowed' | 'apiTokens' | 'sessionTTL';
@@ -41,6 +42,7 @@ const SESSION_TTL_CHOICES = ['PT15M', 'PT30M', 'PT1H', 'PT2H', 'PT4H', 'PT8H', '
     MatSelectModule,
     MatSlideToggleModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     EeLockComponent,
   ],
   styleUrl: './security-page.component.scss',
@@ -57,6 +59,9 @@ export class SecurityPageComponent {
   }
 
   protected readonly loading = signal(true);
+  // A policy that could not be read is not a blank one: the form stays away,
+  // or saving it would write the defaults over the real policy.
+  protected readonly loadError = signal('');
   protected readonly saving = signal(false);
   private readonly settings = signal<Settings | null>(null);
 
@@ -163,10 +168,19 @@ export class SecurityPageComponent {
         this.pwHistory.set(s.passwordPolicy?.history ?? 0);
         this.pwExpiry.set(s.passwordPolicy?.expiryDays ?? 0);
         this.pwTemporary.set(s.passwordPolicy?.temporaryHours ?? 0);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Settings_unread:Could not read the settings: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.load();
   }
 
   protected readonly forcing = signal(false);
@@ -284,7 +298,7 @@ export class SecurityPageComponent {
    */
   private put(change: Partial<Settings>, undo?: () => void, block = false): void {
     const s = this.settings();
-    if (!s) return;
+    if (!s || this.loadError()) return;
     this.saving.set(true);
     this.api.updateSettings(change).subscribe({
       next: (saved) => {

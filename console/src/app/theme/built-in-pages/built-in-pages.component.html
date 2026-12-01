@@ -1,5 +1,7 @@
 @if (scope.loading()) {
   <loading-indicator withContainer />
+} @else if (scope.loadError()) {
+  <app-load-failed [message]="scope.loadError()" (retry)="scope.loadThemes(true)" />
 } @else {
   <div class="layout">
     <div class="left">

@@ -346,6 +346,19 @@ pending. MetalLB (in L2 or BGP mode) or a keepalived VIP in front of an Ingress
 controller answer that need. It is an infrastructure decision, not a Meerkat
 setting: the gateway is reached the same way whichever answer you pick.
 
+**Keep the client's address.** With the default `externalTrafficPolicy:
+Cluster`, a node that receives a connection may hand it to a pod on another
+node, and rewrites its source on the way: the gateway then sees a node's
+address instead of the caller's, and every per-address bound, the access log,
+the address ranges of an API token and the sign-in counters read the wrong one.
+`externalTrafficPolicy: Local` keeps it, and the chart sets it by default on
+any of its Services published as `LoadBalancer` or `NodePort`
+(`service.externalTrafficPolicy`). The price: only the nodes running a gateway
+pod take traffic, the balancing is per node rather than per pod, and when a pod
+moves the load balancer takes a few seconds to notice. `--set
+service.externalTrafficPolicy=Cluster` puts the old behaviour back. Behind an
+Ingress controller, the same question is the controller's own Service's.
+
 > [!NOTE] Traefik only replaces half of it
 > Traefik - like nginx, HAProxy or Envoy - **is** an Ingress controller: it
 > replaces the Ingress object above, and you would write an IngressRoute

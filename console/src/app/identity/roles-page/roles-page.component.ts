@@ -20,7 +20,8 @@ import { filterRoleTree, useKey } from '../../shared/role-tree';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { RoleEditorComponent } from '../role-editor/role-editor.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // One row of the flattened tree: the role plus the guide glyphs materializing
 // its position in the hierarchy. A NULL role is the catalogue root, the one row
@@ -62,6 +63,7 @@ interface RoleNode {
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     FormFieldComponent,
     TreePrefixComponent,
@@ -77,6 +79,8 @@ export class RolesPageComponent {
   private readonly ar = inject(ActivatedRoute);
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   protected readonly roles = signal<Role[]>([]);
   protected readonly columns = ['role', 'description', 'usedBy', 'tags'];
 
@@ -186,9 +190,13 @@ export class RolesPageComponent {
     this.api.listRoles().subscribe({
       next: (roles) => {
         this.roles.set(roles);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Roles_unread:Could not read the roles: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
   }
 

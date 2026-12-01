@@ -169,6 +169,10 @@ func (h *Handler) finishExternal(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, st.Next, h.tr(r, "errInvalidCreds"), http.StatusUnauthorized)
 		return
 	}
+	if st.StepUp {
+		h.completeStepUpExternal(w, r, provider, identity)
+		return
+	}
 	if st.Link {
 		h.completeConnect(w, r, provider, identity)
 		return
@@ -188,10 +192,24 @@ func (h *Handler) completeExternal(w http.ResponseWriter, r *http.Request,
 			h.render(w, r, next, h.tr(r, "errNotInvited"), http.StatusForbidden)
 			return
 		}
+		if errors.Is(err, errLinkProof) {
+			// An account here holds the address: it proves it is theirs
+			// before anything is joined (linkproof.go).
+			h.askLinkProof(w, r, p, identity, user, next)
+			return
+		}
 		slog.Error("external account resolution failed", "provider", p.ID, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	h.enterThrough(w, r, p, user, identity.Groups, next, created)
+}
+
+// enterThrough signs an account in through an authority that just vouched for
+// it: the account's own state, the authority's groups, then Meerkat's second
+// factor unless the authority is exempt from it, then the organisation.
+func (h *Handler) enterThrough(w http.ResponseWriter, r *http.Request,
+	p store.AuthProvider, user store.User, groups []string, next string, created bool) {
 	if !user.Enabled {
 		h.security(r, secSigninRefused, user, refusedDisabled)
 		h.render(w, r, next, h.tr(r, "errInvalidCreds"), http.StatusUnauthorized)
@@ -208,14 +226,15 @@ func (h *Handler) completeExternal(w http.ResponseWriter, r *http.Request,
 	// A failure here must not refuse the sign-in - the person is who they say
 	// they are, and what they reach is decided a line below by what the store
 	// actually holds.
-	if _, err := h.st.SyncMappedGroups(r.Context(), user.ID, p.ID, identity.Groups); err != nil {
+	if _, err := h.st.SyncMappedGroups(r.Context(), user.ID, p.ID, groups); err != nil {
 		slog.Error("group rules could not be applied", "provider", p.ID, "user", user.Username, "err", err)
 	}
 
 	dest := safeNext(next)
-	// The authority may already enforce a second factor; a provider that says
-	// so spares the person a second challenge (per-provider policy).
-	if p.MFARequired != store.PolicyNo {
+	// The authority may already enforce a second factor; an exempt one spares
+	// the person Meerkat's own. Not exempt, Meerkat's rules apply exactly as
+	// behind a password: the account's own answer, then the gateway's.
+	if !p.MFAExempt {
 		step, err := h.nextStepAfterPassword(r.Context(), user.ID, trustTokenOf(r))
 		if err != nil {
 			slog.Error("MFA step decision failed", "err", err)
@@ -234,17 +253,25 @@ func (h *Handler) completeExternal(w http.ResponseWriter, r *http.Request,
 // allowed to enrol here.
 var errNoAutoCreate = errors.New("auth: this provider does not create accounts")
 
+// errLinkProof marks an identity whose verified address an account here
+// already holds: nothing is joined until that account proves it is theirs.
+var errLinkProof = errors.New("auth: an account here holds this address and must prove it is theirs first")
+
 // linkOrCreate resolves an authenticated identity to a local account, in the
 // only order that is safe:
 //
 //  1. an existing LINK for this authority's subject - the stable answer;
-//  2. an account holding the same VERIFIED address, which the authority
-//     vouches for: link it, so someone who signed up locally and then moves to
-//     SSO keeps their account, their tenants and their roles;
+//  2. an account holding the same VERIFIED address: returned with
+//     errLinkProof, and NOT linked. The authority vouching for an address
+//     says that somebody over there received a mail at it once; it does not
+//     say that this person is the one who holds the account here. Joining
+//     them on that word alone made every authority with loose address
+//     checks a way into the accounts it could name, the root's included.
+//     The account proves it is theirs first (linkproof.go): a code mailed to
+//     the address, then its own second factor;
 //  3. a new account, pending, when the provider is allowed to create.
 //
-// Matching on an UNVERIFIED address would be an account takeover: anyone able
-// to declare an address at a loose authority would inherit the local account.
+// An UNVERIFIED address never matches at all: it is a new account (or none).
 func (h *Handler) linkOrCreate(ctx context.Context, p store.AuthProvider, id idp.Identity) (store.User, bool, error) {
 	if id.Subject == "" {
 		return store.User{}, false, fmt.Errorf("auth: %s returned no subject", p.Name)
@@ -265,10 +292,7 @@ func (h *Handler) linkOrCreate(ctx context.Context, p store.AuthProvider, id idp
 			if err != nil {
 				return store.User{}, false, err
 			}
-			if err := h.st.LinkIdentity(ctx, p.ID, id.Subject, u.ID, id.Groups); err != nil {
-				return store.User{}, false, err
-			}
-			return u, false, nil
+			return u, false, errLinkProof
 		}
 	}
 
@@ -400,6 +424,10 @@ type authState struct {
 	// session. It rides in the signed state so the mode cannot be flipped by
 	// whoever comes back with the code.
 	Link bool `json:"link,omitempty"`
+	// StepUp says the round trip proves, to a step-up (stepup.go), that the
+	// person signed in holds the account linked at the authority. Forging it
+	// proves nothing: the answer must name the session's own account.
+	StepUp bool `json:"stepUp,omitempty"`
 }
 
 func (h *Handler) setAuthState(w http.ResponseWriter, r *http.Request, st authState) {

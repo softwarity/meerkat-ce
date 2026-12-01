@@ -100,6 +100,9 @@ func (h *Handler) recordLogin(w http.ResponseWriter, r *http.Request, userID, te
 		Peer:    peer,
 		Country: countryOf(r),
 		At:      time.Now().Unix(),
+		// The tenant when it is already known; chosen next, the choice
+		// writes it on this line (recordTenant).
+		TenantID: tenantID,
 	}
 	if token != "" {
 		e.BrowserHash = hashTrust(token)
@@ -112,6 +115,39 @@ func (h *Handler) recordLogin(w http.ResponseWriter, r *http.Request, userID, te
 	// The organisation when it is already known - a person with one - and
 	// empty when it is chosen next: that choice writes its own line.
 	h.securityOfIn(r, secSignin, userID, tenantID, method)
+}
+
+// recordTenant writes the tenant a session entered into the sign-in history,
+// which is what a tenant's administrators read. from is the tenant the
+// session held before. Resolved right after the sign-in (from empty), it goes
+// on the sign-in's own line; a switch later in the session is a line of its
+// own; the same tenant chosen again is nothing new. Best-effort, like
+// recordLogin.
+func (h *Handler) recordTenant(r *http.Request, userID, from, tenantID string) {
+	if from == tenantID {
+		return
+	}
+	if from == "" {
+		stamped, err := h.st.StampLoginTenant(r.Context(), userID, tenantID)
+		if err != nil {
+			slog.Warn("sign-in history tenant not recorded", "user", userID, "err", err)
+			return
+		}
+		if stamped {
+			return
+		}
+	}
+	ip, peer := filters.ClientAndPeer(r)
+	e := store.LoginEvent{
+		ID: randomID(), Method: store.LoginMethodTenant, Label: browserLabel(r),
+		IP: ip, Peer: peer, Country: countryOf(r), At: time.Now().Unix(), TenantID: tenantID,
+	}
+	if token := browserTokenOf(r); token != "" {
+		e.BrowserHash = hashTrust(token)
+	}
+	if err := h.st.AddLoginEvent(r.Context(), e, userID); err != nil {
+		slog.Warn("sign-in history tenant switch not recorded", "user", userID, "err", err)
+	}
 }
 
 // ---- the /profile/history page ----
@@ -204,6 +240,11 @@ func (h *Handler) showProfileHistory(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("sign-in history list failed", "user", sess.UserID, "err", err)
 	}
 	for _, e := range events {
+		// A tenant switch is not a sign-in: it is kept for the tenant's
+		// administrators, and the person's own page lists the sign-ins.
+		if e.Method == store.LoginMethodTenant {
+			continue
+		}
 		current := e.BrowserHash != "" && e.BrowserHash == currentHash
 		v := loginEventView{
 			Method:  h.tr(r, methodKey(e.Method)),

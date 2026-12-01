@@ -149,6 +149,13 @@ func (a *API) putAuthProvider(w http.ResponseWriter, r *http.Request, actor stor
 	// there is - flipping the switch on a row. They are read-only, so they are
 	// accepted and dropped here.
 	var in providerView
+	// A NEW authority is exempt from Meerkat's second factor unless the body
+	// says otherwise: most identity providers already ask for their own, and
+	// asking twice is what makes people stop using the button. An existing
+	// one keeps what the body says, like every other field.
+	if _, err := a.st.GetAuthProvider(r.Context(), r.PathValue("id")); err != nil {
+		in.MFAExempt = true
+	}
 	if err := decodeStrict(r, &in); err != nil {
 		writeErr(w, bodyStatus(err), "malformed provider: "+err.Error())
 		return
@@ -194,8 +201,7 @@ func (a *API) putAuthProvider(w http.ResponseWriter, r *http.Request, actor stor
 				": it cannot be created, renamed to another kind, or duplicated")
 		return
 	}
-	if !store.ValidPolicy(p.MFARequired) || !store.ValidPolicy(p.Passkeys) ||
-		!store.ValidPolicy(p.AutoCreate) {
+	if !store.ValidPolicy(p.Passkeys) || !store.ValidPolicy(p.AutoCreate) {
 		writeErr(w, http.StatusUnprocessableEntity,
 			"a policy must be empty (inherit), "+store.PolicyYes+" or "+store.PolicyNo)
 		return

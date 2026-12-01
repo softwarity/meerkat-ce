@@ -59,11 +59,12 @@ type Changes struct {
 	// The newest write first. Bounded by changesKept.
 	log []store.AuditEvent
 
-	// ONE wake channel, created once - same reason as Traffic: livewire calls
-	// Wake per pump and offers no way to stop what it hands back, so a fresh
-	// channel per subscription would accumulate one per screen ever opened.
-	once sync.Once
-	wake chan struct{}
+	// A wake channel PER READ, and not one for all of them: each perimeter is
+	// a read of its own (the key), and one shared channel woke one of them per
+	// write - root and a tenant administrator watching, a route saved, one of
+	// the two screens moved. A read's channel is forgotten when it stops, so
+	// screens opened and closed leave nothing behind. See fanout.
+	wakes fanout
 }
 
 // NewChanges returns an empty journal. Nothing to seed: a screen that has heard
@@ -88,21 +89,8 @@ func (c *Changes) Record(ev store.AuditEvent) {
 		c.log = c.log[:changesKept]
 	}
 	c.mu.Unlock()
-	c.signal()
-}
-
-// signal is a nudge, never a queue: a pump that has not woken yet will read the
-// state that includes this event anyway.
-func (c *Changes) signal() {
-	select {
-	case c.waking() <- struct{}{}:
-	default:
-	}
-}
-
-func (c *Changes) waking() chan struct{} {
-	c.once.Do(func() { c.wake = make(chan struct{}, 1) })
-	return c.wake
+	// Every perimeter's read, not one of them.
+	c.wakes.signal()
 }
 
 // ReadQuery is the trust boundary, and the client's query has no say in it:
@@ -121,8 +109,13 @@ func (c *Changes) ReadQuery(_ json.RawMessage, opening *http.Request) (any, erro
 // Key is the perimeter: one read per perimeter, however many screens watch.
 func (c *Changes) Key(query any) string { return query.(*changesView).Key(nil) }
 
-// Wake fires when anything was recorded, for every perimeter: see changesView.
-func (c *Changes) Wake() <-chan struct{} { return c.waking() }
+// WakeContext is the channel of one perimeter's read, which livewire asks for
+// once per read and ends with ctx: every write wakes every perimeter (see
+// changesView.WakeContext for why not only the ones it concerns).
+func (c *Changes) WakeContext(ctx context.Context) <-chan struct{} { return c.wakes.wakeFor(ctx) }
+
+// Wake completes livewire.Source; the registry asks WakeContext instead.
+func (c *Changes) Wake() <-chan struct{} { return c.wakes.wake() }
 
 // Read is the journal as the query's perimeter sees it.
 func (c *Changes) Read(ctx context.Context, query any) (livewire.Window, error) {
@@ -167,11 +160,17 @@ func (v *changesView) Key(_ any) string {
 	return ChangesTopic + "|" + strings.Join(v.named, ",") + "|" + strings.Join(v.quiet, ",")
 }
 
-// Wake fires when anything was recorded. Coarser than it could be - a write to
-// a kind this view does not publish still wakes its pump - and deliberately so:
-// the read that follows walks fifty entries, and a channel per kind would be
-// nineteen channels to fan one write out to.
-func (v *changesView) Wake() <-chan struct{} { return v.changes.waking() }
+// WakeContext fires when anything was recorded, on a channel of this read's
+// own. Coarser than it could be - a write to a kind this view does not publish
+// still wakes its read - and deliberately so: the read that follows walks
+// fifty entries, and a channel per kind would be nineteen channels to fan one
+// write out to.
+func (v *changesView) WakeContext(ctx context.Context) <-chan struct{} {
+	return v.changes.wakes.wakeFor(ctx)
+}
+
+// Wake completes livewire.Source; the registry asks WakeContext instead.
+func (v *changesView) Wake() <-chan struct{} { return v.changes.wakes.wake() }
 
 // Read is the journal as it stands, newest first, filtered to this perimeter.
 func (v *changesView) Read(_ context.Context, _ any) (livewire.Window, error) {

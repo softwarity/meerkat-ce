@@ -11,6 +11,9 @@
     </span>
   </div>
 
+  @if (loadError()) {
+    <app-load-failed [message]="loadError()" (retry)="retry()" />
+  }
   <div class="endpoint">
     <mat-slide-toggle [checked]="enabled()" (change)="setEnabled($event.checked)">
       <ng-container i18n="@@Answer_agents_on_this_port">Accept agents on the control plane</ng-container>
@@ -18,7 +21,7 @@
     <span class="meta">
       @if (enabled()) {
         <code>{{ url }}</code>
-      } @else {
+      } @else if (!loadError()) {
         <ng-container i18n="@@Agent_endpoint_off_here">
           Off: no agent can connect.
         </ng-container>
@@ -124,7 +127,9 @@
           </span>
         </div>
       } @empty {
-        <p class="empty" i18n="@@No_agent_connected">No agent connected yet.</p>
+        @if (!loadError()) {
+          <p class="empty" i18n="@@No_agent_connected">No agent connected yet.</p>
+        }
       }
     }
   }

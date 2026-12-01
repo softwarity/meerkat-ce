@@ -34,12 +34,20 @@ type Schedules struct {
 	// reporting progress - so there is no local event to listen to. Asking
 	// every two seconds is what a screen would do anyway, once, for everybody
 	// watching.
-	once sync.Once
-	wake <-chan struct{}
+	//
+	// One ticker, but a channel PER READ: each filter is a read of its own
+	// (the key), and one shared channel woke one of them per tick, the others
+	// waiting for a later one. See fanout.
+	once  sync.Once
+	every time.Duration
+	wakes fanout
 }
 
+// schedulesEvery is how often the scheduled calls are asked again.
+const schedulesEvery = 2 * time.Second
+
 // NewSchedules adapts the schedules table to the live channel.
-func NewSchedules(st *store.Store) *Schedules { return &Schedules{st: st} }
+func NewSchedules(st *store.Store) *Schedules { return &Schedules{st: st, every: schedulesEvery} }
 
 // schedulesQuery is what a screen narrows by. It arrives as JSON off a
 // socket, so every field is taken as a filter and nothing else.
@@ -107,23 +115,30 @@ func (s *Schedules) Key(q any) string {
 		"|" + strings.Join(f.Meta, "&")
 }
 
-// Wake fires on a ticker - see the note on the struct.
+// WakeContext fires on the ticker - see the note on the struct - on a channel
+// of this read's own, which livewire asks for once per read and ends with ctx.
+func (s *Schedules) WakeContext(ctx context.Context) <-chan struct{} {
+	s.ticking()
+	return s.wakes.wakeFor(ctx)
+}
+
+// Wake completes livewire.Source; the registry asks WakeContext instead.
 func (s *Schedules) Wake() <-chan struct{} {
+	s.ticking()
+	return s.wakes.wake()
+}
+
+// ticking starts the one ticker, the first time anybody watches.
+func (s *Schedules) ticking() {
 	s.once.Do(func() {
-		c := make(chan struct{}, 1)
 		go func() {
-			t := time.NewTicker(2 * time.Second)
+			t := time.NewTicker(s.every)
 			defer t.Stop()
 			for range t.C {
-				select {
-				case c <- struct{}{}:
-				default:
-				}
+				s.wakes.signal()
 			}
 		}()
-		s.wake = c
 	})
-	return s.wake
 }
 
 // Read is the list as it stands.

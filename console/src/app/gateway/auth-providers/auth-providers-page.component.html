@@ -10,33 +10,39 @@
         administrator grants decide what they can do.
       </p>
 
-      <div class="master">
-        <mat-slide-toggle [checked]="signUpOpen()" [disabled]="savingSignUp()" (change)="setSignUpOpen($event.checked)">
-          <ng-container i18n="@@Self_registration">Self-registration</ng-container>
-        </mat-slide-toggle>
-        <span class="hint text-muted" i18n="@@Self_registration_master_hint">
-          Let users create their own account, with no access until an administrator grants roles.
-          Off, no authority allows it.
-        </span>
-      </div>
-      <!-- The mailed links that prove an address: the one finishing a sign-up
-           and the one confirming a new address from the profile. -->
-      <div class="master">
-        <mat-form-field class="confirm-for" subscriptSizing="dynamic">
-          <mat-label i18n="@@Confirmation_links_valid_for">Confirmation links valid for</mat-label>
-          <mat-select [value]="confirmHours()" (selectionChange)="setConfirmHours($event.value)">
-            @for (c of confirmChoices; track c.hours) {
-              <mat-option [value]="c.hours">{{ c.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <span class="hint text-muted" i18n="@@Confirmation_links_hint">
-          For a sign-up and for a changed e-mail address, which applies only once confirmed.
-        </span>
-      </div>
+      @if (settingsError()) {
+        <app-load-failed [message]="settingsError()" (retry)="readSettings()" />
+      } @else {
+        <div class="master">
+          <mat-slide-toggle [checked]="signUpOpen()" [disabled]="savingSignUp()" (change)="setSignUpOpen($event.checked)">
+            <ng-container i18n="@@Self_registration">Self-registration</ng-container>
+          </mat-slide-toggle>
+          <span class="hint text-muted" i18n="@@Self_registration_master_hint">
+            Let users create their own account, with no access until an administrator grants roles.
+            Off, no authority allows it.
+          </span>
+        </div>
+        <!-- The mailed links that prove an address: the one finishing a sign-up
+             and the one confirming a new address from the profile. -->
+        <div class="master">
+          <mat-form-field class="confirm-for" subscriptSizing="dynamic">
+            <mat-label i18n="@@Confirmation_links_valid_for">Confirmation links valid for</mat-label>
+            <mat-select [value]="confirmHours()" (selectionChange)="setConfirmHours($event.value)">
+              @for (c of confirmChoices; track c.hours) {
+                <mat-option [value]="c.hours">{{ c.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <span class="hint text-muted" i18n="@@Confirmation_links_hint">
+            For a sign-up and for a changed e-mail address, which applies only once confirmed.
+          </span>
+        </div>
+      }
 
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="load()" />
       } @else {
         <div class="table-wrap">
           <mat-table [dataSource]="providers()">

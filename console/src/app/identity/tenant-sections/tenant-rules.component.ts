@@ -14,7 +14,8 @@ import { ApiService, AuthProvider, Group, GroupRule } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { TenantScope } from '../tenant-scope';
 import { RuleEditorComponent } from './rule-editor.component';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // The rules that turn what an authority says into membership of THIS
 // organisation and groups within it (RBAC-10).
@@ -40,6 +41,7 @@ import { errorText } from '../../shared/http-error';
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     RowActionsDirective,
     RuleEditorComponent,
   ],
@@ -55,6 +57,8 @@ export class TenantRulesComponent {
   private readonly snack = inject(MatSnackBar);
 
   protected readonly loading = signal(true);
+  // A read that failed, said where the list would be: not an empty list.
+  protected readonly loadError = signal('');
   protected readonly rules = signal<GroupRule[]>([]);
   protected readonly groups = signal<Group[]>([]);
   protected readonly authorities = signal<AuthProvider[]>([]);
@@ -92,21 +96,40 @@ export class TenantRulesComponent {
 
   private load(tenantId: string): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.api.listGroupRules(tenantId).subscribe({
       next: (list) => {
         this.rules.set(list);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        this.unread(e, $localize`:@@Group_rules_unread:Could not read the group rules: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
-    this.api.listGroups(tenantId).subscribe({ next: (g) => this.groups.set(g) });
+    this.api.listGroups(tenantId).subscribe({
+      next: (g) => this.groups.set(g),
+      error: (e) => this.unread(e, $localize`:@@Groups_unread:Could not read the groups: ${errorText(e)}:reason:`),
+    });
     this.api.reportedGroups(tenantId).subscribe({ next: (n) => this.reported.set(n) });
-    // An app admin may not list the authorities; the screen then simply offers
-    // no authority filter rather than failing.
+    // An app admin may not list the authorities (a 403); the screen then
+    // simply offers no authority filter rather than failing.
     this.api.authProviders().subscribe({
       next: (list) => this.authorities.set(list),
-      error: () => this.authorities.set([]),
+      error: (e) => {
+        this.authorities.set([]);
+        this.unread(e, $localize`:@@Authorities_unread:Could not read the sign-in authorities: ${errorText(e)}:reason:`);
+      },
     });
+  }
+
+  private unread(e: unknown, line: string): void {
+    if (!isRefusal(e)) this.loadError.set(line);
+  }
+
+  protected retry(): void {
+    const t = this.scope.tenant();
+    if (t) this.load(t.id);
   }
 
   // The rules screen's own address, whichever of the two it was reached by.

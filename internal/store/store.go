@@ -738,7 +738,12 @@ CREATE TABLE IF NOT EXISTS login_events (
   at           BIGINT NOT NULL,
   -- The TCP peer, when it is not the address above (v82, SEC-10): the proxy
   -- whose X-Forwarded-For named the client. Empty when the client was the peer.
-  peer         TEXT NOT NULL DEFAULT ''
+  peer         TEXT NOT NULL DEFAULT '',
+  -- The tenant the session entered (v112): set on the sign-in once it is
+  -- resolved, and on a line of its own (method "tenant") for each switch.
+  -- No foreign key: the line is the person's history before it is the
+  -- tenant's, so deleting the tenant blanks it rather than erasing it.
+  tenant_id    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS login_events_user ON login_events(user_id, at);
 
@@ -764,9 +769,10 @@ CREATE TABLE IF NOT EXISTS auth_providers (
   enabled       BOOLEAN NOT NULL DEFAULT FALSE,
   ord           BIGINT NOT NULL DEFAULT 0,
   config        TEXT NOT NULL DEFAULT '{}',
-  -- Per-provider policies: '' inherits the application setting. An authority
-  -- that already enforces its own second factor has no use for ours.
-  mfa_required  TEXT NOT NULL DEFAULT '',         -- '' | yes | no
+  -- An authority that already asks for its own second factor has no use for
+  -- ours: exempt, Meerkat's is skipped after a sign-in through it (v113).
+  mfa_exempt    BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Per-provider policy: '' inherits the application setting.
   passkeys      TEXT NOT NULL DEFAULT '',         -- '' | yes | no
   -- A first sign-in creates a PENDING local account (the self-registration
   -- path): the admin then places it in a tenant and grants roles. Off means
@@ -1455,8 +1461,10 @@ CREATE TABLE IF NOT EXISTS notification_ends (
 );
 -- The companion app's pairings (MOBILE-02, v108). A pairing token is what the
 -- QR of the profile's Mobile app page carries: one use, two minutes, bound to
--- the account, its tenant and the web session that asked; only its SHA-256 is
--- kept. A pairing is one device of one account in one tenant: pending while
+-- the account and its tenant; only its SHA-256 is kept. The same table keeps
+-- the single-use addresses a paired device asks for (its web view's session,
+-- its shortcut), and pairing_id names that device for them (v110; empty for a
+-- QR's token). A pairing is one device of one account in one tenant: pending while
 -- the person types the code the app shows, active once they did, and the
 -- device proves itself after that by signing with its own key, whose public
 -- half is here. The notification key is sealed under the master key. Written
@@ -1465,7 +1473,7 @@ CREATE TABLE IF NOT EXISTS mobile_pairing_tokens (
   hash        TEXT PRIMARY KEY,
   user_id     TEXT NOT NULL,
   tenant_id   TEXT NOT NULL DEFAULT '',
-  session_id  TEXT NOT NULL DEFAULT '',
+  pairing_id  TEXT NOT NULL DEFAULT '',
   expires_at  BIGINT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS mobile_pairings (
@@ -1488,7 +1496,8 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   expires_at       BIGINT NOT NULL DEFAULT 0,
   confirmed_at     BIGINT NOT NULL DEFAULT 0,
   seen_at          BIGINT NOT NULL DEFAULT 0,
-  approval_key     TEXT NOT NULL DEFAULT ''
+  approval_key     TEXT NOT NULL DEFAULT '',
+  group_id         TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
 -- The signed requests of the paired devices already received: a request is
@@ -1683,7 +1692,18 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 109 carries no step: login_approvals is new, created by the DDL above
 // (MOBILE-06), and mobile_pairings.approval_key is filled in by the additive
 // pass, empty - no device approved sign-ins before.
-const schemaVersion = 109
+// 110 has a step: mobile_pairing_tokens.session_id becomes pairing_id, what it
+// held for an opening or a shortcut address; a QR's token keeps none.
+// 111 carries no step: mobile_pairings.group_id is filled in by the additive
+// pass, empty - a device paired before acts in its account's lone group, and
+// one with several lands on the group chooser, which records its choice.
+// 112 carries no step: login_events.tenant_id is filled in by the additive
+// pass, empty - a sign-in recorded before named no tenant, and stays in the
+// account's whole history only.
+// 113 has a step: an authority's second-factor policy is an exemption,
+// auth_providers.mfa_required (empty, yes or no) becomes mfa_exempt (true where
+// it said no).
+const schemaVersion = 113
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

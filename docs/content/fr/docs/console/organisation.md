@@ -73,9 +73,10 @@ colonnes.
 - Cocher un groupe pour une personne qui n'est pas encore membre en fait un membre ; la
   case de colonne entière agit sur les membres affichés.
 - La dernière colonne indique la dernière connexion et donne accès à la
-  réinitialisation du mot de passe, limitée à ce tenant : un mot de passe
-  temporaire affiché une fois, ou un lien envoyé par mail au membre pour en choisir
-  un nouveau.
+  réinitialisation du mot de passe, limitée à ce tenant : un lien envoyé par mail
+  au membre pour en choisir un nouveau (seul root peut afficher un mot de passe
+  temporaire à la place). Sans relais de messagerie, ou sans adresse sur le
+  compte, le bouton est grisé et dit pourquoi.
 - Deux boutons sur la ligne d'un membre ouvrent **son tiroir**, chacun sur sa page :
   l'horloge sur ses **heures ouvrées** dans ce tenant (Enterprise), propres
   ou héritées, et les dates entre lesquelles son accès court, valables dans les deux

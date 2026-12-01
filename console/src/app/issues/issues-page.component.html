@@ -37,6 +37,8 @@
     <div class="scroll">
       @if (loading()) {
         <loading-indicator withContainer />
+      } @else if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="reload()" />
       } @else {
         <div class="cards">
           @for (i of filtered(); track i.id) {
@@ -60,7 +62,7 @@
                 @if (i.tenantName) {
                   <span class="tenant">{{ i.tenantName }}</span>
                 }
-                <span class="when nowrap" [title]="relWhen(i.createdAt)">{{ i.createdAt | zoned: zone() }}</span>
+                <span class="when nowrap">{{ i.createdAt | zoned: zone() }}</span>
               </div>
             </div>
           } @empty {
@@ -97,7 +99,7 @@
             @if (d.tenantName) {
               <div><span class="k" i18n="@@Tenant">Tenant</span> {{ d.tenantName }}</div>
             }
-            <div><span class="k" i18n="@@When">When</span> <span class="nowrap" [title]="relWhen(d.createdAt)">{{ d.createdAt | zoned: zone() }}</span></div>
+            <div><span class="k" i18n="@@When">When</span> <span class="nowrap">{{ d.createdAt | zoned: zone() }}</span></div>
             @if (d.url) {
               <div class="url"><span class="k">URL</span> <span class="mono">{{ d.url }}</span></div>
             }
@@ -133,7 +135,7 @@
             <div class="comment">
               <div class="c-head">
                 <span class="who">{{ c.author || c.authorId }}</span>
-                <span class="when nowrap" [title]="relWhen(c.at)">{{ c.at | zoned: zone() }}</span>
+                <span class="when nowrap">{{ c.at | zoned: zone() }}</span>
               </div>
               <div class="c-text">{{ c.text }}</div>
             </div>

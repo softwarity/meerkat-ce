@@ -53,17 +53,31 @@ détenteur, ce qu'il fait, ce qu'il laisse aux autres - dans
 - La sécurité : la politique de mot de passe, la limitation des tentatives, le second facteur, les passkeys, les jetons, la durée de vie des sessions
 - Les pages intégrées : thème, disposition, marque - et le portail de navigation
 - Sur une installation à un seul tenant, les groupes, les membres et les règles de groupe de ce tenant
+- Le passage d'un seul tenant à plusieurs, et inversement
+- L'obligation, pour tous les comptes à la fois, de changer de mot de passe
+- L'activation ou la désactivation d'un tenant
+
+**infra admin ou app admin**, chacun pour son plan :
+
+- Les jetons d'accès au plan de contrôle, et la connexion d'un agent
 
 **root uniquement**, en plus des deux :
 
-- Les jetons d'accès au plan de contrôle, et la connexion d'un agent
 - La configuration : export, import, points de reprise, historique, sauvegarde
-- Le passage d'un seul tenant à plusieurs, et inversement
-- L'obligation, pour tous les comptes à la fois, de changer de mot de passe
 - L'attribution ou le retrait de **root**, et toute modification d'un compte root
+- La réinitialisation d'un mot de passe en mot de passe temporaire, affiché une
+  fois : pour tout autre administrateur, la réinitialisation envoie à la
+  personne un lien pour en choisir un nouveau, et demande un relais de messagerie
 
 Le dernier compte root actif ne peut être ni rétrogradé ni désactivé. La
 gateway se garde toujours une porte ouverte.
+
+## Qui attribue une capacité
+
+Root attribue et retire chacune d'elles. Tout autre administrateur attribue ou
+retire une capacité **qu'il détient lui-même** - un app admin fait un autre app
+admin, pas un infra admin - et ne modifie jamais **les siennes** : un autre
+administrateur s'en charge, ou root.
 
 ![Un compte et les capacités qu'il porte, sur l'écran Users](img/console/users.webp)
 

@@ -165,6 +165,14 @@ redemande qu'au téléversement d'une nouvelle version. Seuls les fichiers qu'un
 bloc nomme sont servis là, et un fichier que la liste ne nomme plus est supprimé
 au prochain enregistrement.
 
+Un fichier se lit aux mêmes conditions que la page qui le lie : seulement sur les
+noms d'hôte de la route, et sous sa règle d'accès (une route réservée aux
+personnes connectées ne livre ses fichiers qu'à elles, et le navigateur ne les
+garde qu'en cache privé). Un fichier qu'un navigateur afficherait comme un
+document - HTML, SVG, XML - est servi avec `Content-Security-Policy: sandbox` :
+ouvert directement, il ne peut exécuter aucun script avec la session du
+visiteur.
+
 Une route écrite avant cette liste avait deux blocs libres, CSS et JavaScript ;
 ils en sont devenus les deux premières entrées, au début du head où ils étaient
 injectés : aucune page n'a changé.
@@ -179,6 +187,25 @@ cache cinq minutes ; tout ce qui porte une identité est en `no-store`.
 > [!WARNING]
 > `/meerkat/` est réservé. Une route dont les prédicats le couvrent ne recevra
 > jamais les requêtes vers ces chemins.
+
+## Sous la Content-Security-Policy de l'application
+
+Une application qui envoie une Content-Security-Policy, en en-tête ou dans une
+balise `<meta>`, n'y a pas inscrit les scripts de la gateway. La gateway les
+déclare à la politique, et rien d'autre :
+
+- chaque `<script>` et chaque `<style>` injecté porte un nonce tiré pour cette
+  réponse, et la politique reçoit ce nonce ;
+- là où la politique juge les fichiers de script par leur provenance (pas de
+  `'strict-dynamic'`), elle reçoit `https://<votre hôte>/meerkat/`, le préfixe
+  propre à la gateway, jamais toute l'origine : un script de la même origine que
+  l'application a laissé hors de sa politique y reste ;
+- là où elle restreint ce que les scripts peuvent appeler (`connect-src`), elle
+  reçoit le même préfixe et les trois endpoints que le bouton utilisateur appelle
+  en dehors, `/logout`, `/select-tenant` et `/select-group`.
+
+Une politique qui admet déjà toute l'origine (`'self'`) reste telle qu'elle a été
+écrite.
 
 ## Quand rien n'est injecté
 

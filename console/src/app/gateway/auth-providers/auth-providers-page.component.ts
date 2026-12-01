@@ -16,7 +16,8 @@ import { ApiService, AuthProvider, Settings } from '../../api.service';
 import { AuthProviderEditorComponent } from './auth-provider-editor.component';
 import { LocalProviderEditorComponent } from './local-provider-editor.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
-import { errorText } from '../../shared/http-error';
+import { errorText, isRefusal } from '../../shared/http-error';
+import { LoadFailedComponent } from '../../shared/load-failed.component';
 
 // External authentication (AUTH-19), infra plane: the authorities people may
 // sign in through. A directory or an identity provider is a third-party
@@ -36,6 +37,7 @@ import { errorText } from '../../shared/http-error';
     MatTableModule,
     MatTooltipModule,
     LoadingIndicatorComponent,
+    LoadFailedComponent,
     AuthProviderEditorComponent,
     LocalProviderEditorComponent,
   ],
@@ -49,6 +51,12 @@ export class AuthProvidersPageComponent {
   private readonly ar = inject(ActivatedRoute);
 
   protected readonly loading = signal(true);
+  // A list that could not be read, said where the list would be rather than
+  // drawn as an empty one.
+  protected readonly loadError = signal('');
+  // The same for the two switches above it: unread, they would show the
+  // defaults, and flipping one would answer a question nobody saw.
+  protected readonly settingsError = signal('');
   protected readonly providers = signal<AuthProvider[]>([]);
   protected readonly columns = ['name', 'kind', 'target', 'state'];
   // The row whose switch is in flight, so it cannot be clicked twice.
@@ -97,11 +105,19 @@ export class AuthProvidersPageComponent {
     // operators do, quietly - a spinner replacing a list nobody asked to
     // reload takes the screen away from whoever is reading it.
     inject(LiveChangesService).on('authprovider', () => this.load(true));
+    this.readSettings();
+  }
+
+  protected readSettings(): void {
+    this.settingsError.set('');
     this.api.settings().subscribe({
       next: (s) => {
         this.settings = s;
         this.signUpOpen.set(s.selfRegistration);
         this.confirmHours.set(s.confirmHours || 24);
+      },
+      error: (e) => {
+        if (!isRefusal(e)) this.settingsError.set($localize`:@@Settings_unread:Could not read the settings: ${errorText(e)}:reason:`);
       },
     });
   }
@@ -149,9 +165,13 @@ export class AuthProvidersPageComponent {
     this.api.authProviders().subscribe({
       next: (list) => {
         this.providers.set(list);
+        this.loadError.set('');
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (e) => {
+        if (!isRefusal(e)) this.loadError.set($localize`:@@Authorities_unread:Could not read the authorities: ${errorText(e)}:reason:`);
+        this.loading.set(false);
+      },
     });
   }
 

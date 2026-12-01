@@ -114,7 +114,7 @@ func (c compiledLimit) key(req *http.Request, s *subject) (string, bool) {
 	case store.PerRoute:
 		return "", true
 	case store.PerIP:
-		return filters.ClientIP(req), true
+		return limits.AddressKey(filters.ClientIP(req)), true
 	case store.PerUser:
 		return s.userID, s.userID != ""
 	case store.PerToken:

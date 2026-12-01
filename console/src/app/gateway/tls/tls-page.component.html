@@ -144,6 +144,10 @@
 
 @if (loading()) {
   <loading-indicator withContainer />
+} @else if (loadError()) {
+  <div class="content">
+    <app-load-failed [message]="loadError()" (retry)="reread()" />
+  </div>
 } @else {
   <div class="content">
     <!-- One Add certificate menu, opened from each plane with that plane:

@@ -91,6 +91,8 @@
   }
   @if (loading()) {
     <loading-indicator withContainer />
+  } @else if (loadError()) {
+    <app-load-failed [message]="loadError()" (retry)="retry()" />
   } @else if (entries().length === 0) {
     <div class="empty" i18n="@@No_vault_entry">No entry yet. Add the first one.</div>
   } @else {

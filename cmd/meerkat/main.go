@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // IANA zones for business-access windows, even on distroless
@@ -488,8 +490,18 @@ func run(o options) error {
 	// the notifications' relay, and its answer told on either plane's channel.
 	// The app's own notifications screen is served by the reader's API,
 	// reached through the data plane.
+	// The shortcut's profile is signed with the certificate the data plane
+	// serves the gateway's public name with: the doors are built further
+	// down, and read through this once they are.
+	var appCerts atomic.Pointer[certs.Manager]
 	mob := mobile.New(mobile.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(), Pages: authHandler,
-		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData})
+		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData,
+		Certificate: func(host string) *tls.Certificate {
+			if m := appCerts.Load(); m != nil {
+				return m.Serving(host)
+			}
+			return nil
+		}})
 	// Everything of the data plane's own is known now: mount it.
 	mountData(mux, readyz(st, router), authHandler, router, oidc, notify, mob)
 	adminAPI.Notify = notify
@@ -942,13 +954,14 @@ func run(o options) error {
 	tlsSup := certs.NewSupervisor(st,
 		func(err error) bool { return errors.Is(err, store.ErrNoRows) },
 		certs.NewListener("data", o.tlsAddr, srv.Handler, nil),
-		certs.NewListener("admin", o.adminTLSAddr, certs.ForgetHSTS(adminSrv.Handler), nil),
+		certs.NewListener("admin", o.adminTLSAddr, dataRedirect.ForgetHSTS(adminSrv.Handler), nil),
 		dataRedirect,
 		// The internal plane's HTTPS door (SSL-12): no redirect and no HSTS,
 		// its callers are programs reaching it by a name inside the cluster.
 		certs.NewListener("internal", o.internalTLSAddr, internalSrv.Handler, nil),
 	)
 	tlsSup.Ports(addr, adminAddr, o.internalAddr)
+	appCerts.Store(tlsSup.App)
 	// The plain doors too, so a door switched off listens on the loopback
 	// only (SSL-15). A plain door that stops serving for any other reason
 	// stops the gateway, as ListenAndServe did.

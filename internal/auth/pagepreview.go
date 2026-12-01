@@ -64,6 +64,9 @@ const (
 	// CategoryAccount is the account pages', for a page registered from
 	// outside this package (RegisterPreviewPage).
 	CategoryAccount = cAccount
+	// CategoryRefused is the refusals', for a page registered from outside
+	// this package.
+	CategoryRefused = cRefused
 )
 
 // RegisterPreviewPage adds a page that is not this package's to the catalogue:
@@ -170,11 +173,18 @@ var previewErrors = map[string][]string{
 	"email-change-code":   {"errSigninCode", "errTooManyAttempts"},
 	"register":            {"errRegisterMissing", "errPwMismatch", "errBadEmail", "errTooManyAttempts", "errCaptcha"},
 	"profile":             {"errBadEmail", "errEmailTaken", "errBadTimezone", "errBadCurrency", "errAvatarSize", "errAvatarType", "errPwCurrentWrong", "errTooManyAttempts"},
-	"profile-password":    {"errPwCurrentWrong", "errPwPolicy", "errPwMismatch", "errPwReused"},
-	"profile-authorities": {"errSignInUnavailable", "errIdentityTaken", "errLastWayIn"},
+	"profile-password":    {"errPwCurrentWrong", "errPwPolicy", "errPwMismatch", "errPwReused", "errTooManyAttempts"},
+	"profile-authorities": {"errSignInUnavailable", "errIdentityTaken", "errLastWayIn", "errStepUpExpired"},
 	"profile-tokens":      {"errTokenName"},
 	"profile-dev-key":     {"errBadKey", "errDevKeyTaken"},
 	"profile-mfa":         {"errMfaRequiredOff", "errBadCode", "errTooManyAttempts"},
+	// Written by the page's script when the registration refuses.
+	"profile-passkeys": {"errPasskeyNoUV"},
+	// Proving it is you (stepup.go), whichever way was chosen.
+	"verify-identity": {"errBadCode", "errPwCurrentWrong", "errSigninCode", "errTooManyAttempts",
+		"errStepUpOtherAccount", "errSignInUnavailable"},
+	// The code that proves an address before an external sign-in is joined.
+	"link-code": {"errSigninCode", "errTooManyAttempts"},
 	// A mailed link that can no longer do its job. These were plain text
 	// once, with no screen to read them on.
 	"link-dead": {"errConfirmExpired", "errResetExpired", "errEmailChangeExpired", "errEmailTaken"},
@@ -233,6 +243,30 @@ var PreviewPages = []PreviewPage{
 			SentTo:     "alice@acme.example",
 			flowChrome: c, Next: "/", Error: c.PreviewErrors,
 			Hint: fmt.Sprintf(c.T["signinCodeSentHint"], minutesLabel(c.T, signinCodeTTL)),
+		}
+	}},
+	// An external sign-in whose address an account here already holds: the
+	// code that proves the address (linkproof.go), and the page that says
+	// to go round through the profile when no relay could carry one.
+	{"link-code", cSignIn, "Join a sign-in: code", "titleLinkAccount", func(c flowChrome) (*template.Template, any) {
+		return linkCodePage, linkData{
+			flowChrome: c, Error: c.PreviewErrors, SentTo: "alice@acme.example", Provider: "Acme SSO",
+			Hint: fmt.Sprintf(c.T["linkCodeHint"], "Acme SSO", minutesLabel(c.T, signinCodeTTL)),
+		}
+	}},
+	{"link-refused", cSignIn, "Join a sign-in: no relay", "titleLinkAccount", func(c flowChrome) (*template.Template, any) {
+		return linkRefusedPage, linkData{
+			flowChrome: c, SentTo: "alice@acme.example", Provider: "Acme SSO",
+			Hint: fmt.Sprintf(c.T["linkRefusedHint"], "alice@acme.example", "Acme SSO"),
+		}
+	}},
+	// The same joining, once the address is proved: the account's second
+	// factor, the phone that approves its sign-ins among them.
+	{"verify-identity-link", cSignIn, "Join a sign-in: second factor", "titleStepUp", func(c flowChrome) (*template.Template, any) {
+		return stepUpPage, stepUpData{
+			flowChrome: c, Link: true, Many: true,
+			LinkHint: fmt.Sprintf(c.T["stepUpLinkHint"], "Acme SSO"),
+			Ways:     stepUpWays{TOTP: true, Passkey: true, Phone: true},
 		}
 	}},
 	{"select-tenant", cSignIn, "Tenant chooser", "titleChooseTenant", func(c flowChrome) (*template.Template, any) {
@@ -385,7 +419,7 @@ var PreviewPages = []PreviewPage{
 		// The second one with its removal asked: the question is a wording a
 		// translator has to see somewhere.
 		keys := samplePasskeys()
-		return profilePasskeysPage, profilePasskeysData{flowChrome: c, Passkeys: keys, Confirm: keys[len(keys)-1].ID}
+		return profilePasskeysPage, profilePasskeysData{flowChrome: c, Passkeys: keys, Confirm: keys[len(keys)-1].ID, Error: c.PreviewErrors}
 	}},
 	{"profile-mfa", cAccount, "Two-factor settings", "titleTwoFactor", func(c flowChrome) (*template.Template, any) {
 		return profileMFAManagePage, profileMFAManageData{
@@ -447,6 +481,26 @@ var PreviewPages = []PreviewPage{
 		return profileAuthoritiesPage, profileAuthoritiesData{
 			flowChrome: c, Error: c.PreviewErrors, Authorities: sampleAuthorities(),
 		}
+	}},
+	// Proving it is you before pairing a phone or connecting an authority
+	// (stepup.go): every way an account can have, then the code mailed for
+	// it, then the account that has none.
+	{"verify-identity", cAccount, "Confirm it is you", "titleStepUp", func(c flowChrome) (*template.Template, any) {
+		return stepUpPage, stepUpData{
+			flowChrome: c, Error: c.PreviewErrors, Many: true, Cancel: "/profile",
+			Ways: stepUpWays{TOTP: true, Passkey: true, Mail: true, Password: true,
+				Providers: []externalProvider{{ID: "acme", Name: "Acme SSO", Kind: store.ProviderOIDC}}},
+		}
+	}},
+	{"verify-identity-code", cAccount, "Confirm it is you: mailed code", "titleStepUp", func(c flowChrome) (*template.Template, any) {
+		return stepUpPage, stepUpData{
+			flowChrome: c, Way: "mail", Many: true, Cancel: "/profile", SentTo: "alice@acme.example",
+			MailFor: fmt.Sprintf(c.T["stepUpMailHint"], minutesLabel(c.T, stepUpTTL)),
+			Ways:    stepUpWays{TOTP: true, Mail: true},
+		}
+	}},
+	{"verify-identity-none", cAccount, "Confirm it is you: no way", "titleStepUp", func(c flowChrome) (*template.Template, any) {
+		return stepUpPage, stepUpData{flowChrome: c, None: true, Cancel: "/profile"}
 	}},
 	{"profile-sessions", cAccount, "Active sessions", "titleSessions", func(c flowChrome) (*template.Template, any) {
 		return profileSessionsPage, profileSessionsData{flowChrome: c, Others: true, Sessions: []sessionView{

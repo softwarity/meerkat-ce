@@ -11,6 +11,8 @@ import { ApiService, Maintenance, UnavailableReason } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { withCurrent } from '../../shared/iso-duration';
 import { errorText } from '../../shared/http-error';
+import { zoned } from '../../shared/zoned-date.pipe';
+import { MeService } from '../../me.service';
 
 // What is true of EVERY route at once.
 //
@@ -44,6 +46,7 @@ export class GlobalPanelComponent {
   private readonly api = inject(ApiService);
   private readonly snack = inject(MatSnackBar);
   private readonly dialogs = inject(DialogsService);
+  private readonly me = inject(MeService);
 
   readonly closed = output<void>();
   // The page's banner carries the badge, so it has to hear about a change made
@@ -123,19 +126,13 @@ export class GlobalPanelComponent {
     });
   }
 
-  // How long it has been on, in the words somebody would use out loud. It is
-  // the whole reason the server stamps a moment: a maintenance still on two
-  // days later is the failure this feature has, and a date nobody reads does
-  // not ask about it.
+  // Since when it has been on: the moment, in the reader's zone. A maintenance
+  // still on two days later is the failure this feature has, and the date
+  // says it without a timer redrawing an age that would otherwise go stale.
   protected readonly since = () => {
     const s = this.maintenance().since;
     if (!s) return '';
-    const mins = Math.max(0, Math.round((Date.now() / 1000 - s) / 60));
-    if (mins < 1) return $localize`:@@Just_now:just now`;
-    if (mins < 60) return $localize`:@@Since_minutes:since ${mins}:MINUTES: min`;
-    const hours = Math.round(mins / 60);
-    if (hours < 48) return $localize`:@@Since_hours:since ${hours}:HOURS: h`;
-    return $localize`:@@Since_days:since ${Math.round(hours / 24)}:DAYS: days`;
+    return $localize`:@@Since_AT:since ${zoned(s, this.me.timezone())}:AT:`;
   };
 
   // Turning it ON asks, and the confirmation says what actually happens rather

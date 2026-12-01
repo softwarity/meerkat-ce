@@ -71,3 +71,36 @@ func TestAnUnknownAuthorityKindNamesEveryKind(t *testing.T) {
 		}
 	}
 }
+
+// A NEW authority is exempt from Meerkat's own second factor unless the body
+// says otherwise; an existing one keeps what the body says. The tri-state
+// that preceded the exemption is refused by name, not silently ignored.
+func TestANewAuthorityIsExemptFromTheSecondFactor(t *testing.T) {
+	f := setup(t)
+	ctx := t.Context()
+	if code, body := f.call(t, "PUT", "/api/auth-providers/acme", oidcBody("${acme-secret}"), f.rootC); code != http.StatusOK ||
+		!strings.Contains(body, `"mfaExempt":true`) {
+		t.Fatalf("a new authority: %d %s, want mfaExempt true", code, body)
+	}
+	if p, err := f.api.st.GetAuthProvider(ctx, "acme"); err != nil || !p.MFAExempt {
+		t.Fatalf("stored: %+v %v, want exempt", p, err)
+	}
+	// Saved again WITHOUT the field: an existing authority takes the body as
+	// it is, and a body that says nothing says false.
+	off := strings.Replace(oidcBody("${acme-secret}"), `"enabled":true`, `"enabled":true,"mfaExempt":false`, 1)
+	if code, body := f.call(t, "PUT", "/api/auth-providers/acme", off, f.rootC); code != http.StatusOK ||
+		!strings.Contains(body, `"mfaExempt":false`) {
+		t.Fatalf("turned off: %d %s", code, body)
+	}
+	// A new one created explicitly not exempt stays so.
+	strict := strings.Replace(oidcBody("${other-secret}"), `"enabled":true`, `"enabled":true,"mfaExempt":false`, 1)
+	if code, body := f.call(t, "PUT", "/api/auth-providers/other", strict, f.rootC); code != http.StatusOK ||
+		!strings.Contains(body, `"mfaExempt":false`) {
+		t.Fatalf("a new authority asked not exempt: %d %s", code, body)
+	}
+	old := strings.Replace(oidcBody("${acme-secret}"), `"enabled":true`, `"enabled":true,"mfaRequired":"no"`, 1)
+	if code, body := f.call(t, "PUT", "/api/auth-providers/acme", old, f.rootC); code != http.StatusBadRequest ||
+		!strings.Contains(body, "mfaRequired") {
+		t.Fatalf("the old tri-state: %d %s, want 400 naming it", code, body)
+	}
+}

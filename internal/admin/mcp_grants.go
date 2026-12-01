@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/mcp"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -508,7 +509,9 @@ func (a *API) accountTools() []mcp.Tool {
 				"given a password drawn by the gateway and marked to be changed at the first " +
 				"sign-in, and the answer carries it once - so it lands in this conversation, which " +
 				"is why it only works until the person changes it. Pass password: \"temporary\" on " +
-				"an existing account to issue a new one the same way. An agent never chooses a " +
+				"an existing account to issue a new one the same way - with a root token; with any " +
+				"other, the person is mailed a link to choose a new one instead, and no password " +
+				"is returned. An agent never chooses a " +
 				"password.\n\nAdministrative capabilities are not set here, and neither is what the " +
 				"account holds in a tenant - that is save_member.",
 			Schema: object(map[string]any{
@@ -517,7 +520,7 @@ func (a *API) accountTools() []mcp.Tool {
 				"email":    str("Their address, which is what a password reset needs."),
 				"locale":   str("The language their pages are served in, e.g. fr."),
 				"enabled":  map[string]any{"type": "boolean", "description": "A disabled account cannot sign in. New accounts are enabled."},
-				"password": str("Only value: \"temporary\" - issue a new password, to be changed at the next sign-in. A new account always gets one."),
+				"password": str("Only value: \"temporary\" - a new password, to be changed at the next sign-in (root), or a reset link mailed to the person (anybody else). A new account always gets a password."),
 			}, "username"),
 			Call: a.toolSaveUser,
 		},
@@ -570,6 +573,22 @@ func (a *API) toolSaveUser(ctx context.Context, args json.RawMessage) (any, erro
 	if _, ok := given["enabled"]; ok {
 		user.Enabled = in.Enabled
 	}
+	// A new password for an EXISTING account is root's to hand out, as in the
+	// console: for anybody else the reset is the link mailed to the person,
+	// checked here so that a refusal saves nothing.
+	temporary := strings.TrimSpace(in.Password) == "temporary"
+	byMail := !created && temporary && !mcpActor(ctx).Root
+	var origin string
+	if byMail {
+		if user.Email == "" {
+			return nil, fmt.Errorf("account %q has no e-mail address, so no reset link can reach it: "+
+				"give it one first; only root can hand out a temporary password", user.Username)
+		}
+		var why string
+		if origin, why = a.accessMailOrigin(ctx); why != "" {
+			return nil, fmt.Errorf("no reset link can be mailed: %s; only root can hand out a temporary password", why)
+		}
+	}
 
 	if created {
 		if err := a.st.CreateUser(ctx, user); err != nil {
@@ -582,9 +601,22 @@ func (a *API) toolSaveUser(ctx context.Context, args json.RawMessage) (any, erro
 	out := map[string]any{
 		"saved": true, "created": created, "username": user.Username, "enabled": user.Enabled,
 	}
+	if byMail {
+		msg, err := auth.AccessMail(ctx, a.st, false, user, origin, "")
+		if err != nil {
+			return nil, err
+		}
+		if err := a.Mailer(ctx, msg); err != nil {
+			return nil, fmt.Errorf("the account is saved, the reset link was not sent: %w", err)
+		}
+		a.auditEvent(ctx, mcpActor(ctx), "user.reset-password", "user", user.ID, user.Username, "", "reset link mailed")
+		out["mailed"] = true
+		out["email"] = user.Email
+		out["note"] = "A link to choose a new password was mailed to them; their current password works until it is used."
+	}
 	// The first credential, or a new one on request. Drawn here, never chosen:
 	// see the comment above accountTools.
-	if created || strings.TrimSpace(in.Password) == "temporary" {
+	if created || (temporary && !byMail) {
 		password, err := randomSecret()
 		if err != nil {
 			return nil, err

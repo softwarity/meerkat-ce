@@ -21,11 +21,15 @@ type ErrDeviceRefused struct{ Reason string }
 func (e *ErrDeviceRefused) Error() string { return e.Reason }
 
 // DeviceGrant is what a paired device may do right now for its account, in
-// the tenant it was paired in: the group to act in (the lone one in SINGLE
-// mode, "" otherwise) and when the working hours close (0 for never).
+// the tenant it was paired in: the group to act in, and when the working hours
+// close (0 for never). In a SINGLE tenant the group is the pairing's
+// (store.DeviceGroup); ChooseGroup says the account holds several and the
+// pairing's is not one of them any more: the device's session lands on the
+// group chooser, and the menu is what any of them opens.
 type DeviceGrant struct {
-	GroupID string
-	Until   int64
+	GroupID     string
+	Until       int64
+	ChooseGroup bool
 }
 
 // DeviceAccess is the one check every act of a paired device goes through -
@@ -36,10 +40,8 @@ type DeviceGrant struct {
 // not a pass around the rules: a contractor whose access ended yesterday
 // stopped at the sign-in page and went on reading the gateway on the phone.
 //
-// Several groups in SINGLE mode: the device acts in none of them (GroupID ""),
-// as there is no page on a phone to choose one. Roles granted through a group
-// are then not seen, as before.
-func (h *Handler) DeviceAccess(r *http.Request, userID, tenantID string) (DeviceGrant, error) {
+// groupID is the group the pairing records (store.MobilePairing.GroupID).
+func (h *Handler) DeviceAccess(r *http.Request, userID, tenantID, groupID string) (DeviceGrant, error) {
 	ctx := r.Context()
 	u, err := h.st.GetUserByID(ctx, userID)
 	if err != nil || !u.Enabled {
@@ -57,34 +59,35 @@ func (h *Handler) DeviceAccess(r *http.Request, userID, tenantID string) (Device
 			return DeviceGrant{}, &ErrDeviceRefused{Reason: "the tenant this device was paired in is disabled"}
 		}
 	}
-	inHours, until := h.hours(ctx, userID, tenantID)
+	gid, choose := h.st.DeviceGroup(ctx, userID, tenantID, groupID)
+	inHours, until := h.hoursIn(ctx, userID, tenantID, gid, choose)
 	if !inHours {
 		return DeviceGrant{}, &ErrDeviceRefused{Reason: h.tr(r, "errOutsideHours")}
 	}
 	if ok, why := h.recognised(ctx, u, false); !ok {
 		return DeviceGrant{}, &ErrDeviceRefused{Reason: why}
 	}
-	groupID, _ := h.groupForTenant(ctx, userID, tenantID)
-	return DeviceGrant{GroupID: groupID, Until: until}, nil
+	return DeviceGrant{GroupID: gid, Until: until, ChooseGroup: choose}, nil
 }
 
 // IssueDeviceSession opens a data-plane session for a paired device, in the
 // tenant it was paired in: the same lifetime and the same hours as a sign-in
-// there (TENANT-04, TENANT-05), and the group the tenant stamps when there is
-// only one. The session carries the pairing, which ends it when removed. The
-// cookie rides w; the redirect is the caller's.
+// there (TENANT-04, TENANT-05), and the group the device acts in
+// (DeviceAccess). The session carries the pairing, which ends it when
+// removed. The cookie rides w; the redirect is the caller's, to the group
+// chooser when the grant says ChooseGroup.
 //
 // No second factor is asked: the device key is one, held by the device, and
 // the pairing was made from a session that had answered both.
-func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pairingID, userID, tenantID string) error {
+func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pairingID, userID, tenantID, groupID string) (DeviceGrant, error) {
 	ctx := r.Context()
-	grant, err := h.DeviceAccess(r, userID, tenantID)
+	grant, err := h.DeviceAccess(r, userID, tenantID, groupID)
 	if err != nil {
-		return err
+		return DeviceGrant{}, err
 	}
 	u, err := h.st.GetUserByID(ctx, userID)
 	if err != nil {
-		return &ErrDeviceRefused{Reason: "this account is disabled: ask an administrator"}
+		return DeviceGrant{}, &ErrDeviceRefused{Reason: "this account is disabled: ask an administrator"}
 	}
 	ttl := 30 * time.Minute
 	if iso, err := h.st.ResolveSessionTTL(ctx, userID, tenantID); err == nil {
@@ -93,7 +96,7 @@ func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pai
 		}
 	}
 	if _, err := h.sm.IssueForDevice(ctx, w, r, pairingID, userID, tenantID, grant.GroupID, ttl, LoginMethodDevice, grant.Until); err != nil {
-		return errors.New("the session could not be opened")
+		return DeviceGrant{}, errors.New("the session could not be opened")
 	}
 	_ = h.st.TouchLastConnection(ctx, userID)
 	// The account's language and light or dark choice, which the app's menu
@@ -109,5 +112,5 @@ func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pai
 		scheme = "auto"
 	}
 	http.SetCookie(w, &http.Cookie{Name: schemeCookie, Value: scheme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode})
-	return nil
+	return grant, nil
 }

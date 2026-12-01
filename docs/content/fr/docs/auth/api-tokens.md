@@ -58,6 +58,12 @@ quand il n'y en a aucun.
 partir du compte, du tenant et du groupe. Un rôle accordé demain s'applique donc à
 un jeton créé aujourd'hui, et un rôle retiré cesse aussitôt de s'appliquer.
 
+**L'application ne le voit jamais.** Un jeton avec lequel la gateway a authentifié
+l'appelant est retiré de la requête avant qu'elle parte : l'application reçoit l'identité
+que sa route lui transmet, pas un moyen d'authentification qu'elle pourrait rejouer. Une
+valeur `Bearer` que la gateway n'accepte pas comme l'un de ses jetons appartient à
+l'application et passe telle quelle.
+
 **La révocation** se fait sur la même page : vous désactivez un jeton pour le mettre en
 sommeil, vous le révoquez pour le détruire. Dans les deux cas, l'effet se propage à toutes
 les instances en quelques secondes. Un jeton cesse aussi de fonctionner dès que son

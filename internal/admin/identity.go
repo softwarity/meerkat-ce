@@ -424,6 +424,9 @@ func (a *API) createUser(w http.ResponseWriter, r *http.Request, actor store.Use
 		writeErr(w, http.StatusForbidden, "granting root requires root")
 		return
 	}
+	if refusedCapabilityChange(w, actor, store.User{}, u) {
+		return
+	}
 	// The custom fields at CREATION too, and not only on the next save: a
 	// required field that can only be filled afterwards makes every new account
 	// invalid the moment it exists, which is the opposite of what "required"
@@ -539,6 +542,9 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request, actor store.Use
 	// Privilege escalation guard (RBAC-05): only root grants or revokes root.
 	if u.Root != current.Root && !actor.Root {
 		writeErr(w, http.StatusForbidden, "granting or revoking root requires root")
+		return
+	}
+	if refusedCapabilityChange(w, actor, current, u) {
 		return
 	}
 	// Self-lockout guard: whatever other roots exist, you never disable your
@@ -676,6 +682,65 @@ func refusedCapabilityHolder(w http.ResponseWriter, actor, target store.User, wh
 	return false
 }
 
+// capability is one of the four gateway-wide capabilities below root, by the
+// field the API names it with.
+type capability struct {
+	field string
+	held  func(store.User) bool
+}
+
+var capabilities = []capability{
+	{"infraAdmin", func(u store.User) bool { return u.InfraAdmin }},
+	{"appAdmin", func(u store.User) bool { return u.AppAdmin }},
+	{"dev", func(u store.User) bool { return u.Dev }},
+	{"tenantCreator", func(u store.User) bool { return u.TenantCreator }},
+}
+
+// refusedCapabilityChange answers 403 when somebody who is not root changes
+// capabilities they may not hand out: their OWN, whatever they are (a person
+// does not widen nor narrow their own perimeter, another administrator does),
+// or, on somebody else's account, one they do not hold themselves. An app
+// admin manages accounts; it does not mint infra admins. Root is unchanged.
+// before is the account as stored (the zero User for a new one), after what
+// the body asks for.
+func refusedCapabilityChange(w http.ResponseWriter, actor, before, after store.User) bool {
+	if actor.Root {
+		return false
+	}
+	var changed []capability
+	for _, c := range capabilities {
+		if c.held(before) != c.held(after) {
+			changed = append(changed, c)
+		}
+	}
+	if len(changed) == 0 {
+		return false
+	}
+	if before.ID != "" && before.ID == actor.ID {
+		writeErr(w, http.StatusForbidden, "you cannot change your own capabilities ("+changed[0].field+
+			"): another administrator who holds them does it, or root")
+		return true
+	}
+	var mine []string
+	for _, c := range capabilities {
+		if c.held(actor) {
+			mine = append(mine, c.field)
+		}
+	}
+	allowed := "none, only root can"
+	if len(mine) > 0 {
+		allowed = strings.Join(mine, ", ")
+	}
+	for _, c := range changed {
+		if !c.held(actor) {
+			writeErr(w, http.StatusForbidden, "granting or revoking "+c.field+" requires holding it yourself, or root; "+
+				"the capabilities you may grant or revoke: "+allowed)
+			return true
+		}
+	}
+	return false
+}
+
 // heldCapabilities names the gateway-wide capabilities an account carries.
 func heldCapabilities(u store.User) []string {
 	var held []string
@@ -697,14 +762,16 @@ func heldCapabilities(u store.User) []string {
 	return held
 }
 
-// userLogins returns a user's sign-in history (root scope) - same data the
-// user sees on /profile/history, newest first.
+// userLogins returns a user's whole sign-in history (root, app admin), every
+// tenant and none, newest first: the sign-ins the user sees on
+// /profile/history, and the tenant switches.
 func (a *API) userLogins(w http.ResponseWriter, r *http.Request, _ store.User) {
 	if _, err := a.st.GetUserByID(r.Context(), r.PathValue("id")); err != nil {
 		writeErr(w, http.StatusNotFound, "user not found")
 		return
 	}
-	a.writeLogins(w, r, r.PathValue("id"))
+	events, err := a.st.ListLoginEvents(r.Context(), r.PathValue("id"))
+	a.writeLogins(w, r, events, err)
 }
 
 // identityView is one authority someone can sign in through, and what that
@@ -785,24 +852,44 @@ func (a *API) memberLogins(w http.ResponseWriter, r *http.Request, actor store.U
 	if refusedCapabilityHolder(w, actor, target, "reading the sign-ins of") {
 		return
 	}
-	a.writeLogins(w, r, userID)
+	// THIS tenant's lines only: what the person did in another tenant, or
+	// before entering any, is not its administrators' to read.
+	events, err := a.st.ListTenantLoginEvents(r.Context(), userID, tenantID)
+	a.writeLogins(w, r, events, err)
 }
 
-func (a *API) writeLogins(w http.ResponseWriter, r *http.Request, userID string) {
-	events, err := a.st.ListLoginEvents(r.Context(), userID)
+// loginView is one line of a sign-in history, with the name of the tenant it
+// entered: an id names a row, not a place somebody went.
+type loginView struct {
+	store.LoginEvent
+	TenantName string `json:"tenantName,omitempty"`
+}
+
+func (a *API) writeLogins(w http.ResponseWriter, r *http.Request, events []store.LoginEvent, err error) {
 	if err != nil {
 		a.internal(w, err)
 		return
 	}
-	if events == nil {
-		events = []store.LoginEvent{}
+	names := map[string]string{}
+	for _, e := range events {
+		if _, seen := names[e.TenantID]; e.TenantID != "" && !seen {
+			names[e.TenantID] = ""
+			if t, err := a.st.GetTenant(r.Context(), e.TenantID); err == nil {
+				names[e.TenantID] = t.Name
+			}
+		}
 	}
-	writeJSON(w, http.StatusOK, events)
+	out := make([]loginView, 0, len(events))
+	for _, e := range events {
+		out = append(out, loginView{LoginEvent: e, TenantName: names[e.TenantID]})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // writeResetPassword generates a temporary password, stores its hash with the
 // must-change flag, returns it once, and records the reset (a security event -
 // never the password itself). tenantID scopes a tenant-admin's member reset.
+// Only for root: any other actor's reset mails the person a link instead.
 func (a *API) writeResetPassword(w http.ResponseWriter, r *http.Request, actor store.User, id, tenantID string) {
 	u, err := a.st.GetUserByID(r.Context(), id)
 	if err != nil {
@@ -816,7 +903,23 @@ func (a *API) writeResetPassword(w http.ResponseWriter, r *http.Request, actor s
 	}
 	// ?send=mail: a link to choose a new password is mailed instead, and the
 	// current password keeps working until it is followed (AUTH-25).
-	if r.URL.Query().Get("send") == "mail" {
+	//
+	// Only root chooses: anybody else's reset IS the mailed link. A temporary
+	// password handed to an administrator is a password they know, for an
+	// account that is not theirs; the link reaches the person and nobody else.
+	if r.URL.Query().Get("send") == "mail" || !actor.Root {
+		if !actor.Root {
+			if u.Email == "" {
+				writeErr(w, http.StatusUnprocessableEntity, fmt.Sprintf("account %q has no e-mail address, so no reset link "+
+					"can reach it: give it one first; only root can hand out a temporary password", u.Username))
+				return
+			}
+			if _, why := a.accessMailOrigin(r.Context()); why != "" {
+				writeErr(w, http.StatusUnprocessableEntity, "no reset link can be mailed: "+why+
+					"; only root can hand out a temporary password")
+				return
+			}
+		}
 		if err := a.sendAccessMail(r, false, u); err != nil {
 			writeErr(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -1090,6 +1193,14 @@ func (a *API) updateTenant(w http.ResponseWriter, r *http.Request, actor store.U
 			return
 		}
 	}
+	// Switching a tenant on or off is the application's decision, not its own
+	// administrators': they would be the ones to turn it back on once it was
+	// switched off for a reason.
+	if t.Enabled != existing.Enabled && !actor.Root && !actor.AppAdmin {
+		writeErr(w, http.StatusForbidden, "switching a tenant on or off requires root or app admin: "+
+			"a tenant administrator changes its other settings, and leaves enabled as it is")
+		return
+	}
 	// Ownership is NOT changed by the general update - it is transferred in the
 	// Danger zone (POST .../owner). Carry the stored owner forward whatever the
 	// payload says, so a round-trip cannot silently reassign it.
@@ -1171,6 +1282,8 @@ func (a *API) deleteTenant(w http.ResponseWriter, r *http.Request, actor store.U
 		writeErr(w, http.StatusNotFound, "tenant not found")
 		return
 	}
+	// Its tokens went with it: no cached one may keep answering.
+	a.sm.TokenChanged("*")
 	a.auditEvent(r.Context(), actor, "tenant.delete", "tenant", id, t.Name, id, "")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -1480,18 +1593,25 @@ func (a *API) getSettings(w http.ResponseWriter, r *http.Request, _ store.User) 
 }
 
 func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.User) {
-	// Snapshot the current settings for the audit before-image (best-effort).
-	before, _ := a.loadSettingsPayload(r.Context())
-	var p settingsPayload
-	// The account counter keeps what is stored when the body does not name
-	// it: a client written before the field existed - a script, an agent, an
-	// older console tab - would otherwise switch the protection off by
-	// saving a screen it never showed. Zero said out loud still disables it.
-	p.RateLimit.AccountAttempts = a.st.GetRateLimitPolicy(r.Context()).AccountAttempts
-	// The phone's approval too, for the same reason: a client that never
-	// heard of it would turn a second factor off by saving another field.
-	p.MFAPhoneApproval = a.st.PhoneApprovalEnabled(r.Context())
-	if err := decodeStrict(r, &p); err != nil {
+	// Phone approval turned off: the accounts it was the only factor of are told.
+	defer auth.PhoneApprovalWatch(r.Context(), a.st, a.Mailer)()
+	// What is stored: the audit's before-image, and what the body is decoded
+	// over (a second read, so the two never share a slice).
+	before, err := a.loadSettingsPayload(r.Context())
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	p, err := a.loadSettingsPayload(r.Context())
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	// PARTIAL: a field the body does not name keeps its stored value. A
+	// client written before a field existed - a script, an agent, an older
+	// console tab - would otherwise switch a protection off by saving a
+	// screen it never showed. Zero or false said out loud still applies.
+	if err := decodeOver(r, &p); err != nil {
 		writeErr(w, bodyStatus(err), "malformed settings: "+err.Error())
 		return
 	}
@@ -1608,83 +1728,45 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	// Everything above refuses; everything below writes. A refusal in between
-	// left half of this screen saved and the caller told it was not.
-	if err := a.st.SetSetting(r.Context(), store.SettingBusinessAccess, p.BusinessAccess); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingSessionTTL, p.SessionTTL); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingMFARequired, p.MFARequired); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingMFAEmailOTP, p.MFAEmailOTP); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingMFAPhoneApproval, p.MFAPhoneApproval); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingEmailSignin, p.EmailSignin); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingTrustedBrowser, p.TrustedBrowser); err != nil {
-		a.internal(w, err)
-		return
-	}
-	// Bounded before it is stored: a length nobody can type would lock every
-	// account out of its own password change, and this screen is behind that
-	// same login.
-	if err := a.st.SetSetting(r.Context(), store.SettingPasswordPolicy, p.PasswordPolicy.Sanitize()); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingPasskeys, p.PasskeysAllowed); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingAPITokens, p.APITokens); err != nil {
+	// Everything above refuses; everything below writes, in ONE transaction:
+	// a failure saves nothing, rather than half of this screen with an error
+	// in the caller's hands.
+	//
+	// Nothing about the relay is written here: the address belongs to the relay
+	// an infra admin owns, the display name is the application's own name
+	// (Branding), and GetSMTP resolves vault references - storing what it
+	// returns would replace "$smtp-password" with the secret itself.
+	if err := a.st.SetSettings(r.Context(),
+		store.Setting{Key: store.SettingBusinessAccess, Value: p.BusinessAccess},
+		store.Setting{Key: store.SettingSessionTTL, Value: p.SessionTTL},
+		store.Setting{Key: store.SettingMFARequired, Value: p.MFARequired},
+		store.Setting{Key: store.SettingMFAEmailOTP, Value: p.MFAEmailOTP},
+		store.Setting{Key: store.SettingMFAPhoneApproval, Value: p.MFAPhoneApproval},
+		store.Setting{Key: store.SettingEmailSignin, Value: p.EmailSignin},
+		store.Setting{Key: store.SettingTrustedBrowser, Value: p.TrustedBrowser},
+		// Bounded before it is stored: a length nobody can type would lock
+		// every account out of its own password change, and this screen is
+		// behind that same login.
+		store.Setting{Key: store.SettingPasswordPolicy, Value: p.PasswordPolicy.Sanitize()},
+		store.Setting{Key: store.SettingPasskeys, Value: p.PasskeysAllowed},
+		store.Setting{Key: store.SettingAPITokens, Value: p.APITokens},
+		store.Setting{Key: store.SettingRegistration, Value: store.RegistrationPolicy{
+			Enabled: p.SelfRegistration, ConfirmHours: p.ConfirmHours}},
+		store.Setting{Key: store.SettingRateLimit, Value: p.RateLimit},
+		store.Setting{Key: store.SettingPagesScheme, Value: p.PagesScheme},
+		store.Setting{Key: store.SettingPageLayout, Value: layout},
+		store.Setting{Key: store.SettingPortal, Value: portal},
+	); err != nil {
 		a.internal(w, err)
 		return
 	}
 	// The policy is part of every cached token decision.
 	a.sm.TokenChanged("*")
-	// Nothing about the relay is written here: the address belongs to the relay
-	// an infra admin owns, the display name is the application's own name
-	// (Branding), and GetSMTP resolves vault references - storing what it
-	// returns would replace "$smtp-password" with the secret itself.
-	reg := store.RegistrationPolicy{Enabled: p.SelfRegistration, ConfirmHours: p.ConfirmHours}
-	if err := a.st.SetSetting(r.Context(), store.SettingRegistration, reg); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingRateLimit, p.RateLimit); err != nil {
-		a.internal(w, err)
-		return
-	}
 	// Echoed back so the screen keeps its read-only context after a save.
 	smtp := a.st.GetSMTP(r.Context())
 	p.SMTP = smtpPayload{
 		FromName: smtp.FromName, RelayHost: smtp.Host, RelayFrom: smtp.Address(),
 		Sender: smtp.Sender(), RelayConfigured: smtp.Configured(),
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingPagesScheme, p.PagesScheme); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingPageLayout, layout); err != nil {
-		a.internal(w, err)
-		return
-	}
-	if err := a.st.SetSetting(r.Context(), store.SettingPortal, portal); err != nil {
-		a.internal(w, err)
-		return
 	}
 	p.DevMode = nil
 	// The default route lives in the data plane's snapshot - apply on save.

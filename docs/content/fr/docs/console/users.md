@@ -82,7 +82,10 @@ Trois pages dans un même tiroir, dont la première est la seule que vous
   jamais soumis à des heures.
 - **Password** - *Reset password* demande comment : un mot de passe temporaire à
   remettre à la personne, ou un lien envoyé par mail pour en choisir un nouveau
-  (le mot de passe actuel reste valable tant que le lien n'est pas suivi).
+  (le mot de passe actuel reste valable tant que le lien n'est pas suivi). Seul
+  root peut remettre un mot de passe temporaire : pour tout autre administrateur,
+  la réinitialisation est le lien envoyé par mail, et le bouton est grisé, avec la
+  raison, quand aucun lien ne peut partir.
   *Force a change at next sign-in* conserve le mot de passe qu'elle connaît déjà, mais
   l'empêche d'aller plus loin sans en changer, ce qui épargne un appel téléphonique
   par personne. Un compte né auprès d'une autorité n'a pas de mot de passe local, et

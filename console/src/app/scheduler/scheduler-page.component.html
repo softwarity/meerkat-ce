@@ -97,7 +97,9 @@
     }
 
     <div class="body">
-      @if (list().length === 0) {
+      @if (loadError()) {
+        <app-load-failed [message]="loadError()" (retry)="subscribe()" />
+      } @else if (list().length === 0) {
         <div class="empty" i18n="@@No_schedules">
           Nothing is scheduled. Services create their schedules through the
           API.

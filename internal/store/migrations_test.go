@@ -271,3 +271,76 @@ func TestAnApplicationsSecretIsKeptByItsHash(t *testing.T) {
 		}
 	}
 }
+
+// v110: a device's single-use address names its pairing. The column that held
+// it is renamed, and what a QR's token kept there (a web session) is emptied.
+func TestADevicesAddressNamesItsPairing(t *testing.T) {
+	st, err := OpenAt(t.TempDir(), dbtest.URL(t))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+	if _, err := st.db.ExecContext(ctx, `ALTER TABLE mobile_pairing_tokens RENAME COLUMN pairing_id TO session_id`); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range [][2]string{{"open", "mp_abcdefgh"}, {"qr", "web-session-1"}} {
+		if _, err := st.db.ExecContext(ctx, `INSERT INTO mobile_pairing_tokens (hash, user_id, tenant_id, session_id, expires_at)
+			VALUES (?, 'bob', 't1', ?, ?)`, row[0], row[1], int64(1)<<40); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.runMigrations([]migration{{Version: 110, Name: "v110", Up: pairingTokensNamePairing}}, 109); err != nil {
+		t.Fatal(err)
+	}
+	for hash, want := range map[string]string{"open": "mp_abcdefgh", "qr": ""} {
+		tok, err := st.ReadMobilePairingToken(ctx, hash, 0)
+		if err != nil || tok.PairingID != want {
+			t.Errorf("%s: pairing %q (%v), want %q", hash, tok.PairingID, err, want)
+		}
+	}
+}
+
+// v113: an authority's tri-state second-factor policy becomes an exemption.
+// "no" (Meerkat's factor not asked) is exempt; "" and "yes" both let
+// Meerkat's rules decide, which is not exempt. The old column is gone after.
+func TestAnAuthorityPolicyBecomesAnExemption(t *testing.T) {
+	st, err := OpenAt(t.TempDir(), dbtest.URL(t))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+	// Back to the v112 shape: the tri-state column, no exemption.
+	for _, q := range []string{
+		`ALTER TABLE auth_providers DROP COLUMN mfa_exempt`,
+		`ALTER TABLE auth_providers ADD COLUMN mfa_required TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := st.db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, row := range [][2]string{{"inherit", ""}, {"asked", "yes"}, {"spared", "no"}} {
+		if _, err := st.db.ExecContext(ctx, `INSERT INTO auth_providers (id, kind, name, enabled, mfa_required)
+			VALUES (?, 'oidc', ?, ?, ?)`, row[0], row[0], true, row[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.runMigrations([]migration{{Version: 113, Name: "v113", Up: providersExemptFromMFA}}, 112); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{"inherit": false, "asked": false, "spared": true} {
+		p, err := st.GetAuthProvider(ctx, id)
+		if err != nil || p.MFAExempt != want {
+			t.Errorf("%s: exempt %v (%v), want %v", id, p.MFAExempt, err, want)
+		}
+	}
+	tx, err := st.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if has, err := tx.hasColumn(ctx, "auth_providers", "mfa_required"); err != nil || has {
+		t.Errorf("the tri-state column is still there (%v)", err)
+	}
+}

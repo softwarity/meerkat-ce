@@ -47,6 +47,9 @@
   @if (loading()) {
     <loading-indicator withContainer />
   } @else {
+    @if (loadError()) {
+      <app-load-failed [message]="loadError()" (retry)="retry()" />
+    }
     <div class="lines">
       @for (e of filtered(); track e.seq) {
         <div
@@ -82,7 +85,9 @@
           }
         </div>
       } @empty {
-        <p class="empty" i18n="@@Logs_empty">No matching lines.</p>
+        @if (!loadError()) {
+          <p class="empty" i18n="@@Logs_empty">No matching lines.</p>
+        }
       }
     </div>
   }

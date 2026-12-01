@@ -393,7 +393,7 @@ app-form-field.height-field {
   gap: 6px;
   border: 1px solid var(--mat-sys-outline);
   background: var(--mat-sys-surface);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--mat-sys-shadow) 18%, transparent);
 }
 .fake-avatar {
   display: grid;
@@ -410,7 +410,7 @@ app-form-field.height-field {
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 10px;
   background: var(--mat-sys-surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--mat-sys-shadow) 22%, transparent);
 }
 /* ghost menu lines: entries exist, their content does not matter here */
 .gl {

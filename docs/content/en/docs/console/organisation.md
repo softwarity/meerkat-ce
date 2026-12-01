@@ -69,8 +69,9 @@ top.
 - Ticking a group for somebody who is not a member yet makes them one; the
   whole-column box acts on the members on screen.
 - The last column shows the last connection and carries the password reset, scoped
-  to this tenant: a temporary password shown once, or a link mailed to the
-  member to choose a new one.
+  to this tenant: a link mailed to the member to choose a new one (root alone may
+  show a temporary password instead). Without a mail relay, or an address on
+  the account, the button is greyed out and says why.
 - Two buttons on a member's row open **its drawer**, each on its own page: the
   clock on its **working hours** in this tenant (Enterprise), its own or
   inherited, and the dates its access runs between, which hold either way; the

@@ -22,6 +22,9 @@ type profilePasskeysData struct {
 	// opens the question in its own row, the removal is the button there. A
 	// passkey removed by a stray click is a device that no longer signs in.
 	Confirm string
+	// Error is a refusal the registration gave, written by the page's script
+	// when it happens; set here only by the preview, so it has a screen.
+	Error string
 }
 
 // The passkeys, on their own page. They were a section of Security, under the
@@ -89,7 +92,7 @@ const profilePasskeysBody = `    <style>
       {{end}}
       </div>
       <button type="button" class="choice pk-add" id="pk-add">{{.T.addPasskey}}</button>
-      <p class="hint-line" id="pk-msg" hidden></p>
+      <p class="hint-line" id="pk-msg"{{if not .Error}} hidden{{end}}>{{.Error}}</p>
     </div>
     <script>
     (() => {

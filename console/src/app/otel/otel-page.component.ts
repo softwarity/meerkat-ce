@@ -20,7 +20,8 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TRACING_PLATFORMS, tracingUrl } from './tracing-files';
-import { errorText } from '../shared/http-error';
+import { errorText, isRefusal } from '../shared/http-error';
+import { LoadFailedComponent } from '../shared/load-failed.component';
 
 // Where this gateway's traces go (OBS-04): a section of Infra, beside the other
 // things this installation is WIRED to.
@@ -39,6 +40,7 @@ import { errorText } from '../shared/http-error';
 @Component({
   selector: 'app-otel-page',
   imports: [
+    LoadFailedComponent,
     MatCardModule,
     EeLockComponent,
     FormFieldComponent,
@@ -75,6 +77,9 @@ export class OtelPageComponent {
   // the screen announcing something it did not do.
   protected readonly justSaved = signal(false);
   protected readonly error = signal('');
+  // The setting could not be read: the form stays away, or saving it would
+  // write its blanks over what the gateway holds.
+  protected readonly loadError = signal('');
 
   protected readonly enabled = signal(false);
   protected readonly traces = signal(true);
@@ -164,10 +169,20 @@ export class OtelPageComponent {
   }
 
   private load() {
+    this.loadError.set('');
     this.api
       .telemetrySetting()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((s) => this.take(s));
+      .subscribe({
+        next: (s) => this.take(s),
+        error: (e: unknown) => {
+          if (!isRefusal(e)) this.loadError.set($localize`:@@Telemetry_unread:Could not read the telemetry setting: ${errorText(e)}:reason:`);
+        },
+      });
+  }
+
+  protected retry(): void {
+    this.load();
   }
 
   private take(s: TelemetrySetting) {
