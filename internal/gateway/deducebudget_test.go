@@ -38,6 +38,9 @@ func TestOnlyRealOperationsSpendTheDeducedBudget(t *testing.T) {
 	send(http.MethodPost, "/demo/wrong-method")
 	send(http.MethodGet, "/demo/orders/1")
 	send(http.MethodHead, "/demo/orders/2")
+	// A request is counted as its answer ends, which a client reading no body
+	// (the HEAD above) may see before the gateway has: wait for the last one.
+	waitCounted(t, rt, http.MethodHead, "/orders/{id}")
 
 	for _, e := range rt.Metrics().Operations(time.Time{}) {
 		if e.Path == "/missing" || e.Path == "/wrong-method" || strings.HasPrefix(e.Method, "MADEUP") {
@@ -62,6 +65,19 @@ func TestDeducible(t *testing.T) {
 	} {
 		if got := deducible(c.method, c.status); got != c.want {
 			t.Errorf("deducible(%s, %d) = %v, want %v", c.method, c.status, got, c.want)
+		}
+	}
+}
+
+// waitCounted waits, two seconds at most, for an operation's counters to
+// appear.
+func waitCounted(t *testing.T, rt *Router, method, path string) {
+	t.Helper()
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		for _, e := range rt.Metrics().Operations(time.Time{}) {
+			if e.Method == method && e.Path == path {
+				return
+			}
 		}
 	}
 }
