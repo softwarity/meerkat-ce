@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { saveText } from './save-text';
 
 // A configuration file, shown with the two things somebody does with one.
 //
@@ -191,14 +192,7 @@ export class SnippetComponent implements AfterViewInit, OnDestroy {
   }
 
   protected save(content: string, name: string): void {
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    // Released on the next turn: revoking it before the click has been acted
-    // on cancels the download in some browsers.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    saveText(name, content);
   }
 }
 

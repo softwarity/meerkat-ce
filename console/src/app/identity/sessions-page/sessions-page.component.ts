@@ -12,11 +12,12 @@ import { ActivatedRoute } from '@angular/router';
 import { LivewireClient, LiveTopic } from '@softwarity/livewire';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
-import { DateTime } from 'luxon';
+import { relativeTime } from '../../shared/relative-time';
 import { ApiService, LiveSession } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
 
 // Who is signed in where, right now (CONSOLE-08, CONSOLE-01), and a way to
 // end any one session - the laptop left open at a client's, the account being
@@ -197,12 +198,12 @@ export class SessionsPageComponent {
     this.api.revokeSession(s.id).subscribe({
       next: () => this.load(),
       error: (e) =>
-        this.snack.open(e?.error?.error ?? $localize`:@@Request_failed:Request failed`, undefined, { duration: 4000 }),
+        this.snack.open(errorText(e), undefined, { duration: 4000 }),
     });
   }
 
   // The moment is written in the cell; how long ago, on hover.
   protected rel(at: number): string {
-    return at ? (DateTime.fromSeconds(at).reconfigure({ locale: this.locale }).toRelative() ?? '') : '';
+    return relativeTime(at, this.locale);
   }
 }

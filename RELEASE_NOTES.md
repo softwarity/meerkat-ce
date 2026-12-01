@@ -2,6 +2,57 @@
 
 ## NEXT RELEASE
 
+- **Security fixes from a full audit.** Upgrading is recommended.
+  - **Accounts:**
+    - an application admin can no longer edit, reset, disable or delete a root account: that stays root's;
+    - a tenant admin can no longer reset the password of, nor read the sign-ins of, a member who holds a
+      capability (root, infrastructure or application admin, tenant creator, developer).
+  - **Tokens:**
+    - an API token is no longer accepted by the pages that act for a person (consent, passkeys, personal
+      tokens, profile, MFA);
+    - a read-only token can no longer reach a vault secret through the relay or collector tests;
+    - the agent's group and member tools stay inside the caller's tenants.
+  - **Second factor:**
+    - a pending authenticator can only be confirmed by the session that started it;
+    - a TOTP code is accepted once;
+    - a backup code is spent once even when two requests carry it;
+    - the sign-in fails closed when the MFA policy or the phone approval cannot be read.
+  - **Data plane:**
+    - routes match a path without its `;` parameters, and a path with a `.` or `..` segment is refused
+      (400): a Java application behind an open route could be reached on a protected path;
+    - a GET endpoint rule covers HEAD;
+    - identity simulation and the maintenance door refuse a reduced admin token;
+    - the maintenance link can no longer send to another site;
+    - REMOTE_USER and X-Remote-User sent by a caller are removed on every route.
+  - **Phone app:**
+    - removing a phone ends the web session its app opened;
+    - a password reset forgets the account's phones;
+    - a signed request is accepted once;
+    - a phone acts only while its account, membership, tenant and working hours allow it.
+  - **Robustness:**
+    - kept-alive connections idle for two minutes are closed;
+    - request bodies on the control plane are bounded;
+    - a compressed upstream body is never inflated past the rewrite ceiling;
+    - imports of oversized packages are refused;
+    - text is cut on a character boundary, so PostgreSQL no longer refuses a write in French or Japanese.
+  - **Several nodes:** schema migrations are serialised across gateways sharing one database, and a
+    configuration change is never marked as loaded before it is.
+  - **Built with Go 1.27.4.**
+- **Behaviour changes to know about.**
+  - **Agents (OAuth):** an agent's code exchange must repeat the `redirect_uri` it gave at the
+    authorization.
+  - **Relay and collector tests:** testing with vault references, or with a stored secret, now needs that
+    relay host or collector address saved first.
+  - **Identity attributes:** an attribute renamed to a registered claim name (`sub`, `exp`, `iss`, `aud`,
+    `iat`, `nbf`, `jti`) is refused when the route is saved.
+  - **Imports:** an imported route that would not compile is refused.
+  - **Audit list:** a page of the audit trail returns at most 1000 events (the export keeps its own
+    ceiling).
+  - **Docker discovery:** a Docker daemon that stays silent is read again every ten minutes.
+- **The console keeps settings from overwriting each other.** Each change re-reads the settings before it
+  is written, and changes on one screen are written one after the other. Branding and the user fields can
+  no longer be wiped by a read that failed. Times are shown as times, never "3 days ago". Angular 22.3.
+
 - **The Mobile screen previews the app** (Enterprise). Beside the menu, a phone (or a
   tablet) shows the app's menu as a person who may open every page sees it, with the
   application's logo and colour, in light or in dark. Notifications is always in that menu, listed as a fixed line: a

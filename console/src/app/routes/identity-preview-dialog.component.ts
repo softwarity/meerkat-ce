@@ -7,6 +7,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, IdentityForward, IdentityPreview } from '../api.service';
+import { errorText } from '../shared/http-error';
 
 // What the route's identity forwarding actually sends upstream, for a FICTIONAL
 // caller the server picks (never the real session, and never values chosen by
@@ -47,9 +48,8 @@ export class IdentityPreviewDialogComponent {
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        const e = err as { error?: { error?: string } };
         this.error.set(
-          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+          errorText(err),
         );
         this.loading.set(false);
       },

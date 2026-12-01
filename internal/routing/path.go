@@ -71,6 +71,15 @@ func (p pathPattern) match(path string) bool {
 		} else {
 			seg, rest, more = rest, "", false
 		}
+		// A segment is compared WITHOUT its ;parameters: a Java servlet
+		// container serves /api/admin;x/users as /api/admin/users, so that is
+		// the path a rule has to see, or a route written to shut
+		// /api/admin/** is walked around with one semicolon. The upstream
+		// still receives the path as sent. A pattern that spells a ; itself
+		// is compared as written.
+		if !strings.Contains(want, ";") {
+			seg = withoutParams(seg)
+		}
 		// A variable segment takes whatever is there, including an empty one:
 		// splitPath yields one for "//", and the two must agree.
 		if !strings.HasPrefix(want, "{") && seg != want {
@@ -79,6 +88,37 @@ func (p pathPattern) match(path string) bool {
 	}
 	// The pattern is satisfied. Without a tail the path has to end here too.
 	return p.tail || !more
+}
+
+// withoutParams is a segment with its ;parameters removed ("admin;x" gives
+// "admin"), the way a servlet container reads it.
+func withoutParams(seg string) string {
+	if i := strings.IndexByte(seg, ';'); i >= 0 {
+		return seg[:i]
+	}
+	return seg
+}
+
+// HasDotSegment says whether a path holds a "." or ".." segment once each
+// segment's ;parameters are removed: "/a/../b", "/a/..;/b", "/a/.;x/b".
+//
+// The gateway refuses such a path outright. Go does not resolve them, and a
+// rule matched on "/api/public/..;/admin/users" sees a path under /api/public
+// while a servlet container behind it serves /api/admin/users: the route
+// chosen and the resource served would not be the same.
+func HasDotSegment(path string) bool {
+	for path != "" {
+		var seg string
+		if i := strings.IndexByte(path, '/'); i >= 0 {
+			seg, path = path[:i], path[i+1:]
+		} else {
+			seg, path = path, ""
+		}
+		if seg = withoutParams(seg); seg == "." || seg == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // splitPath cuts a path into segments, ignoring a single trailing slash
@@ -343,7 +383,7 @@ func (c CompiledPath) Vars(path string) map[string]string {
 	vars := map[string]string{}
 	for i, want := range c.p.segments {
 		if i < len(segs) && strings.HasPrefix(want, "{") {
-			vars[strings.TrimSuffix(strings.TrimPrefix(want, "{"), "}")] = segs[i]
+			vars[strings.TrimSuffix(strings.TrimPrefix(want, "{"), "}")] = withoutParams(segs[i])
 		}
 	}
 	return vars

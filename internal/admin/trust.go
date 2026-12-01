@@ -162,7 +162,7 @@ type platformInput struct {
 func (a *API) takePlatformTrust(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in platformInput
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed platform authority: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed platform authority: "+err.Error())
 		return
 	}
 	seen, err := a.trustedFingerprints(r.Context())
@@ -253,7 +253,7 @@ func checkedTrust(in trustInput, row store.TrustedAuthority) (store.TrustedAutho
 func (a *API) createTrust(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in trustInput
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed trusted authority: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed trusted authority: "+err.Error())
 		return
 	}
 	row, err := checkedTrust(in, store.TrustedAuthority{ID: newID()})
@@ -285,7 +285,7 @@ func (a *API) updateTrust(w http.ResponseWriter, r *http.Request, actor store.Us
 	}
 	var in trustInput
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed trusted authority: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed trusted authority: "+err.Error())
 		return
 	}
 	row, err := checkedTrust(in, old)

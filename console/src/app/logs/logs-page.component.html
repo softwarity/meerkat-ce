@@ -49,7 +49,17 @@
   } @else {
     <div class="lines">
       @for (e of filtered(); track e.seq) {
-        <div class="line" [class]="e.level" [class.open]="open() === e.seq" (click)="toggle(e)">
+        <div
+          class="line"
+          [class]="e.level"
+          [class.open]="open() === e.seq"
+          role="button"
+          tabindex="0"
+          [attr.aria-expanded]="open() === e.seq"
+          (click)="toggle(e)"
+          (keydown.enter)="toggle(e)"
+          (keydown.space)="$event.preventDefault(); toggle(e)"
+        >
           <span class="time" [title]="moment(e)">{{ time(e) }}</span>
           <span class="level">{{ e.level }}</span>
           <span class="message">

@@ -16,6 +16,7 @@ import { FormFieldComponent } from '../shared/form-field.component';
 import { SecretFieldComponent } from '../shared/secret-field.component';
 import { isRef } from '../shared/vault-ref';
 import { LiveChangesService } from '../shared/live-changes.service';
+import { errorText } from '../shared/http-error';
 
 // Enough to catch a typo, not to rule on RFC 5322: the relay itself is the real
 // judge, and the point here is only to stop a pointless round-trip.
@@ -274,9 +275,8 @@ export class MailRelayPageComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 6000 },
     );

@@ -3,7 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatInputModule } from '@angular/material/input';
 import { SecretLocation, VaultEntry } from '../api.service';
 import { FormFieldComponent } from './form-field.component';
-import { VaultEntryDialogComponent, VaultEntryDialogData } from './vault-entry-dialog.component';
+import type { VaultEntryDialogComponent, VaultEntryDialogData } from './vault-entry-dialog.component';
 import { refName, suggestEntryName, vaultRef } from './vault-ref';
 
 // The four states a secret field can be in. What separates them is not the
@@ -109,7 +109,7 @@ export class SecretFieldComponent {
     return at ? suggestEntryName(at.id || at.holder, at.field) : '';
   }
 
-  protected move(): void {
+  protected async move(): Promise<void> {
     const typed = this.state() === 'typed' ? this.value().trim() : '';
     const data: VaultEntryDialogData = {
       kinds: ['secret'],
@@ -119,8 +119,9 @@ export class SecretFieldComponent {
       // server holds is fetched by the server itself.
       stash: typed ? { value: typed } : { from: this.at() },
     };
+    const { VaultEntryDialogComponent: Dialog } = await import('./vault-entry-dialog.component');
     this.dialog
-      .open<VaultEntryDialogComponent, VaultEntryDialogData, VaultEntry>(VaultEntryDialogComponent, {
+      .open<VaultEntryDialogComponent, VaultEntryDialogData, VaultEntry>(Dialog, {
         data,
         disableClose: true,
       })

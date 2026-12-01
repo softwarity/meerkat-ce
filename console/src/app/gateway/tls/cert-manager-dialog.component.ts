@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { ApiService, Certificate, CertManagerIssuer, CertManagerView } from '../../api.service';
+import { errorText } from '../../shared/http-error';
 
 // The internal plane's certificate asked of cert-manager (SSL-13). Only the
 // issuer is chosen here, among the ones the gateway found: the names are the
@@ -39,7 +40,7 @@ export class CertManagerDialogComponent {
       next: (created) => this.ref.close(created),
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Request_failed:Request failed`);
+        this.error.set(errorText(e));
       },
     });
   }

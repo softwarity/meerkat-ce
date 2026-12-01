@@ -4,11 +4,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { ApiService, Tenant } from '../../api.service';
+import { ApiService } from '../../api.service';
 import { MeService } from '../../me.service';
 import { GroupsMatrixComponent } from '../groups-matrix/groups-matrix.component';
 import { IdentityDrawer } from '../identity-drawer';
 import { IdentityDrawerPanelComponent } from '../identity-drawer-panel.component';
+import { TenantScope } from '../tenant-scope';
 
 // Groups, seen from Application rather than from an organisation.
 //
@@ -20,11 +21,12 @@ import { IdentityDrawerPanelComponent } from '../identity-drawer-panel.component
 // The group MODE moved here too, out of the organisation's General tab: it
 // describes how these groups combine (cumulate every one, or pick a single one
 // at sign-in), which is a question about this screen and not about the
-// organisation's name or its hours.
+// organisation's name or its hours. Its write is the tenant layout's own
+// (TenantScope), provided here with the served organisation.
 @Component({
   selector: 'app-app-groups',
   // The identity drawer - a group - is the page's, drawn over its whole height.
-  providers: [IdentityDrawer],
+  providers: [IdentityDrawer, TenantScope],
   host: { '(document:keydown.escape)': 'drawer.escape()' },
   imports: [
     MatSidenavModule,
@@ -49,7 +51,7 @@ import { IdentityDrawerPanelComponent } from '../identity-drawer-panel.component
                as two rows for one filter bar. -->
           <mat-form-field class="mode" subscriptSizing="dynamic">
             <mat-label i18n="@@Group_mode">Group mode</mat-label>
-            <mat-select [value]="groupMode()" (selectionChange)="setGroupMode($event.value)">
+            <mat-select [value]="groupMode()" (selectionChange)="scope.setGroupMode($event.value, $event.source)">
               <!-- Without it the closed field would read the option's WHOLE text,
                    explanation included: mat-select takes the option's text content
                    as its display value. -->
@@ -190,7 +192,8 @@ export class AppGroupsComponent {
   protected readonly filter = signal('');
   protected readonly tags = signal<string[]>([]);
   protected readonly tagFilter = signal('');
-  private readonly tenant = signal<Tenant | null>(null);
+  protected readonly scope = inject(TenantScope);
+  private readonly tenant = this.scope.tenant;
 
   protected readonly tenantId = computed(() => this.tenant()?.id ?? this.me.primaryTenant());
   protected readonly groupMode = computed(() => this.tenant()?.groupMode || 'MULTIPLE');
@@ -205,15 +208,5 @@ export class AppGroupsComponent {
     if (id) {
       this.api.getTenant(id).subscribe({ next: (t) => this.tenant.set(t), error: () => undefined });
     }
-  }
-
-  // Saving the mode carries the whole organisation back, which is what the
-  // endpoint expects: it is one object, and sending a partial one would blank
-  // whatever it left out.
-  protected setGroupMode(mode: string): void {
-    const t = this.tenant();
-    if (!t) return;
-    const next = { ...t, groupMode: mode };
-    this.api.updateTenant(next).subscribe({ next: (saved) => this.tenant.set(saved), error: () => undefined });
   }
 }

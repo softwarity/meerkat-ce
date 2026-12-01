@@ -4,6 +4,7 @@ import { ApiService, Background, FontCatalogue, LogoSize, LocaleView, PageLayout
 import { Contrast, CoreKey, themeSchemes } from '../m3';
 import { CORE_DRIVES, cssVar } from '../theme-tokens';
 import { PRESET_PREFIX } from '../theme-carousel/theme-carousel.component';
+import { errorText } from '../../shared/http-error';
 
 type Fit = 'cover' | 'contain' | 'tile';
 
@@ -185,12 +186,21 @@ export class BuiltInPagesScope {
   }));
 
   // ── the pages' own settings ───────────────────────────────────────────────
-  // Both ride on /api/settings, whose PUT takes the WHOLE payload: the loaded
-  // object is kept to send back with one field changed, or a partial body
-  // would quietly reset the rest.
+  // Both ride on /api/settings, whose PUT takes the WHOLE payload: a change
+  // reads it again and sends it back with one field changed (updateSettings),
+  // or a partial body would quietly reset the rest. Until the settings were
+  // read once, the screen shows defaults it does not know to be true, so a
+  // change is refused and says why rather than look saved.
   readonly pagesScheme = signal<'' | 'light' | 'dark'>('');
   readonly layout = signal<PageLayout>({ name: 'centered' });
   private settings: Settings | null = null;
+  readonly settingsError = signal('');
+
+  // The same for the branding: its PUT replaces the whole identity, so a save
+  // built on fields that were never read would wipe the stored name, logo and
+  // pictures. Until it was read, nothing is saved and the screen says so.
+  private brandingLoaded = false;
+  readonly brandingError = signal('');
 
   constructor() {
     this.loadThemes();
@@ -223,11 +233,17 @@ export class BuiltInPagesScope {
         this.settings = s;
         this.pagesScheme.set(s.pagesScheme ?? '');
         this.layout.set(s.pageLayout ?? { name: 'centered' });
+        this.settingsError.set('');
       },
-      error: () => undefined,
+      error: (err: unknown) =>
+        this.settingsError.set(
+          $localize`:@@Pages_settings_unread:Could not read the pages' settings: ${errorText(err)}:reason:. Reload the page before changing the scheme or the arrangement.`,
+        ),
     });
     this.api.branding().subscribe({
       next: (b) => {
+        this.brandingLoaded = true;
+        this.brandingError.set('');
         this.appName.set(b.appName);
         this.tagline.set(b.tagline);
         this.logo.set(b.logo);
@@ -244,6 +260,10 @@ export class BuiltInPagesScope {
         this.hideMark.set(b.hideMark ?? false);
         this.contact.set(b.contact ?? '');
       },
+      error: (err: unknown) =>
+        this.brandingError.set(
+          $localize`:@@Branding_unread:Could not read the branding: ${errorText(err)}:reason:. Nothing here is saved until the page is reloaded.`,
+        ),
     });
   }
 
@@ -383,6 +403,10 @@ export class BuiltInPagesScope {
   }
 
   private saveBranding(): void {
+    if (!this.brandingLoaded) {
+      this.snack.open(this.brandingError() || $localize`:@@Branding_not_read_yet:The branding is not read yet: not saved.`, undefined, { duration: 6000 });
+      return;
+    }
     const image = this.background();
     const imageDark = this.backgroundDark();
     this.api
@@ -474,7 +498,7 @@ export class BuiltInPagesScope {
         },
         error: (e: { error?: { error?: string } }) =>
           this.snack.open(
-            e.error?.error ?? $localize`:@@Language_add_failed:The language could not be added.`,
+            errorText(e, $localize`:@@Language_add_failed:The language could not be added.`),
             undefined,
             { duration: 8000 },
           ),
@@ -494,8 +518,9 @@ export class BuiltInPagesScope {
   }
 
   setPagesScheme(value: '' | 'light' | 'dark'): void {
+    const before = this.pagesScheme();
     this.pagesScheme.set(value);
-    this.pushSettings({ pagesScheme: value });
+    this.pushSettings({ pagesScheme: value }, () => this.pagesScheme.set(before));
   }
 
   setLayout(next: PageLayout): void {
@@ -505,9 +530,16 @@ export class BuiltInPagesScope {
   }
 
   private pushSettings(patch: Partial<Settings>, rollback?: () => void): void {
-    const current = this.settings;
-    if (!current) return;
-    this.api.saveSettings({ ...current, ...patch }).subscribe({
+    if (!this.settings) {
+      rollback?.();
+      this.snack.open(
+        this.settingsError() || $localize`:@@Pages_settings_not_read_yet:The pages' settings are not read yet: not saved.`,
+        undefined,
+        { duration: 6000 },
+      );
+      return;
+    }
+    this.api.updateSettings(patch).subscribe({
       next: (s) => {
         this.settings = s;
         this.version.update((v) => v + 1);
@@ -520,9 +552,8 @@ export class BuiltInPagesScope {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 4000 },
     );

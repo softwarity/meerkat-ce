@@ -17,6 +17,8 @@ import { ConfigurationYamlComponent } from './configuration-yaml.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { ZonedDatePipe, zoned } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
+import { saveText } from '../../shared/save-text';
 
 // The tape (CFG-06): one restore point per change, newest first.
 //
@@ -407,12 +409,7 @@ export class ConfigurationHistoryComponent {
   protected download(p: RestorePoint): void {
     this.api.restorePointDocument(p.id).subscribe({
       next: (text) => {
-        const url = URL.createObjectURL(new Blob([text], { type: 'application/yaml' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `meerkat-${new Date(p.at * 1000).toISOString().slice(0, 16).replace(/[:T]/g, '')}.yaml`;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveText(`meerkat-${new Date(p.at * 1000).toISOString().slice(0, 16).replace(/[:T]/g, '')}.yaml`, text, 'application/yaml');
       },
       error: (err: unknown) => this.fail(err),
     });
@@ -452,9 +449,8 @@ export class ConfigurationHistoryComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 6000 },
     );

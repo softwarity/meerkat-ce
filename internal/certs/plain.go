@@ -11,6 +11,24 @@ import (
 	"time"
 )
 
+// IdleTimeout is how long a kept-alive connection may sit between two
+// requests before the gateway closes it. Without one a client that opens
+// connections and goes quiet holds a descriptor each until the process runs
+// out. Two minutes is far above what a browser or a client pool keeps idle.
+const IdleTimeout = 120 * time.Second
+
+// NewServer is the http.Server every door of the gateway runs, plain or TLS,
+// data, control or internal plane: the same header and idle bounds on all of
+// them. No body read timeout here on purpose: a large upload is legitimate and
+// what bounds it is a decision, not a default.
+func NewServer(handler http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       IdleTimeout,
+	}
+}
+
 // Plain is one plane's plain-HTTP door. Switched off (SSL-15) it does not
 // stop: it listens on the loopback only, out of the network's reach, and
 // still there for what runs inside the container or reaches it through a
@@ -96,7 +114,7 @@ func (p *Plain) bind(loopback bool) error {
 	if err != nil {
 		return fmt.Errorf("cannot open the %s plain port %s: %w", p.Plane, addr, err)
 	}
-	srv := &http.Server{Handler: p.handler, ReadHeaderTimeout: 10 * time.Second}
+	srv := NewServer(p.handler)
 	p.srv, p.ln, p.loopback = srv, ln, loopback
 	go func() {
 		err := srv.Serve(ln)

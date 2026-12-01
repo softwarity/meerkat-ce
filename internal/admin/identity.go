@@ -18,7 +18,6 @@ import (
 
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/edition"
-	"github.com/softwarity/meerkat/internal/jsonbody"
 	"github.com/softwarity/meerkat/internal/license"
 	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
@@ -269,7 +268,7 @@ func (a *API) registerIdentity(mux Mux) {
 	mux.Handle("PUT /api/users/{id}", a.appAdmin(a.updateUser))
 	mux.Handle("POST /api/users/{id}/reset-password", a.appAdmin(a.resetPassword))
 	// Force a change at the next sign-in, keeping the password in place: one
-	// account, or every local one (root only - it reaches everybody at once).
+	// account (a root one is root's), or every local one at once.
 	mux.Handle("POST /api/users/{id}/must-change-password", a.appAdmin(a.putMustChangePassword))
 	mux.Handle("POST /api/users/must-change-password", a.appAdmin(a.postMustChangePasswordAll))
 	// Closing a gateway's developer surface in one act (DEV-01): the dev
@@ -411,7 +410,7 @@ func (a *API) listUsers(w http.ResponseWriter, r *http.Request, _ store.User) {
 func (a *API) createUser(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var u store.User
 	if err := decodeStrict(r, &u); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed user: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed user: "+err.Error())
 		return
 	}
 	u.Username = strings.TrimSpace(u.Username)
@@ -523,13 +522,18 @@ func (a *API) createUser(w http.ResponseWriter, r *http.Request, actor store.Use
 func (a *API) updateUser(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var u store.User
 	if err := decodeStrict(r, &u); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed user: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed user: "+err.Error())
 		return
 	}
 	u.ID = r.PathValue("id")
 	current, err := a.st.GetUserByID(r.Context(), u.ID)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	// A root account is root's to edit, whatever the change: its e-mail is
+	// where a reset link goes, its enabled flag is whether it signs in at all.
+	if refusedRootTarget(w, actor, current, "editing") {
 		return
 	}
 	// Privilege escalation guard (RBAC-05): only root grants or revokes root.
@@ -637,11 +641,60 @@ func (a *API) resetMemberPassword(w http.ResponseWriter, r *http.Request, actor 
 		writeErr(w, http.StatusNotFound, "user not found")
 		return
 	}
-	if target.Root && !actor.Root {
-		writeErr(w, http.StatusForbidden, "resetting a root account requires root")
+	if refusedCapabilityHolder(w, actor, target, "resetting the password of") {
 		return
 	}
 	a.writeResetPassword(w, r, actor, userID, tenantID)
+}
+
+// refusedRootTarget answers 403 when somebody who is not root acts on a root
+// account: editing it, resetting its password, flagging it or deleting it.
+// Granting root is root's, and so is everything that would hand its account to
+// somebody else - a temporary password, an e-mail address a reset goes to.
+func refusedRootTarget(w http.ResponseWriter, actor, target store.User, what string) bool {
+	if target.Root && !actor.Root {
+		writeErr(w, http.StatusForbidden, what+" a root account requires root: ask a root administrator")
+		return true
+	}
+	return false
+}
+
+// refusedCapabilityHolder is the tenant side of the same rule: a tenant's
+// administrator may join any account to their tenant, so what they may do to
+// a member stops at the accounts that carry a capability of this gateway.
+// Resetting an app admin's password from a tenant would be taking over the
+// application plane through a side door.
+func refusedCapabilityHolder(w http.ResponseWriter, actor, target store.User, what string) bool {
+	if actor.Root {
+		return false
+	}
+	if held := heldCapabilities(target); len(held) > 0 {
+		writeErr(w, http.StatusForbidden, what+" an account that holds a capability of this gateway ("+
+			strings.Join(held, ", ")+") requires root: a tenant administrator acts on the tenant's own people only")
+		return true
+	}
+	return false
+}
+
+// heldCapabilities names the gateway-wide capabilities an account carries.
+func heldCapabilities(u store.User) []string {
+	var held []string
+	if u.Root {
+		held = append(held, "root")
+	}
+	if u.InfraAdmin {
+		held = append(held, "infra admin")
+	}
+	if u.AppAdmin {
+		held = append(held, "app admin")
+	}
+	if u.TenantCreator {
+		held = append(held, "tenant creator")
+	}
+	if u.Dev {
+		held = append(held, "developer")
+	}
+	return held
 }
 
 // userLogins returns a user's sign-in history (root scope) - same data the
@@ -715,11 +768,21 @@ func (a *API) userIdentities(w http.ResponseWriter, r *http.Request, _ store.Use
 }
 
 // memberLogins is the tenant-scoped view of the same history: an OWNER/ADMIN
-// of the tenant may consult the sign-ins of its members.
-func (a *API) memberLogins(w http.ResponseWriter, r *http.Request, _ store.User) {
+// of the tenant may consult the sign-ins of its members - not those of an
+// account carrying a capability of this gateway, which they could join to
+// their tenant just to read.
+func (a *API) memberLogins(w http.ResponseWriter, r *http.Request, actor store.User) {
 	tenantID, userID := r.PathValue("id"), r.PathValue("userId")
 	if _, err := a.st.GetMembership(r.Context(), userID, tenantID); err != nil {
 		writeErr(w, http.StatusNotFound, "member not found")
+		return
+	}
+	target, err := a.st.GetUserByID(r.Context(), userID)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if refusedCapabilityHolder(w, actor, target, "reading the sign-ins of") {
 		return
 	}
 	a.writeLogins(w, r, userID)
@@ -741,14 +804,19 @@ func (a *API) writeLogins(w http.ResponseWriter, r *http.Request, userID string)
 // must-change flag, returns it once, and records the reset (a security event -
 // never the password itself). tenantID scopes a tenant-admin's member reset.
 func (a *API) writeResetPassword(w http.ResponseWriter, r *http.Request, actor store.User, id, tenantID string) {
+	u, err := a.st.GetUserByID(r.Context(), id)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	// Both ways: a temporary password handed back, or a link mailed to an
+	// address the caller may have written.
+	if refusedRootTarget(w, actor, u, "resetting the password of") {
+		return
+	}
 	// ?send=mail: a link to choose a new password is mailed instead, and the
 	// current password keeps working until it is followed (AUTH-25).
 	if r.URL.Query().Get("send") == "mail" {
-		u, err := a.st.GetUserByID(r.Context(), id)
-		if err != nil {
-			writeErr(w, http.StatusNotFound, "user not found")
-			return
-		}
 		if err := a.sendAccessMail(r, false, u); err != nil {
 			writeErr(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -775,11 +843,7 @@ func (a *API) writeResetPassword(w http.ResponseWriter, r *http.Request, actor s
 		a.internal(w, err)
 		return
 	}
-	name := ""
-	if u, err := a.st.GetUserByID(r.Context(), id); err == nil {
-		name = u.Username
-	}
-	a.auditEvent(r.Context(), actor, "user.reset-password", "user", id, name, tenantID, "temporary password issued")
+	a.auditEvent(r.Context(), actor, "user.reset-password", "user", id, u.Username, tenantID, "temporary password issued")
 	writeJSON(w, http.StatusOK, map[string]any{"password": password,
 		"validHours": a.st.GetPasswordPolicy(r.Context()).TemporaryHours})
 }
@@ -789,6 +853,9 @@ func (a *API) deleteUser(w http.ResponseWriter, r *http.Request, actor store.Use
 	target, err := a.st.GetUserByID(r.Context(), id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if refusedRootTarget(w, actor, target, "deleting") {
 		return
 	}
 	if target.Root && target.Enabled {
@@ -817,14 +884,12 @@ func (a *API) deleteUser(w http.ResponseWriter, r *http.Request, actor store.Use
 
 // ensureAnotherRoot fails when no OTHER enabled root would remain.
 func (a *API) ensureAnotherRoot(r *http.Request, excludeID string) error {
-	users, err := a.st.ListUsers(r.Context())
+	another, err := a.st.AnotherRootThan(r.Context(), excludeID)
 	if err != nil {
 		return err
 	}
-	for _, u := range users {
-		if u.ID != excludeID && u.Root && u.Enabled {
-			return nil
-		}
+	if another {
+		return nil
 	}
 	return fmt.Errorf("refusing: %q is the last enabled root - promote another root first", excludeID)
 }
@@ -905,7 +970,7 @@ func (a *API) createTenant(w http.ResponseWriter, r *http.Request, actor store.U
 	}
 	var t store.Tenant
 	if err := decodeStrict(r, &t); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed tenant: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed tenant: "+err.Error())
 		return
 	}
 	t.Name = strings.TrimSpace(t.Name)
@@ -940,6 +1005,19 @@ func (a *API) createTenant(w http.ResponseWriter, r *http.Request, actor store.U
 	if !t.BusinessAccess.Inherited && len(t.BusinessAccess.Days) == 0 {
 		// No override provided -> inherit the global setting.
 		t.BusinessAccess = store.BusinessAccess{Inherited: true}
+	}
+	// Born with a window of its own: the same rule as on an update. Created
+	// that way, the tenant skipped both the Enterprise check and the time
+	// zone one, and a zone nobody knows fails open at sign-in.
+	if !t.BusinessAccess.Inherited {
+		if err := edition.Require("access hours"); err != nil {
+			writeErr(w, http.StatusForbidden, err.Error())
+			return
+		}
+		if err := checkBusinessAccess(t.BusinessAccess); err != nil {
+			writeErr(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
 	}
 	if err := a.st.SaveTenant(r.Context(), t); err != nil {
 		if conflict(w, err) {
@@ -991,7 +1069,7 @@ func (a *API) getTenant(w http.ResponseWriter, r *http.Request, _ store.User) {
 func (a *API) updateTenant(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var t store.Tenant
 	if err := decodeStrict(r, &t); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed tenant: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed tenant: "+err.Error())
 		return
 	}
 	t.ID = r.PathValue("id")
@@ -1005,6 +1083,10 @@ func (a *API) updateTenant(w http.ResponseWriter, r *http.Request, actor store.U
 	if !t.BusinessAccess.Inherited && !businessAccessEqual(existing.BusinessAccess, t.BusinessAccess) {
 		if err := edition.Require("access hours"); err != nil {
 			writeErr(w, http.StatusForbidden, err.Error())
+			return
+		}
+		if err := checkBusinessAccess(t.BusinessAccess); err != nil {
+			writeErr(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 	}
@@ -1111,7 +1193,7 @@ func (a *API) putMember(w http.ResponseWriter, r *http.Request, actor store.User
 	tenantID, userID := r.PathValue("id"), r.PathValue("userId")
 	var m store.Membership
 	if err := decodeStrict(r, &m); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed membership: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed membership: "+err.Error())
 		return
 	}
 	m.TenantID, m.UserID = tenantID, userID
@@ -1169,7 +1251,7 @@ func (a *API) transferOwner(w http.ResponseWriter, r *http.Request, actor store.
 		UserID string `json:"userId"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: expected {\"userId\": \"...\"}")
+		writeErr(w, bodyStatus(err), "malformed request: expected {\"userId\": \"...\"}")
 		return
 	}
 	t, err := a.st.GetTenant(r.Context(), tenantID)
@@ -1410,7 +1492,7 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 	// heard of it would turn a second factor off by saving another field.
 	p.MFAPhoneApproval = a.st.PhoneApprovalEnabled(r.Context())
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed settings: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed settings: "+err.Error())
 		return
 	}
 	// Checked before anything is written: a refusal must not leave half of
@@ -1616,16 +1698,16 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 	if n, err := a.enabledAuthorities(r.Context()); err == nil {
 		p.AuthoritiesEnabled = n
 	}
+	// Telemetry is read-only here (its own endpoint writes it): what a stale
+	// tab sends back is not a change, and auditing it would record one that
+	// never happened. The answer carries what is stored, too.
+	p.Telemetry = before.Telemetry
 	// Audit the changed knobs only (SMTP secrets redacted by the differ).
 	a.auditUpdate(r.Context(), actor, "settings.update", "settings", "", "", "", before, p)
 	writeJSON(w, http.StatusOK, p)
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-func decodeStrict(r *http.Request, v any) error {
-	return jsonbody.Decode(r.Body, v)
-}
 
 func newID() string {
 	raw := make([]byte, 16)

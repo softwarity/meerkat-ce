@@ -8,7 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
-import { DateTime } from 'luxon';
+import { relativeTime } from '../../shared/relative-time';
 import { catchError, concatMap, forkJoin, from, Observable, of, tap } from 'rxjs';
 import { ApiService, Group, Member, User } from '../../api.service';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
@@ -17,6 +17,8 @@ import { LiveChangesService } from '../../shared/live-changes.service';
 import { PresenceComponent, PresenceService } from '../../shared/presence';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
+import { isRefusal } from '../../shared/http-error';
 
 interface UserRow {
   id: string;
@@ -121,11 +123,22 @@ export class MembersMatrixComponent {
     if (this.isMember(u.id)) this.drawer.openMember(u.id, view);
   }
 
+  protected readonly unread = signal('');
+
   private load(quiet = false): void {
     if (!quiet) this.loading.set(true);
+    this.unread.set('');
     forkJoin({
-      // listUsers is root-only; a tenant admin falls back to the members list.
-      users: this.api.listUsers().pipe(catchError(() => of<User[]>([]))),
+      // listUsers is root-only; a tenant admin falls back to the members
+      // list. Any other failure falls back too, and says so: the accounts
+      // that are not members would otherwise vanish without a word.
+      users: this.api.listUsers().pipe(
+        catchError((e: unknown) => {
+          if (!isRefusal(e))
+            this.unread.set($localize`:@@Users_unread_members_only:Could not read the users: ${errorText(e)}:reason:. Only the members are listed.`);
+          return of<User[]>([]);
+        }),
+      ),
       members: this.api.listMembers(this.tenantId()),
       groups: this.api.listGroups(this.tenantId()),
     }).subscribe({
@@ -317,7 +330,7 @@ export class MembersMatrixComponent {
   // The moment is written in the cell; how long ago, on hover.
   protected lastSeen(ts: number): string {
     if (!ts) return '';
-    return DateTime.fromSeconds(ts).reconfigure({ locale: this.locale }).toRelative() ?? '';
+    return relativeTime(ts, this.locale);
   }
 
   protected resetPassword(u: UserRow): void {
@@ -329,6 +342,5 @@ export class MembersMatrixComponent {
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

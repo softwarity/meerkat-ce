@@ -147,3 +147,66 @@ func TestSaveUserDrawsTheFirstPasswordAndMarksIt(t *testing.T) {
 		t.Errorf("the refusal does not say what to pass: %v", err)
 	}
 }
+
+// TestGrantToolsStayInsideTheCallersTenants: the REST endpoints for groups and
+// members are tenantScoped (root, or the tenant's owner or ADMIN member). The
+// tools answered root OR app admin, whatever the tenant, so an app admin could
+// make themselves ADMIN of any tenant through the agent endpoint.
+func TestGrantToolsStayInsideTheCallersTenants(t *testing.T) {
+	a, rootCtx := grantAPI(t)
+	if err := a.st.SaveTenant(rootCtx, store.Tenant{ID: "t2", Name: "Other", Enabled: true, OwnerID: "boss"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []store.User{
+		{ID: "app", Username: "app", PasswordHash: "x", AppAdmin: true, Enabled: true},
+		{ID: "boss", Username: "boss", PasswordHash: "x", Enabled: true},
+	} {
+		if err := a.st.CreateUser(rootCtx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := func(u store.User) context.Context { return context.WithValue(context.Background(), mcpActorKey{}, u) }
+	appCtx := as(store.User{ID: "app", Username: "app", AppAdmin: true, Enabled: true})
+	bossCtx := as(store.User{ID: "boss", Username: "boss", Enabled: true})
+
+	// An app admin who administers no tenant is not offered the tools, and a
+	// direct call is refused all the same.
+	if a.administersATenant(appCtx) {
+		t.Fatal("an app admin administering no tenant was offered the grant tools")
+	}
+	if _, err := a.toolSaveMember(appCtx, json.RawMessage(`{"tenant":"Acme","username":"app","admin":true,"enabled":true}`)); err == nil {
+		t.Fatal("an app admin made themselves ADMIN of a tenant they do not administer")
+	}
+	if _, err := a.st.GetMembership(rootCtx, "app", "t1"); err == nil {
+		t.Fatal("the refused call still created a membership")
+	}
+	for name, call := range map[string]func() (any, error){
+		"list_groups":  func() (any, error) { return a.toolListGroups(appCtx, json.RawMessage(`{"tenant":"Acme"}`)) },
+		"list_members": func() (any, error) { return a.toolListMembers(appCtx, json.RawMessage(`{"tenant":"Acme"}`)) },
+		"save_group":   func() (any, error) { return a.toolSaveGroup(appCtx, json.RawMessage(`{"tenant":"Acme","name":"x"}`)) },
+		"delete_group": func() (any, error) { return a.toolDeleteGroup(appCtx, json.RawMessage(`{"tenant":"Acme","name":"x"}`)) },
+	} {
+		if _, err := call(); err == nil {
+			t.Errorf("%s answered an app admin on a tenant they do not administer", name)
+		}
+	}
+
+	// The owner of Other administers Other, as REST lets them - and only it.
+	if !a.administersATenant(bossCtx) {
+		t.Fatal("a tenant's owner was not offered the grant tools")
+	}
+	if _, err := a.toolSaveGroup(bossCtx, json.RawMessage(`{"tenant":"Other","name":"ops"}`)); err != nil {
+		t.Fatalf("the owner saving a group in their tenant: %v", err)
+	}
+	if _, err := a.toolSaveMember(bossCtx, json.RawMessage(`{"username":"jo","groups":["ops"]}`)); err != nil {
+		t.Fatalf("the owner, tenant left out since they administer one: %v", err)
+	}
+	_, err := a.toolListMembers(bossCtx, json.RawMessage(`{"tenant":"Acme"}`))
+	if err == nil {
+		t.Fatal("the owner of Other listed Acme's members")
+	}
+	// And the refusal lists what they do administer, not the installation.
+	if !strings.Contains(err.Error(), "you administer Other") {
+		t.Errorf("the refusal does not say what the caller administers: %v", err)
+	}
+}

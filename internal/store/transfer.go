@@ -170,7 +170,7 @@ func (s *Store) copyTable(ctx context.Context, tx *sql.Tx, dialect string, t sch
 		if len(batch) == 0 {
 			return nil
 		}
-		ph := "(" + strings.TrimSuffix(strings.Repeat("?, ", len(t.Cols)), ", ") + ")"
+		ph := "(" + placeholders(len(t.Cols)) + ")"
 		vals := make([]string, len(batch))
 		args := make([]any, 0, len(batch)*len(t.Cols))
 		for i, r := range batch {

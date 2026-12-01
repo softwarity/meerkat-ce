@@ -14,6 +14,7 @@ import { ApiService, AuthProvider, Group, GroupRule } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { TenantScope } from '../tenant-scope';
 import { RuleEditorComponent } from './rule-editor.component';
+import { errorText } from '../../shared/http-error';
 
 // The rules that turn what an authority says into membership of THIS
 // organisation and groups within it (RBAC-10).
@@ -170,9 +171,8 @@ export class TenantRulesComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+      errorText(err, $localize`:@@Save_failed:Save failed`),
       undefined,
       { duration: 6000 },
     );

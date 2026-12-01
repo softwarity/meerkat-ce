@@ -40,6 +40,8 @@
         <mat-icon matPrefix>search</mat-icon>
         <input
           matInput
+          i18n-aria-label="@@Search"
+          aria-label="Search"
           [value]="query()"
           (input)="query.set($any($event.target).value)"
           i18n-placeholder="@@Search_name_or_owner"
@@ -101,7 +103,7 @@
             <ng-container matColumnDef="used">
               <mat-header-cell *matHeaderCellDef i18n="@@Last_used">Last used</mat-header-cell>
               <mat-cell *matCellDef="let t" [class.off]="!t.enabled">
-                <span class="muted">{{ t.lastUsedAt ? relative(t.lastUsedAt) : neverLabel }}</span>
+                <span class="muted">{{ t.lastUsedAt ? when(t.lastUsedAt) : neverLabel }}</span>
               </mat-cell>
             </ng-container>
             <mat-header-row *matHeaderRowDef="columns"></mat-header-row>
@@ -159,7 +161,7 @@
           <dt i18n="@@Expires">Expires</dt>
           <dd>{{ t.expiresAt ? day(t.expiresAt) : neverLabel }}</dd>
           <dt i18n="@@Last_used">Last used</dt>
-          <dd>{{ t.lastUsedAt ? relative(t.lastUsedAt) : neverLabel }}</dd>
+          <dd>{{ t.lastUsedAt ? when(t.lastUsedAt) : neverLabel }}</dd>
         </dl>
 
         @if (t.plane !== 'data') {

@@ -4,7 +4,11 @@
 // wherever it is shown.
 package useragent
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/softwarity/meerkat/internal/textclip"
+)
 
 // Label is the short name of the browser and system a User-Agent describes.
 func Label(ua string) string {
@@ -50,8 +54,5 @@ func Label(ua string) string {
 	case osName != "":
 		return osName
 	}
-	if len(ua) > 60 {
-		ua = ua[:60]
-	}
-	return ua
+	return textclip.Clip(ua, 60)
 }

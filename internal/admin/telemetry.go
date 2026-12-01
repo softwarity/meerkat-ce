@@ -126,7 +126,7 @@ const probeTimeout = 5 * time.Second
 func (a *API) testTelemetry(w http.ResponseWriter, r *http.Request, _ store.User) {
 	var body telemetryProbe
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	// The same cleaning the setting gets, so a test and a save judge the same
@@ -138,18 +138,35 @@ func (a *API) testTelemetry(w http.ResponseWriter, r *http.Request, _ store.User
 		return
 	}
 	stored := a.st.RawTelemetry(r.Context())
+	// The stored credential and the vault go to the STORED collector only. A
+	// test toward another address would otherwise hand the collector's header,
+	// or any infra secret named in a header, to whoever answers there.
+	sameCollector := stored.Endpoint != "" && cfg.Endpoint == stored.Endpoint
 	headers := make(map[string]string, len(cfg.Headers))
 	for name, value := range cfg.Headers {
 		// Blank where a literal is stored: the console never received it, so
 		// the probe uses what the exporter would use. Otherwise the test would
 		// answer 401 on a collector the export reaches perfectly well.
-		if value == "" {
+		if value == "" && stored.Headers[name] != "" {
+			if !sameCollector {
+				writeErr(w, http.StatusUnprocessableEntity, "header "+name+" is blank, and its stored value is "+
+					"only sent to the saved collector "+stored.Endpoint+": type the value to test another address, or save it first")
+				return
+			}
 			value = stored.Headers[name]
 		}
-		// The header may be a vault reference, as the rule says it should be:
-		// resolved here, at the moment of the call, exactly as the exporter
-		// does it.
-		headers[name] = a.st.ExpandInfra(r.Context(), value)
+		if len(vault.Refs(value)) > 0 {
+			if !sameCollector {
+				writeErr(w, http.StatusUnprocessableEntity, "header "+name+" names a vault entry, and the vault is "+
+					"only resolved toward the saved collector: save this address first, or type the value to test it")
+				return
+			}
+			// The header may be a vault reference, as the rule says it should
+			// be: resolved here, at the moment of the call, exactly as the
+			// exporter does it.
+			value = a.st.ExpandInfra(r.Context(), value)
+		}
+		headers[name] = value
 	}
 	// EMPTY batches: they exercise the whole path - name resolution, the
 	// network, TLS, the credential, the collector's own answer - and record
@@ -283,7 +300,7 @@ func (a *API) getTelemetry(w http.ResponseWriter, r *http.Request) {
 func (a *API) putTelemetry(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body telemetrySetting
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	cfg := body.TelemetryConfig
@@ -329,6 +346,8 @@ func (a *API) putTelemetry(w http.ResponseWriter, r *http.Request, actor store.U
 	if err := a.reloadRouting(r.Context()); err != nil {
 		slog.Warn("routes not reloaded after the tracing setting changed", "err", err)
 	}
+	// The raw configurations, so that a literal header changed is recorded as
+	// changed; the differ hides every header value (redactField).
 	a.auditUpdate(r.Context(), actor, "telemetry.configure", "settings", "", "", "", before, cfg)
 	safe, held := hideLiterals(cfg)
 	writeJSON(w, http.StatusOK, telemetrySetting{

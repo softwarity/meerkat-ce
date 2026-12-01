@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"sync"
 	"testing"
 )
 
@@ -67,10 +69,38 @@ func TestANewSignInReplacesTheOneWaitingAndNothingIsAnsweredLate(t *testing.T) {
 	if ok, _ := st.CloseLoginApproval(ctx, "la2", "s2", ApprovalExpired, 332); ok {
 		t.Fatal("and only once")
 	}
-	// A day later the old ones are swept.
+	// A day later the upkeep sweeps the old ones.
 	_, _ = st.OpenLoginApproval(ctx, LoginApproval{ID: "la3", UserID: "bob", SessionID: "s3", Number: "33", ExpiresAt: 100000}, 99000)
+	if _, err := st.GetLoginApproval(ctx, "la1"); err != nil {
+		t.Fatal("a new request sweeps nothing: the upkeep does")
+	}
+	if n, err := st.PurgeLoginApprovals(ctx, 99000); err != nil || n != 2 {
+		t.Fatalf("the two of a day ago are swept: %d %v", n, err)
+	}
 	if _, err := st.GetLoginApproval(ctx, "la1"); err == nil {
 		t.Fatal("a day later, a closed request is gone")
+	}
+	if _, err := st.GetLoginApproval(ctx, "la3"); err != nil {
+		t.Fatal("the latest stays")
+	}
+}
+
+func TestSignInsAtOnceLeaveOneRequestPending(t *testing.T) {
+	st, ctx := openPairings(t), context.Background()
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if _, err := st.OpenLoginApproval(ctx, LoginApproval{ID: fmt.Sprintf("la%d", i), UserID: "bob",
+				SessionID: "s", Number: "10", ExpiresAt: 1000}, 100); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	var n int
+	if err := st.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM login_approvals WHERE user_id = 'bob' AND state = ?`,
+		ApprovalPending).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("one request pending, got %d (%v)", n, err)
 	}
 }
 

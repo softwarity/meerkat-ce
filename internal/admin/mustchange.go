@@ -30,6 +30,9 @@ func (a *API) putMustChangePassword(w http.ResponseWriter, r *http.Request, acto
 		writeErr(w, http.StatusNotFound, "user not found")
 		return
 	}
+	if refusedRootTarget(w, actor, target, "flagging") {
+		return
+	}
 	if target.PasswordHash == "" {
 		writeErr(w, http.StatusUnprocessableEntity,
 			"this account has no password here: it signs in through its authority, which owns its credentials")
@@ -48,18 +51,6 @@ func (a *API) putMustChangePassword(w http.ResponseWriter, r *http.Request, acto
 	writeJSON(w, http.StatusOK, map[string]int{"users": 1})
 }
 
-// postMustChangePasswordAll flags every local account - the answer to a leak,
-// where the question is not which account but all of them.
-//
-// App-admin, like the one-account version beside it. It used to be root's on
-// the grounds that it reaches every person at once, which is true and gives no
-// power the capability does not already hold: an app-admin can flag any
-// account, one by one, today. What this adds is speed during an incident, and
-// that belongs to whoever is handling the identity side of it.
-//
-// The ACTOR is spared. Being signed out of the console by one's own click, in
-// the middle of an incident, is the wrong lesson at the wrong moment - and the
-// admin can flag themselves from the list like anyone else.
 // postClearDev takes the dev capability from every account but root's: what a
 // production gateway does once, instead of an installation-wide switch above
 // the accounts. Root keeps its tooling, whatever it carries.
@@ -74,6 +65,20 @@ func (a *API) postClearDev(w http.ResponseWriter, r *http.Request, actor store.U
 	writeJSON(w, http.StatusOK, map[string]int{"users": int(n)})
 }
 
+// postMustChangePasswordAll flags every local account - the answer to a leak,
+// where the question is not which account but all of them.
+//
+// App-admin, like the one-account version beside it. It used to be root's on
+// the grounds that it reaches every person at once, which is true and gives
+// little power the capability does not already hold: an app-admin can flag any
+// account but a root one, one by one, today. What this adds is speed during an
+// incident, and that belongs to whoever is handling the identity side of it.
+// The roots are flagged too: it keeps their password, and a leak does not ask
+// whose account it reached.
+//
+// The ACTOR is spared. Being signed out of the console by one's own click, in
+// the middle of an incident, is the wrong lesson at the wrong moment - and the
+// admin can flag themselves from the list like anyone else.
 func (a *API) postMustChangePasswordAll(w http.ResponseWriter, r *http.Request, actor store.User) {
 	n, err := a.st.SetMustChangePasswordForAll(r.Context(), actor.ID)
 	if err != nil {

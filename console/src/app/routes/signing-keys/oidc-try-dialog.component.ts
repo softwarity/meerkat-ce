@@ -9,6 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ApiService, OIDCClient, OIDCTrial } from '../../api.service';
 import { SnippetComponent } from '../../shared/snippet.component';
+import { errorText } from '../../shared/http-error';
 
 // A sign-in tried through a client on someone's behalf, with nothing issued:
 // which route lets them in, which ones turn them away, and what the tokens
@@ -143,7 +144,7 @@ export class OidcTryDialogComponent {
         this.running.set(false);
       },
       error: (e: HttpErrorResponse) => {
-        this.error.set(e.error?.error ?? $localize`:@@Request_failed:Request failed`);
+        this.error.set(errorText(e));
         this.running.set(false);
       },
     });

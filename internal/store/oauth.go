@@ -99,19 +99,30 @@ func isLoopback(host string) bool {
 	return host == "127.0.0.1" || host == "::1" || host == "localhost"
 }
 
+// OAuthRefusal is a refusal the agent endpoints may say to the client as it is:
+// what was wrong with the request, and what is allowed. Any other error from
+// these functions is the database's, and the client is told nothing of it.
+type OAuthRefusal string
+
+func (e OAuthRefusal) Error() string { return string(e) }
+
+// maxClientName bounds a registered name, in characters: it is shown on the
+// consent page.
+const maxClientName = 60
+
 // SaveOAuthClient records a registration.
 func (s *Store) SaveOAuthClient(ctx context.Context, c OAuthClient) error {
 	if len(c.RedirectURIs) == 0 {
-		return errors.New("a client registration needs at least one redirect uri")
+		return OAuthRefusal("a client registration needs at least one redirect uri")
 	}
 	if len(c.RedirectURIs) > maxRedirectURIs {
-		return fmt.Errorf("a client registration is limited to %d redirect uris", maxRedirectURIs)
+		return OAuthRefusal(fmt.Sprintf("a client registration is limited to %d redirect uris", maxRedirectURIs))
 	}
 	clean := make([]string, 0, len(c.RedirectURIs))
 	for _, raw := range c.RedirectURIs {
 		uri, err := SanitizeRedirectURI(raw)
 		if err != nil {
-			return err
+			return OAuthRefusal(err.Error())
 		}
 		clean = append(clean, uri)
 	}
@@ -119,8 +130,10 @@ func (s *Store) SaveOAuthClient(ctx context.Context, c OAuthClient) error {
 	if name == "" {
 		name = "an agent"
 	}
-	if len(name) > 60 {
-		name = name[:60]
+	// Cut by characters: cut by bytes, a name in Greek or Japanese ended in
+	// half a character, which the page then showed as garbage.
+	if runes := []rune(name); len(runes) > maxClientName {
+		name = strings.TrimSpace(string(runes[:maxClientName]))
 	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)`,
@@ -189,18 +202,18 @@ func (s *Store) SaveOAuthCode(ctx context.Context, c OAuthCode) error {
 // good once, and "once" has to survive two clients racing for it.
 func (s *Store) TakeOAuthCode(ctx context.Context, hash string) (OAuthCode, error) {
 	var c OAuthCode
-	err := s.db.QueryRowContext(ctx,
+	err := s.db.queryRowWrite(ctx,
 		`DELETE FROM oauth_codes WHERE code_hash = ?
 		 RETURNING code_hash, client_id, user_id, redirect_uri, challenge, scope, resource, expires_at`, hash).
 		Scan(&c.Hash, &c.ClientID, &c.UserID, &c.RedirectURI, &c.Challenge, &c.Scope, &c.Resource, &c.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		return c, errors.New("this authorisation code is unknown or already used")
+		return c, OAuthRefusal("this authorisation code is unknown or already used")
 	}
 	if err != nil {
 		return c, fmt.Errorf("store: take oauth code: %w", err)
 	}
 	if time.Now().Unix() >= c.ExpiresAt {
-		return c, errors.New("this authorisation code has expired")
+		return c, OAuthRefusal("this authorisation code has expired")
 	}
 	return c, nil
 }
@@ -235,7 +248,7 @@ const RefreshReuseWindow = 30 * time.Second
 func (s *Store) TakeRefreshToken(ctx context.Context, hash string, grace time.Duration) (tokenID string, err error) {
 	now := time.Now()
 	var expiresAt, usedAt int64
-	err = s.db.QueryRowContext(ctx,
+	err = s.db.queryRowWrite(ctx,
 		`UPDATE oauth_refresh SET used_at = ? WHERE token_hash = ? AND used_at = 0 RETURNING token_id, expires_at`,
 		now.Unix(), hash).Scan(&tokenID, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -243,17 +256,17 @@ func (s *Store) TakeRefreshToken(ctx context.Context, hash string, grace time.Du
 			`SELECT token_id, expires_at, used_at FROM oauth_refresh WHERE token_hash = ?`, hash).
 			Scan(&tokenID, &expiresAt, &usedAt)
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", errors.New("this refresh token is unknown or already used")
+			return "", OAuthRefusal("this refresh token is unknown or already used")
 		}
 		if err == nil && now.Sub(time.Unix(usedAt, 0)) > grace {
-			return "", errors.New("this refresh token is unknown or already used")
+			return "", OAuthRefusal("this refresh token is unknown or already used")
 		}
 	}
 	if err != nil {
 		return "", fmt.Errorf("store: take refresh token: %w", err)
 	}
 	if now.Unix() >= expiresAt {
-		return "", errors.New("this refresh token has expired")
+		return "", OAuthRefusal("this refresh token has expired")
 	}
 	return tokenID, nil
 }
@@ -284,7 +297,7 @@ func (s *Store) RenewAPIToken(ctx context.Context, id, tokenHash, prefix string,
 		return fmt.Errorf("store: renew api token: %w", err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return errors.New("this connection has been revoked")
+		return OAuthRefusal("this connection has been revoked")
 	}
 	return nil
 }

@@ -93,16 +93,6 @@ app-form-field {
 }
 
 /* route type + UI/API option sections */
-.type-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-/* Sets the UI section apart from the service fields above it. */
-.ui-sep {
-  margin: 28px 0 18px;
-}
 /* No measure cap: the drawer is already 900px wide at most, which puts a line
    around 80 characters - readable on its own. Capping at 52ch on top of it
    left a third of every section empty and wrapped hints that fit. */
@@ -147,9 +137,6 @@ app-form-field.height-field {
 }
 .position-field {
   width: 240px;
-}
-.show-name {
-  align-self: center;
 }
 .height-field.wide {
   width: 170px;
@@ -299,15 +286,8 @@ app-form-field.height-field {
 }
 /* An unchecked attribute does not travel: its row reads as inactive. */
 .id-attr.off .id-eq,
-.id-attr.off .id-also,
 .id-attr.off .id-sample {
   opacity: 0.4;
-}
-/* What rides along with this fact, under names of its own. */
-.id-attr .id-also {
-  font-size: 0.74rem;
-  color: var(--mat-sys-on-surface-variant);
-  cursor: help;
 }
 /* One line: the hint names two headers, and wrapped it made the username row
    half again as tall as every other. */
@@ -319,21 +299,6 @@ app-form-field.height-field {
      lines and made that row taller than the rest. */
   width: 272px;
   display: inline-block;
-}
-/* The roles template, under the row it belongs to, across the whole table. */
-.id-attrs .id-weight {
-  grid-column: 1 / -1;
-}
-/* Filled, not a plain icon among the fields: this is where a 9 KB header
-   becomes a 26-byte one, and a flat icon in a row of inputs is not found.
-   Through the button's own tokens rather than its internals. */
-.id-attr .id-shape {
-  --mat-icon-button-icon-color: var(--mat-sys-on-primary-container);
-  --mat-icon-button-state-layer-size: 36px;
-  background: var(--mat-sys-primary-container);
-}
-.id-attr .id-shape:disabled {
-  background: color-mix(in srgb, var(--mat-sys-primary-container) 38%, transparent);
 }
 .id-attr .id-eq {
   color: var(--mat-sys-outline);
@@ -385,15 +350,6 @@ app-form-field.height-field {
   align-items: center;
   gap: 16px;
   /* No top margin: the row above already reserves its form-field subscript. */
-}
-
-/* The two-state format button lives in every mapping field (an @if would break
-   the matSuffix projection) and only shows on multi-valued attributes. */
-.id-attr .fmt-btn {
-  display: none;
-}
-.id-attr .fmt-btn.shown {
-  display: inline-flex;
 }
 
 /* user-button preview: a mock page; the button anchors per the configured
@@ -496,23 +452,6 @@ mat-selection-list mat-list-option[aria-selected='true'] {
   flex-wrap: wrap;
 }
 
-// The warning about modifiers a terminal mode cannot keep, with its way out.
-.warn-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 12px;
-
-  .section-hint {
-    margin: 0;
-    flex: 1;
-  }
-
-  button {
-    flex: none;
-  }
-}
-
 /* The header carries the identity of what is being edited: its name, and
    whether it serves pages. Both stay in view whatever section is open - they
    are what someone checks they are on the right route with. */
@@ -549,15 +488,6 @@ mat-selection-list .ui-toggle {
   --mat-checkbox-label-text-tracking: 0.08em;
   --mat-checkbox-label-text-color: var(--mat-sys-secondary);
   margin-left: -10px;
-}
-
-/* Roles only: which ones travel, and the head to drop from each. */
-.id-tags {
-  flex: 0 0 150px;
-}
-
-.id-trim {
-  flex: 0 0 120px;
 }
 
 /* What the choice above costs on the wire, on this catalogue. */

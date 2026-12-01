@@ -105,6 +105,13 @@
   <mat-progress-bar mode="indeterminate" />
 }
 
+@for (u of unread(); track u) {
+  <div class="notice error">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ u }}</span>
+  </div>
+}
+
 @if (!loadingRoutes() && apiRoutes().length === 0) {
   <div class="notice">
     <mat-icon>info</mat-icon>

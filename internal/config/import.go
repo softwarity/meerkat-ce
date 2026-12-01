@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/softwarity/meerkat/internal/edition"
+	"github.com/softwarity/meerkat/internal/gateway"
 	"github.com/softwarity/meerkat/internal/idp"
 	"github.com/softwarity/meerkat/internal/license"
 	"github.com/softwarity/meerkat/internal/routing"
@@ -199,6 +200,9 @@ func run(ctx context.Context, st *store.Store, doc *Document, prune, commit, who
 			"(no routes, roles, authorities, OIDC clients, mail relay, themes or settings)")
 	}
 	if err := check(doc); err != nil {
+		return nil, err
+	}
+	if err := routesCompile(ctx, st, doc); err != nil {
 		return nil, err
 	}
 	if err := tenantsCovered(ctx, st, doc); err != nil {
@@ -600,6 +604,53 @@ func importGroups(ctx context.Context, st *store.Store, doc *Document, plan *Pla
 					return fmt.Errorf("config: group %q: %w", g.Name, err)
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// routesCompile refuses a document carrying a route the engine would not
+// run, with the engine's own words, before anything is written - the check the
+// console's save makes (gateway.Validate on the route with its references
+// expanded). Without it a bad route was written, and the import only failed
+// at the reload that followed, the document half applied.
+//
+// Only the routes the import ADDS or CHANGES: one a rule written since was
+// saved under, and that the document carries unchanged, is this gateway's
+// already, and refusing a re-import of one's own export over it would be a
+// surprise nobody could act on from the file. A route whose references the
+// vault cannot resolve yet is left to the reload too: the import reserves
+// those entries, empty, for somebody to fill.
+func routesCompile(ctx context.Context, st *store.Store, doc *Document) error {
+	if len(doc.Routes) == 0 {
+		return nil
+	}
+	existing, err := st.ListRoutes(ctx)
+	if err != nil {
+		return err
+	}
+	known := make(map[string]store.Route, len(existing))
+	for _, r := range existing {
+		known[r.ID] = r
+	}
+	values, err := st.VaultValues(ctx, vault.ScopeInfra)
+	if err != nil {
+		values = nil // every route with a reference is then left to the reload
+	}
+	for _, r := range doc.Routes {
+		before, had := known[r.ID]
+		if decide(had, exportedRoute(before), exportedRoute(r)) == ActionSame {
+			continue
+		}
+		expanded, missing, err := gateway.ExpandRoute(r, values)
+		if err != nil {
+			return fmt.Errorf("config: route %q: %w", r.Name, err)
+		}
+		if len(missing) > 0 {
+			continue
+		}
+		if err := gateway.Validate(expanded); err != nil {
+			return fmt.Errorf("config: route %q: %w", r.Name, err)
 		}
 	}
 	return nil

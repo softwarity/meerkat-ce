@@ -20,6 +20,7 @@ import { filterRoleTree, useKey } from '../../shared/role-tree';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { RoleEditorComponent } from '../role-editor/role-editor.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
+import { errorText } from '../../shared/http-error';
 
 // One row of the flattened tree: the role plus the guide glyphs materializing
 // its position in the hierarchy. A NULL role is the catalogue root, the one row
@@ -303,6 +304,5 @@ export class RolesPageComponent {
 
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

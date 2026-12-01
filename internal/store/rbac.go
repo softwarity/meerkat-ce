@@ -250,13 +250,22 @@ func (s *Store) SaveGroup(ctx context.Context, g Group) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	now := time.Now().Unix()
-	if _, err = tx.ExecContext(ctx,
+	// The update only touches a group of the SAME tenant: an id is not a
+	// perimeter, and a save naming one tenant must never rewrite the group of
+	// another that happens to carry that id.
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO groups (id, tenant_id, name, description, business_access, created_at, updated_at, rev)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, 1)
 		 ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
-		   business_access = excluded.business_access, updated_at = excluded.updated_at, rev = groups.rev + 1`,
-		g.ID, g.TenantID, g.Name, g.Description, encodeBusinessAccess(g.BusinessAccess), now, now); err != nil {
+		   business_access = excluded.business_access, updated_at = excluded.updated_at, rev = groups.rev + 1
+		 WHERE groups.tenant_id = excluded.tenant_id`,
+		g.ID, g.TenantID, g.Name, g.Description, encodeBusinessAccess(g.BusinessAccess), now, now)
+	if err != nil {
 		return fmt.Errorf("store: save group %q: %w", g.Name, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("store: save group %q: the id %q belongs to a group of another tenant than %q; "+
+			"a group is saved in the tenant it was created in", g.Name, g.ID, g.TenantID)
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM group_roles WHERE group_id = ?`, g.ID); err != nil {
 		return fmt.Errorf("store: save group %q: %w", g.Name, err)
@@ -285,16 +294,7 @@ func (s *Store) groupMembers(ctx context.Context, groupID string) ([]string, err
 	if err != nil {
 		return nil, fmt.Errorf("store: members of group %q: %w", groupID, err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var u string
-		if err := rows.Scan(&u); err != nil {
-			return nil, err
-		}
-		out = append(out, u)
-	}
-	return out, rows.Err()
+	return scanStrings(rows)
 }
 
 // GetGroup returns one group by id.
@@ -385,22 +385,16 @@ func (s *Store) groupRoles(ctx context.Context, groupIDs []string) ([]string, er
 	for i, g := range groupIDs {
 		args[i] = g
 	}
-	ph := strings.TrimSuffix(strings.Repeat("?,", len(groupIDs)), ",")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT DISTINCT role FROM group_roles WHERE group_id IN (`+ph+`)`, args...)
+		`SELECT DISTINCT role FROM group_roles WHERE group_id IN (`+placeholders(len(groupIDs))+`)`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: group roles: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, fmt.Errorf("store: scan group role: %w", err)
-		}
-		names = append(names, name)
+	names, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: group roles: %w", err)
 	}
-	return names, rows.Err()
+	return names, nil
 }
 
 // ── Member ↔ groups (per tenant) ─────────────────────────────────────────────
@@ -474,6 +468,35 @@ func (s *Store) MemberGroups(ctx context.Context, tenantID, userID string) ([]Gr
 		out = append(out, g)
 	}
 	return out, rows.Err()
+}
+
+// MembersGroups is MemberGroups for every member of a tenant at once, keyed by
+// account: one query where a list of accounts would otherwise ask once per
+// account. An account holding no group is absent from the map.
+func (s *Store) MembersGroups(ctx context.Context, tenantID string) (map[string][]Group, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT mg.user_id, g.id, g.tenant_id, g.name, g.business_access, g.created_at, g.updated_at
+		 FROM member_groups mg JOIN groups g ON g.id = mg.group_id
+		 WHERE mg.tenant_id = ? ORDER BY mg.user_id, g.name ASC`,
+		tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("store: groups of the members of tenant %q: %w", tenantID, err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]Group{}
+	for rows.Next() {
+		var userID, ba string
+		var g Group
+		if err := rows.Scan(&userID, &g.ID, &g.TenantID, &g.Name, &ba, &g.CreatedAt, &g.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("store: scan member group: %w", err)
+		}
+		g.BusinessAccess = decodeBusinessAccess(ba)
+		out[userID] = append(out[userID], g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: groups of the members of tenant %q: %w", tenantID, err)
+	}
+	return out, nil
 }
 
 // SessionTenant is the organisation a session acts in: the one it chose, or,
@@ -558,16 +581,11 @@ func (s *Store) MemberGroupIDs(ctx context.Context, tenantID, userID string) ([]
 	if err != nil {
 		return nil, fmt.Errorf("store: member group ids: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("store: scan member group id: %w", err)
-		}
-		ids = append(ids, id)
+	ids, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: member group ids: %w", err)
 	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
 // ── Group mode (per tenant, RBAC-03) ─────────────────────────────────────────

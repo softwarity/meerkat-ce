@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -116,7 +117,7 @@ func (a *API) getMailRelay(w http.ResponseWriter, r *http.Request, _ store.User)
 func (a *API) putMailRelay(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p mailRelayPayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed mail relay: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed mail relay: "+err.Error())
 		return
 	}
 	switch p.Security {
@@ -171,6 +172,43 @@ func (a *API) putMailRelay(w http.ResponseWriter, r *http.Request, actor store.U
 	writeJSON(w, http.StatusOK, after)
 }
 
+// relayTestRefusal says why a relay test cannot run with what the form holds,
+// or "" when it can. The relay is judged by where its secrets go: the host
+// (the password, the minted token) and the token endpoint (the client
+// secret). Pointed anywhere else than the saved relay, the test takes no
+// stored secret and resolves no reference: what it sends is what was typed.
+func (a *API) relayTestRefusal(ctx context.Context, p mailRelayPayload) string {
+	raw := a.st.RawSMTP(ctx)
+	sameHost := raw.Host != "" && strings.TrimSpace(p.Host) == strings.TrimSpace(raw.Host)
+	sameToken := strings.TrimSpace(p.OAuth2.TokenURL) == strings.TrimSpace(raw.OAuth2.TokenURL)
+	if sameHost && sameToken {
+		return ""
+	}
+	where := "the saved relay " + raw.Host
+	if raw.Host == "" {
+		where = "a saved relay, and none is saved yet"
+	}
+	if p.Password == "" && raw.Password != "" {
+		return "the password is blank, and the stored one is only sent to " + where +
+			": type it to test another host, or save the relay first"
+	}
+	if strings.TrimSpace(p.OAuth2.ClientSecret) == "" && raw.OAuth2.ClientSecret != "" {
+		return "the client secret is blank, and the stored one is only sent to " + where +
+			": type it to test another host or token endpoint, or save the relay first"
+	}
+	for _, f := range []struct{ name, value string }{
+		{"host", p.Host}, {"username", p.Username}, {"password", p.Password}, {"sender", p.From},
+		{"token endpoint", p.OAuth2.TokenURL}, {"client id", p.OAuth2.ClientID},
+		{"client secret", p.OAuth2.ClientSecret},
+	} {
+		if len(vault.Refs(f.value)) > 0 {
+			return "the " + f.name + " names a vault entry, and the vault is only resolved toward " + where +
+				": save the relay first, or type the value to test another host or token endpoint"
+		}
+	}
+	return ""
+}
+
 // mailRelayTest is the relay being tried, straight from the form: testing must
 // answer "does THIS work", not "did what I saved earlier work".
 type mailRelayTest struct {
@@ -190,7 +228,7 @@ type mailRelayTest struct {
 func (a *API) testMailRelay(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body mailRelayTest
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	to := strings.TrimSpace(body.To)
@@ -205,6 +243,14 @@ func (a *API) testMailRelay(w http.ResponseWriter, r *http.Request, actor store.
 	case "", "starttls", "tls", "none":
 	default:
 		writeErr(w, http.StatusUnprocessableEntity, "mail relay security must be starttls, tls or none")
+		return
+	}
+	// The stored secrets and the vault go to the STORED relay only: a test
+	// toward another host, or another token endpoint, would otherwise hand the
+	// relay's password, its client secret or any infra secret named in a field
+	// to whoever answers there.
+	if why := a.relayTestRefusal(r.Context(), body.mailRelayPayload); why != "" {
+		writeErr(w, http.StatusUnprocessableEntity, why)
 		return
 	}
 	// GetSMTP already returns the STORED relay with its references resolved.

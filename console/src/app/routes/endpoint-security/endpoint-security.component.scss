@@ -69,17 +69,6 @@
   }
 }
 
-.route-default {
-  margin: 14px 20px;
-  flex: 0 0 auto;
-
-  .rd-hint {
-    margin: 10px 0 0;
-    color: var(--mat-sys-on-surface-variant);
-    font-size: 0.8rem;
-  }
-}
-
 // The drawer's override switch, and what follows it. A slide toggle carries no
 // margin of its own, so the editor's first floating label came up against it -
 // and on the closed state the sentence explaining what the operation inherits
@@ -266,56 +255,6 @@ table.ops {
   }
 }
 
-// The inline editor row.
-.detail-cell {
-  padding: 0 !important;
-}
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 20px 18px 56px;
-  background: var(--mat-sys-surface-container-low);
-  border-bottom: 2px solid color-mix(in srgb, var(--mk-signal) 40%, transparent);
-
-  .detail-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    font-size: 0.8rem;
-
-    .k {
-      color: var(--mat-sys-on-surface-variant);
-      text-transform: uppercase;
-      font-size: 0.68rem;
-      letter-spacing: 0.04em;
-    }
-    code {
-      font-family: var(--mk-mono);
-    }
-    .tag-chip {
-      padding: 1px 8px;
-      border-radius: 999px;
-      background: var(--mat-sys-surface-container-high);
-      font-size: 0.72rem;
-    }
-  }
-  .detail-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: start;
-
-    .access {
-      width: 190px;
-    }
-    .roles {
-      min-width: 240px;
-    }
-  }
-}
-
 // ── Footer (global save) ─────────────────────────────────────────────────────
 .foot {
   display: flex;
@@ -360,54 +299,6 @@ table.ops {
   to {
     transform: rotate(360deg);
   }
-}
-
-/* The whole-route rule, shown and not edited: it takes part in choosing the
-   route, so it lives with the route. */
-.route-rule {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-medium, 12px);
-}
-.route-rule .rr-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--mat-sys-on-surface-variant);
-}
-.route-rule .rr-edit {
-  font-size: 0.82rem;
-  color: var(--mat-sys-primary);
-  text-decoration: none;
-}
-.route-rule .rr-edit:hover {
-  text-decoration: underline;
-}
-
-/* The bound, under the rule: two axes of the same operation, set apart so
-   neither reads as a detail of the other. */
-.op-limits {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-}
-.op-limits-head {
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--mat-sys-on-surface-variant);
-  margin-bottom: 4px;
-}
-.op-limits .hint {
-  margin: 0 0 12px;
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--mat-sys-on-surface-variant);
-  max-width: 72ch;
 }
 
 /* The drawer replaced an inline fold: the detail carries two editors now, and
@@ -511,11 +402,6 @@ mat-drawer {
 /* A row opens a drawer now, so the chevron points where it goes. */
 .ops .chev {
   color: var(--mat-sys-outline);
-}
-/* A badge that is a door looks like one. */
-.d-limits.act,
-.lvl.act {
-  cursor: pointer;
 }
 
 /* The label names the subject, the line under it explains. Descriptive

@@ -326,6 +326,10 @@ func certificatesPlaced(ctx context.Context, tx *transaction) error {
 		}
 		first[pem] = id
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -451,11 +455,15 @@ func (s *Store) runMigrations(steps []migration, from int) error {
 			_ = tx.Rollback()
 			return fmt.Errorf("store: migration %d (%s): %w", m.Version, m.Name, err)
 		}
+		// Recorded with the step, in its transaction: a step that committed
+		// without its version would run again at the next start, and most
+		// steps cannot run twice.
+		if err := tx.setSchemaVersion(ctx, m.Version); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("store: migration %d (%s): recording it: %w", m.Version, m.Name, err)
+		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("store: migration %d (%s): commit: %w", m.Version, m.Name, err)
-		}
-		if err := s.db.setSchemaVersion(m.Version); err != nil {
-			return fmt.Errorf("store: migration %d (%s): recording it: %w", m.Version, m.Name, err)
 		}
 	}
 	return nil

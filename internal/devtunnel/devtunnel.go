@@ -297,7 +297,7 @@ type Deps struct {
 	Registry *Registry
 	// Addr is where the tunnel listens (MEERKAT_PLUG_ADDR), DefaultAddr when
 	// empty. It is not the switch: that is the tunnel's own setting
-	// (store.PlugOpen). A gateway run from a working tree is stopped
+	// (store.Plug, Enabled). A gateway run from a working tree is stopped
 	// by Available instead - it cannot identify its own container.
 	//
 	// Above 1024: binding a privileged port would want root or

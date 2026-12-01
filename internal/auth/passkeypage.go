@@ -141,7 +141,7 @@ const profilePasskeysBody = `    <style>
 // showPasskeys renders the passkey page, reached from Security. Closed when
 // the gateway-wide policy is off, exactly as the ceremonies are.
 func (h *Handler) showPasskeys(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

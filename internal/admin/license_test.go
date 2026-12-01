@@ -15,6 +15,7 @@ import (
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/evalmark"
 	"github.com/softwarity/meerkat/internal/license"
+	"github.com/softwarity/meerkat/internal/license/licensetest"
 	"github.com/softwarity/meerkat/internal/store"
 	"github.com/softwarity/meerkat/internal/version"
 )
@@ -28,7 +29,7 @@ func signedEdition(t *testing.T, key ed25519.PrivateKey, lic license.License) st
 	t.Helper()
 	t.Cleanup(func() { license.Apply(nil) })
 	lic.IssuedAt, lic.ExpiresAt = time.Now().Add(-time.Hour), time.Now().AddDate(1, 0, 0)
-	data, err := license.Sign(lic, key)
+	data, err := licensetest.Sign(lic, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +274,7 @@ func TestATestLicenseStopsCountingAtItsDate(t *testing.T) {
 	f := setupEE(t)
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	f.api.LicenseKeys = []ed25519.PublicKey{pub}
-	file, err := license.Sign(license.License{ID: "LIC-X", Licensee: "CI", Edition: license.EditionEnterprise,
+	file, err := licensetest.Sign(license.License{ID: "LIC-X", Licensee: "CI", Edition: license.EditionEnterprise,
 		IssuedAt: time.Now().AddDate(0, 0, -3), ExpiresAt: time.Now().AddDate(0, 0, -2), Expires: license.ExpiresHard}, priv)
 	if err != nil {
 		t.Fatal(err)
@@ -364,7 +365,7 @@ func TestALicensePastItsDateStaysInForce(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	f.api.LicenseKeys = []ed25519.PublicKey{pub}
 	t.Cleanup(func() { license.Apply(nil) })
-	data, err := license.Sign(license.License{ID: "LIC-OLD", Licensee: "Old Co", Edition: license.EditionEnterprise,
+	data, err := licensetest.Sign(license.License{ID: "LIC-OLD", Licensee: "Old Co", Edition: license.EditionEnterprise,
 		IssuedAt: time.Now().AddDate(-3, 0, 0), ExpiresAt: time.Now().AddDate(-2, 0, 0)}, priv)
 	if err != nil {
 		t.Fatal(err)

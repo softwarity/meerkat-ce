@@ -343,6 +343,16 @@ func auditTargetsWhere(domain string, globalOnly bool) []string {
 	return kinds
 }
 
+// MaxAuditEvents is the most ListAuditEvents returns, whatever Limit asks: a
+// limit read from a query string is a number anybody types, and without a
+// ceiling a large one reads the whole table into memory.
+//
+// It is the CSV export's ceiling (100 000 events, plus the one that tells it
+// the file was cut), because the export asks for that many through this same
+// call. The screen and the agent tool need far less; capping them lower is the
+// control plane's business, where the limit is read.
+const MaxAuditEvents = 100_001
+
 // AuditFilter narrows ListAuditEvents. All fields are optional; the zero value
 // lists the most recent events across everything.
 type AuditFilter struct {
@@ -360,7 +370,7 @@ type AuditFilter struct {
 	Kind  string
 	Since int64 // at >= Since when > 0
 	Until int64 // at <= Until when > 0
-	Limit int   // capped result count (default 200)
+	Limit int   // result count (default 200, at most MaxAuditEvents)
 }
 
 // AddAuditEvent appends one event. It stamps ID (if empty) and At (if zero) so
@@ -449,6 +459,15 @@ func (s *Store) auditRecord(ctx context.Context, ev AuditEvent, changes string, 
 	}
 }
 
+// auditLimit is the number of events a filter's Limit stands for: 200 when it
+// names none, never more than MaxAuditEvents.
+func auditLimit(asked int) int {
+	if asked <= 0 {
+		return 200
+	}
+	return min(asked, MaxAuditEvents)
+}
+
 // ListAuditEvents returns matching events newest first, each enriched with the
 // actor's current username (best-effort - "" if the actor is gone).
 func (s *Store) ListAuditEvents(ctx context.Context, f AuditFilter) ([]AuditEvent, error) {
@@ -464,12 +483,10 @@ func (s *Store) ListAuditEvents(ctx context.Context, f AuditFilter) ([]AuditEven
 	}
 	if f.NotTarget != "" {
 		kinds := strings.Split(f.NotTarget, ",")
-		ph := make([]string, len(kinds))
-		for i, k := range kinds {
-			ph[i] = "?"
+		for _, k := range kinds {
 			args = append(args, strings.TrimSpace(k))
 		}
-		where = append(where, "e.target NOT IN ("+strings.Join(ph, ", ")+")")
+		where = append(where, "e.target NOT IN ("+placeholders(len(kinds))+")")
 	}
 	if f.TargetID != "" {
 		where = append(where, "e.target_id = ?")
@@ -485,12 +502,10 @@ func (s *Store) ListAuditEvents(ctx context.Context, f AuditFilter) ([]AuditEven
 			not = "NOT "
 			kinds = append(slices.Clone(AuditSecurityTargets), AuditTargetEndpoint)
 		}
-		ph := make([]string, len(kinds))
-		for i, tgt := range kinds {
-			ph[i] = "?"
+		for _, tgt := range kinds {
 			args = append(args, tgt)
 		}
-		where = append(where, "e.target "+not+"IN ("+strings.Join(ph, ", ")+")")
+		where = append(where, "e.target "+not+"IN ("+placeholders(len(kinds))+")")
 	default:
 		return nil, fmt.Errorf("store: audit kind %q: expected %q or %q", f.Kind, AuditKindAdmin, AuditKindSecurity)
 	}
@@ -500,20 +515,16 @@ func (s *Store) ListAuditEvents(ctx context.Context, f AuditFilter) ([]AuditEven
 		}
 		var ors []string
 		if len(f.Scope.Targets) > 0 {
-			ph := make([]string, len(f.Scope.Targets))
-			for i, tgt := range f.Scope.Targets {
-				ph[i] = "?"
+			for _, tgt := range f.Scope.Targets {
 				args = append(args, tgt)
 			}
-			ors = append(ors, "e.target IN ("+strings.Join(ph, ", ")+")")
+			ors = append(ors, "e.target IN ("+placeholders(len(f.Scope.Targets))+")")
 		}
 		if len(f.Scope.TenantIDs) > 0 {
-			ph := make([]string, len(f.Scope.TenantIDs))
-			for i, id := range f.Scope.TenantIDs {
-				ph[i] = "?"
+			for _, id := range f.Scope.TenantIDs {
 				args = append(args, id)
 			}
-			ors = append(ors, "e.tenant_id IN ("+strings.Join(ph, ", ")+")")
+			ors = append(ors, "e.tenant_id IN ("+placeholders(len(f.Scope.TenantIDs))+")")
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
@@ -525,10 +536,7 @@ func (s *Store) ListAuditEvents(ctx context.Context, f AuditFilter) ([]AuditEven
 		where = append(where, "e.at <= ?")
 		args = append(args, f.Until)
 	}
-	limit := f.Limit
-	if limit <= 0 {
-		limit = 200
-	}
+	limit := auditLimit(f.Limit)
 	q := `SELECT e.id, e.at, e.actor_id, COALESCE(u.username, ''), e.actor_token, e.action, e.target,
 	             e.target_id, e.target_name, e.tenant_id, COALESCE(t.name, ''), e.changes, e.detail, e.ip, e.peer, e.data
 	      FROM audit_events e

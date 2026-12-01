@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -362,6 +363,15 @@ CREATE TABLE IF NOT EXISTS users (
   totp_secret          TEXT NOT NULL DEFAULT '',
   totp_pending         TEXT NOT NULL DEFAULT '',
   totp_scratch         TEXT NOT NULL DEFAULT '[]',
+  -- The public id of the session that started totp_pending: a pending secret
+  -- is shown to, and confirmed by, that session only. Without it a session
+  -- that never proved the current factor could read a secret its owner left
+  -- half-enrolled and point the factor at its own phone.
+  totp_pending_by      TEXT NOT NULL DEFAULT '',
+  -- The last TOTP time step (unix seconds / 30) a code was accepted for: a
+  -- code at or below it is refused, so one seen over a shoulder or caught on
+  -- the wire cannot be typed again within its window.
+  totp_last_step       BIGINT NOT NULL DEFAULT 0,
   -- The per-user MFA policy (MFA-04): '' inherits the global setting,
   -- 'true'/'false' force the second factor for this user. Resolvable before
   -- tenant selection (unlike a per-tenant override).
@@ -452,7 +462,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   -- When the working hours this session was let in under close (TENANT-04),
   -- unix seconds, 0 = no window. The deadline above slides; it never slides
   -- past this, so a session opened at 17:55 ends at the window's 18:00.
-  hours_until BIGINT NOT NULL DEFAULT 0
+  hours_until BIGINT NOT NULL DEFAULT 0,
+  -- The paired device whose app opened this session (MOBILE-02), '' for a
+  -- sign-in: removing the pairing ends its sessions, which would otherwise
+  -- slide on for as long as the app is used.
+  pairing_id TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
 
@@ -1477,13 +1491,24 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   approval_key     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
+-- The signed requests of the paired devices already received: a request is
+-- signed once and accepted once, so one captured on the way (a proxy's log, a
+-- device's traffic) opens no second web session and calls no action twice. On
+-- every node, hence a table. id is the SHA-256 of the pairing, what was signed
+-- and the signature's r (an ECDSA signature has two valid forms, which share
+-- r). Kept twice the clock skew a device is allowed, longer than its signed
+-- time stays acceptable, then swept with the upkeep. Additive: no step.
+CREATE TABLE IF NOT EXISTS mobile_requests (
+  id      TEXT PRIMARY KEY,
+  expires BIGINT NOT NULL
+);
 -- The sign-ins waiting for the paired phone (v109, MOBILE-06): one row per
 -- attempt, the account's latest the only one 'pending' (a new attempt turns the
 -- one before 'replaced'). session_id is the public id of the browser's pending
 -- session, which alone may spend an 'approved' row ('used'). number is the two
 -- digits the page shows and the phone asks for. 'denied' (Not me), 'wrong' (a
 -- wrong number) and 'expired' close it too; the last of them count toward the
--- pause after three in a row. Rows past a day are swept when a new one comes.
+-- pause after three in a row. Rows past a day are swept by the upkeep.
 CREATE TABLE IF NOT EXISTS login_approvals (
   id          TEXT PRIMARY KEY,
   user_id     TEXT NOT NULL,
@@ -1556,9 +1581,31 @@ CREATE TABLE IF NOT EXISTS trusted_authorities (
 // its column: PostgreSQL resolves an index's columns before IF NOT EXISTS
 // looks at its name, so on a v101 database the DDL failed on "ref" before the
 // step could rename dedup_key.
+//
+// The five after them follow the questions the store asks without one: a
+// user's sessions (revocation, and the cascade when a user goes), a
+// broadcast's notifications, a tenant's notifications newest first, whether a
+// restore point already holds a configuration (by its digest), and a token's
+// refresh tokens (the cascade when a token goes). Here rather than in the DDL
+// because some of those columns came after their tables (broadcast_id, v96):
+// on a database that predates one, it exists only once the additive pass ran.
 const lateIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_notification_recipients_mail
   ON notification_recipients (mail_state, mail_next_at);
-CREATE INDEX IF NOT EXISTS idx_notifications_sender ON notifications (sender, ref);`
+CREATE INDEX IF NOT EXISTS idx_sessions_pairing ON sessions (pairing_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_sender ON notifications (sender, ref);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_broadcast ON notifications (broadcast_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_tenant_created ON notifications (tenant_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_config_points_digest ON config_points (digest);
+CREATE INDEX IF NOT EXISTS idx_oauth_refresh_token ON oauth_refresh (token_id);`
+
+// postgresIndexesSQL are the indexes only PostgreSQL needs. The brute-force
+// counter finds an account's addresses by a range of keys compared byte by
+// byte (store.underPrefix), which PostgreSQL spells with the "C" collation -
+// and an index answers a comparison only in its own collation. SQLite compares
+// bytes already, and its idx_login_attempts_key serves the same range.
+const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
+  ON login_attempts (key COLLATE "C", at);`
 
 // schemaVersion is a VERSION, not a count of migrations.
 //
@@ -1696,29 +1743,15 @@ func (s *Store) migrate(check MigrationCheck) error {
 	if _, err := s.db.Exec(lateIndexesSQL); err != nil {
 		return fmt.Errorf("store: migrate: %w", err)
 	}
-	// Two leftovers from the design phase, run unconditionally on every start
-	// because there was nowhere to record that they had already run. They stay
-	// until the first release, whose baseline makes them unreachable: no
-	// database at or above it can hold either shape.
-	//
-	// A certificate now belongs to a host (v44). Rows written before that have
-	// an empty one and cannot be expressed in the model at all - they belong to
-	// no name, so no screen can show them and no handshake can pick them. They
-	// are dropped rather than left to render as a nameless ghost, and the count
-	// is logged: silent deletion and silent nonsense are both worse than a line
-	// saying what happened.
-	if res, err := s.db.Exec(`DELETE FROM certificates WHERE host = ''`); err == nil {
-		if n, _ := res.RowsAffected(); n > 0 {
-			slog.Info("dropped certificates that predate the host they answer for", "count", n)
+	if s.db.dialect == dialectPostgres {
+		if _, err := s.db.Exec(postgresIndexesSQL); err != nil {
+			return fmt.Errorf("store: migrate: %w", err)
 		}
 	}
-	// The developer credential became a KEY rather than a certificate (v46).
-	// Best effort: on a database that predates it the old column is dead
-	// weight, and leaving a dev_cert nobody reads is how a schema starts
-	// describing something the product no longer does.
-	_, _ = s.db.Exec(`ALTER TABLE users DROP COLUMN dev_cert`)
-	// And then one key per account became several (v67, dev_keys).
-	_, _ = s.db.Exec(`ALTER TABLE users DROP COLUMN dev_key`)
+	// The design phase's leftovers (certificates without a host, v44; the
+	// users' dev_cert and dev_key, v46 and v67) were cleaned here on every
+	// start until the first release, whose baseline (69) cannot hold either
+	// shape. Since v73 the certificates have no host column at all.
 	if err := s.seedDefaultSettings(); err != nil {
 		return err
 	}
@@ -3231,35 +3264,52 @@ func (s *Store) RecentPasswordHashes(ctx context.Context, userID string, n int) 
 	if err != nil {
 		return nil, fmt.Errorf("store: password history for user %q: %w", userID, err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var h string
-		if err := rows.Scan(&h); err != nil {
-			return nil, fmt.Errorf("store: password history for user %q: %w", userID, err)
-		}
-		out = append(out, h)
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: password history for user %q: %w", userID, err)
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+// AnotherRootThan says whether an enabled root other than id exists: the
+// question asked before demoting, disabling or deleting a root, answered by
+// counting rather than by reading every account.
+func (s *Store) AnotherRootThan(ctx context.Context, id string) (bool, error) {
+	var n int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM users WHERE root = ? AND enabled = ? AND id <> ?`, true, true, id).Scan(&n); err != nil {
+		return false, fmt.Errorf("store: look for another root than %q: %w", id, err)
+	}
+	return n > 0, nil
 }
 
 // DeleteUser removes a user (memberships and sessions cascade) and reports
 // whether it existed.
 func (s *Store) DeleteUser(ctx context.Context, id string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
-	if err != nil {
-		return false, fmt.Errorf("store: delete user %q: %w", id, err)
-	}
-	n, _ := res.RowsAffected()
-	if n > 0 {
-		if err := s.dropMobilePairings(ctx, "account "+id, "user_id = ?", id); err != nil {
-			return true, err
+	gone := false
+	err := s.inTx(ctx, "delete user "+id, func(tx *transaction) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("store: delete user %q: %w", id, err)
 		}
-		if err := s.dropLoginApprovals(ctx, id); err != nil {
-			return true, err
+		n, _ := res.RowsAffected()
+		gone = n > 0
+		if !gone {
+			return nil
 		}
+		return dropMobilePairingsOn(ctx, tx, "account "+id, "user_id = ?", id)
+	})
+	if err != nil || !gone {
+		return false, err
 	}
-	return n > 0, nil
+	s.sessionsChanged()
+	// After the commit, on its own: a pending sign-in approval lives minutes
+	// and answers to nobody once the account is gone, so one left behind by a
+	// failure here is noise rather than a device that still opens something.
+	if err := s.dropLoginApprovals(ctx, id); err != nil {
+		return true, err
+	}
+	return true, nil
 }
 
 // ListUsers returns every user ordered by username.
@@ -3488,15 +3538,18 @@ type Session struct {
 	// close (TENANT-04), unix seconds, 0 = no window: the sliding deadline
 	// never goes past it.
 	HoursUntil int64
+	// PairingID is the paired device whose app opened the session (MOBILE-02),
+	// "" for a sign-in. Removing the pairing ends the session.
+	PairingID string
 }
 
 // CreateSession persists a session.
 func (s *Store) CreateSession(ctx context.Context, sess Session) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, tenant_id, group_id, pending, next, method, expires_at, ttl, plane, created_at, ip, agent, hours_until)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (token_hash, user_id, tenant_id, group_id, pending, next, method, expires_at, ttl, plane, created_at, ip, agent, hours_until, pairing_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sess.TokenHash, sess.UserID, sess.TenantID, sess.GroupID, sess.Pending, sess.Next, sess.Method, sess.ExpiresAt, sess.TTL, sess.Plane,
-		sess.CreatedAt, sess.IP, sess.Agent, sess.HoursUntil)
+		sess.CreatedAt, sess.IP, sess.Agent, sess.HoursUntil, sess.PairingID)
 	if err != nil {
 		return fmt.Errorf("store: create session: %w", err)
 	}
@@ -3509,8 +3562,8 @@ func (s *Store) CreateSession(ctx context.Context, sess Session) error {
 func (s *Store) GetSession(ctx context.Context, tokenHash string) (Session, error) {
 	var sess Session
 	err := s.db.QueryRowContext(ctx,
-		`SELECT token_hash, user_id, tenant_id, group_id, pending, next, method, expires_at, ttl, plane, hours_until FROM sessions WHERE token_hash = ?`, tokenHash).
-		Scan(&sess.TokenHash, &sess.UserID, &sess.TenantID, &sess.GroupID, &sess.Pending, &sess.Next, &sess.Method, &sess.ExpiresAt, &sess.TTL, &sess.Plane, &sess.HoursUntil)
+		`SELECT token_hash, user_id, tenant_id, group_id, pending, next, method, expires_at, ttl, plane, hours_until, pairing_id FROM sessions WHERE token_hash = ?`, tokenHash).
+		Scan(&sess.TokenHash, &sess.UserID, &sess.TenantID, &sess.GroupID, &sess.Pending, &sess.Next, &sess.Method, &sess.ExpiresAt, &sess.TTL, &sess.Plane, &sess.HoursUntil, &sess.PairingID)
 	if err != nil {
 		return Session{}, fmt.Errorf("store: get session: %w", err)
 	}
@@ -3663,14 +3716,14 @@ func (s *Store) ListSessions(ctx context.Context, f SessionFilter, now int64) ([
 		args = append(args, f.Plane)
 	}
 	if q := strings.TrimSpace(f.Search); q != "" {
-		where = append(where, "LOWER(u.username) LIKE ?")
-		args = append(args, "%"+strings.ToLower(q)+"%")
+		where = append(where, `LOWER(u.username) LIKE ? ESCAPE '\'`)
+		args = append(args, likeContains(strings.ToLower(q)))
 	}
 	if f.Narrowed {
 		if len(f.Tenants) == 0 {
 			where = append(where, "1 = 0")
 		} else {
-			where = append(where, "s.tenant_id IN (?"+strings.Repeat(", ?", len(f.Tenants)-1)+")")
+			where = append(where, "s.tenant_id IN ("+placeholders(len(f.Tenants))+")")
 			for _, t := range f.Tenants {
 				args = append(args, t)
 			}
@@ -3708,31 +3761,70 @@ func (s *Store) ListSessions(ctx context.Context, f SessionFilter, now int64) ([
 	return out, total, rows.Err()
 }
 
-// SessionHashByID finds a live session by its public id, and whose it is.
-func (s *Store) SessionHashByID(ctx context.Context, id string) (hash, userID, plane string, err error) {
-	if len(id) != 16 {
-		return "", "", "", fmt.Errorf("store: session %q: %w", id, sql.ErrNoRows)
-	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT token_hash, user_id, plane FROM sessions WHERE token_hash LIKE ?`, id+"%").Scan(&hash, &userID, &plane)
-	if err != nil {
-		return "", "", "", fmt.Errorf("store: session %q: %w", id, err)
-	}
-	return hash, userID, plane, nil
+// SessionRef is one session found by its public id: its key in the store,
+// whose it is, on which plane, in which tenant.
+type SessionRef struct {
+	Hash, UserID, Plane, TenantID string
 }
 
-// SessionTenantByID is the active organisation of one session, "" for none.
-func (s *Store) SessionTenantByID(ctx context.Context, id string) (string, error) {
-	if len(id) != 16 {
-		return "", fmt.Errorf("store: session %q: %w", id, sql.ErrNoRows)
+// sessionIDShape is a public session id: the first sixteen hex digits of the
+// token's hash (SessionID).
+var sessionIDShape = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+// SessionByID finds a session by its public id, or an error wrapping
+// sql.ErrNoRows. The id is checked against its shape before it reaches SQL:
+// it used to be matched with LIKE id||'%', where a "%" or "_" in a sent id
+// was a wildcard.
+func (s *Store) SessionByID(ctx context.Context, id string) (SessionRef, error) {
+	if !sessionIDShape.MatchString(id) {
+		return SessionRef{}, fmt.Errorf("store: session %q: a session id is 16 lowercase hex digits: %w", id, sql.ErrNoRows)
 	}
-	var tenant string
+	var ref SessionRef
 	err := s.db.QueryRowContext(ctx,
-		`SELECT tenant_id FROM sessions WHERE token_hash LIKE ?`, id+"%").Scan(&tenant)
+		`SELECT token_hash, user_id, plane, tenant_id FROM sessions WHERE substr(token_hash, 1, 16) = ?`, id).
+		Scan(&ref.Hash, &ref.UserID, &ref.Plane, &ref.TenantID)
 	if err != nil {
-		return "", fmt.Errorf("store: session %q: %w", id, err)
+		return SessionRef{}, fmt.Errorf("store: session %q: %w", id, err)
 	}
-	return tenant, nil
+	return ref, nil
+}
+
+// SessionHashByID finds a live session by its public id, and whose it is.
+func (s *Store) SessionHashByID(ctx context.Context, id string) (hash, userID, plane string, err error) {
+	ref, err := s.SessionByID(ctx, id)
+	return ref.Hash, ref.UserID, ref.Plane, err
+}
+
+// DeletePairingSessions ends every session a paired device's app opened
+// (MOBILE-02) and returns their token hashes, so the caches can drop them.
+func (s *Store) DeletePairingSessions(ctx context.Context, pairingID string) ([]string, error) {
+	if pairingID == "" {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT token_hash FROM sessions WHERE pairing_id = ?`, pairingID)
+	if err != nil {
+		return nil, fmt.Errorf("store: the sessions of device %q: %w", pairingID, err)
+	}
+	var hashes []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("store: the sessions of device %q: %w", pairingID, err)
+		}
+		hashes = append(hashes, h)
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: the sessions of device %q: %w", pairingID, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE pairing_id = ?`, pairingID); err != nil {
+		return nil, fmt.Errorf("store: end the sessions of device %q: %w", pairingID, err)
+	}
+	if len(hashes) > 0 {
+		s.sessionsChanged()
+	}
+	return hashes, nil
 }
 
 // DeleteSession revokes a single session. Deleting an absent session is not

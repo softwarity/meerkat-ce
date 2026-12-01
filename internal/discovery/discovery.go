@@ -812,23 +812,17 @@ func fromKubernetes(ctx context.Context) (Result, error) {
 // fromKubernetesIn reads the services of namespace ns; own says it is this
 // gateway's, where a service resolves under its bare name.
 func fromKubernetesIn(ctx context.Context, ns string, own bool) (Result, error) {
-	token, err := os.ReadFile(saDir + "/token")
-	if err != nil {
-		return Result{}, fmt.Errorf("no service account token: %w", err)
-	}
-	client, err := k8sClient()
+	api, err := clusterAPI()
 	if err != nil {
 		return Result{}, err
 	}
-	host := os.Getenv("KUBERNETES_SERVICE_HOST")
-	port := os.Getenv("KUBERNETES_SERVICE_PORT")
-	if port == "" {
-		port = "443"
-	}
-	endpoint := fmt.Sprintf("https://%s/api/v1/namespaces/%s/services", net.JoinHostPort(host, port), url.PathEscape(ns))
-
+	endpoint := api.in(url.PathEscape(ns)).base + "/services"
 	var list k8sList
-	if err := getJSON(ctx, client, endpoint, &list, "Authorization", "Bearer "+strings.TrimSpace(string(token))); err != nil {
+	code, err := k8sDo(ctx, api, http.MethodGet, endpoint, nil, &list)
+	if err != nil && code >= http.StatusMultipleChoices {
+		return Result{}, fmt.Errorf("%s answered %d %s", endpoint, code, http.StatusText(code))
+	}
+	if err != nil {
 		return Result{}, err
 	}
 	out := make([]Service, 0, len(list.Items))

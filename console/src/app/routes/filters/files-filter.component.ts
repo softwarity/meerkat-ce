@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService, Edition, RouteFile, Spec } from '../../api.service';
 import { FileButtonComponent, FileDropDirective } from '../../shared/file-pick';
 import { argStr, patchSpec } from '../predicates/args';
+import { errorText } from '../../shared/http-error';
 
 // The "files" mode of a route (ROUTE-22): the files uploaded on it, served
 // under its own path - the font, stylesheet, script or image a UI asks for
@@ -242,7 +243,7 @@ export class FilesFilterComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Files_update_failed:The file could not be changed`);
+        this.error.set(errorText(e, $localize`:@@Files_update_failed:The file could not be changed`));
         this.load(id);
       },
     });
@@ -260,7 +261,7 @@ export class FilesFilterComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Files_remove_failed:The file could not be removed`);
+        this.error.set(errorText(e, $localize`:@@Files_remove_failed:The file could not be removed`));
       },
     });
   }

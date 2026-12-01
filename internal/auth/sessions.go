@@ -81,7 +81,7 @@ const profileSessionsBody = `    <style>
 `
 
 func (h *Handler) showProfileSessions(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -115,9 +115,9 @@ func (h *Handler) showProfileSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) doProfileSessions(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
-	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	// A session still owing a step (the second factor) is not signed in yet.
+	sess, ok := h.signedIn(w, r)
+	if !ok {
 		return
 	}
 	if err := r.ParseForm(); err != nil {

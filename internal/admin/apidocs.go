@@ -179,7 +179,7 @@ type testTokenRequest struct {
 func (a *API) mintTestToken(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body testTokenRequest
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	body.Username = strings.TrimSpace(body.Username)

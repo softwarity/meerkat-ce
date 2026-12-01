@@ -12,6 +12,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/license"
+	"github.com/softwarity/meerkat/internal/license/licensetest"
 	"github.com/softwarity/meerkat/internal/store"
 	"github.com/softwarity/meerkat/internal/store/dbtest"
 )
@@ -25,7 +26,7 @@ func guardFixture(t *testing.T, expires string) (*store.Store, *MigrationGuard, 
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	file, err := license.Sign(license.License{ID: "LIC-A", Licensee: "ACME", Edition: license.EditionTeam,
+	file, err := licensetest.Sign(license.License{ID: "LIC-A", Licensee: "ACME", Edition: license.EditionTeam,
 		Tenants: 1, Instances: 1, IssuedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
 		ExpiresAt: time.Date(2027, 12, 31, 12, 0, 0, 0, time.UTC), Expires: expires}, priv)
 	if err != nil {

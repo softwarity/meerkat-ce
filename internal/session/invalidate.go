@@ -42,6 +42,7 @@ func (m *Manager) Forget(tokenHash string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.cache, tokenHash)
+	m.sessionsDropped++
 }
 
 // ForgetUser drops every cached session belonging to a user, and every cached
@@ -58,6 +59,7 @@ func (m *Manager) ForgetUser(userID string) {
 			delete(m.cache, th)
 		}
 	}
+	m.sessionsDropped++
 	for th, e := range m.tokens {
 		if e.tok.UserID == userID {
 			delete(m.tokens, th)

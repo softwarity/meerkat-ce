@@ -44,13 +44,15 @@ import { zoned } from '../../shared/zoned-date.pipe';
 import { AuthoritiesPanelComponent } from './authorities-panel.component';
 import { MeService } from '../../me.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
-import {
+import type {
   CertificateDialogComponent,
   CertificateDialogData,
   CertificateDialogResult,
   CertificateDoor,
 } from './certificate-dialog.component';
 import { FileButtonComponent, FileDropDirective } from '../../shared/file-pick';
+import { errorText } from '../../shared/http-error';
+import { saveText } from '../../shared/save-text';
 
 // A pool, then a placement.
 //
@@ -186,7 +188,7 @@ export class TlsPageComponent {
     const r = this.certManager[plane];
     if (r.isLoading()) return $localize`:@@Cert_manager_looking:Looking for cert-manager...`;
     const err = r.error();
-    if (err) return $localize`:@@Cert_manager_unknown:Could not check for cert-manager: ${message(err)}:error:`;
+    if (err) return $localize`:@@Cert_manager_unknown:Could not check for cert-manager: ${errorText(err)}:error:`;
     const v = r.value();
     return v && !v.available ? (v.why ?? '') : '';
   }
@@ -338,7 +340,7 @@ export class TlsPageComponent {
         },
         error: (e) => {
           this.saving.set(false);
-          this.snack.open(message(e), undefined, { duration: 6000 });
+          this.snack.open(errorText(e), undefined, { duration: 6000 });
         },
       });
   }
@@ -347,10 +349,11 @@ export class TlsPageComponent {
 
   // A certificate made or imported from a plane's menu lands on that plane.
   protected async add(door: CertificateDoor, authority?: AcmeAuthority, plane?: Plane): Promise<void> {
+    const { CertificateDialogComponent: Dialog } = await import('./certificate-dialog.component');
     const res = await firstValueFrom(
       this.dialog
         .open<CertificateDialogComponent, CertificateDialogData, CertificateDialogResult | undefined>(
-          CertificateDialogComponent,
+          Dialog,
           {
             data: {
               door,
@@ -367,7 +370,7 @@ export class TlsPageComponent {
     if (!res) return;
     this.create(res, authority).subscribe({
       next: (created) => this.landOn(created, plane),
-      error: (err) => this.snack.open(message(err), undefined, { duration: 8000 }),
+      error: (err) => this.snack.open(errorText(err), undefined, { duration: 8000 }),
     });
   }
 
@@ -410,7 +413,7 @@ export class TlsPageComponent {
           this.snack.open($localize`:@@Asked_issuer:Certificate requested from ${fit[0].name}:issuer:`, undefined, { duration: 4000 });
           this.loadCertificates();
         },
-        error: (e) => this.snack.open(message(e), undefined, { duration: 8000 }),
+        error: (e) => this.snack.open(errorText(e), undefined, { duration: 8000 }),
       });
       return;
     }
@@ -456,7 +459,7 @@ export class TlsPageComponent {
         });
         this.loadCertificates();
       },
-      error: (e) => this.snack.open(message(e), undefined, { duration: 8000 }),
+      error: (e) => this.snack.open(errorText(e), undefined, { duration: 8000 }),
     });
   }
 
@@ -521,7 +524,7 @@ export class TlsPageComponent {
           location.href = away;
           return;
         }
-        this.snack.open(message(err), undefined, { duration: 6000 });
+        this.snack.open(errorText(err), undefined, { duration: 6000 });
       },
     });
   }
@@ -556,7 +559,7 @@ export class TlsPageComponent {
   protected retry(c: Certificate): void {
     this.api.retryAcmeOrder(c.id).subscribe({
       next: () => this.loadCertificates(),
-      error: (err) => this.snack.open(message(err), undefined, { duration: 8000 }),
+      error: (err) => this.snack.open(errorText(err), undefined, { duration: 8000 }),
     });
   }
 
@@ -566,8 +569,8 @@ export class TlsPageComponent {
       : this.api.downloadCertificate(c.id);
     const file = this.nameOf(c).replace('*', 'wildcard');
     call.subscribe({
-      next: (text) => saveFile(file + (c.pending ? '.csr' : '.pem'), text),
-      error: (e) => this.snack.open(message(e), undefined, { duration: 6000 }),
+      next: (text) => saveText(file + (c.pending ? '.csr' : '.pem'), text, 'application/x-pem-file'),
+      error: (e) => this.snack.open(errorText(e), undefined, { duration: 6000 }),
     });
   }
 
@@ -612,7 +615,7 @@ export class TlsPageComponent {
         }
         const conflicts = (err.error?.conflicts ?? []) as CertConflict[];
         if (!conflicts.length) {
-          this.snack.open(message(err), undefined, { duration: 8000 });
+          this.snack.open(errorText(err), undefined, { duration: 8000 });
           return;
         }
         // Somebody already answers for one of these names on that door: say
@@ -761,7 +764,7 @@ export class TlsPageComponent {
       error: (e) => {
         this.saving.set(false);
         back();
-        this.snack.open(message(e), undefined, { duration: 12000 });
+        this.snack.open(errorText(e), undefined, { duration: 12000 });
       },
     });
   }
@@ -866,7 +869,7 @@ export class TlsPageComponent {
       error: (e) => {
         this.saving.set(false);
         this.unpick(plane);
-        this.snack.open(message(e), undefined, { duration: 12000 });
+        this.snack.open(errorText(e), undefined, { duration: 12000 });
       },
     });
   }
@@ -1260,20 +1263,6 @@ export class AdoptDialogComponent {
     this.fileName.set(file.name);
   }
 }
-function message(e: unknown): string {
-  const err = e as { error?: { error?: string }; message?: string };
-  return err?.error?.error ?? err?.message ?? $localize`:@@Something_went_wrong:Something went wrong`;
-}
-
-function saveFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/x-pem-file' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 function guessOs(): Os {
   const ua = navigator.userAgent;
   if (/Windows/i.test(ua)) return 'windows';

@@ -121,7 +121,7 @@ func (h *Handler) passkeysEnabled(w http.ResponseWriter, r *http.Request) bool {
 // passkeySession resolves a COMPLETE session (no pending step) or answers
 // 401; the passkey endpoints are JSON, never redirects.
 func (h *Handler) passkeySession(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		http.Error(w, "authentication required", http.StatusUnauthorized)
 		return store.Session{}, store.User{}, false

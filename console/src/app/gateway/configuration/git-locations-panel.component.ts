@@ -12,6 +12,7 @@ import { ApiService, ConfigForge, ConfigRemote, ConfigRemoteCheck } from '../../
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { SecretFieldComponent } from '../../shared/secret-field.component';
+import { errorText } from '../../shared/http-error';
 
 // The named git locations (CFG-07), in the drawer: the form at the top, the
 // locations already there underneath.
@@ -803,9 +804,8 @@ export class GitLocationsPanelComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 6000 },
     );

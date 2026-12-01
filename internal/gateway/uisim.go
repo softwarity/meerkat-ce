@@ -1,9 +1,7 @@
 package gateway
 
 import (
-	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
@@ -65,30 +63,13 @@ func uiSimCookie(r *http.Request, route string) string {
 // cookie and a swagger test token apart: neither verifies as the other.
 func (rt *Router) uiSimSign(c uiSimClaims) string {
 	payload, _ := json.Marshal(c)
-	mac := hmac.New(sha256.New, rt.simKey())
-	mac.Write([]byte("ui-test\x00"))
-	mac.Write(payload)
-	return base64.RawURLEncoding.EncodeToString(payload) + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return rt.seal(uiSimLabel, payload)
 }
 
 // uiSimOpen verifies a cookie value; false for anything forged or expired.
 func (rt *Router) uiSimOpen(v string) (uiSimClaims, bool) {
-	p64, m64, ok := strings.Cut(v, ".")
+	payload, ok := rt.open(uiSimLabel, v)
 	if !ok {
-		return uiSimClaims{}, false
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(p64)
-	if err != nil {
-		return uiSimClaims{}, false
-	}
-	sig, err := base64.RawURLEncoding.DecodeString(m64)
-	if err != nil {
-		return uiSimClaims{}, false
-	}
-	mac := hmac.New(sha256.New, rt.simKey())
-	mac.Write([]byte("ui-test\x00"))
-	mac.Write(payload)
-	if !hmac.Equal(sig, mac.Sum(nil)) {
 		return uiSimClaims{}, false
 	}
 	var c uiSimClaims

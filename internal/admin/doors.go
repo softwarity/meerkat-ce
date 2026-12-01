@@ -139,7 +139,7 @@ func (a *API) putDoor(w http.ResponseWriter, r *http.Request, actor store.User) 
 		ProxyAddresses []string `json:"proxyAddresses"`
 	}
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed door: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed door: "+err.Error())
 		return
 	}
 	names, err := proxiedNames(p.Names)
@@ -260,7 +260,7 @@ func (a *API) putPorts(w http.ResponseWriter, r *http.Request, actor store.User)
 		HTTP bool `json:"http"`
 	}
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed ports: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed ports: "+err.Error())
 		return
 	}
 	cfg := a.st.RawTLS(r.Context())

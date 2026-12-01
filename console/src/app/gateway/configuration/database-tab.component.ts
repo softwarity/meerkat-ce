@@ -21,6 +21,7 @@ import {
   PlatformName,
 } from '../../api.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
+import { FormFieldComponent } from '../../shared/form-field.component';
 import { PauseService } from '../../shared/pause.service';
 import { SnippetComponent } from '../../shared/snippet.component';
 import { zoned } from '../../shared/zoned-date.pipe';
@@ -34,6 +35,8 @@ import {
   switchToPostgres,
   wayBackFromPostgres,
 } from './database-procedure';
+import { errorText } from '../../shared/http-error';
+import { saveText } from '../../shared/save-text';
 
 // The database tab (STORE-05): the whole database backed up, restored and
 // moved between the embedded one and PostgreSQL.
@@ -76,6 +79,7 @@ type Step = 'create' | 'test' | 'pause' | 'copy' | 'download' | 'load' | 'switch
     MatSelectModule,
     MatSlideToggleModule,
     EeLockComponent,
+    FormFieldComponent,
     SnippetComponent,
   ],
   styleUrl: './configuration-cards.scss',
@@ -171,10 +175,24 @@ type Step = 'create' | 'test' | 'pause' | 'copy' | 'download' | 'load' | 'switch
             <mat-label i18n="@@User">User</mat-label>
             <input matInput autocomplete="off" [value]="t().user" (input)="set('user', $any($event.target).value)" />
           </mat-form-field>
-          <mat-form-field class="field">
-            <mat-label i18n="@@Password">Password</mat-label>
-            <input matInput autocomplete="off" spellcheck="false" [value]="t().password" (input)="set('password', $any($event.target).value)" />
-          </mat-form-field>
+          <!-- The database's password, not the person's login: a one-line
+               textarea masked in CSS, out of the password managers' reach. -->
+          <app-form-field class="field" i18n-label="@@Password" label="Password" masked revealable>
+            <textarea
+              matInput
+              rows="1"
+              class="oneline"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              data-bwignore="true"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              [value]="t().password"
+              (input)="set('password', $any($event.target).value)"
+              (keydown.enter)="$event.preventDefault()"
+            ></textarea>
+          </app-form-field>
           <mat-form-field class="field">
             <mat-label i18n="@@SSL_mode">SSL mode</mat-label>
             <mat-select [value]="t().sslmode" (selectionChange)="set('sslmode', $event.value)">
@@ -705,12 +723,7 @@ export class ConfigurationDatabaseComponent {
     this.api.snapshot(kind).subscribe({
       next: (blob) => {
         this.busy.set(false);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `meerkat-${new Date().toISOString().slice(0, 10)}.${kind === 'postgres' ? 'sql' : 'db'}`;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveText(`meerkat-${new Date().toISOString().slice(0, 10)}.${kind === 'postgres' ? 'sql' : 'db'}`, blob);
       },
       error: (err: unknown) => {
         this.busy.set(false);
@@ -743,9 +756,8 @@ export class ConfigurationDatabaseComponent {
   // authentication refused, a certificate nobody here can verify - and it is
   // read while fixing a field, not in the eight seconds a timer allows.
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       $localize`:@@Close:Close`,
     );
   }

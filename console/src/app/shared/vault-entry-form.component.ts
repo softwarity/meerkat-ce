@@ -7,6 +7,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, SecretLocation, VaultEntry } from '../api.service';
 import { FormFieldComponent } from './form-field.component';
 import { VaultService } from './vault.service';
+import { errorText } from './http-error';
 
 // What a vault entry is edited WITH, wherever it is edited.
 //
@@ -401,9 +402,8 @@ export class VaultEntryFormComponent implements OnInit {
   }
 
   private failed(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.error.set(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+      errorText(err, $localize`:@@Save_failed:Save failed`),
     );
     this.saving.set(false);
   }

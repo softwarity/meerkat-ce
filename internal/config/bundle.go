@@ -262,7 +262,16 @@ func UnmarshalBundle(body []byte) (*Document, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: this package cannot be opened: %w", err)
 	}
+	// A package is a few megabytes on the wire and may say anything about
+	// what it holds once inflated: the count and the total are bounded as it
+	// is read, on the bytes actually produced rather than the sizes the
+	// archive claims.
+	if len(zr.File) > maxBundleEntries {
+		return nil, fmt.Errorf("config: the package holds %d files: at most %d are read",
+			len(zr.File), maxBundleEntries)
+	}
 	files := map[string][]byte{}
+	var total int64
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
@@ -278,10 +287,21 @@ func UnmarshalBundle(body []byte) (*Document, error) {
 		if err != nil {
 			return nil, fmt.Errorf("config: package %s: %w", name, err)
 		}
-		content, err := io.ReadAll(io.LimitReader(rc, maxAsset))
+		content, err := io.ReadAll(io.LimitReader(rc, maxAsset+1))
 		_ = rc.Close()
 		if err != nil {
 			return nil, fmt.Errorf("config: package %s: %w", name, err)
+		}
+		// Refused rather than cut: a file read short is a different file, and
+		// the import would apply it without a word.
+		if len(content) > maxAsset {
+			return nil, fmt.Errorf("config: package %s is larger than %d MiB, the most one file may hold",
+				name, maxAsset>>20)
+		}
+		total += int64(len(content))
+		if total > maxBundleBytes {
+			return nil, fmt.Errorf("config: the package inflates past %d MiB: at most %d MiB are read",
+				maxBundleBytes>>20, maxBundleBytes>>20)
 		}
 		files[name] = content
 	}
@@ -343,6 +363,15 @@ func Assemble(files map[string][]byte) (*Document, error) {
 // background over ~1 400 000 characters of its own. This stops a package from
 // being read into memory before any of those refusals can happen.
 const maxAsset = store.MaxRouteFileBytes
+
+// maxBundleEntries and maxBundleBytes bound a whole package once inflated: the
+// files it may hold, and what they may weigh together. A package arrives
+// compressed, and a few kilobytes of ZIP can claim gigabytes; both sit far
+// above any configuration a gateway exports.
+const (
+	maxBundleEntries = 20000
+	maxBundleBytes   = 128 << 20
+)
 
 // inlineAssets puts the pictures back where the document points at them.
 func inlineAssets(doc *Document, files map[string][]byte) (*Document, error) {
@@ -461,8 +490,3 @@ func setPath(m map[string]any, keys []string, value string) {
 	}
 	cur[keys[len(keys)-1]] = value
 }
-
-// AssetDirName is where a Split puts the media, for the packages that have to
-// agree with it (see confrepo). Exported as a function rather than the constant
-// so that nothing outside can hold it as a compile-time value and drift.
-func AssetDirName() string { return assetDir }

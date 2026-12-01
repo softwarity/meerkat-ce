@@ -2,7 +2,9 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -132,6 +134,13 @@ func (h *Handler) oauthRegister(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Open, but not a table anyone may fill: each registration is a row, and
+	// an agent registers once per connection, not a thousand times a minute.
+	if !h.regLimit.allow(r.Context(), "oauthreg|"+clientIP(r), oauthRegistrations, oauthRegistrationWindow) {
+		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable",
+			"too many registrations from this address: try again in 15 minutes")
+		return
+	}
 	var body struct {
 		ClientName   string   `json:"client_name"`
 		RedirectURIs []string `json:"redirect_uris"`
@@ -144,7 +153,7 @@ func (h *Handler) oauthRegister(w http.ResponseWriter, r *http.Request) {
 		ID: randomID(), Name: body.ClientName, RedirectURIs: body.RedirectURIs,
 	}
 	if err := h.st.SaveOAuthClient(r.Context(), client); err != nil {
-		oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", err.Error())
+		oauthStoreFailure(w, "invalid_redirect_uri", err, "the registration could not be recorded")
 		return
 	}
 	// Answered as STORED: the store trims and cuts the name, names a nameless
@@ -295,9 +304,11 @@ func (h *Handler) oauthApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	// The redirect_uri as the request GAVE it, "" when it named none: the
+	// exchange must then send the same one (RFC 6749, 4.1.3).
 	if err := h.st.SaveOAuthCode(r.Context(), store.OAuthCode{
 		Hash: hashTrust(code), ClientID: client.ID, UserID: user.ID,
-		RedirectURI: redirect, Challenge: asked.Get("code_challenge"),
+		RedirectURI: asked.Get("redirect_uri"), Challenge: asked.Get("code_challenge"),
 		Scope: scope, Resource: asked.Get("resource"),
 	}); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -340,7 +351,7 @@ func (h *Handler) checkAuthorizeRequest(w http.ResponseWriter, r *http.Request) 
 // consentActor requires a signed-in root, sending anyone else through the
 // console's own login first.
 func (h *Handler) consentActor(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		// Back here after the login, with the request intact.
 		next := r.URL.RequestURI()
@@ -388,11 +399,18 @@ func (h *Handler) oauthToken(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) exchangeCode(w http.ResponseWriter, r *http.Request) {
 	code, err := h.st.TakeOAuthCode(r.Context(), hashTrust(r.PostFormValue("code")))
 	if err != nil {
-		oauthError(w, http.StatusBadRequest, "invalid_grant", err.Error())
+		oauthStoreFailure(w, "invalid_grant", err, "the authorisation code could not be read")
 		return
 	}
 	if code.ClientID != r.PostFormValue("client_id") {
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "this code was issued to another client")
+		return
+	}
+	// The address the code was sent to, when the request named one: a code
+	// caught on its way to one address is not spent for another.
+	if code.RedirectURI != "" && r.PostFormValue("redirect_uri") != code.RedirectURI {
+		oauthError(w, http.StatusBadRequest, "invalid_grant",
+			"redirect_uri must be the one the authorisation request named")
 		return
 	}
 	if !pkceMatches(code.Challenge, r.PostFormValue("code_verifier")) {
@@ -424,7 +442,7 @@ func (h *Handler) exchangeCode(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) refreshToken(w http.ResponseWriter, r *http.Request) {
 	id, err := h.st.TakeRefreshToken(r.Context(), hashTrust(r.PostFormValue("refresh_token")), store.RefreshReuseWindow)
 	if err != nil {
-		oauthError(w, http.StatusBadRequest, "invalid_grant", err.Error())
+		oauthStoreFailure(w, "invalid_grant", err, "the refresh token could not be read")
 		return
 	}
 	access, hash, prefix, err := mintAgentToken()
@@ -436,7 +454,7 @@ func (h *Handler) refreshToken(w http.ResponseWriter, r *http.Request) {
 	// the list of connected agents. A refresh is one connection with a new
 	// key, not a second connection.
 	if err := h.st.RenewAPIToken(r.Context(), id, hash, prefix, time.Now().Add(accessTokenLife).Unix()); err != nil {
-		oauthError(w, http.StatusBadRequest, "invalid_grant", err.Error())
+		oauthStoreFailure(w, "invalid_grant", err, "the connection could not be renewed")
 		return
 	}
 	// The previous access token must stop with the refresh, not a cache
@@ -481,6 +499,27 @@ func (h *Handler) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// oauthRegistrations per oauthRegistrationWindow is what one address may
+// register on the agent endpoint.
+const (
+	oauthRegistrations      = 10
+	oauthRegistrationWindow = 15 * time.Minute
+)
+
+// oauthStoreFailure answers an error of the store on the agent endpoints. A
+// refusal the store words for the client (store.OAuthRefusal) is said as it
+// is, with code; anything else is the database's, logged here and answered
+// with what failed, never with what the database said.
+func oauthStoreFailure(w http.ResponseWriter, code string, err error, what string) {
+	var refusal store.OAuthRefusal
+	if errors.As(err, &refusal) {
+		oauthError(w, http.StatusBadRequest, code, refusal.Error())
+		return
+	}
+	slog.Error("agent endpoint: "+what, "err", err)
+	oauthError(w, http.StatusInternalServerError, "server_error", what)
 }
 
 // pkceMatches checks the S256 challenge against the verifier.

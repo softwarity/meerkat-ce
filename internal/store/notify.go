@@ -585,7 +585,23 @@ func jsonText(v any) (string, error) {
 //
 // An id a replacement or a withdrawal named before it arrived (RememberEnd)
 // is stored already ended: the caller then tells nobody, and mails nobody.
+//
+// With an id, the look and the write happen under the id's cluster lock: two
+// sends of one id at once, on one node or two, would otherwise both find
+// nothing and both write.
 func (s *Store) CreateNotification(ctx context.Context, n Notification, userIDs []string) (out Notification, existed bool, err error) {
+	if n.Ref == "" {
+		return s.createNotification(ctx, n, userIDs)
+	}
+	err = s.WithLock(ctx, lockShard("notify-ref:", n.Sender+"|"+n.Ref+"|"+n.TenantID), func(ctx context.Context) error {
+		var err error
+		out, existed, err = s.createNotification(ctx, n, userIDs)
+		return err
+	})
+	return out, existed, err
+}
+
+func (s *Store) createNotification(ctx context.Context, n Notification, userIDs []string) (out Notification, existed bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return n, false, fmt.Errorf("store: create notification: %w", err)
@@ -661,10 +677,14 @@ func (s *Store) CreateNotification(ctx context.Context, n Notification, userIDs 
 		channelsText(n.Channels), n.MobileURL, n.MobileRoute); err != nil {
 		return n, false, fmt.Errorf("store: create notification: %w", err)
 	}
-	for _, u := range userIDs {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO notification_recipients (notification_id, user_id) VALUES (?, ?)`, n.ID, u); err != nil {
-			return n, false, fmt.Errorf("store: create notification %q, recipient %q: %w", n.ID, u, err)
+	for batch := range slices.Chunk(userIDs, rowsPerStatement) {
+		args := make([]any, 0, 2*len(batch))
+		for _, u := range batch {
+			args = append(args, n.ID, u)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notification_recipients (notification_id, user_id) VALUES (?, ?)`+
+			strings.Repeat(`, (?, ?)`, len(batch)-1), args...); err != nil {
+			return n, false, fmt.Errorf("store: create notification %q, %d recipients from %q: %w", n.ID, len(batch), batch[0], err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -1298,6 +1318,10 @@ func (s *Store) MarkCopies(ctx context.Context, ids []string, userID, mark strin
 		users = append(users, u)
 	}
 	_ = rows.Close()
+	// A read cut short would leave readers untold of a mark they made.
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: mark %s: %w", mark, err)
+	}
 	stamps := strings.Count(set, "?")
 	setArgs := make([]any, 0, stamps+len(args))
 	for range stamps {

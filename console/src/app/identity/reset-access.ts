@@ -2,7 +2,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom, Observable } from 'rxjs';
 import { ApiService, PasswordReset } from '../api.service';
-import { PasswordDialogComponent } from './password-dialog.component';
+import { errorText } from '../shared/http-error';
 
 // A password reset, from the account drawer or the members table (AUTH-25):
 // the person's way back in is chosen first - a temporary password shown once,
@@ -29,14 +29,15 @@ export async function resetAccess(
   );
   if (choice !== 'show' && choice !== 'mail') return;
   reset(choice === 'mail').subscribe({
-    next: ({ password, email, validHours }) => {
+    next: async ({ password, email, validHours }) => {
       if (choice === 'mail') {
         snack.open($localize`:@@Reset_link_mailed_EMAIL:Reset link mailed to ${email}:EMAIL:`, undefined, { duration: 4000 });
         return;
       }
+      const { PasswordDialogComponent } = await import('./password-dialog.component');
       dialog.open(PasswordDialogComponent, { data: { username: target.username, password, validHours } });
     },
     error: (e: { error?: { error?: string } }) =>
-      snack.open(e?.error?.error ?? $localize`:@@Reset_failed:Reset failed`, undefined, { duration: 5000 }),
+      snack.open(errorText(e, $localize`:@@Reset_failed:Reset failed`), undefined, { duration: 5000 }),
   });
 }

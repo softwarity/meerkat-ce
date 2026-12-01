@@ -20,7 +20,6 @@ import {
   EndpointsAnswer,
   quantile,
   sumBuckets,
-  TrafficRoute,
   TrafficSample,
   TrafficService,
 } from './traffic.service';
@@ -388,7 +387,4 @@ export class MetricsPageComponent {
       }),
     };
   }
-
-  protected trackRoute = (_: number, r: { id: string }) => r.id;
-  protected readonly routeOf = (r: TrafficRoute) => r.name || r.id;
 }

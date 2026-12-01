@@ -16,6 +16,7 @@ import { ApiService, AuthProvider, Settings } from '../../api.service';
 import { AuthProviderEditorComponent } from './auth-provider-editor.component';
 import { LocalProviderEditorComponent } from './local-provider-editor.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
+import { errorText } from '../../shared/http-error';
 
 // External authentication (AUTH-19), infra plane: the authorities people may
 // sign in through. A directory or an identity provider is a third-party
@@ -105,36 +106,37 @@ export class AuthProvidersPageComponent {
     });
   }
 
+  // Each switch writes its own field only, on top of the settings read again
+  // just before (updateSettings, which also queues the writes); refused, only
+  // that field goes back.
   protected setConfirmHours(hours: number): void {
-    const s = this.settings;
-    if (!s) return;
+    if (!this.settings) return;
+    const before = this.confirmHours();
     this.confirmHours.set(hours);
-    this.api.saveSettings({ ...s, confirmHours: hours }).subscribe({
+    this.api.updateSettings({ confirmHours: hours }).subscribe({
       next: (saved) => (this.settings = saved),
-      error: () => {
-        this.confirmHours.set(s.confirmHours || 24);
-        this.snack.open($localize`:@@Save_failed:Save failed`, undefined, { duration: 4000 });
+      error: (err: unknown) => {
+        this.confirmHours.set(before);
+        this.snack.open(errorText(err, $localize`:@@Save_failed:Save failed`), undefined, { duration: 4000 });
       },
     });
   }
 
   protected setSignUpOpen(on: boolean): void {
-    const s = this.settings;
-    if (!s) return;
+    if (!this.settings) return;
+    const before = this.signUpOpen();
     this.signUpOpen.set(on);
     this.savingSignUp.set(true);
-    this.api.saveSettings({ ...s, selfRegistration: on }).subscribe({
+    this.api.updateSettings({ selfRegistration: on }).subscribe({
       next: (saved) => {
         this.settings = saved;
         this.savingSignUp.set(false);
       },
       error: (err) => {
-        this.signUpOpen.set(s.selfRegistration);
+        this.signUpOpen.set(before);
         this.savingSignUp.set(false);
         this.snack.open(
-          typeof (err as { error?: { error?: string } })?.error?.error === 'string'
-            ? (err as { error: { error: string } }).error.error
-            : $localize`:@@Save_failed:Save failed`,
+          errorText(err, $localize`:@@Save_failed:Save failed`),
           undefined,
           { duration: 4000 },
         );
@@ -201,9 +203,8 @@ export class AuthProvidersPageComponent {
       },
       error: (err: unknown) => {
         this.toggling.set('');
-        const e = err as { error?: { error?: string } };
         this.snack.open(
-          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+          errorText(err, $localize`:@@Save_failed:Save failed`),
           undefined,
           { duration: 6000 },
         );

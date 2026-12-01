@@ -127,7 +127,7 @@ type certManagerPayload struct {
 func (a *API) askCertManager(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p certManagerPayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	plane, err := requestedPlane(p.Plane)

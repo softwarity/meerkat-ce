@@ -41,7 +41,7 @@ type probePayload struct {
 func (a *API) probeRoutes(w http.ResponseWriter, r *http.Request, _ store.User) {
 	var p probePayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed probe: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed probe: "+err.Error())
 		return
 	}
 	if p.TargetRouteID == "" && p.Request == nil {

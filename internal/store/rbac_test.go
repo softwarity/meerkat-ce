@@ -32,6 +32,100 @@ func seedHierarchy(ctx context.Context, t *testing.T, s *Store) {
 	}
 }
 
+// A save names its tenant, and an id is not a perimeter: the group of another
+// tenant carrying the same id is left as it was, and the save says why.
+func TestAGroupIsNotRewrittenFromAnotherTenant(t *testing.T) {
+	s, ctx := rbacStore(t)
+	seedHierarchy(ctx, t, s)
+	for _, id := range []string{"t1", "t2"} {
+		if err := s.SaveTenant(ctx, Tenant{ID: id, Name: id, Enabled: true}); err != nil {
+			t.Fatalf("SaveTenant: %v", err)
+		}
+	}
+	if err := s.SaveGroup(ctx, Group{ID: "g1", TenantID: "t1", Name: "staff", Roles: []string{"editor"}}); err != nil {
+		t.Fatalf("SaveGroup: %v", err)
+	}
+	if err := s.SaveGroup(ctx, Group{ID: "g1", TenantID: "t2", Name: "taken", Roles: []string{"admin"}}); err == nil {
+		t.Fatal("a group of t1 was saved from t2")
+	}
+	g, err := s.GetGroup(ctx, "g1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.TenantID != "t1" || g.Name != "staff" || !reflect.DeepEqual(g.Roles, []string{"editor"}) {
+		t.Fatalf("the group of t1 changed: %+v", g)
+	}
+	// Its own tenant still saves it.
+	if err := s.SaveGroup(ctx, Group{ID: "g1", TenantID: "t1", Name: "crew", Roles: []string{"viewer"}}); err != nil {
+		t.Fatalf("SaveGroup in its own tenant: %v", err)
+	}
+}
+
+// The groups of every member at once answer what asking each member does.
+func TestMembersGroupsIsMemberGroupsForEveryone(t *testing.T) {
+	s, ctx := rbacStore(t)
+	seedHierarchy(ctx, t, s)
+	if err := s.SaveTenant(ctx, Tenant{ID: "t1", Name: "acme", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"u1", "u2", "u3"} {
+		if err := s.CreateUser(ctx, User{ID: u, Username: u, PasswordHash: "h", Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SaveMembership(ctx, Membership{UserID: u, TenantID: "t1", Type: MemberUser, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, g := range []Group{{ID: "g1", TenantID: "t1", Name: "staff"}, {ID: "g2", TenantID: "t1", Name: "ops"}} {
+		if err := s.SaveGroup(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetMemberGroups(ctx, "t1", "u1", []string{"g1", "g2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMemberGroups(ctx, "t1", "u2", []string{"g1"}); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.MembersGroups(ctx, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"u1", "u2", "u3"} {
+		one, err := s.MemberGroups(ctx, "t1", u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(one) != len(all[u]) {
+			t.Fatalf("%s: %d groups at once, %d one by one", u, len(all[u]), len(one))
+		}
+		for i := range one {
+			if one[i].ID != all[u][i].ID || one[i].Name != all[u][i].Name {
+				t.Fatalf("%s: %+v at once, %+v one by one", u, all[u], one)
+			}
+		}
+	}
+}
+
+// Whether another enabled root remains, without reading every account.
+func TestAnotherRootThan(t *testing.T) {
+	s, ctx := rbacStore(t)
+	for _, u := range []User{
+		{ID: "r1", Username: "r1", PasswordHash: "h", Enabled: true, Root: true},
+		{ID: "r2", Username: "r2", PasswordHash: "h", Enabled: false, Root: true},
+		{ID: "u1", Username: "u1", PasswordHash: "h", Enabled: true},
+	} {
+		if err := s.CreateUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]bool{"r1": false, "r2": true, "u1": true} {
+		if got, err := s.AnotherRootThan(ctx, id); err != nil || got != want {
+			t.Errorf("AnotherRootThan(%s) = %v (%v), want %v", id, got, err, want)
+		}
+	}
+}
+
 func TestEffectiveRolesClosure(t *testing.T) {
 	s, ctx := rbacStore(t)
 	seedHierarchy(ctx, t, s)

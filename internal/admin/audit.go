@@ -14,6 +14,8 @@ import (
 
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
+	"github.com/softwarity/meerkat/internal/vault"
 )
 
 // The audit trail (phase 2). Every administrative mutation records WHO changed
@@ -168,11 +170,7 @@ type changeSignal struct {
 
 // clip bounds one name. Long enough for anything a person reads on a screen.
 func clip(s string) string {
-	const most = 200
-	if len(s) <= most {
-		return s
-	}
-	return s[:most]
+	return textclip.Clip(s, 200)
 }
 
 // DecodeChange reads what crossed the bus back into an event. Exported for the
@@ -240,7 +238,7 @@ func diffFields(oldV, newV any) []store.FieldChange {
 		if jsonEqual(ov, nv) {
 			continue
 		}
-		changes = append(changes, store.FieldChange{Field: k, From: redact(k, ov), To: redact(k, nv)})
+		changes = append(changes, store.FieldChange{Field: k, From: redactField(k, ov), To: redactField(k, nv)})
 	}
 	return changes
 }
@@ -274,6 +272,27 @@ func jsonEqual(a, b any) bool {
 	return string(ab) == string(bb)
 }
 
+// redactField is redact for one named field, plus the rule a field cannot
+// carry in its own name: a map of HTTP headers (a collector's, a scheduled
+// call's) holds credentials under names nobody can list - Authorization,
+// DD-API-KEY, X-Honeycomb-Team. Every value is hidden, the names stay, and a
+// vault reference stays too: a reference is public, it is what the console
+// shows.
+func redactField(key string, v any) any {
+	if h, ok := v.(map[string]any); ok && strings.EqualFold(key, "headers") {
+		out := make(map[string]any, len(h))
+		for name, val := range h {
+			if s, ok := val.(string); ok && (s == "" || vault.IsRef(s)) {
+				out[name] = s
+				continue
+			}
+			out[name] = "***"
+		}
+		return out
+	}
+	return redact(key, v)
+}
+
 // redact replaces sensitive values with "***" so a secret never lands in the
 // trail - either because the key itself is sensitive, or because it hides
 // inside a nested object (walked recursively).
@@ -285,7 +304,7 @@ func redact(key string, v any) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, val := range t {
-			out[k] = redact(k, val)
+			out[k] = redactField(k, val)
 		}
 		return out
 	case []any:
@@ -324,6 +343,9 @@ func isSensitiveKey(k string) bool {
 
 // listAudit serves the audit trail, scoped to the caller. Query params:
 // actor, target, targetId, since, until (unix seconds), limit.
+//
+// The list is a screen's page: at most maxAuditList events, whatever ?limit=
+// asks; the export (auditExport) has its own, larger, ceiling.
 func (a *API) listAudit(w http.ResponseWriter, r *http.Request, actor store.User) {
 	f := store.AuditFilter{
 		ActorID:   strings.TrimSpace(r.URL.Query().Get("actor")),
@@ -333,7 +355,7 @@ func (a *API) listAudit(w http.ResponseWriter, r *http.Request, actor store.User
 		Kind:      strings.TrimSpace(r.URL.Query().Get("kind")),
 		Since:     atoi64(r.URL.Query().Get("since")),
 		Until:     atoi64(r.URL.Query().Get("until")),
-		Limit:     int(atoi64(r.URL.Query().Get("limit"))),
+		Limit:     listAuditLimit(atoi64(r.URL.Query().Get("limit"))),
 	}
 	// Scope by capability (RBAC-05): root sees all; otherwise the union of the
 	// domains the caller administers. infra-admin -> routing plane targets,
@@ -347,9 +369,8 @@ func (a *API) listAudit(w http.ResponseWriter, r *http.Request, actor store.User
 		return
 	}
 	f.Scope = scope
-	if f.Kind != "" && f.Kind != store.AuditKindAdmin && f.Kind != store.AuditKindSecurity {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("kind %q: expected %q (the changes) or %q (the sign-ins and the ways into an account)",
-			f.Kind, store.AuditKindAdmin, store.AuditKindSecurity))
+	if err := checkAuditKind(f.Kind); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	events, err := a.st.ListAuditEvents(r.Context(), f)
@@ -497,7 +518,7 @@ type auditSettingsPut struct {
 func (a *API) putAuditSettings(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p auditSettingsPut
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed audit settings: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed audit settings: "+err.Error())
 		return
 	}
 	if p.RetentionDays == 0 && p.EndpointRetentionDays == 0 {
@@ -523,6 +544,26 @@ func (a *API) putAuditSettings(w http.ResponseWriter, r *http.Request, actor sto
 			map[string]int{"endpointRetentionDays": before}, map[string]int{"endpointRetentionDays": p.EndpointRetentionDays})
 	}
 	a.getAuditSettings(w, r, actor)
+}
+
+// checkAuditKind refuses a kind the trail does not have, naming the two it has.
+func checkAuditKind(kind string) error {
+	if kind != "" && kind != store.AuditKindAdmin && kind != store.AuditKindSecurity {
+		return fmt.Errorf("kind %q: expected %q (the changes) or %q (the sign-ins and the ways into an account)",
+			kind, store.AuditKindAdmin, store.AuditKindSecurity)
+	}
+	return nil
+}
+
+// csvCell keeps a cell from being read as a formula. A spreadsheet runs a
+// cell that starts with = + - or @ (and a tab or a carriage return in front of
+// one), and the trail is full of text somebody else typed: a route's name, a
+// user's full name, a header a service sent. A leading quote makes it text.
+func csvCell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // exportLimit bounds one export. A year of a busy installation's trail fits;
@@ -556,9 +597,13 @@ func (a *API) exportAudit(w http.ResponseWriter, r *http.Request, actor store.Us
 		Limit:     exportLimit + 1,
 		Scope:     scope,
 	}
+	if err := checkAuditKind(f.Kind); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	events, err := a.st.ListAuditEvents(r.Context(), f)
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		a.internal(w, err)
 		return
 	}
 	truncated := len(events) > exportLimit
@@ -596,13 +641,32 @@ func (a *API) exportAudit(w http.ResponseWriter, r *http.Request, actor store.Us
 				call = string(b)
 			}
 		}
-		_ = cw.Write([]string{
+		row := []string{
 			time.Unix(e.At, 0).UTC().Format(time.RFC3339), e.Action, actorName, e.ActorToken,
 			e.Target, e.TargetID, e.TargetName, org, e.IP, e.Detail, changes, call,
-		})
+		}
+		for i := range row {
+			row[i] = csvCell(row[i])
+		}
+		_ = cw.Write(row)
 	}
 	if truncated {
 		_ = cw.Write([]string{"", "truncated", "", "", "", "", "", "", "", fmt.Sprintf("only the %d most recent events: narrow the period", exportLimit), "", ""})
 	}
 	cw.Flush()
+}
+
+// maxAuditList bounds one page of the trail: the console asks for 500.
+const maxAuditList = 1000
+
+// listAuditLimit is the page size a ?limit= asks for, within 1..maxAuditList;
+// 0 or nothing leaves the store's default.
+func listAuditLimit(n int64) int {
+	switch {
+	case n <= 0:
+		return 0
+	case n > maxAuditList:
+		return maxAuditList
+	}
+	return int(n)
 }

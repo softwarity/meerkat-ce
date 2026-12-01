@@ -32,8 +32,10 @@ const stepPhone = "phone-approval"
 // PhoneApprover is what ee/mobile does for the step.
 type PhoneApprover interface {
 	// Enrolled says the account has a device that approves its sign-ins,
-	// and the gateway lets it: the approval is on, the app is offered.
-	Enrolled(ctx context.Context, userID string) bool
+	// and the gateway lets it: the approval is on, the app is offered. An
+	// error when that cannot be told: the sign-in then stops, it never goes
+	// on without the factor.
+	Enrolled(ctx context.Context, userID string) (bool, error)
 	// Ask opens the account's request for this sign-in, closing the one
 	// before, and pushes it to the account's devices. A *PhonePaused when
 	// the approval is paused for the account.
@@ -87,8 +89,11 @@ func PhoneTopic(id string) string { return "login-approval:" + id }
 const EventPhone = "login-approval"
 
 // phoneEnrolled says the step is owed rather than the code's.
-func phoneEnrolled(ctx context.Context, userID string) bool {
-	return phoneApprover != nil && phoneApprover.Enrolled(ctx, userID)
+func phoneEnrolled(ctx context.Context, userID string) (bool, error) {
+	if phoneApprover == nil {
+		return false, nil
+	}
+	return phoneApprover.Enrolled(ctx, userID)
 }
 
 // phoneAskWindow and phoneAsks bound how many requests one account may
@@ -117,7 +122,7 @@ type phoneChallengeData struct {
 }
 
 func (h *Handler) showPhone(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -129,17 +134,23 @@ func (h *Handler) showPhone(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// The device was removed, or the approval turned off, since the password:
 	// the step owed is decided again, as if the password had just been typed.
-	if !phoneEnrolled(ctx, sess.UserID) {
+	enrolled, err := phoneEnrolled(ctx, sess.UserID)
+	if err != nil {
+		slog.Error("sign-in approval: whether the account approves on a phone could not be read", "user", sess.UserID, "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if !enrolled {
 		h.redecide(w, r, sess)
 		return
 	}
 	data := h.phoneData(r, sess.UserID)
+	// allow counts this request: one ask, one count.
 	if !h.regLimit.allow(ctx, "phone|"+sess.UserID, phoneAsks, phoneAskWindow) {
 		data.Notice, data.Error = text(h.tr(r, "errTooManyAttempts")), true
 		writeFlow(w, phoneChallengePage, data, http.StatusTooManyRequests)
 		return
 	}
-	h.regLimit.hit(ctx, "phone|"+sess.UserID)
 	req, err := phoneApprover.Ask(ctx, PhoneAsk{UserID: sess.UserID, SessionID: h.sm.CurrentID(r),
 		Browser: browserLabel(r), IP: clientIP(r)})
 	var paused *PhonePaused
@@ -185,11 +196,17 @@ func (h *Handler) redecide(w http.ResponseWriter, r *http.Request, sess store.Se
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	if step == "" || step == stepPhone {
+	if step == "" {
 		// Nothing owed any more (the approval was the only factor, and is
 		// gone): the sign-in completes as it would have, had the password
 		// been typed now.
 		h.finishFlow(w, r, sess)
+		return
+	}
+	if step == stepPhone {
+		// The phone is owed after all (a device paired in between): the
+		// approval page, never the end of the sign-in without it.
+		http.Redirect(w, r, "/"+stepPhone, http.StatusSeeOther)
 		return
 	}
 	if err := h.sm.SetPending(r.Context(), r, step); err != nil {
@@ -201,7 +218,7 @@ func (h *Handler) redecide(w http.ResponseWriter, r *http.Request, sess store.Se
 
 // doPhone is the page's form: go on once approved, or take the code.
 func (h *Handler) doPhone(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -270,7 +287,7 @@ func phoneStateKey(state string) string {
 // the plane it was opened on. An answer already given when the page connects
 // is told at once.
 func (h *Handler) phoneEvents(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != stepPhone || phoneApprover == nil || h.hub == nil {
 		http.Error(w, "no approval on the phone is pending on this session", http.StatusForbidden)
 		return

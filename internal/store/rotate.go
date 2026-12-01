@@ -51,8 +51,22 @@ func (s *Store) sealAtRest() error {
 		if err != nil {
 			return err
 		}
-		slog.Info("vault key rotation: sealed again under the new key", "values", n,
-			"next", "once every node runs with the new key, remove "+vault.PreviousKeyEnv)
+		// Counted again rather than trusted: a node still sealing with the
+		// previous key can write while this pass runs, and inviting the
+		// operator to remove that key with values still under it is inviting
+		// them to lose those values.
+		left, err := s.countStale(ctx)
+		if err != nil {
+			return err
+		}
+		if left > 0 {
+			slog.Warn("vault key rotation: some values are still sealed under the previous key",
+				"resealed", n, "left", left,
+				"next", "keep "+vault.PreviousKeyEnv+" set and restart once every node runs with the new key")
+		} else {
+			slog.Info("vault key rotation: sealed again under the new key", "values", n,
+				"next", "once every node runs with the new key, remove "+vault.PreviousKeyEnv)
+		}
 	}
 	// What a node of the previous build may have written in clear beside a
 	// migrated database, during a rolling upgrade (see sealPlainSettings).
@@ -148,23 +162,73 @@ func (s *Store) resealSetting(ctx context.Context, key, prefix string) (int, err
 	return 1, nil
 }
 
-func (s *Store) resealColumn(ctx context.Context, c sealedColumn) (int, error) {
+// sealedValue is one row of a sealed column, as read.
+type sealedValue struct{ id, value string }
+
+// readSealed lists a sealed column's rows. All of them or an error: a read
+// cut short would make the pass that follows report done on part of the list.
+func (s *Store) readSealed(ctx context.Context, c sealedColumn) ([]sealedValue, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+c.id+`, `+c.value+` FROM `+c.table+` WHERE `+c.where)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	type found struct{ id, value string }
-	var all []found
+	defer func() { _ = rows.Close() }()
+	var all []sealedValue
 	for rows.Next() {
-		var f found
+		var f sealedValue
 		if err := rows.Scan(&f.id, &f.value); err != nil {
-			_ = rows.Close()
-			return 0, err
+			return nil, err
 		}
 		all = append(all, f)
 	}
-	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return all, nil
+}
+
+// countStale counts what is still sealed under the previous key, columns and
+// settings alike.
+func (s *Store) countStale(ctx context.Context) (int, error) {
+	left := 0
+	for _, c := range sealedColumns {
+		all, err := s.readSealed(ctx, c)
+		if err != nil {
+			return 0, fmt.Errorf("store: vault key rotation, counting %s.%s: %w", c.table, c.value, err)
+		}
+		for _, f := range all {
+			if _, stale, err := s.vaultCipher.OpenStale(strings.TrimPrefix(f.value, c.prefix)); err == nil && stale {
+				left++
+			}
+		}
+	}
+	for _, c := range sealedSettings {
+		var stored, text string
+		err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, c.key).Scan(&stored)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return 0, fmt.Errorf("store: vault key rotation, counting setting %s: %w", c.key, err)
+		}
+		if json.Unmarshal([]byte(stored), &text) != nil || text == "" {
+			continue
+		}
+		if blob, sealed := strings.CutPrefix(text, c.prefix); sealed {
+			if _, stale, err := s.vaultCipher.OpenStale(blob); err == nil && stale {
+				left++
+			}
+		}
+	}
+	return left, nil
+}
+
+func (s *Store) resealColumn(ctx context.Context, c sealedColumn) (int, error) {
+	all, err := s.readSealed(ctx, c)
+	if err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, f := range all {
 		blob := strings.TrimPrefix(f.value, c.prefix)
@@ -179,12 +243,17 @@ func (s *Store) resealColumn(ctx context.Context, c sealedColumn) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		if _, err := s.db.ExecContext(ctx,
+		res, err := s.db.ExecContext(ctx,
 			`UPDATE `+c.table+` SET `+c.value+` = ? WHERE `+c.id+` = ? AND `+c.value+` = ?`,
-			c.prefix+fresh, f.id, f.value); err != nil {
+			c.prefix+fresh, f.id, f.value)
+		if err != nil {
 			return n, fmt.Errorf("%s: %w", f.id, err)
 		}
-		n++
+		// Zero when the row moved since it was read: whoever moved it wrote
+		// the value, and the count after the pass says whether it is fresh.
+		if done, _ := res.RowsAffected(); done > 0 {
+			n++
+		}
 	}
 	return n, nil
 }

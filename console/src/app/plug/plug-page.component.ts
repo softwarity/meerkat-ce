@@ -13,6 +13,7 @@ import { ApiService, PlugState } from '../api.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { FormFieldComponent } from '../shared/form-field.component';
 import { SnippetComponent } from '../shared/snippet.component';
+import { errorText } from '../shared/http-error';
 
 // The developer tunnel (DEV-11): Infra, Plug.
 //
@@ -170,7 +171,7 @@ export class PlugPageComponent {
         // gateway still holds it.
         error: (e: { error?: { error?: string } }) => {
           this.saving.set(false);
-          this.error.set(e.error?.error ?? $localize`:@@Plug_save_failed:The setting could not be saved.`);
+          this.error.set(errorText(e, $localize`:@@Plug_save_failed:The setting could not be saved.`));
           this.load();
         },
       });

@@ -99,17 +99,17 @@ const highlight = templateHighlight({ verbs: ['json', 'join', 'wrap', 'range', '
     `,
   ],
   template: `
-    <div class="label">Template</div>
+    <div class="label" i18n="@@Template">Template</div>
     <div class="editor" #host></div>
     @if (error(); as e) {
       <div class="out err">
-        <div class="out-head"><mat-icon>error_outline</mat-icon><span>This template cannot be saved</span></div>
+        <div class="out-head"><mat-icon>error_outline</mat-icon><span i18n="@@This_template_cannot_be_saved">This template cannot be saved</span></div>
         <pre class="out-body">{{ e }}</pre>
       </div>
     } @else if (output(); as o) {
       <div class="out">
         <div class="out-head">
-          <mat-icon>play_arrow</mat-icon><span>What an application receives, for a caller named {{ callerName }}</span>
+          <mat-icon>play_arrow</mat-icon><span i18n="@@What_an_application_receives">What an application receives, for a caller named {{ callerName }}</span>
         </div>
         <pre class="out-body">{{ o }}</pre>
       </div>

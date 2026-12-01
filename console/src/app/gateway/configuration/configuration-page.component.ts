@@ -11,6 +11,8 @@ import { GitLocationsPanelComponent } from './git-locations-panel.component';
 import { ConfigurationYamlComponent } from './configuration-yaml.component';
 import { ApiService, SavedConfiguration } from '../../api.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { errorText } from '../../shared/http-error';
+import { saveText } from '../../shared/save-text';
 
 // Configuration - INFRA plane, root only, because everything under it crosses
 // both planes at once: routes belong to infra, authorities and settings to the
@@ -266,14 +268,16 @@ export class ConfigurationPageComponent {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        const e = err as { error?: { error?: string } };
-        this.snack.open(typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`, undefined, { duration: 6000 });
+        this.snack.open(errorText(err), undefined, { duration: 6000 });
       },
     });
   }
 
   protected download(c: SavedConfiguration): void {
-    this.api.exportConfiguration(c.id).subscribe({ next: (text) => this.save(text, c.name), error: () => undefined });
+    this.api.exportConfiguration(c.id).subscribe({
+      next: (text) => this.save(text, c.name),
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
+    });
   }
 
   protected downloadRunning(): void {
@@ -281,12 +285,7 @@ export class ConfigurationPageComponent {
   }
 
   private save(text: string, name: string): void {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/yaml' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `meerkat-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.yaml`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveText(`meerkat-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.yaml`, text, 'application/yaml');
   }
 
   protected openGit(): void {

@@ -198,7 +198,7 @@ func kebab(s string) string {
 func (a *API) stashSecret(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var req stashRequest
 	if err := decodeStrict(r, &req); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	holders := a.secretHolders()

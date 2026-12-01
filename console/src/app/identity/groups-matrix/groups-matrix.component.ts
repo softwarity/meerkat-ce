@@ -11,13 +11,14 @@ import { firstValueFrom, forkJoin } from 'rxjs';
 import { ApiService, Group, Role } from '../../api.service';
 import { FilteredRoleRow, filterRoleTree } from '../../shared/role-tree';
 import { TreePrefixComponent } from '../../shared/tree-prefix.component';
-import {
+import type {
   GroupDialogComponent,
   GroupDialogData,
   GroupDialogResult,
 } from '../group-dialog.component';
 import { IdentityDrawer } from '../identity-drawer';
 import { LiveChangesService } from '../../shared/live-changes.service';
+import { errorText } from '../../shared/http-error';
 
 // The per-tenant groups matrix (RBAC-02): rows are the GLOBAL role catalogue,
 // columns are this tenant's groups, a cell checkbox = the role belongs to the
@@ -217,9 +218,10 @@ export class GroupsMatrixComponent {
   }
 
   protected async addGroup(): Promise<void> {
+    const { GroupDialogComponent: Dialog } = await import('../group-dialog.component');
     const res = await firstValueFrom(
       this.dialog
-        .open<GroupDialogComponent, GroupDialogData, GroupDialogResult | undefined>(GroupDialogComponent, {
+        .open<GroupDialogComponent, GroupDialogData, GroupDialogResult | undefined>(Dialog, {
           width: '440px',
           data: { title: $localize`:@@New_group:New group`, confirmLabel: $localize`:@@Create:Create` },
         })
@@ -244,6 +246,5 @@ export class GroupsMatrixComponent {
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

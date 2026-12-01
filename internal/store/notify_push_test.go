@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,7 @@ func pushFixture(t *testing.T) (*Store, context.Context) {
 	st, ctx := openPairings(t), context.Background()
 	for _, p := range []MobilePairing{
 		{ID: "p1", UserID: "bob", TenantID: "acme", Platform: "ios", PushToken: "tok-bob-1", State: MobileActive},
-		{ID: "p2", UserID: "bob", TenantID: "", Platform: "android", PushToken: "tok-bob-2", State: MobileActive},
+		{ID: "p2", UserID: "bob", TenantID: "acme", Platform: "android", PushToken: "tok-bob-2", State: MobileActive},
 		{ID: "p3", UserID: "alice", TenantID: "acme", Platform: "ios", PushToken: "tok-alice", State: MobileActive},
 		// Not reachable: no token, pending, another tenant.
 		{ID: "p4", UserID: "bob", TenantID: "acme", Platform: "ios", State: MobileActive},
@@ -44,7 +45,20 @@ func TestTheDevicesAPushReachesAreTheActiveOnesWithAToken(t *testing.T) {
 		ids = append(ids, p.ID)
 	}
 	if strings.Join(ids, ",") != "p1,p2" {
-		t.Fatalf("bob's devices in acme: want p1,p2 (active, a token, acme or no tenant), got %v", ids)
+		t.Fatalf("bob's devices in acme: want p1,p2 (active, a token, acme), got %v", ids)
+	}
+	// An audience of hundreds is asked in a few statements, account by account.
+	many := []string{"alice", "bob", "bob"}
+	for i := range 450 {
+		many = append(many, fmt.Sprintf("u%03d", i))
+	}
+	got, err = st.PushPairings(ctx, "acme", many)
+	ids = nil
+	for _, p := range got {
+		ids = append(ids, p.ID)
+	}
+	if err != nil || strings.Join(ids, ",") != "p3,p1,p2" {
+		t.Fatalf("alice's then bob's devices, once: %v %v", ids, err)
 	}
 	n, err := st.GetNotification(ctx, "n1")
 	if err != nil || !n.OnWeb() || !n.OnMobile() || n.MobileURL != "/m/1" {

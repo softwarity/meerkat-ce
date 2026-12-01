@@ -388,6 +388,12 @@ func (h *Handler) doReset(w http.ResponseWriter, r *http.Request) {
 			h.sm.TokenChanged(id)
 		}
 	}
+	// And the paired phones: one paired by whoever had the password opens
+	// sessions, reads the notifications and approves sign-ins on its own key,
+	// whatever the password became. Its pending approvals go with it.
+	if err := h.st.ForgetDevices(r.Context(), userID); err != nil {
+		slog.Warn("paired devices not dropped after reset", "err", err)
+	}
 	// Tell the owner (best-effort): an unexpected reset is worth an alarm.
 	if u, err := h.st.GetUserByID(r.Context(), userID); err == nil && u.Email != "" {
 		t := messagesFor(u.Locale)

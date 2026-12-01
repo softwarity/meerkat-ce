@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -174,7 +175,7 @@ type trustedView struct {
 // ---- login-flow challenge (enrolled users) ----
 
 func (h *Handler) showTOTP(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -187,7 +188,7 @@ func (h *Handler) showTOTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) doTOTP(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -240,8 +241,15 @@ func (h *Handler) verifySecondFactor(r *http.Request, userID, code string) bool 
 	if err != nil {
 		return false
 	}
-	if mfa.Validate(totp.Secret, code, time.Now()) {
-		return true
+	if step, ok := mfa.ValidateStep(totp.Secret, code, time.Now()); ok {
+		// Once per step: a code is good for its whole window, and whoever saw
+		// it typed must not be able to type it again.
+		claimed, err := h.st.ClaimTOTPStep(r.Context(), userID, step)
+		if err != nil {
+			slog.Error("second factor: the code's step could not be recorded", "user", userID, "err", err)
+			return false
+		}
+		return claimed
 	}
 	if ok, err := h.st.ConsumeScratch(r.Context(), userID, code); err == nil && ok {
 		return true
@@ -266,7 +274,7 @@ func (h *Handler) renderChallengeWith(w http.ResponseWriter, r *http.Request, er
 		data.AllowTrust = true
 		data.TrustLabel = fmt.Sprintf(data.T["trustDays"], ttlDays(pol.TTL))
 	}
-	if sess, err := h.sm.Resolve(r.Context(), r); err == nil {
+	if sess, err := h.browserSession(r); err == nil {
 		data.EmailOTP = h.emailOTPOffered(r.Context(), sess.UserID)
 	}
 	writeFlow(w, totpChallengePage, data, status)
@@ -275,7 +283,7 @@ func (h *Handler) renderChallengeWith(w http.ResponseWriter, r *http.Request, er
 // ---- login-flow forced enrolment (MFA mandatory, not yet enrolled) ----
 
 func (h *Handler) showTOTPEnroll(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -294,7 +302,7 @@ func (h *Handler) showTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) doTOTPEnroll(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -330,7 +338,7 @@ func (h *Handler) doTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 // ---- self-service management (profile) ----
 
 func (h *Handler) showProfileMFA(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -416,7 +424,7 @@ func (h *Handler) trustedViews(r *http.Request, userID string) []trustedView {
 }
 
 func (h *Handler) doProfileMFA(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -429,7 +437,14 @@ func (h *Handler) doProfileMFA(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	required, _ := h.st.MFARequiredForUser(r.Context(), sess.UserID)
+	// Whether the factor may be turned off hangs on this: a policy that cannot
+	// be read is not a policy that allows it.
+	required, err := h.st.MFARequiredForUser(r.Context(), sess.UserID)
+	if err != nil {
+		slog.Error("profile MFA: the MFA policy could not be read", "user", sess.UserID, "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
 	// Replacing the authenticator, minting new backup codes and turning the
 	// factor off each TAKE the second factor, so each asks for it first: a
 	// current code, or a backup code for whoever lost the phone (audit P0-03).
@@ -451,7 +466,9 @@ func (h *Handler) doProfileMFA(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		if err := h.st.SetUserTOTPPending(r.Context(), sess.UserID, secret); err != nil {
+		// Bound to this session, the one that just proved the current factor:
+		// only it may see the new secret and confirm it.
+		if err := h.st.SetUserTOTPPending(r.Context(), sess.UserID, secret, h.sm.CurrentID(r)); err != nil {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
@@ -521,20 +538,33 @@ func (h *Handler) doProfileMFA(w http.ResponseWriter, r *http.Request) {
 // renderEnrollSetup shows the QR + confirm form, minting a pending secret the
 // first time. action/cancel/mandatory tailor it to the forced-login vs
 // self-service context.
+//
+// A pending secret is shown only to the session that started it. An account
+// that already has a factor gets a new one only through "renew", which proves
+// the current factor first; anything else goes back to action. An account
+// without one gets a fresh secret of its own.
 func (h *Handler) renderEnrollSetup(w http.ResponseWriter, r *http.Request, userID, action, cancel string, mandatory bool, errMsg string, status int) {
 	totp, err := h.st.GetUserTOTP(r.Context(), userID)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	current := h.sm.CurrentID(r)
 	secret := totp.Pending
+	if !ownsPending(totp, current) {
+		secret = ""
+	}
+	if secret == "" && totp.Enrolled {
+		http.Redirect(w, r, action, http.StatusSeeOther)
+		return
+	}
 	if secret == "" {
 		secret, err = mfa.NewSecret()
 		if err != nil {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		if err := h.st.SetUserTOTPPending(r.Context(), userID, secret); err != nil {
+		if err := h.st.SetUserTOTPPending(r.Context(), userID, secret, current); err != nil {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
@@ -547,6 +577,12 @@ func (h *Handler) renderEnrollSetup(w http.ResponseWriter, r *http.Request, user
 	}, status)
 }
 
+// ownsPending says the pending secret was started by the session whose public
+// id is current. A request without a session cookie owns nothing.
+func ownsPending(totp store.TOTPState, current string) bool {
+	return totp.Pending != "" && current != "" && totp.PendingBy == current
+}
+
 // confirmEnrolment validates the submitted code against the pending secret and,
 // on success, commits the secret + fresh backup codes and returns the plaintext
 // codes (shown once). On failure it re-renders the setup and returns ok=false.
@@ -556,11 +592,14 @@ func (h *Handler) confirmEnrolment(w http.ResponseWriter, r *http.Request, userI
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return nil, false
 	}
-	if totp.Pending == "" {
+	// A secret this session did not start is not its to confirm: on an
+	// enrolled account that would replace the factor without the factor.
+	if !ownsPending(totp, h.sm.CurrentID(r)) {
 		http.Redirect(w, r, action, http.StatusSeeOther)
 		return nil, false
 	}
-	if !mfa.Validate(totp.Pending, r.PostFormValue("code"), time.Now()) {
+	step, ok := mfa.ValidateStep(totp.Pending, r.PostFormValue("code"), time.Now())
+	if !ok {
 		h.renderEnrollSetup(w, r, userID, action, cancel, mandatory, h.tr(r, "errBadCodeRetry"), http.StatusUnprocessableEntity)
 		return nil, false
 	}
@@ -572,6 +611,12 @@ func (h *Handler) confirmEnrolment(w http.ResponseWriter, r *http.Request, userI
 	if err := h.st.EnableUserTOTP(r.Context(), userID, totp.Pending, hashes); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return nil, false
+	}
+	// The code that confirmed the new authenticator is spent too: it must not
+	// open the next sign-in. Best effort - refused only when a later step was
+	// already recorded, which leaves this code refused anyway.
+	if _, err := h.st.ClaimTOTPStep(r.Context(), userID, step); err != nil {
+		slog.Warn("second factor: the confirming code's step was not recorded", "user", userID, "err", err)
 	}
 	h.securityOf(r, secMFAEnroll, userID, "")
 	// Replacing the authenticator invalidates every remembered browser: old

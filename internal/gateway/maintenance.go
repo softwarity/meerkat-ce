@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/session"
@@ -170,7 +171,17 @@ func bypassDoor(req *http.Request) string {
 func bypassURL(req *http.Request) string {
 	q := req.URL.Query()
 	q.Set(bypassParam, "1")
-	return (&url.URL{Path: req.URL.Path, RawQuery: q.Encode()}).String()
+	return localTarget(req.URL.Path, q)
+}
+
+// localTarget is a path on this gateway, with its query, that can never be
+// read as another site: the path comes from the request, and "/%2Fevil.example"
+// decodes to "//evil.example", which a browser follows to evil.example when
+// it lands in a Location or an href. Leading slashes and backslashes collapse
+// to the one slash a local path starts with.
+func localTarget(path string, q url.Values) string {
+	path = "/" + strings.TrimLeft(path, "/\\")
+	return (&url.URL{Path: path, RawQuery: q.Encode()}).String()
 }
 
 // takeBypass answers the door's link: it records the choice and sends the
@@ -180,6 +191,14 @@ func bypassURL(req *http.Request) string {
 func (rt *Router) takeBypass(w http.ResponseWriter, req *http.Request) bool {
 	want := req.URL.Query().Get(bypassParam)
 	if want == "" {
+		return false
+	}
+	// Only while the switch is on: off, there is no door to take, and the
+	// parameter goes to the application like any other.
+	rt.mu.RLock()
+	on := rt.maintenance.Enabled
+	rt.mu.RUnlock()
+	if !on {
 		return false
 	}
 	// Leaving needs no privilege: anybody holding the cookie may drop it, and
@@ -203,7 +222,7 @@ func (rt *Router) takeBypass(w http.ResponseWriter, req *http.Request) bool {
 	http.SetCookie(w, c)
 	q := req.URL.Query()
 	q.Del(bypassParam)
-	back := (&url.URL{Path: req.URL.Path, RawQuery: q.Encode()}).String()
+	back := localTarget(req.URL.Path, q)
 	http.Redirect(w, req, back, http.StatusSeeOther)
 	return true
 }
@@ -226,6 +245,9 @@ func (rt *Router) maintenanceActor(req *http.Request) (tokenHash string, ok bool
 		sess, err := sm.Resolve(req.Context(), req)
 		if err != nil || sess.Pending != "" {
 			continue
+		}
+		if sm == rt.AdminSessions && !fullPerimeter(sess) {
+			continue // a token of reduced perimeter (simulate.go)
 		}
 		if u, err := rt.st.GetUserByID(req.Context(), sess.UserID); err == nil && privileged(u) {
 			return sess.TokenHash, true

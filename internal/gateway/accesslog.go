@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	filtering "github.com/softwarity/meerkat/internal/filters"
 	"github.com/softwarity/meerkat/internal/logging"
 	"github.com/softwarity/meerkat/internal/tracing"
 )
@@ -88,9 +89,12 @@ func writeAccess(req *http.Request, routeName, endpoint string, status int, byte
 		Status:   status,
 		Bytes:    bytes,
 		Duration: took,
-		IP:       callerIP(req),
 		Outcome:  outcomeOf(status),
 	}
+	// The caller as the gateway resolved it - behind a trusted proxy, the
+	// address that proxy relayed, not the proxy's own, which was every line's
+	// "ip" and named nobody. The proxy is kept beside it when it differs.
+	a.IP, a.Peer = filtering.ClientAndPeer(req)
 	if n := noteOf(req.Context()); n != nil {
 		a.User, a.Tenant, a.Token = n.user, n.tenant, n.token
 	}

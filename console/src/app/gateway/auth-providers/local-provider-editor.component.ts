@@ -6,6 +6,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiService, AuthProvider } from '../../api.service';
+import { errorText } from '../../shared/http-error';
 
 // The accounts held here, as an authority one can open. It used to be a row
 // with nothing behind it, while the two questions it owns - may someone sign
@@ -112,6 +113,5 @@ export class LocalProviderEditorComponent {
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`;
+  return errorText(err, $localize`:@@Save_failed:Save failed`);
 }

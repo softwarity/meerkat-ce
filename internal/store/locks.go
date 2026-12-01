@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"strconv"
 	"sync"
 )
 
@@ -104,11 +106,22 @@ func (s *Store) lockSession(ctx context.Context, name, query string, try bool) (
 		// that never repairs itself.
 		free := context.WithoutCancel(ctx)
 		if _, err := s.db.execOn(free, conn, `SELECT pg_advisory_unlock(?)`, key); err != nil {
-			slog.Error("could not release a cluster lock: this connection must not go back to the pool",
+			slog.Error("could not release a cluster lock: its connection is discarded rather than returned to the pool",
 				"lock", name, "err", err)
+			discard(conn)
+			return
 		}
 		_ = conn.Close()
 	}, nil
+}
+
+// discard closes a reserved connection for good instead of returning it to the
+// pool. A session that may still hold an advisory lock must not serve anything
+// else: ending the session is what releases the lock, and database/sql only
+// ends one it was told is broken.
+func discard(conn *sql.Conn) {
+	_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+	_ = conn.Close()
 }
 
 // localLock is the per-process half. Named locks are few and long-lived (one
@@ -117,6 +130,19 @@ func (s *Store) lockSession(ctx context.Context, name, query string, try bool) (
 func (s *Store) localLock(name string) *sync.Mutex {
 	actual, _ := s.locks.LoadOrStore(name, &sync.Mutex{})
 	return actual.(*sync.Mutex)
+}
+
+// lockShards is how many locks lockShard spreads its keys over.
+const lockShards = 256
+
+// lockShard names the lock that guards key among a fixed set of prefix's, for
+// work keyed by something unbounded (an account, a sender's id): one lock per
+// key would keep a mutex per key in localLock for ever. Two keys of one shard
+// only wait for each other.
+func lockShard(prefix, key string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	return prefix + strconv.FormatUint(uint64(h.Sum32()%lockShards), 10)
 }
 
 // lockKey turns a name into the bigint PostgreSQL wants. A collision costs two

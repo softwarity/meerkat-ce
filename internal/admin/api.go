@@ -440,9 +440,11 @@ func (a *API) previewVersion(w http.ResponseWriter, r *http.Request, _ store.Use
 // from a JSON array of route ids, then reloads the data-plane snapshot.
 func (a *API) reorderRoutes(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var ids []string
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&ids); err != nil {
+	if err := decodeStrict(r, &ids); err != nil {
+		if bodyStatus(err) == http.StatusRequestEntityTooLarge {
+			writeErr(w, bodyStatus(err), "malformed order: "+err.Error())
+			return
+		}
 		writeErr(w, http.StatusBadRequest, "malformed order: expected a JSON array of route ids")
 		return
 	}
@@ -468,10 +470,11 @@ func (a *API) putRoute(w http.ResponseWriter, r *http.Request, actor store.User)
 	// broken route the one route nobody can touch. The problem is read and
 	// dropped: the gateway says it, a client never does.
 	var in routeOut
-	dec := json.NewDecoder(r.Body)
+	dec := json.NewDecoder(limitBody(r, maxBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed route: "+err.Error())
+		err = tooLarge(err, maxBody)
+		writeErr(w, bodyStatus(err), "malformed route: "+err.Error())
 		return
 	}
 	route := in.Route

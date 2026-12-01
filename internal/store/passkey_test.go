@@ -12,7 +12,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 		t.Fatalf("CreateUser: %v", err)
 	}
 
-	if has, _ := s.HasPasskeys(ctx, "u1"); has {
+	if list, _ := s.ListPasskeys(ctx, "u1"); len(list) != 0 {
 		t.Fatal("fresh user should have no passkeys")
 	}
 	if err := s.AddPasskey(ctx, "k1", "u1", "credAAA", `{"id":"AAA"}`, "MacBook"); err != nil {
@@ -22,7 +22,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 		t.Fatalf("AddPasskey: %v", err)
 	}
 
-	if has, _ := s.HasPasskeys(ctx, "u1"); !has {
+	if list, _ := s.ListPasskeys(ctx, "u1"); len(list) == 0 {
 		t.Fatal("user should now have passkeys")
 	}
 	list, _ := s.ListPasskeys(ctx, "u1")

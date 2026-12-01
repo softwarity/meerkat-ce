@@ -150,7 +150,7 @@ func (a *API) putAuthProvider(w http.ResponseWriter, r *http.Request, actor stor
 	// accepted and dropped here.
 	var in providerView
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed provider: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed provider: "+err.Error())
 		return
 	}
 	p := in.AuthProvider
@@ -349,7 +349,7 @@ type lookupAnswer struct {
 func (a *API) lookupAuthProvider(w http.ResponseWriter, r *http.Request, _ store.User) {
 	var body lookupRequest
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed lookup: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed lookup: "+err.Error())
 		return
 	}
 	id := r.PathValue("id")

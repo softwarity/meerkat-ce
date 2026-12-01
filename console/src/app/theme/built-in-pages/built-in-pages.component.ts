@@ -9,7 +9,7 @@ import { ThemeCarouselComponent } from '../theme-carousel/theme-carousel.compone
 import { TemplatePickerComponent } from '../theme-preview/template-picker.component';
 import { LocalePickerComponent } from '../theme-preview/locale-picker.component';
 import { ThemePreviewComponent } from '../theme-preview/theme-preview.component';
-import { AddLocaleDialogComponent, AddLocaleResult } from './add-locale-dialog.component';
+import type { AddLocaleResult } from './add-locale-dialog.component';
 import { BuiltInPagesScope } from './built-in-pages.scope';
 import { ChangeRow, LiveChangesService } from '../../shared/live-changes.service';
 
@@ -75,7 +75,8 @@ export class BuiltInPagesComponent {
 
   // The bar shows the languages; adding one is the shell's business, because
   // the list and the language on screen both live in the scope.
-  protected addLocale(): void {
+  protected async addLocale(): Promise<void> {
+    const { AddLocaleDialogComponent } = await import('./add-locale-dialog.component');
     this.dialog
       .open(AddLocaleDialogComponent, {
         width: '30rem',

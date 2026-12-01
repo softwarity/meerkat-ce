@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,10 +16,13 @@ import (
 // written only here, never through the User struct, so a TOTP secret never
 // rides along the identity path (/api/me, admin listings).
 type TOTPState struct {
-	Enrolled bool     // a confirmed secret exists
-	Secret   string   // the confirmed base32 secret ("" when not enrolled)
-	Pending  string   // a secret mid-enrolment, awaiting its first valid code
-	Scratch  []string // SHA-256 hashes of the remaining single-use backup codes
+	Enrolled bool   // a confirmed secret exists
+	Secret   string // the confirmed base32 secret ("" when not enrolled)
+	Pending  string // a secret mid-enrolment, awaiting its first valid code
+	// PendingBy is the public id of the session that started Pending: only
+	// that session may see the secret or confirm it.
+	PendingBy string
+	Scratch   []string // SHA-256 hashes of the remaining single-use backup codes
 }
 
 // GetUserTOTP loads a user's second-factor state.
@@ -26,8 +30,8 @@ func (s *Store) GetUserTOTP(ctx context.Context, userID string) (TOTPState, erro
 	var st TOTPState
 	var scratch string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT totp_secret, totp_pending, totp_scratch FROM users WHERE id = ?`, userID).
-		Scan(&st.Secret, &st.Pending, &scratch)
+		`SELECT totp_secret, totp_pending, totp_pending_by, totp_scratch FROM users WHERE id = ?`, userID).
+		Scan(&st.Secret, &st.Pending, &st.PendingBy, &scratch)
 	if err != nil {
 		return TOTPState{}, fmt.Errorf("store: get TOTP for user %q: %w", userID, err)
 	}
@@ -49,15 +53,16 @@ func (s *Store) GetUserTOTP(ctx context.Context, userID string) (TOTPState, erro
 // SetUserTOTPPending stores a secret mid-enrolment: the user has been shown the
 // QR code but has not yet confirmed a valid TOTP. Overwrites any previous
 // pending secret (starting enrolment over) but leaves an already-confirmed
-// secret untouched until EnableUserTOTP commits.
-func (s *Store) SetUserTOTPPending(ctx context.Context, userID, pending string) error {
+// secret untouched until EnableUserTOTP commits. by is the public id of the
+// session showing it (SessionID): the only one that may confirm it.
+func (s *Store) SetUserTOTPPending(ctx context.Context, userID, pending, by string) error {
 	pending, err := s.sealTOTP(pending)
 	if err != nil {
 		return fmt.Errorf("store: user %q: seal TOTP secret: %w", userID, err)
 	}
 	return s.execUser(ctx, userID,
-		`UPDATE users SET totp_pending = ?, updated_at = ? WHERE id = ?`,
-		pending, time.Now().Unix(), userID)
+		`UPDATE users SET totp_pending = ?, totp_pending_by = ?, updated_at = ? WHERE id = ?`,
+		pending, by, time.Now().Unix(), userID)
 }
 
 // EnableUserTOTP commits an enrolment: the pending secret becomes the confirmed
@@ -72,7 +77,7 @@ func (s *Store) EnableUserTOTP(ctx context.Context, userID, secret string, scrat
 		return fmt.Errorf("store: user %q: seal TOTP secret: %w", userID, err)
 	}
 	return s.execUser(ctx, userID,
-		`UPDATE users SET totp_secret = ?, totp_pending = '', totp_scratch = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE users SET totp_secret = ?, totp_pending = '', totp_pending_by = '', totp_scratch = ?, updated_at = ? WHERE id = ?`,
 		secret, string(scratch), time.Now().Unix(), userID)
 }
 
@@ -80,40 +85,73 @@ func (s *Store) EnableUserTOTP(ctx context.Context, userID, secret string, scrat
 // not mandatory for the user - the handler enforces that).
 func (s *Store) DisableUserTOTP(ctx context.Context, userID string) error {
 	return s.execUser(ctx, userID,
-		`UPDATE users SET totp_secret = '', totp_pending = '', totp_scratch = '[]', updated_at = ? WHERE id = ?`,
+		`UPDATE users SET totp_secret = '', totp_pending = '', totp_pending_by = '', totp_scratch = '[]', updated_at = ? WHERE id = ?`,
 		time.Now().Unix(), userID)
 }
 
 // ConsumeScratch checks a backup code against the stored hashes and, on a
 // match, burns it (single use - MFA-01). Reports whether the code was valid.
+//
+// The burn is a compare-and-swap: the list is written back only if it is still
+// the one that was read. Read-then-write let two requests carrying the same
+// code both find it and both succeed - a single-use code spent twice. When the
+// list moved meanwhile (another code burnt), it is read again.
 func (s *Store) ConsumeScratch(ctx context.Context, userID, code string) (bool, error) {
-	st, err := s.GetUserTOTP(ctx, userID)
-	if err != nil {
-		return false, err
-	}
 	want := mfa.HashScratch(code)
-	remaining := make([]string, 0, len(st.Scratch))
-	matched := false
-	for _, h := range st.Scratch {
-		if !matched && h == want {
-			matched = true
-			continue
+	for range 5 {
+		var raw string
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT totp_scratch FROM users WHERE id = ?`, userID).Scan(&raw); err != nil {
+			return false, fmt.Errorf("store: get TOTP for user %q: %w", userID, err)
 		}
-		remaining = append(remaining, h)
+		var hashes []string
+		if raw != "" {
+			if err := json.Unmarshal([]byte(raw), &hashes); err != nil {
+				return false, fmt.Errorf("store: user %q: bad scratch codes: %w", userID, err)
+			}
+		}
+		remaining := make([]string, 0, len(hashes))
+		matched := false
+		for _, h := range hashes {
+			if !matched && h == want {
+				matched = true
+				continue
+			}
+			remaining = append(remaining, h)
+		}
+		if !matched {
+			return false, nil
+		}
+		scratch, err := json.Marshal(remaining)
+		if err != nil {
+			return false, fmt.Errorf("store: user %q: encode scratch codes: %w", userID, err)
+		}
+		res, err := s.db.ExecContext(ctx,
+			`UPDATE users SET totp_scratch = ?, updated_at = ? WHERE id = ? AND totp_scratch = ?`,
+			string(scratch), time.Now().Unix(), userID, raw)
+		if err != nil {
+			return false, fmt.Errorf("store: update TOTP for user %q: %w", userID, err)
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return true, nil
+		}
 	}
-	if !matched {
-		return false, nil
-	}
-	scratch, err := json.Marshal(remaining)
+	return false, fmt.Errorf("store: user %q: the backup codes kept changing while one was being used; try again", userID)
+}
+
+// ClaimTOTPStep records that a code of time step was just accepted for the
+// account, and reports false when a code of that step or a later one already
+// was: the same code, or an older one, typed again. One conditional UPDATE,
+// so two requests carrying the same code cannot both claim it.
+func (s *Store) ClaimTOTPStep(ctx context.Context, userID string, step int64) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE users SET totp_last_step = ? WHERE id = ? AND totp_last_step < ?`,
+		step, userID, step)
 	if err != nil {
-		return false, fmt.Errorf("store: user %q: encode scratch codes: %w", userID, err)
+		return false, fmt.Errorf("store: record the TOTP step of user %q: %w", userID, err)
 	}
-	if err := s.execUser(ctx, userID,
-		`UPDATE users SET totp_scratch = ?, updated_at = ? WHERE id = ?`,
-		string(scratch), time.Now().Unix(), userID); err != nil {
-		return false, err
-	}
-	return true, nil
+	n, _ := res.RowsAffected()
+	return n == 1, nil
 }
 
 // execUser runs an UPDATE that must hit exactly one user row.
@@ -147,12 +185,18 @@ func (s *Store) MFARequiredForUser(ctx context.Context, userID string) (bool, er
 	return s.globalMFARequired(ctx)
 }
 
-// globalMFARequired reads the gateway-wide policy, treating a missing key as
-// "not required" so an older database never hard-fails a login.
+// globalMFARequired reads the gateway-wide policy. Only a key never written
+// means "not required" (an older database, a gateway nobody configured). Any
+// other failure - the database not answering, a value that does not read -
+// is returned: answering "not required" there let a password alone through
+// on a gateway that demands a second factor.
 func (s *Store) globalMFARequired(ctx context.Context) (bool, error) {
 	var required bool
 	if err := s.GetSetting(ctx, SettingMFARequired, &required); err != nil {
-		return false, nil
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("store: the gateway-wide MFA policy could not be read: %w", err)
 	}
 	return required, nil
 }
@@ -335,6 +379,10 @@ func (s *Store) sealStoredTOTP(ctx context.Context) error {
 			return err
 		}
 		found = append(found, c)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("store: find TOTP secrets in clear: %w", err)
 	}
 	_ = rows.Close()
 	for _, c := range found {

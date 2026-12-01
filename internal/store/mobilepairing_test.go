@@ -85,6 +85,15 @@ func TestFiveWrongCodesCancelAPairing(t *testing.T) {
 	if err := st.ConfirmMobilePairing(ctx, "p2", 10); !errors.Is(err, ErrMobileNotPending) {
 		t.Fatalf("a cancelled pairing cannot be confirmed: %v", err)
 	}
+	// Guesses in parallel: the fifth wrong one counted, its cancel not
+	// written yet. The right code read meanwhile confirms nothing.
+	_ = st.CreateMobilePairing(ctx, MobilePairing{ID: "p3", UserID: "bob", PublicKey: "pk", ExpiresAt: 1000}, make([]byte, 32))
+	if _, err := st.db.ExecContext(ctx, `UPDATE mobile_pairings SET failures = ? WHERE id = 'p3'`, MobileMaxFailures); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ConfirmMobilePairing(ctx, "p3", 10); !errors.Is(err, ErrMobileNotPending) {
+		t.Fatalf("a pairing that took %d wrong codes cannot be confirmed: %v", MobileMaxFailures, err)
+	}
 }
 
 // A device outlives none of what made it legitimate (spec 4.6): its account

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,7 +23,7 @@ func TestTOTPEnrollmentLifecycle(t *testing.T) {
 		t.Fatalf("fresh user should have no TOTP, got %+v", st)
 	}
 
-	if err := s.SetUserTOTPPending(ctx, "u1", "SECRETPENDING"); err != nil {
+	if err := s.SetUserTOTPPending(ctx, "u1", "SECRETPENDING", ""); err != nil {
 		t.Fatalf("SetUserTOTPPending: %v", err)
 	}
 	st, _ = s.GetUserTOTP(ctx, "u1")
@@ -81,6 +83,39 @@ func TestConsumeScratch(t *testing.T) {
 	}
 }
 
+// A backup code is single use even when two requests carry it at once: the
+// burn used to read then write, and both requests found the code.
+func TestScratchCodeIsSpentOnceUnderRace(t *testing.T) {
+	s, ctx := rbacStore(t)
+	if err := s.CreateUser(ctx, User{ID: "u1", Username: "alice", PasswordHash: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	plain, hashes, err := mfa.NewScratchCodes(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnableUserTOTP(ctx, "u1", "SEC", hashes); err != nil {
+		t.Fatal(err)
+	}
+	const racers = 16
+	var wg sync.WaitGroup
+	var won atomic.Int32
+	for range racers {
+		wg.Go(func() {
+			if ok, err := s.ConsumeScratch(ctx, "u1", plain[0]); err == nil && ok {
+				won.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if won.Load() != 1 {
+		t.Fatalf("the same backup code was accepted %d times, want once", won.Load())
+	}
+	if st, _ := s.GetUserTOTP(ctx, "u1"); len(st.Scratch) != 2 {
+		t.Fatalf("%d codes left, want 2", len(st.Scratch))
+	}
+}
+
 func TestMFARequiredForUser(t *testing.T) {
 	s, ctx := rbacStore(t)
 	if err := s.CreateUser(ctx, User{ID: "u1", Username: "alice", PasswordHash: "x"}); err != nil {
@@ -117,6 +152,22 @@ func TestMFARequiredForUser(t *testing.T) {
 	}
 	if req, _ := s.MFARequiredForUser(ctx, "u1"); !req {
 		t.Fatal("user override true should win over global false")
+	}
+}
+
+// Only a policy never written means "not required". A value that does not
+// read used to answer "not required" too, and a password alone went through
+// on a gateway that demands a second factor.
+func TestMFAPolicyFailsClosed(t *testing.T) {
+	s, ctx := rbacStore(t)
+	if err := s.CreateUser(ctx, User{ID: "u1", Username: "alice", PasswordHash: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(ctx, SettingMFARequired, "garbled"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MFARequiredForUser(ctx, "u1"); err == nil {
+		t.Fatal("an unreadable MFA policy was taken for \"not required\"")
 	}
 }
 

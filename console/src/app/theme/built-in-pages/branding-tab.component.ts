@@ -43,6 +43,9 @@ import { BuiltInPagesScope } from './built-in-pages.scope';
     `,
   ],
   template: `
+    @if (scope.brandingError(); as e) {
+      <p class="text-error m-0" role="alert">{{ e }}</p>
+    }
     <app-branding-card
       [(appName)]="scope.appName"
       [(tagline)]="scope.tagline"

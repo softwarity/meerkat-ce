@@ -175,7 +175,7 @@ type tenancyPayload struct {
 func (a *API) putTenancy(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body tenancyPayload
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	if body.Tenancy == store.TenancyMulti && a.st.Tenancy(r.Context()) != store.TenancyMulti {

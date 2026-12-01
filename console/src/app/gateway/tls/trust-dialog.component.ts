@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { ApiService, TrustedAuthority } from '../../api.service';
 import { FileButtonComponent, FileDropDirective } from '../../shared/file-pick';
 import { FormFieldComponent } from '../../shared/form-field.component';
+import { errorText } from '../../shared/http-error';
 
 // Adding a trusted authority (SSL-09): a name, and its certificate - a file
 // chosen, dropped anywhere on the dialog, or the PEM pasted.
@@ -70,7 +71,7 @@ export class TrustDialogComponent {
       next: (created) => this.ref.close(created),
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Request_failed:Request failed`);
+        this.error.set(errorText(e));
       },
     });
   }

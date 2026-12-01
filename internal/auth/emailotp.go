@@ -61,7 +61,7 @@ func (h *Handler) emailOTPOffered(ctx context.Context, userID string) bool {
 // challenge page either way: whether a code was actually sent is not something
 // the page reveals, and the send is rate-limited under the covers.
 func (h *Handler) sendMFAEmail(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

@@ -66,12 +66,27 @@ var ErrApprovalNotPending = errors.New("store: the sign-in is no longer waiting 
 // OpenLoginApproval keeps a new request, and closes the account's request
 // still pending: replaced, or expired when it was past its time. It answers
 // the ids it closed, so that the phones showing them can take them off.
-// Requests closed more than a day ago are swept on the way.
+//
+// One transaction, under the account's lock: two sign-ins at once, on one
+// node or two, would otherwise each close what they read and both insert,
+// leaving two requests pending.
 func (s *Store) OpenLoginApproval(ctx context.Context, a LoginApproval, now int64) ([]string, error) {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM login_approvals WHERE created_at < ?`, now-approvalKept); err != nil {
-		return nil, fmt.Errorf("store: sweep the sign-in approvals: %w", err)
+	var closed []string
+	err := s.WithLock(ctx, lockShard("login-approval:", a.UserID), func(ctx context.Context) error {
+		var err error
+		closed, err = s.openLoginApproval(ctx, a, now)
+		return err
+	})
+	return closed, err
+}
+
+func (s *Store) openLoginApproval(ctx context.Context, a LoginApproval, now int64) ([]string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("store: open a sign-in approval: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM login_approvals WHERE user_id = ? AND state = ?`,
+	defer func() { _ = tx.Rollback() }()
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM login_approvals WHERE user_id = ? AND state = ?`,
 		a.UserID, ApprovalPending)
 	if err != nil {
 		return nil, fmt.Errorf("store: the sign-ins of %q waiting for the phone: %w", a.UserID, err)
@@ -86,11 +101,14 @@ func (s *Store) OpenLoginApproval(ctx context.Context, a LoginApproval, now int6
 		closed = append(closed, id)
 	}
 	_ = rows.Close()
-	if _, err := s.db.ExecContext(ctx, `UPDATE login_approvals SET state = ?, answered_at = ?
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: the sign-ins of %q waiting for the phone: %w", a.UserID, err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE login_approvals SET state = ?, answered_at = ?
 		WHERE user_id = ? AND state = ? AND expires_at < ?`, ApprovalExpired, now, a.UserID, ApprovalPending, now); err != nil {
 		return nil, fmt.Errorf("store: expire a sign-in approval: %w", err)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE login_approvals SET state = ?, answered_at = ?
+	if _, err := tx.ExecContext(ctx, `UPDATE login_approvals SET state = ?, answered_at = ?
 		WHERE user_id = ? AND state = ?`, ApprovalReplaced, now, a.UserID, ApprovalPending); err != nil {
 		return nil, fmt.Errorf("store: replace a sign-in approval: %w", err)
 	}
@@ -100,13 +118,27 @@ func (s *Store) OpenLoginApproval(ctx context.Context, a LoginApproval, now int6
 	if a.CreatedAt == 0 {
 		a.CreatedAt = now
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO login_approvals (`+loginApprovalColumns+`)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO login_approvals (`+loginApprovalColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.UserID, a.SessionID, a.Number, a.Browser, a.IP, a.State,
-		a.PairingID, a.CreatedAt, a.ExpiresAt, a.AnsweredAt)
-	if err != nil {
+		a.PairingID, a.CreatedAt, a.ExpiresAt, a.AnsweredAt); err != nil {
 		return nil, fmt.Errorf("store: keep a sign-in approval: %w", err)
 	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("store: open a sign-in approval: %w", err)
+	}
 	return closed, nil
+}
+
+// PurgeLoginApprovals sweeps the requests made more than a day before now:
+// the pause counts the latest answers only, and the phone's "already
+// answered" is long past (periodic upkeep).
+func (s *Store) PurgeLoginApprovals(ctx context.Context, now int64) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM login_approvals WHERE created_at < ?`, now-approvalKept)
+	if err != nil {
+		return 0, fmt.Errorf("store: sweep the sign-in approvals: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
 }
 
 // GetLoginApproval reads one request, or sql.ErrNoRows.

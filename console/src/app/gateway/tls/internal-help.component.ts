@@ -211,5 +211,4 @@ services:
 
 # Renewing: write the new tls.crt and tls.key into ./tls.`,
   );
-  protected readonly dockerTrust = `# Give ca.crt to the calling services - a volume, or a secret - and trust it.`;
 }

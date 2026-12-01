@@ -180,7 +180,7 @@ func auditedNotify(n store.NotifySettings) notifyAudited {
 func (a *API) putNotifySettings(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in notifySettingsIn
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed notification settings: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed notification settings: "+err.Error())
 		return
 	}
 	level := notifyLevel(actor)
@@ -284,7 +284,7 @@ func (a *API) putTenantNotify(w http.ResponseWriter, r *http.Request, actor stor
 		On bool `json:"on"`
 	}
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed switch: "+err.Error()+` (send {"on": true} or {"on": false})`)
+		writeErr(w, bodyStatus(err), "malformed switch: "+err.Error()+` (send {"on": true} or {"on": false})`)
 		return
 	}
 	t, ok := a.tenantLevel(w, r)
@@ -320,7 +320,7 @@ func (a *API) putTenantNotify(w http.ResponseWriter, r *http.Request, actor stor
 func (a *API) putNotifyAccess(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in store.InternalAccess
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed access: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed access: "+err.Error())
 		return
 	}
 	if err := store.SanitizeInternalAccess(&in); err != nil {

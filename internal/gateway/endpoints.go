@@ -99,7 +99,10 @@ type opsSlot struct {
 // guessed at, and a route with a spec never grows a second, deduced line for
 // an operation the spec already names. Only what the spec does not cover is
 // deduced - which for a route with no spec at all is everything.
-func (s *opsSlot) of(r *http.Request) *metrics.Endpoint {
+//
+// status is what the request was answered: a 404 or a 405 is a path or a
+// method the service does not have, and is never deduced into an operation.
+func (s *opsSlot) of(r *http.Request, status int) *metrics.Endpoint {
 	if s == nil {
 		return nil
 	}
@@ -111,7 +114,27 @@ func (s *opsSlot) of(r *http.Request) *metrics.Endpoint {
 	if idx != nil {
 		strip = idx.strip
 	}
+	if !deducible(r.Method, status) {
+		return nil
+	}
 	return s.deduce(r, strip)
+}
+
+// deducible says whether a request answered status may name an operation of
+// its own. The budget of deduced operations is per route and spent first come,
+// first served: anybody sending made-up methods, or paths the service answers
+// 404 to, used to fill it with nonsense, and the real operations arriving next
+// all landed in the overflow bucket.
+func deducible(method string, status int) bool {
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+		return false
+	}
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return true
+	}
+	return false
 }
 
 // setBase replaces what compiling the route found, keeping whatever the

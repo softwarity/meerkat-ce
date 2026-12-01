@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -93,12 +94,19 @@ export class ThemePreviewComponent {
   protected readonly lightUrl = computed(() => this.url('light'));
 
   constructor() {
+    // One observer for the host, let go with the component: left running, it
+    // kept a detached element and this component alive after leaving the tab.
+    const resized = new ResizeObserver(() => {
+      if (this.observed) this.hostWidth.set(this.observed.clientWidth);
+    });
+    inject(DestroyRef).onDestroy(() => resized.disconnect());
     effect(() => {
       const el = this.host()?.nativeElement;
       if (!el || el === this.observed) return;
+      if (this.observed) resized.unobserve(this.observed);
       this.observed = el;
       this.hostWidth.set(el.clientWidth);
-      new ResizeObserver(() => this.hostWidth.set(el.clientWidth)).observe(el);
+      resized.observe(el);
     });
     effect(() =>
       this.push(

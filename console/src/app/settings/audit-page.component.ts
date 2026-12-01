@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { DateTime } from 'luxon';
+import { relativeTime } from '../shared/relative-time';
 import { ApiService, AuditChange, AuditEvent, AuditKind, AuditQuery } from '../api.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { MeService } from '../me.service';
@@ -214,7 +214,7 @@ export class AuditPageComponent {
 
   // The moment is written out on the line; how long ago, on hover.
   protected relWhen(at: number): string {
-    return DateTime.fromSeconds(at).reconfigure({ locale: this.locale }).toRelative() ?? '';
+    return relativeTime(at, this.locale);
   }
 
   // A change value as a short readable string: empty/absent shows a placeholder,

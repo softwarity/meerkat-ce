@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -121,7 +122,7 @@ func TestARoleCannotBeRenamedByTheAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !namesRole(saved.Access.Roles, "ROLE_OLD") {
+	if !slices.Contains(roleNames(saved.Access.Roles), "ROLE_OLD") {
 		t.Errorf("the route's rule moved under a refused rename: %v", saved.Access.Roles)
 	}
 

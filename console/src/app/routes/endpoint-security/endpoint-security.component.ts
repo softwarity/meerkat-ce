@@ -39,6 +39,8 @@ import { UpstreamMarkComponent } from './upstream-mark.component';
 import { AccessEditorComponent, AccessState, emptyAccess, isEmpty } from './access-editor.component';
 import { RateLimitsComponent, limitLabel, limitScope, limitScopeTip } from '../rate-limits.component';
 import { MatInputModule } from '@angular/material/input';
+import { errorText } from '../../shared/http-error';
+import { isRefusal } from '../../shared/http-error';
 
 // The three questions one screen answers, one per menu entry: who may call an
 // operation, how much it may carry, and whether its calls are audited.
@@ -428,9 +430,19 @@ export class EndpointSecurityComponent {
     this.saveTrigger.next();
   }
 
+  // A list this screen borrows that could not be read, said above the table.
+  // A 403 is not one: it is the reader's perimeter (a gateway admin is not
+  // shown the application's roles), and the screen already works without it.
+  protected readonly unread = signal<string[]>([]);
+
+  private noteUnread(e: unknown, line: string): void {
+    if (!isRefusal(e)) this.unread.update((l) => [...l, line]);
+  }
+
   private async init(preselect: string): Promise<void> {
     this.loadingRoutes.set(true);
     this.error.set('');
+    this.unread.set([]);
     try {
       // Roles, users and organisations are app-scoped: tolerate a 403 for a
       // pure gateway admin (the rule can still be set to a level that names
@@ -439,14 +451,29 @@ export class EndpointSecurityComponent {
         firstValueFrom(this.api.listRoutes()),
         firstValueFrom(
           this.api.listRoles().pipe(
-            catchError(() => {
+            catchError((e: unknown) => {
               this.rolesReadable.set(false);
+              this.noteUnread(e, $localize`:@@Roles_unread:Could not read the roles: ${errorText(e)}:reason:`);
               return of<Role[]>([]);
             }),
           ),
         ),
-        firstValueFrom(this.api.listUsers().pipe(catchError(() => of<User[]>([])))),
-        firstValueFrom(this.api.listTenants().pipe(catchError(() => of<Tenant[]>([])))),
+        firstValueFrom(
+          this.api.listUsers().pipe(
+            catchError((e: unknown) => {
+              this.noteUnread(e, $localize`:@@Users_unread:Could not read the users: ${errorText(e)}:reason:`);
+              return of<User[]>([]);
+            }),
+          ),
+        ),
+        firstValueFrom(
+          this.api.listTenants().pipe(
+            catchError((e: unknown) => {
+              this.noteUnread(e, $localize`:@@Tenants_unread:Could not read the tenants: ${errorText(e)}:reason:`);
+              return of<Tenant[]>([]);
+            }),
+          ),
+        ),
       ]);
       this.roles.set(roles);
       this.users.set(users);
@@ -577,7 +604,16 @@ export class EndpointSecurityComponent {
   protected async mappingSaved(roleMap: Record<string, string>): Promise<void> {
     this.data.update((d) => (d ? { ...d, roleMap } : d));
     if (!this.rolesReadable()) return;
-    this.roles.set(await firstValueFrom(this.api.listRoles().pipe(catchError(() => of(this.roles())))));
+    this.roles.set(
+      await firstValueFrom(
+        this.api.listRoles().pipe(
+          catchError((e: unknown) => {
+            this.noteUnread(e, $localize`:@@Roles_unread:Could not read the roles: ${errorText(e)}:reason:`);
+            return of(this.roles());
+          }),
+        ),
+      ),
+    );
   }
 
   protected isOpen(o: OpenAPIOperation): boolean {
@@ -615,8 +651,6 @@ export class EndpointSecurityComponent {
   protected readonly overrideCount = computed(
     () => Object.values(this.state()).filter((s) => s.override).length + this.extras().length,
   );
-
-  protected readonly isEmptyRule = isEmpty;
 
   // The rule actually in force for an operation: its override, or the route default.
   // What the route puts in front of every operation, shown once beside the

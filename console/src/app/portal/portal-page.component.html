@@ -205,11 +205,11 @@
                   }
                 </span>
                 <button matIconButton [disabled]="i === 0" (click)="moveEntry(i, -1)"
-                  matTooltip="Move up" i18n-matTooltip="@@Move_up"><mat-icon>arrow_upward</mat-icon></button>
+                  matTooltip="Move up" i18n-matTooltip="@@Move_up" i18n-aria-label="@@Move_up" aria-label="Move up"><mat-icon>arrow_upward</mat-icon></button>
                 <button matIconButton [disabled]="i === entries().length - 1" (click)="moveEntry(i, 1)"
-                  matTooltip="Move down" i18n-matTooltip="@@Move_down"><mat-icon>arrow_downward</mat-icon></button>
+                  matTooltip="Move down" i18n-matTooltip="@@Move_down" i18n-aria-label="@@Move_down" aria-label="Move down"><mat-icon>arrow_downward</mat-icon></button>
                 <button matIconButton (click)="editParent(i)"
-                  matTooltip="Edit" i18n-matTooltip="@@Edit"><mat-icon>edit</mat-icon></button>
+                  matTooltip="Edit" i18n-matTooltip="@@Edit" i18n-aria-label="@@Edit" aria-label="Edit"><mat-icon>edit</mat-icon></button>
               </div>
               @if (isContainer(e)) {
                 @for (c of e.children ?? []; track $index; let j = $index; let last = $last) {
@@ -225,11 +225,11 @@
                       }
                     </span>
                     <button matIconButton [disabled]="j === 0" (click)="moveChild(i, j, -1)"
-                      matTooltip="Move up" i18n-matTooltip="@@Move_up"><mat-icon>arrow_upward</mat-icon></button>
+                      matTooltip="Move up" i18n-matTooltip="@@Move_up" i18n-aria-label="@@Move_up" aria-label="Move up"><mat-icon>arrow_upward</mat-icon></button>
                     <button matIconButton [disabled]="last" (click)="moveChild(i, j, 1)"
-                      matTooltip="Move down" i18n-matTooltip="@@Move_down"><mat-icon>arrow_downward</mat-icon></button>
+                      matTooltip="Move down" i18n-matTooltip="@@Move_down" i18n-aria-label="@@Move_down" aria-label="Move down"><mat-icon>arrow_downward</mat-icon></button>
                     <button matIconButton (click)="editChild(i, j)"
-                      matTooltip="Edit" i18n-matTooltip="@@Edit"><mat-icon>edit</mat-icon></button>
+                      matTooltip="Edit" i18n-matTooltip="@@Edit" i18n-aria-label="@@Edit" aria-label="Edit"><mat-icon>edit</mat-icon></button>
                   </div>
                 }
               }

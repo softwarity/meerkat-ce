@@ -141,7 +141,7 @@ func (a *API) putRouteSecurity(w http.ResponseWriter, r *http.Request, actor sto
 	}
 	var payload routeSecurityPayload
 	if err := decodeStrict(r, &payload); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed security: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed security: "+err.Error())
 		return
 	}
 	sec := store.EndpointSecurity{Endpoints: payload.Endpoints}
@@ -206,7 +206,7 @@ func (a *API) putRouteRoleMap(w http.ResponseWriter, r *http.Request, actor stor
 	}
 	var payload routeRoleMapPayload
 	if err := decodeStrict(r, &payload); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed role map: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed role map: "+err.Error())
 		return
 	}
 	if len(payload.Create) > 0 && !actor.Root && !actor.AppAdmin {
@@ -299,7 +299,7 @@ func (a *API) putRouteAudit(w http.ResponseWriter, r *http.Request, actor store.
 	}
 	var body routeAuditPayload
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed audit: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed audit: "+err.Error())
 		return
 	}
 	if err := store.ValidateAudit(body.Endpoints); err != nil {

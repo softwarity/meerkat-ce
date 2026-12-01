@@ -179,7 +179,7 @@ func (a *API) getPlug(w http.ResponseWriter, r *http.Request) {
 func (a *API) putPlug(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body store.PlugSetting
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	if err := store.SanitizePlug(&body); err != nil {

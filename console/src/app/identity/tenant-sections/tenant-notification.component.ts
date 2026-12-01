@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ApiService, NotificationReader, PUSH_STATES, PushState, SentNotification } from '../../api.service';
@@ -7,6 +8,7 @@ import { DialogsService } from '../../shared/dialogs.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { IdentityDrawer } from '../identity-drawer';
 import { mailText } from '../../notifications/notify-levels';
+import { errorText } from '../../shared/http-error';
 
 // One notification sent to the tenant, in the tenant page's drawer (NOTIF-05):
 // what it said, who was told and who read it, who acknowledged it when it
@@ -237,6 +239,7 @@ export class TenantNotificationComponent {
 
   private readonly api = inject(ApiService);
   private readonly dialogs = inject(DialogsService);
+  private readonly snack = inject(MatSnackBar);
   protected readonly zone = inject(MeService).timezone;
   protected readonly drawer = inject(IdentityDrawer);
   protected readonly readers = signal<NotificationReader[]>([]);
@@ -324,9 +327,12 @@ export class TenantNotificationComponent {
       danger: true,
     });
     if (!ok) return;
-    this.api.withdrawTenantNotification(this.tenantId(), n.id).subscribe(() => {
-      this.drawer.close();
-      this.drawer.withdrawn.update((v) => v + 1);
+    this.api.withdrawTenantNotification(this.tenantId(), n.id).subscribe({
+      next: () => {
+        this.drawer.close();
+        this.drawer.withdrawn.update((v) => v + 1);
+      },
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
     });
   }
 }

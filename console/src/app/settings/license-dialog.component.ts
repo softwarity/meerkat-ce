@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { ApiService, Edition } from '../api.service';
 import { FileButtonComponent, FileDropDirective } from '../shared/file-pick';
+import { errorText } from '../shared/http-error';
 
 // The license Softwarity sent, pasted, dropped or chosen. The server verifies
 // it before keeping it, and its refusal says why in a sentence: that sentence
@@ -102,7 +103,7 @@ export class LicenseDialogComponent {
       next: (e) => this.ref.close(e),
       error: (e) => {
         this.saving.set(false);
-        this.error.set(typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`);
+        this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
       },
     });
   }

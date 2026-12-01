@@ -20,6 +20,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TRACING_PLATFORMS, tracingUrl } from './tracing-files';
+import { errorText } from '../shared/http-error';
 
 // Where this gateway's traces go (OBS-04): a section of Infra, beside the other
 // things this installation is WIRED to.
@@ -339,7 +340,7 @@ export class OtelPageComponent {
         error: (e: { error?: { error?: string } }) => {
           this.probing.set(false);
           this.probeFailed.set(
-            e.error?.error ?? $localize`:@@Tracing_probe_failed:The collector could not be reached.`,
+            errorText(e, $localize`:@@Tracing_probe_failed:The collector could not be reached.`),
           );
         },
       });
@@ -392,7 +393,7 @@ export class OtelPageComponent {
         error: (e: { error?: { error?: string } }) => {
           this.saving.set(false);
           const reason =
-            e.error?.error ?? $localize`:@@Tracing_save_failed:The setting could not be saved.`;
+            errorText(e, $localize`:@@Tracing_save_failed:The setting could not be saved.`);
           if (opts.revertOnError) {
             this.revert(reason);
             return;

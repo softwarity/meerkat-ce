@@ -2793,8 +2793,17 @@ func (h *Handler) doLogin(w http.ResponseWriter, r *http.Request) {
 	// same path as a wrong one: the directories are still asked - someone whose
 	// local and LDAP passwords match must come in through the directory - and
 	// the refusal is worded identically, so nothing is enumerated.
-	if user.PasswordHash == "" ||
-		bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil ||
+	//
+	// An account without a local password (external, passkey-only) still pays
+	// for one comparison, against the dummy hash: skipping bcrypt answered in
+	// a fraction of the time, and the stopwatch named the accounts that sign
+	// in elsewhere.
+	hash := []byte(user.PasswordHash)
+	if len(hash) == 0 {
+		hash = dummyHash
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil ||
+		user.PasswordHash == "" ||
 		!h.localPasswordAllowed(r.Context()) {
 		if h.tryCredentialProviders(w, r, username, password, next) {
 			success()
@@ -3038,7 +3047,10 @@ func (h *Handler) nextStepAfterPassword(ctx context.Context, userID, trustToken 
 	if err != nil {
 		return "", err
 	}
-	phone := phoneEnrolled(ctx, userID)
+	phone, err := phoneEnrolled(ctx, userID)
+	if err != nil {
+		return "", err
+	}
 	if totp.Enrolled || phone {
 		if h.browserTrusted(ctx, userID, trustToken) {
 			return "", nil
@@ -3138,7 +3150,7 @@ type updatePasswordData struct {
 
 // showUpdatePassword renders the forced password-change page (AUTH-05 step 1).
 func (h *Handler) showUpdatePassword(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -3156,7 +3168,7 @@ func (h *Handler) showUpdatePassword(w http.ResponseWriter, r *http.Request) {
 // the flow. The policy chantier (AUTH-10) will plug its validators here; until
 // then a minimal length floor applies.
 func (h *Handler) doUpdatePassword(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -3381,7 +3393,7 @@ type passkeyView struct {
 // showProfile renders the logged-in user's profile (data plane). A pending login
 // step must be finished first.
 func (h *Handler) showProfile(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -3402,7 +3414,7 @@ type profilePasswordData struct {
 // showProfilePassword renders the dedicated change-password page (reached by a
 // link from the profile - the same pattern as /profile/mfa).
 func (h *Handler) showProfilePassword(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -3424,7 +3436,7 @@ func (h *Handler) renderProfilePassword(w http.ResponseWriter, r *http.Request, 
 // password (unlike the forced /update-password step). Errors re-render the
 // dedicated page; success returns to the profile.
 func (h *Handler) doProfilePassword(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -3487,7 +3499,7 @@ func (h *Handler) doProfilePassword(w http.ResponseWriter, r *http.Request) {
 // ambiguous). The new value lands UNVERIFIED - it is a claim until something
 // is delivered to it.
 func (h *Handler) doProfileEmail(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -3571,9 +3583,9 @@ func (h *Handler) doProfileEmail(w http.ResponseWriter, r *http.Request) {
 // That also makes it the validation: an unknown name is refused rather than
 // stored to fail later, at formatting time, on someone else's screen.
 func (h *Handler) doProfileTimezone(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
-	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	// A session still owing a step (the second factor) is not signed in yet.
+	sess, ok := h.signedIn(w, r)
+	if !ok {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -3603,9 +3615,9 @@ func (h *Handler) doProfileTimezone(w http.ResponseWriter, r *http.Request) {
 // The list the page offers comes from the browser (Intl.supportedValuesOf),
 // like the zones; the server only has to agree that the code is ISO 4217.
 func (h *Handler) doProfileCurrency(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
-	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	// A session still owing a step (the second factor) is not signed in yet.
+	sess, ok := h.signedIn(w, r)
+	if !ok {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -3630,7 +3642,7 @@ func (h *Handler) doProfileCurrency(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) doProfileAvatar(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -3685,7 +3697,7 @@ func (h *Handler) doProfileAvatar(w http.ResponseWriter, r *http.Request) {
 // credential their plugged service will authenticate with (DEV-11). Devs only;
 // the store validates the line.
 func (h *Handler) doProfileDevKey(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -3836,7 +3848,7 @@ func (h *Handler) renderProfileWith(w http.ResponseWriter, r *http.Request, sess
 // showProfileSecurity renders the Security page: MFA state, password link,
 // passkeys.
 func (h *Handler) showProfileSecurity(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -3888,7 +3900,7 @@ func (h *Handler) renderProfileSecurity(w http.ResponseWriter, r *http.Request, 
 
 // showProfileDev renders the Developer page - dev capability required.
 func (h *Handler) showProfileDev(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -3910,7 +3922,7 @@ func (h *Handler) showProfileDev(w http.ResponseWriter, r *http.Request) {
 
 // showProfileDevKey renders the key sub-page.
 func (h *Handler) showProfileDevKey(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -4074,7 +4086,7 @@ type selectTenantData struct {
 // showSelectTenant lists the tenants the signed-in user may enter
 // (TENANT-03). With one or none there is nothing to choose - pass through.
 func (h *Handler) showSelectTenant(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -4119,7 +4131,7 @@ func (h *Handler) showSelectTenant(w http.ResponseWriter, r *http.Request) {
 // doSelectTenant records the choice on the session after checking the
 // membership and the working-hours window of the chosen tenant.
 func (h *Handler) doSelectTenant(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -4486,7 +4498,7 @@ func groupServed(list []servedName) []pluggedGroup {
 // sign-in - and an empty list sends the person straight on, because a page
 // announcing nothing is worse than no page.
 func (h *Handler) showPlugged(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -4512,9 +4524,9 @@ func (h *Handler) showPlugged(w http.ResponseWriter, r *http.Request) {
 // continueAfterStep rather than redirecting on its own: the organisation still
 // has to be resolved, and a group may still have to be picked.
 func (h *Handler) doPlugged(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
-	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	// A session still owing a step (the second factor) is not signed in yet.
+	sess, ok := h.signedIn(w, r)
+	if !ok {
 		return
 	}
 	if err := r.ParseForm(); err != nil {

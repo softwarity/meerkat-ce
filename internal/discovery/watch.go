@@ -45,6 +45,12 @@ import (
 // answers them all.
 const eventSettle = 750 * time.Millisecond
 
+// eventSilence is how long a Docker event stream may say nothing before it
+// is taken for a dead connection and opened again. Ten minutes: far above a
+// busy daemon's gaps, and a quiet one pays one inventory read for it. A
+// variable so a test can shorten it.
+var eventSilence = 10 * time.Minute
+
 // retryFloor and retryCeiling bound the wait before a broken stream is reopened.
 const (
 	retryFloor   = time.Second
@@ -293,8 +299,17 @@ func (w *Watcher) dockerEvents(ctx context.Context, client *http.Client, base st
 			poke()
 		}
 		first = false
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/events?filters="+filters, nil)
+		// The stream has no keepalive: a connection the far end dropped
+		// without a word (a socket proxy restarted, a node gone) reads as a
+		// quiet daemon for ever. So a stream silent for eventSilence is
+		// closed and opened again - which reads the inventory once more, as
+		// every reopening does, and costs one read on a truly quiet daemon.
+		sctx, hangUp := context.WithCancel(ctx)
+		silent := time.AfterFunc(eventSilence, hangUp)
+		req, err := http.NewRequestWithContext(sctx, http.MethodGet, base+"/events?filters="+filters, nil)
 		if err != nil {
+			silent.Stop()
+			hangUp()
 			return
 		}
 		res, err := client.Do(req)
@@ -303,6 +318,7 @@ func (w *Watcher) dockerEvents(ctx context.Context, client *http.Client, base st
 			sc := bufio.NewScanner(res.Body)
 			sc.Buffer(make([]byte, 64<<10), 1<<20)
 			for sc.Scan() {
+				silent.Reset(eventSilence)
 				var e dockerEvent
 				if json.Unmarshal(sc.Bytes(), &e) == nil && e.matters() {
 					poke()
@@ -311,6 +327,12 @@ func (w *Watcher) dockerEvents(ctx context.Context, client *http.Client, base st
 		}
 		if res != nil {
 			_ = res.Body.Close()
+		}
+		quiet := !silent.Stop() && ctx.Err() == nil // the timer fired: silence, not a shutdown
+		hangUp()
+		if quiet {
+			slog.Debug("docker events stream silent, reopening", "daemon", base, "after", eventSilence)
+			err = nil
 		}
 		if ctx.Err() != nil {
 			return
@@ -366,45 +388,6 @@ type k8sPod struct {
 	} `json:"status"`
 }
 
-// k8sAPI is what talking to the API server needs.
-type k8sAPI struct {
-	client *http.Client
-	base   string // https://host:port/api/v1/namespaces/<ns>
-	ns     string
-	token  string
-}
-
-func newK8sAPI() (*k8sAPI, error) {
-	token, err := os.ReadFile(saDir + "/token")
-	if err != nil {
-		return nil, fmt.Errorf("no service account token: %w", err)
-	}
-	ns, err := os.ReadFile(saDir + "/namespace")
-	if err != nil {
-		return nil, fmt.Errorf("no namespace: %w", err)
-	}
-	client, err := k8sClient()
-	if err != nil {
-		return nil, err
-	}
-	host := os.Getenv("KUBERNETES_SERVICE_HOST")
-	port := os.Getenv("KUBERNETES_SERVICE_PORT")
-	if port == "" {
-		port = "443"
-	}
-	n := strings.TrimSpace(string(ns))
-	return &k8sAPI{client: client, ns: n, token: strings.TrimSpace(string(token)),
-		base: fmt.Sprintf("https://%s/api/v1/namespaces/%s", net.JoinHostPort(host, port), n)}, nil
-}
-
-// in is the same API, aimed at another namespace.
-func (a *k8sAPI) in(ns string) *k8sAPI {
-	b := *a
-	b.ns = ns
-	b.base = a.base[:strings.LastIndex(a.base, "/")+1] + ns
-	return &b
-}
-
 // watchedNamespaces is this gateway's own namespace first, then the others
 // MEERKAT_WATCH_NAMESPACES names - the ones the chart granted it a read in
 // (rbac.watchNamespaces), for routes whose upstream lives there.
@@ -428,7 +411,7 @@ type k8sState struct {
 }
 
 func (w *Watcher) watchKubernetes(ctx context.Context) {
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		w.set(Result{Unavailable: "this gateway runs in Kubernetes but cannot talk to it: " + err.Error()})
 		return
@@ -543,12 +526,7 @@ func watchK8s(ctx context.Context, api *k8sAPI, kind string, st *k8sState, poke 
 }
 
 func (a *k8sAPI) get(ctx context.Context, path string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.base+path, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+a.token)
-	return a.client.Do(req)
+	return a.do(ctx, http.MethodGet, a.base+path, "", nil)
 }
 
 // list replaces st's objects of that kind, and returns the version to watch

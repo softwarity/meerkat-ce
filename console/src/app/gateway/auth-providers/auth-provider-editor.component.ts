@@ -17,6 +17,7 @@ import { UrlInputComponent } from '../../shared/url-input.component';
 import { isRef } from '../../shared/vault-ref';
 import { zoned } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
 
 // Which config field of each kind holds a secret. Mirrors idp.SecretFields:
 // the server enforces it (a literal never comes back), this side is what tells
@@ -411,9 +412,8 @@ export class AuthProviderEditorComponent {
   }
 
   private fail(err: unknown, duration = 4000): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration },
     );

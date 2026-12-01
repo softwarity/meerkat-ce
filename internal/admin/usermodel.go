@@ -46,7 +46,7 @@ func (a *API) getAccountPreferences(w http.ResponseWriter, r *http.Request, _ st
 func (a *API) putAccountPreferences(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body store.AccountPreferences
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed preferences: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed preferences: "+err.Error())
 		return
 	}
 	after := body
@@ -89,7 +89,7 @@ func (a *API) putUserFields(w http.ResponseWriter, r *http.Request, actor store.
 		Fields []store.UserField `json:"fields"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed model: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed model: "+err.Error())
 		return
 	}
 	fields, err := store.SanitizeUserFields(body.Fields)
@@ -130,7 +130,7 @@ func (a *API) putTenantFields(w http.ResponseWriter, r *http.Request, actor stor
 		Fields []store.UserField `json:"fields"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed model: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed model: "+err.Error())
 		return
 	}
 	// Several organisations are the Enterprise mode, and a field on the one a

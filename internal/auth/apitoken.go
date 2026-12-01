@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // Personal API tokens (AUTH-16): self-service on /profile/tokens. A token
@@ -267,7 +268,7 @@ const apiTokensBody = `    <style>
 `
 
 func (h *Handler) tokensSession(w http.ResponseWriter, r *http.Request) (store.Session, bool) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return store.Session{}, false
@@ -403,10 +404,7 @@ func (h *Handler) userTokens(r *http.Request, userID string) []store.APIToken {
 }
 
 func (h *Handler) createToken(w http.ResponseWriter, r *http.Request, sess store.Session) {
-	name := strings.TrimSpace(r.PostFormValue("name"))
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name := textclip.Clip(strings.TrimSpace(r.PostFormValue("name")), 60)
 	if name == "" {
 		h.renderTokens(w, r, sess, "", h.tr(r, "errTokenName"), http.StatusUnprocessableEntity)
 		return

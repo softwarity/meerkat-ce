@@ -26,7 +26,7 @@ import (
 // sign-in, and deliberately so - a second implementation of an OAuth redirect
 // is a second place for a state check to be forgotten.
 func (h *Handler) showConnect(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -65,7 +65,7 @@ func (h *Handler) showConnect(w http.ResponseWriter, r *http.Request) {
 // flipped by whoever comes back.
 func (h *Handler) completeConnect(w http.ResponseWriter, r *http.Request,
 	p store.AuthProvider, identity idp.Identity) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		// The session died while the person was away at the authority. Nothing
 		// to attach to, and attaching to whoever signs in next would be the
@@ -103,7 +103,7 @@ func (h *Handler) completeConnect(w http.ResponseWriter, r *http.Request,
 // only identity is this one would be locked out by its own click, and the page
 // offering the click is behind the login it just closed.
 func (h *Handler) doDisconnect(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -250,7 +250,7 @@ const profileAuthoritiesBody = `    <style>
 
 // showAuthorities renders the page, reached from Security.
 func (h *Handler) showAuthorities(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

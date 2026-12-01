@@ -10,6 +10,7 @@ package mobile
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/events"
@@ -35,6 +36,26 @@ const (
 	// ProfilePage is the profile's Mobile app page.
 	ProfilePage = "/profile/mobile"
 )
+
+// MenuFor is the menu a device of a format is served, and the format it is
+// the menu of: a tablet with no menu of its own gets the phone's. The app's
+// portal and what a notification may open on the phone both read it.
+func MenuFor(cfg store.MobileConfig, format string) (store.MobileFormat, string) {
+	if format == "tablet" && cfg.Tablet.Enabled {
+		return cfg.Tablet, "tablet"
+	}
+	return cfg.Phone, "phone"
+}
+
+// JoinPath puts a menu entry's page under its route's address: "/stations/"
+// and "m/dashboard" make "/stations/m/dashboard".
+func JoinPath(base, page string) string {
+	page = strings.TrimLeft(page, "/")
+	if page == "" {
+		return base
+	}
+	return strings.TrimRight(base, "/") + "/" + page
+}
 
 // Mux is what the handlers are mounted on.
 type Mux interface {

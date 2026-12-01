@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // registerIssues mounts the embedded issue tracker's management side
@@ -45,7 +46,7 @@ func (a *API) getIssuesSetting(w http.ResponseWriter, r *http.Request, _ store.U
 func (a *API) putIssuesSetting(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body issuesSetting
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	before := issuesSetting{Enabled: a.issuesEnabledOn(r)}
@@ -175,11 +176,7 @@ func (a *API) issueScreenshot(w http.ResponseWriter, r *http.Request, actor stor
 
 // issueLabel names a report in the audit trail: its description, shortened.
 func issueLabel(is store.Issue) string {
-	label := strings.Join(strings.Fields(is.Description), " ")
-	if len(label) > 60 {
-		label = label[:60]
-	}
-	return label
+	return textclip.Clip(strings.Join(strings.Fields(is.Description), " "), 60)
 }
 
 func (a *API) putIssueStatus(w http.ResponseWriter, r *http.Request, actor store.User) {
@@ -191,7 +188,7 @@ func (a *API) putIssueStatus(w http.ResponseWriter, r *http.Request, actor store
 		Status string `json:"status"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed status: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed status: "+err.Error())
 		return
 	}
 	if !store.ValidIssueStatus(body.Status) {
@@ -222,7 +219,7 @@ func (a *API) postIssueComment(w http.ResponseWriter, r *http.Request, actor sto
 		Text string `json:"text"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed comment: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed comment: "+err.Error())
 		return
 	}
 	text := strings.TrimSpace(body.Text)

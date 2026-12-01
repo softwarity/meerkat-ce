@@ -18,6 +18,8 @@ import { LiveChangesService } from '../../../shared/live-changes.service';
 import { FileDropDirective, pickFiles } from '../../../shared/file-pick';
 import { ComposeBlockComponent, Media, PickEvent } from './compose-block.component';
 import { Entity, KINDS, Recipe, entities } from './compose.model';
+import { errorText } from '../../../shared/http-error';
+import { saveText } from '../../../shared/save-text';
 
 // One configuration composed from two (CFG-08): the loom.
 //
@@ -1025,12 +1027,7 @@ export class ComposePageComponent {
     if (!body) return;
     this.api.composeExport({ ...body, format: zip ? 'zip' : 'yaml' }).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = zip ? 'meerkat-composed.zip' : 'meerkat-composed.yaml';
-        a.click();
-        URL.revokeObjectURL(url);
+        saveText(zip ? 'meerkat-composed.zip' : 'meerkat-composed.yaml', blob);
       },
       // A download answers a Blob, its refusal too: the words are inside.
       error: async (err: unknown) => {
@@ -1158,9 +1155,8 @@ export class ComposePageComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 6000 },
     );

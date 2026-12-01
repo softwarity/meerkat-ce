@@ -178,7 +178,7 @@ func (a *API) createConfigRemote(w http.ResponseWriter, r *http.Request, actor s
 	}
 	var body remoteBody
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		writeErr(w, bodyStatus(err), err.Error())
 		return
 	}
 	row := store.ConfigRemote{ID: newID()}
@@ -209,7 +209,7 @@ func (a *API) updateConfigRemote(w http.ResponseWriter, r *http.Request, actor s
 	}
 	var body remoteBody
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		writeErr(w, bodyStatus(err), err.Error())
 		return
 	}
 	before := row

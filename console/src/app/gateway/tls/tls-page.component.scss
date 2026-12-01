@@ -430,50 +430,6 @@ textarea.pem {
   opacity: 1;
   border-color: var(--mat-sys-primary);
 }
-/* A door folded to a line: its name, what it presents, its ports. */
-.plane-header .plane-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.plane-line .summary {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 6px;
-  border-radius: 8px;
-  border: 1px dashed transparent;
-}
-/* A certificate dragged over a folded door: the line is where it lands. */
-.plane-line .summary.cdk-drop-list-receiving {
-  border-color: var(--mat-sys-outline);
-}
-.plane-line .summary.cdk-drop-list-dragging {
-  border-color: var(--mat-sys-primary);
-}
-.plane-line .chip {
-  font-family: var(--mk-mono);
-  font-size: 0.8rem;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
-  white-space: nowrap;
-}
-.plane-line .chip.soon,
-.plane-line .chip.wait {
-  color: var(--mat-sys-tertiary);
-}
-.plane-line .chip.bad {
-  color: var(--mat-sys-error);
-}
-.plane-line .nothing {
-  color: var(--mat-sys-on-surface-variant);
-  font-style: italic;
-}
 /* A way in of the Add certificate menu that cannot open here, and why. */
 .way-in {
   display: inline-flex;

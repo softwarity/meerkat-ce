@@ -68,7 +68,7 @@ func usedBy(usage map[string][]roleUse, name string) []roleUse {
 func (a *API) createRole(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in catalogueRole
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed role: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed role: "+err.Error())
 		return
 	}
 	role := in.Role
@@ -95,7 +95,7 @@ func (a *API) createRole(w http.ResponseWriter, r *http.Request, actor store.Use
 func (a *API) updateRole(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in catalogueRole
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed role: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed role: "+err.Error())
 		return
 	}
 	role := in.Role
@@ -188,7 +188,7 @@ func (a *API) listGroups(w http.ResponseWriter, r *http.Request, _ store.User) {
 func (a *API) createGroup(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var g store.Group
 	if err := decodeStrict(r, &g); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed group: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed group: "+err.Error())
 		return
 	}
 	g.ID = newID()
@@ -216,7 +216,7 @@ func (a *API) createGroup(w http.ResponseWriter, r *http.Request, actor store.Us
 func (a *API) updateGroup(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var g store.Group
 	if err := decodeStrict(r, &g); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed group: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed group: "+err.Error())
 		return
 	}
 	g.ID = r.PathValue("groupId")
@@ -314,7 +314,7 @@ func (a *API) putMemberGroups(w http.ResponseWriter, r *http.Request, actor stor
 	tenantID, userID := r.PathValue("id"), r.PathValue("userId")
 	var ids []string
 	if err := decodeStrict(r, &ids); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed group list: expected a JSON array of group ids")
+		writeErr(w, bodyStatus(err), "malformed group list: expected a JSON array of group ids")
 		return
 	}
 	// A JSON null decodes to no list at all: it clears the groups like [] does,

@@ -66,7 +66,7 @@ func TestAGitLocationsTokenIsAUse(t *testing.T) {
 		Branch: "main", TokenRef: "${github-conf}"}); err != nil {
 		t.Fatal(err)
 	}
-	usage, err := f.api.vaultUsage(ctx)
+	usage, err := f.api.vaultUsage(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

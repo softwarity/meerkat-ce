@@ -28,6 +28,7 @@ import { DialogsService } from "../shared/dialogs.service";
 import { LiveChangesService } from "../shared/live-changes.service";
 import { NotificationsApiComponent } from "./notifications-api.component";
 import { mailText, offByText } from "./notify-levels";
+import { errorText } from "../shared/http-error";
 
 // One level's decision on a tenant, while the drawer is open: turned off,
 // allowed again, or forced on (what the levels below decided is cleared).
@@ -145,7 +146,7 @@ export class NotificationsPageComponent {
         this.settings.set(s);
         this.api.sentNotifications().subscribe((l) => this.list.set(l));
       },
-      error: (e: HttpErrorResponse) => this.unavailable.set(e.error?.error ?? e.message),
+      error: (e: HttpErrorResponse) => this.unavailable.set(errorText(e, e.message)),
     });
   }
 
@@ -271,7 +272,7 @@ export class NotificationsPageComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.problem.set(e.error?.error ?? e.message);
+        this.problem.set(errorText(e, e.message));
       },
     });
   }
@@ -285,9 +286,12 @@ export class NotificationsPageComponent {
       danger: true,
     });
     if (!ok) return;
-    this.api.withdrawNotification(n.id).subscribe(() => {
-      this.closePanel();
-      this.load();
+    this.api.withdrawNotification(n.id).subscribe({
+      next: () => {
+        this.closePanel();
+        this.load();
+      },
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
     });
   }
 }

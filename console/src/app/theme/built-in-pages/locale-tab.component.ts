@@ -10,6 +10,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, LocaleString } from '../../api.service';
 import { BuiltInPagesScope } from './built-in-pages.scope';
 import { pickFiles } from '../../shared/file-pick';
+import { errorText } from '../../shared/http-error';
+import { saveText } from '../../shared/save-text';
 
 // The Locale tab: the strings of the page on the right, in the language on the
 // left (I18N-05).
@@ -137,7 +139,7 @@ export class LocaleTabComponent {
       error: (e: { error?: { error?: string } }) => {
         this.saving.set(false);
         this.snack.open(
-          e.error?.error ?? $localize`:@@Locale_save_failed:The texts could not be saved.`,
+          errorText(e, $localize`:@@Locale_save_failed:The texts could not be saved.`),
           undefined,
           { duration: 6000 },
         );
@@ -171,7 +173,7 @@ export class LocaleTabComponent {
         });
       },
       error: (e: { error?: { error?: string } }) =>
-        this.snack.open(e.error?.error ?? $localize`:@@Reset_failed:Reset failed`, undefined, { duration: 6000 }),
+        this.snack.open(errorText(e, $localize`:@@Reset_failed:Reset failed`), undefined, { duration: 6000 }),
     });
   }
 
@@ -191,12 +193,7 @@ export class LocaleTabComponent {
   }
 
   private download(name: string, body: string): void {
-    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveText(name, body, 'application/json');
   }
 
   // Import a file. It replaces this language's layer WHOLE when it carries the
@@ -240,7 +237,7 @@ export class LocaleTabComponent {
           this.scope.reloadLocales();
         },
         error: (e: { error?: { error?: string } }) =>
-          this.snack.open(e.error?.error ?? $localize`:@@Import_failed:Import failed`, undefined, { duration: 8000 }),
+          this.snack.open(errorText(e, $localize`:@@Import_failed:Import failed`), undefined, { duration: 8000 }),
       });
     });
   }

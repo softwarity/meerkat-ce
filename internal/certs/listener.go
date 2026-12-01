@@ -58,11 +58,8 @@ func (l *Listener) Start() error {
 	if err != nil {
 		return fmt.Errorf("cannot open the %s HTTPS port %s: %w", l.Plane, l.Addr, err)
 	}
-	srv := &http.Server{
-		Handler:           l.handler,
-		TLSConfig:         l.config,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := NewServer(l.handler)
+	srv.TLSConfig = l.config
 	// HTTP/2 stated rather than inherited. Go negotiates it from ALPN on its
 	// own, but only while nothing else touches the protocol set - and this
 	// listener does touch it, to carry the ACME challenge protocol.

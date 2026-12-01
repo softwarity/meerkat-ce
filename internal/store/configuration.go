@@ -145,16 +145,6 @@ func (s *Store) GetConfiguration(ctx context.Context, id string) (Configuration,
 		   FROM configurations WHERE id = ?`, id)
 }
 
-// ActiveConfiguration returns the running one. ErrConfigurationNotFound means
-// this installation has never activated any - a legitimate state: the gateway
-// serves what is in its database, named or not.
-func (s *Store) ActiveConfiguration(ctx context.Context) (Configuration, error) {
-	return s.configurationRow(ctx,
-		`SELECT id, name, description, document, digest, active, created_at, updated_at,
-		        remote_id, remote_rev, remote_at
-		   FROM configurations WHERE active = ?`, true)
-}
-
 func (s *Store) configurationRow(ctx context.Context, query string, args ...any) (Configuration, error) {
 	var c Configuration
 	err := s.db.QueryRowContext(ctx, query, args...).

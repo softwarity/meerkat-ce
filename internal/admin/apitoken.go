@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // Control-plane API tokens: what a CLI, a script or an agent presents on the
@@ -55,7 +56,7 @@ func (a *API) createAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 		From  string `json:"from"`  // CIDR ranges, empty = anywhere
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	name := strings.TrimSpace(body.Name)
@@ -63,9 +64,7 @@ func (a *API) createAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 		writeErr(w, http.StatusUnprocessableEntity, "token name is required")
 		return
 	}
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name = textclip.Clip(name, 60)
 	scope, err := store.SanitizeTokenScope(body.Scope)
 	if err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
@@ -147,7 +146,7 @@ func (a *API) renewAdminToken(w http.ResponseWriter, r *http.Request, actor stor
 
 func (a *API) revokeAdminToken(w http.ResponseWriter, r *http.Request, actor store.User) {
 	id := r.PathValue("id")
-	name := adminTokenName(a, r, actor.ID, id) // capture before deletion
+	name := a.adminTokenName(r, actor.ID, id) // capture before deletion
 	existed, err := a.st.RevokeAPIToken(r.Context(), actor.ID, id)
 	if err != nil {
 		a.internal(w, err)
@@ -191,7 +190,7 @@ func (a *API) updateAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 		From  string `json:"from"`  // CIDR ranges, empty = anywhere
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	name := strings.TrimSpace(body.Name)
@@ -199,9 +198,7 @@ func (a *API) updateAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 		writeErr(w, http.StatusUnprocessableEntity, "token name is required")
 		return
 	}
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name = textclip.Clip(name, 60)
 	// Read BEFORE, so the audit says what changed rather than what it became.
 	before, ok := a.adminToken(r, actor.ID, id)
 	if !ok {
@@ -255,7 +252,7 @@ func (a *API) toggleAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 		Enabled bool `json:"enabled"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	existed, err := a.st.SetAPITokenEnabled(r.Context(), actor.ID, id, body.Enabled)
@@ -272,22 +269,14 @@ func (a *API) toggleAdminToken(w http.ResponseWriter, r *http.Request, actor sto
 	if body.Enabled {
 		verb = "token.enable"
 	}
-	a.auditEvent(r.Context(), actor, verb, "token", id, adminTokenName(a, r, actor.ID, id), "", "")
+	a.auditEvent(r.Context(), actor, verb, "token", id, a.adminTokenName(r, actor.ID, id), "", "")
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // adminTokenName resolves a token's display name (best-effort) for the audit.
-func adminTokenName(a *API, r *http.Request, userID, id string) string {
-	tokens, err := a.st.ListAPITokens(r.Context(), userID, store.PlaneAdmin)
-	if err != nil {
-		return ""
-	}
-	for _, t := range tokens {
-		if t.ID == id {
-			return t.Name
-		}
-	}
-	return ""
+func (a *API) adminTokenName(r *http.Request, userID, id string) string {
+	t, _ := a.adminToken(r, userID, id)
+	return t.Name
 }
 
 // mintToken generates a fresh "mk_..." secret and returns its clear value, its

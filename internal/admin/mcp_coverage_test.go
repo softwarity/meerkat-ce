@@ -268,8 +268,13 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"PUT /api/routes/{id}/files/{name...}": true, "PATCH /api/routes/{id}/files/{name...}": true, "DELETE /api/routes/{id}/files/{name...}": true,
 		"PUT /api/settings": true, "PUT /api/settings/agent": true, "PUT /api/settings/issues": true,
 		"PUT /api/settings/telemetry": true,
-		"PUT /api/settings/plug":      true,
-		"PUT /api/settings/audit":     true,
+		// The relay and collector tests store nothing, but they send the stored
+		// credentials and resolve the vault toward a server: a read-only token
+		// must not make the gateway do that.
+		"POST /api/settings/telemetry/test":  true,
+		"POST /api/settings/mail-relay/test": true,
+		"PUT /api/settings/plug":             true,
+		"PUT /api/settings/audit":            true,
 		// Nothing is stored, but every write on every node stops: a write.
 		"PUT /api/backup/pause": true,
 		// Writes a whole other database: never this one, but a write.

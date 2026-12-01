@@ -15,6 +15,7 @@ import { LoginHistoryComponent } from '../login-history.component';
 import { MfaSelectComponent } from '../mfa-select.component';
 import { resetAccess } from '../reset-access';
 import { UserFieldsComponent } from '../user-fields.component';
+import { errorText } from '../../shared/http-error';
 
 // Which page of the account drawer is on screen.
 export type UserEditorView = 'account' | 'security' | 'history';
@@ -135,6 +136,9 @@ export class UserEditorComponent {
       danger: true,
     });
     if (!ok) return;
-    this.api.deleteUser(u.id).subscribe({ next: () => this.closed.emit() });
+    this.api.deleteUser(u.id).subscribe({
+      next: () => this.closed.emit(),
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
+    });
   }
 }

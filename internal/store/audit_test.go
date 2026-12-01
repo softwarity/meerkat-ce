@@ -112,3 +112,27 @@ func TestEventIDsSortByTime(t *testing.T) {
 		seen[id] = true
 	}
 }
+
+// A limit is a number anybody can type in a query string: the store holds the
+// ceiling, so a huge one does not read the whole trail into memory.
+func TestTheAuditLimitHasACeiling(t *testing.T) {
+	for asked, want := range map[int]int{
+		-5: 200, 0: 200, 1: 1, 50: 50,
+		MaxAuditEvents: MaxAuditEvents, MaxAuditEvents + 1: MaxAuditEvents, 1 << 40: MaxAuditEvents,
+	} {
+		if got := auditLimit(asked); got != want {
+			t.Errorf("auditLimit(%d) = %d, want %d", asked, got, want)
+		}
+	}
+	s := openTemp(t)
+	ctx := context.Background()
+	for range 3 {
+		if err := s.AddAuditEvent(ctx, AuditEvent{Action: "route.update", Target: "route", TargetID: "r1"}); err != nil {
+			t.Fatalf("record: %v", err)
+		}
+	}
+	evs, err := s.ListAuditEvents(ctx, AuditFilter{Limit: 1 << 40})
+	if err != nil || len(evs) != 3 {
+		t.Fatalf("a huge limit = %d events (%v), want the 3 there are", len(evs), err)
+	}
+}

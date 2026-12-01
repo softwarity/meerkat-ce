@@ -107,7 +107,7 @@ func (a *API) getScheduleSettings(w http.ResponseWriter, r *http.Request, _ stor
 func (a *API) putScheduleSettings(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p scheduleSettings
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed schedule settings: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed schedule settings: "+err.Error())
 		return
 	}
 	before := a.st.ScheduleRetentionDays(r.Context())
@@ -254,14 +254,15 @@ func (a *API) putSchedule(w http.ResponseWriter, r *http.Request, actor store.Us
 // the two writers have in common.
 func (a *API) readSchedule(w http.ResponseWriter, r *http.Request, actor store.User, stored store.Schedule) (store.Schedule, bool) {
 	var in store.Schedule
-	raw, err := io.ReadAll(r.Body)
+	raw, err := io.ReadAll(limitBody(r, maxBody))
 	if err == nil {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		err = dec.Decode(&in)
 	}
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		err = tooLarge(err, maxBody)
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return in, false
 	}
 	in.CreatedBy = actor.Username
@@ -346,8 +347,8 @@ func (a *API) reportRun(w http.ResponseWriter, r *http.Request, _ store.User) {
 		// answer a synchronous call gives with 424 and a Retry-After.
 		RetryIn string `json:"retryIn"`
 	}
-	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+	if err := decodeUpTo(r, &in, maxReportBody); err != nil {
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	if in.Run == "" {
@@ -648,7 +649,7 @@ func (a *API) runSchedule(w http.ResponseWriter, r *http.Request, actor store.Us
 	// The body is optional: "run now" says nothing, a replay names a run.
 	if r.ContentLength > 0 {
 		if err := decodeStrict(r, &in); err != nil {
-			writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+			writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 			return
 		}
 	}
@@ -714,7 +715,7 @@ func (a *API) describeSchedule(w http.ResponseWriter, r *http.Request, actor sto
 		Description string `json:"description"`
 	}
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	if err := store.SanitizeScheduleDescription(&in.Description); err != nil {

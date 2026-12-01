@@ -33,7 +33,7 @@ func (a *API) getPause(w http.ResponseWriter, _ *http.Request, _ store.User) {
 func (a *API) putPause(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p pauseState
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed pause: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed pause: "+err.Error())
 		return
 	}
 	if p.Paused == a.st.Paused() {

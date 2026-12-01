@@ -16,6 +16,7 @@ import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { offByText } from '../../notifications/notify-levels';
 import { IdentityDrawer } from '../identity-drawer';
 import { TenantScope } from '../tenant-scope';
+import { errorText } from '../../shared/http-error';
 
 // The tenant's notifications (NOTIF-05), its administrator's level: a switch
 // that can only take away what root and the application admin allowed, and
@@ -102,8 +103,7 @@ export class TenantNotificationsComponent {
       error: (err) => {
         this.saving.set(false);
         e.source.checked = !e.checked;
-        const msg = err?.error?.error;
-        this.snack.open(typeof msg === 'string' ? msg : $localize`:@@Request_failed:Request failed`, undefined, {
+        this.snack.open(errorText(err), undefined, {
           duration: 4000,
         });
       },
@@ -162,9 +162,12 @@ export class TenantNotificationsComponent {
       danger: true,
     });
     if (!ok) return;
-    this.api.withdrawTenantNotification(t.id, n.id).subscribe(() => {
-      if (this.drawer.notification()?.id === n.id) this.drawer.close();
-      this.drawer.withdrawn.update((v) => v + 1);
+    this.api.withdrawTenantNotification(t.id, n.id).subscribe({
+      next: () => {
+        if (this.drawer.notification()?.id === n.id) this.drawer.close();
+        this.drawer.withdrawn.update((v) => v + 1);
+      },
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
     });
   }
 

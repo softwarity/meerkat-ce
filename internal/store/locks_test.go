@@ -163,3 +163,26 @@ func TestTheLockIsRealOnTheEmbeddedDatabaseToo(t *testing.T) {
 		t.Fatalf("%d goroutines were inside at once: a lock is a lock on either database", peak.Load())
 	}
 }
+
+// A lock that could not be released leaves its session holding it: that
+// session must end, not go back to the pool and serve other queries with a
+// lock nobody will ever release.
+func TestADiscardedConnectionDoesNotGoBackToThePool(t *testing.T) {
+	st := openTemp(t)
+	ctx := context.Background()
+	conn, err := st.db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	before := st.db.Stats()
+	discard(conn)
+	after := st.db.Stats()
+	if after.OpenConnections != before.OpenConnections-1 {
+		t.Fatalf("open connections %d -> %d: the discarded one is still in the pool",
+			before.OpenConnections, after.OpenConnections)
+	}
+	if after.Idle != before.Idle {
+		t.Fatalf("idle connections %d -> %d: the discarded one went back to the pool",
+			before.Idle, after.Idle)
+	}
+}

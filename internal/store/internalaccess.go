@@ -157,13 +157,6 @@ func (s *Store) SetInternalAccess(ctx context.Context, a InternalAccess) error {
 	return s.SetSetting(ctx, SettingInternalAccess, a)
 }
 
-// ScheduleTokenNames are the names of the tokens a service schedules with:
-// every account's, enabled, of perimeter schedules. What the Access drawer
-// offers in token mode, where a token's name is the caller's identity.
-func (s *Store) ScheduleTokenNames(ctx context.Context) ([]string, error) {
-	return s.TokenNamesOfScope(ctx, ScopeSchedules)
-}
-
 // TokenNamesOfScope are the names of the enabled tokens of one perimeter: a
 // service's identity in token mode, on whichever door of the internal plane.
 func (s *Store) TokenNamesOfScope(ctx context.Context, scope string) ([]string, error) {
@@ -173,16 +166,14 @@ func (s *Store) TokenNamesOfScope(ctx context.Context, scope string) ([]string, 
 	if err != nil {
 		return nil, fmt.Errorf("store: list the schedules tokens: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	out := []string{}
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			return nil, fmt.Errorf("store: scan a schedules token: %w", err)
-		}
-		out = append(out, n)
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: list the schedules tokens: %w", err)
 	}
-	return out, rows.Err()
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
 }
 
 // internalAccessKept is the v90 step: an installation that already holds a

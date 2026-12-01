@@ -64,8 +64,11 @@ func (rt *Router) endpointAuditor(routeName string, audits []store.EndpointAudit
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		specPath := routing.StripSegments(req.URL.Path, strip)
 		var op *auditedOp
+		headRuled := explicitHead(req.Method, len(ops), func(i int) bool {
+			return ops[i].method == http.MethodHead && ops[i].path.Match(specPath)
+		})
 		for i := range ops {
-			if (ops[i].method == "*" || ops[i].method == req.Method) && ops[i].path.Match(specPath) {
+			if methodCovers(ops[i].method, req.Method, headRuled) && ops[i].path.Match(specPath) {
 				op = &ops[i]
 				break
 			}

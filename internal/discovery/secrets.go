@@ -72,7 +72,7 @@ func OfferSecrets(ctx context.Context, routes []RouteTarget) ([]SecretOffer, []s
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return []SecretOffer{}, nil
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		return []SecretOffer{}, []string{"the Kubernetes API cannot be reached: " + err.Error()}
 	}
@@ -271,7 +271,7 @@ func ReadSecretKey(ctx context.Context, ref string) (string, error) {
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return "", errNotKubernetes
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		return "", fmt.Errorf("the Kubernetes API cannot be reached: %w", err)
 	}

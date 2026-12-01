@@ -26,6 +26,7 @@ import { PauseService } from './shared/pause.service';
 import { InfrastructureService } from './shared/infrastructure.service';
 import { VaultService } from './shared/vault.service';
 import { UpdatesService } from './shared/updates.service';
+import { errorText } from './shared/http-error';
 
 // Console scopes (CONSOLE-01): Infra (routing, relay, tokens), Application (the
 // product - identity, RBAC, built-in pages), Tenants (drill into one org), plus
@@ -100,9 +101,8 @@ export class AppComponent {
           void this.router.navigate(['/tenants', t.id]);
         },
         error: (err) => {
-          const e = err as { error?: { error?: string } };
           this.snack.open(
-            typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+            errorText(err),
             undefined,
             { duration: 4000 },
           );

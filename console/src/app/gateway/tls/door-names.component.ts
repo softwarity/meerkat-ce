@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, DoorSettings, DoorView, TlsSettings } from '../../api.service';
+import { errorText } from '../../shared/http-error';
 
 // What a plane's door says beyond its mode (SSL-14): its PUBLIC names, the
 // full names a browser reaches it by, and - behind a proxy - where that proxy
@@ -81,9 +82,8 @@ export class DoorNamesComponent {
         },
         error: (e) => {
           this.saving.set(false);
-          const err = e as { error?: { error?: string }; message?: string };
           this.snack.open(
-            err?.error?.error ?? err?.message ?? $localize`:@@Something_went_wrong:Something went wrong`,
+            errorText(e),
             undefined,
             { duration: 6000 },
           );

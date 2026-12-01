@@ -1,4 +1,4 @@
-import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -7,12 +7,14 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { DateTime } from 'luxon';
 import { RouterLink } from '@angular/router';
 import { AdminToken, ApiService } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { SnippetComponent } from '../shared/snippet.component';
 import { LiveChangesService } from '../shared/live-changes.service';
+import { errorText } from '../shared/http-error';
+import { MeService } from '../me.service';
+import { zoned } from '../shared/zoned-date.pipe';
 
 // One client's instructions. The commands differ enough between agents that a
 // single JSON block would be a riddle: three of these take the same flags and
@@ -144,7 +146,7 @@ export class McpPageComponent {
   private readonly api = inject(ApiService);
   private readonly snack = inject(MatSnackBar);
   private readonly dialogs = inject(DialogsService);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly me = inject(MeService);
 
   protected readonly loading = signal(true);
   protected readonly enabled = signal(false);
@@ -235,12 +237,10 @@ export class McpPageComponent {
 
   protected lastUsed(ts: number): string {
     if (!ts) return $localize`:@@never_used:never used`;
-    const rel = DateTime.fromSeconds(ts).reconfigure({ locale: this.locale }).toRelative() ?? '';
-    return $localize`:@@last_used_REL:last used ${rel}:REL:`;
+    return $localize`:@@last_used_AT:last used ${zoned(ts, this.me.timezone())}:AT:`;
   }
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

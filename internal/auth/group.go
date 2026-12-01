@@ -78,7 +78,7 @@ const selectGroupBody = `    <form method="post" action="/select-group">
 `
 
 func (h *Handler) showSelectGroup(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return
@@ -116,7 +116,7 @@ func (h *Handler) showSelectGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) doSelectGroup(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -172,7 +172,7 @@ func (h *Handler) doSelectGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) renderSelectGroup(w http.ResponseWriter, r *http.Request, groups []store.Group, active, next, errMsg string, status int) {
-	sess, _ := h.sm.Resolve(r.Context(), r)
+	sess, _ := h.browserSession(r)
 	choices := make([]groupChoice, 0, len(groups))
 	for _, g := range groups {
 		open, _ := h.windowHours(r.Context(), sess.UserID, sess.TenantID, g.ID)

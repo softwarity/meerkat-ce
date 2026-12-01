@@ -33,6 +33,11 @@ h3 {
     border-color: var(--mat-sys-secondary);
     background: var(--mat-sys-surface-container);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
 }
 
 .generic {

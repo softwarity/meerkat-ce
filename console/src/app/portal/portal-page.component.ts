@@ -19,15 +19,16 @@ import { MeService } from '../me.service';
 import { EntryKind, ModuleEditorComponent, ModuleDraft, ModuleFormData } from './module-editor.component';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
+import { errorText } from '../shared/http-error';
 
 // The navigation portal (PORTAL-01): build the header-or-rail bar the proxied
 // applications wear, with a live mock-up beside the editor. On, the bar carries
 // the account button and replaces the per-route user buttons across every UI
 // route - filtered per caller by each module's route access.
 //
-// It rides /api/settings like the pages' own settings: the whole payload is
-// kept and sent back with the portal changed, so a partial body cannot reset
-// the rest.
+// It rides /api/settings like the pages' own settings: a change reads the whole
+// payload again and sends it back with the portal changed, so a partial body
+// cannot reset the rest and a field changed elsewhere is not put back.
 @Component({
   selector: 'app-portal-page',
   imports: [
@@ -147,7 +148,12 @@ export class PortalPageComponent {
     // away for news they did not ask for. The same bargain the 409 does from
     // the other end - see stale.interceptor.ts.
     const live = inject(LiveChangesService);
-    live.on('settings', (change) => live.offer(change, () => this.load()));
+    live.on('settings', (change) => {
+      // The copy a refused write rolls back to follows what is stored at
+      // once; the editor only if asked.
+      this.api.settings().subscribe({ next: (s) => (this.settings = s), error: () => undefined });
+      live.offer(change, () => this.load());
+    });
     // The catalogue is a list of ROUTES, so it also follows what the routing
     // plane does - a route that stopped serving pages is a module that no
     // longer has anything behind it.
@@ -303,25 +309,24 @@ export class PortalPageComponent {
   }
 
   // Every change persists at once: a toggle IS the setting, and a module edit is
-  // complete when its drawer saves - there is no page-level Save button. The
-  // whole /api/settings payload rides along (the portal is one of its fields);
-  // on failure the signals roll back to what the server still holds.
+  // complete when its drawer saves - there is no page-level Save button. Only
+  // the portal field is written, on top of the settings read again just
+  // before (updateSettings, which also queues the writes); on failure the
+  // signals roll back to the portal the server still holds.
   private persist(): void {
     if (!this.settings) return;
-    const before = this.settings;
-    this.api.saveSettings({ ...this.settings, portal: this.current() }).subscribe({
+    this.api.updateSettings({ portal: this.current() }).subscribe({
       next: (s) => (this.settings = s),
       error: (err: unknown) => {
-        this.applyPortal(before.portal);
+        this.applyPortal(this.settings?.portal);
         this.fail(err);
       },
     });
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 4000 },
     );

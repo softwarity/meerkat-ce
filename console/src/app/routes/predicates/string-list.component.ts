@@ -30,6 +30,7 @@ import { MatInputModule } from '@angular/material/input';
             matInput
             [value]="v"
             [placeholder]="placeholder()"
+            [attr.aria-label]="label() || placeholder() || null"
             (input)="setAt(i, $any($event.target).value)"
           />
         </mat-form-field>
@@ -47,6 +48,8 @@ import { MatInputModule } from '@angular/material/input';
 export class StringListComponent {
   readonly values = model.required<string[]>();
   readonly placeholder = input('');
+  // The name a screen reader gives each line; the placeholder when absent.
+  readonly label = input('');
   readonly addLabel = input($localize`:@@Add:Add`);
 
   protected setAt(index: number, value: string): void {

@@ -81,3 +81,48 @@ func TestTheMasterKeyRotates(t *testing.T) {
 		t.Errorf("the TOTP secret lost its marker: %q", raw)
 	}
 }
+
+// A value sealed under the previous key after the pass - a node still running
+// with it as its current key - is counted, so the start does not say the
+// rotation is done and invite removing the key that value needs.
+func TestARotationCountsWhatIsStillUnderThePreviousKey(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("MEERKAT_VAULT_KEY", keyB)
+	t.Setenv(vault.PreviousKeyEnv, keyA)
+	st, err := OpenAt(t.TempDir(), dbtest.URL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.SaveVaultEntry(ctx, vault.Entry{Name: "db", Kind: vault.KindSecret, Scope: vault.ScopeInfra, Value: "hunter2"}); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := st.countStale(ctx); err != nil || left != 0 {
+		t.Fatalf("stale after a save under the new key = %d (%v), want 0", left, err)
+	}
+
+	raw, err := vault.LoadPreviousKey(keyA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := vault.NewCipher(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, err := old.Seal("hunter2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.ExecContext(ctx, `UPDATE vault_entries SET value = ? WHERE name = 'db'`, blob); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := st.countStale(ctx); err != nil || left != 1 {
+		t.Fatalf("stale after a write under the previous key = %d (%v), want 1", left, err)
+	}
+	if n, err := st.resealStale(ctx); err != nil || n != 1 {
+		t.Fatalf("resealed %d (%v), want 1", n, err)
+	}
+	if left, err := st.countStale(ctx); err != nil || left != 0 {
+		t.Fatalf("stale after the pass = %d (%v), want 0", left, err)
+	}
+}

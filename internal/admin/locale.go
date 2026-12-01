@@ -269,8 +269,8 @@ func (a *API) putLocale(w http.ResponseWriter, r *http.Request, actor store.User
 		Entries map[string]string `json:"entries"`
 		Full    bool              `json:"full"`
 	}
-	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed locale: "+err.Error())
+	if err := decodeUpTo(r, &body, maxCatalogueBody); err != nil {
+		writeErr(w, bodyStatus(err), "malformed locale: "+err.Error())
 		return
 	}
 	layer, err := a.st.LocaleOverrides(r.Context())

@@ -1,6 +1,7 @@
 package certs
 
 import (
+	"context"
 	"crypto"
 	"crypto/sha256"
 	"crypto/x509"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // The certificates a runtime MOUNTED in this container (SSL-11): a Kubernetes
@@ -100,9 +102,16 @@ func MountedPKIs(exclude ...string) ([]MountedPKI, bool) {
 	if err != nil {
 		return nil, false
 	}
+	// One budget for the whole look: a mount on a slow network volume must
+	// not hold the console's request, nor the next mounts behind it.
+	ctx, cancel := context.WithTimeout(context.Background(), scanBudget)
+	defer cancel()
 	out := []MountedPKI{}
 	for _, mp := range ParseMountInfo(string(raw), exclude...) {
-		if found := ScanPKI(mp); len(found) > 0 {
+		if ctx.Err() != nil {
+			break
+		}
+		if found := scanPKI(ctx, mp); len(found) > 0 {
 			out = append(out, MountedPKI{Mount: mp, Certificates: found})
 		}
 	}
@@ -115,6 +124,8 @@ const (
 	scanDepth = 3
 	scanFiles = 200
 	scanSize  = 256 << 10
+	// scanBudget is how long the look into every mount may take in all.
+	scanBudget = 5 * time.Second
 )
 
 // ScanPKI looks into one mount - a file or a directory - for certificates that
@@ -123,6 +134,20 @@ const (
 // entries a Kubernetes Secret volume carries are the same files twice, and
 // are skipped.
 func ScanPKI(root string) []MountedCert {
+	ctx, cancel := context.WithTimeout(context.Background(), scanBudget)
+	defer cancel()
+	return scanPKI(ctx, root)
+}
+
+// scanEnter and scanVisit are told of each entry the walk enters and each
+// file it reads: nil, except in a test counting them.
+var scanEnter, scanVisit func()
+
+// scanPKI is ScanPKI within ctx: the walk stops at its deadline, and at the
+// file cap. Both used to only stop READING: the walk itself went on through
+// every directory of a mount however large, and a mount of a million files
+// was a million directory entries listed for nothing.
+func scanPKI(ctx context.Context, root string) []MountedCert {
 	var certsFound []MountedCert
 	pubOf := map[string]string{}  // cert path -> public key fingerprint
 	keyFor := map[string]string{} // public key fingerprint -> key path
@@ -136,6 +161,9 @@ func ScanPKI(root string) []MountedCert {
 			return
 		}
 		files++
+		if scanVisit != nil {
+			scanVisit()
+		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return
@@ -166,6 +194,12 @@ func ScanPKI(root string) []MountedCert {
 		visit(root)
 	} else {
 		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if files >= scanFiles || ctx.Err() != nil {
+				return fs.SkipAll
+			}
+			if scanEnter != nil {
+				scanEnter()
+			}
 			if err != nil {
 				return nil //nolint:nilerr // an unreadable corner is skipped, not fatal
 			}

@@ -122,7 +122,7 @@ func (h *Handler) renderEmailChangeCode(w http.ResponseWriter, r *http.Request, 
 // doEmailChangeCode is the link's twin for a mail that carried a code: typed
 // in the browser, and the session, that asked for the change.
 func (h *Handler) doEmailChangeCode(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

@@ -30,7 +30,7 @@ func (a *API) getMaintenance(w http.ResponseWriter, r *http.Request, _ store.Use
 func (a *API) putMaintenance(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body store.Maintenance
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	before := a.st.GetMaintenance(r.Context())
@@ -60,7 +60,7 @@ func (a *API) getProxyLimits(w http.ResponseWriter, r *http.Request, _ store.Use
 func (a *API) putProxyLimits(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body store.ProxyLimits
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	if err := store.SanitizeProxyLimits(&body); err != nil {

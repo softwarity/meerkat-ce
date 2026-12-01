@@ -11,6 +11,7 @@ import { basicSetup } from 'codemirror';
 import { Role } from '../api.service';
 import { ROLE_SYNTAX, TEMPLATE_COLORS, templateHighlight, TPL_COLORS } from './template-highlight';
 import { TplCodeComponent } from './tpl-code.component';
+import { defaultRoleExprFor, runRoleExpr } from './role-expr';
 
 export interface RoleExprData {
   expr: string;
@@ -25,29 +26,17 @@ export interface RoleExprData {
   roleMap?: Record<string, string>;
 }
 
-// What a route sends when its roles attribute has no expression of its own
-// and it maps the roles its spec declares: the application gets its own names
-// back, and only the ones the person holds. The server's routing.RoleExprDeclared.
-export const DECLARED_ROLE_EXPR = '{{.Roles | .Declared | join ","}}';
-export const PLAIN_ROLE_EXPR = '{{join "," .Roles}}';
-
-// The default the gateway applies to a route: the declared one as soon as the
-// route maps anything, the whole list otherwise.
-export function defaultRoleExprFor(roleMap: Record<string, string> | undefined): string {
-  return roleMap && Object.keys(roleMap).length ? DECLARED_ROLE_EXPR : PLAIN_ROLE_EXPR;
-}
-
 // Shapes to start from. Each one narrows AND rewrites, because that is what a
 // real one does - an example that only filters leaves the reader to invent the
 // half that saves the bytes. TAGNAME is a hole on purpose: it lands SELECTED in
 // the editor, so the next keystroke replaces it.
 const SHAPES: { label: string; pipe: string }[] = [
-  { label: 'One tag', pipe: '.Keep "tag:TAGNAME" | cutHead "ROLE_"' },
-  { label: 'Two tags', pipe: '.Keep "tag:TAGNAME" "tag:OTHERTAG" | cutHead "ROLE_"' },
-  { label: 'A tag plus named roles', pipe: '.Keep "tag:TAGNAME" "ROLE_USER" "ROLE_ADMIN" | cutHead "ROLE_"' },
-  { label: 'Everything except one tag', pipe: '.Drop "tag:TAGNAME" | cutHead "ROLE_"' },
-  { label: "With this service's own prefix", pipe: '.Keep "tag:TAGNAME" | cutHead "ROLE_" | addHead "app:"' },
-  { label: 'Everything, untouched', pipe: '' },
+  { label: $localize`:@@One_tag_shape:One tag`, pipe: '.Keep "tag:TAGNAME" | cutHead "ROLE_"' },
+  { label: $localize`:@@Two_tags_shape:Two tags`, pipe: '.Keep "tag:TAGNAME" "tag:OTHERTAG" | cutHead "ROLE_"' },
+  { label: $localize`:@@Tag_plus_named_roles_shape:A tag plus named roles`, pipe: '.Keep "tag:TAGNAME" "ROLE_USER" "ROLE_ADMIN" | cutHead "ROLE_"' },
+  { label: $localize`:@@Everything_except_one_tag_shape:Everything except one tag`, pipe: '.Drop "tag:TAGNAME" | cutHead "ROLE_"' },
+  { label: $localize`:@@With_this_service_own_prefix_shape:With this service's own prefix`, pipe: '.Keep "tag:TAGNAME" | cutHead "ROLE_" | addHead "app:"' },
+  { label: $localize`:@@Everything_untouched_shape:Everything, untouched`, pipe: '' },
   { label: $localize`:@@Roles_the_application_declares_shape:The roles the application declares`, pipe: '.Declared' },
 ];
 
@@ -64,12 +53,12 @@ const JSON_SHAPES = shapes('json');
 // Admin, Editor, Viewer) or a claim that is the same for everyone the route lets
 // in. The template decides, and a selection that keeps nothing is false.
 const VALUE_SHAPES: { label: string; expr: string }[] = [
-  { label: 'Admin or Viewer, by one role', expr: '{{if .Roles | .Keep "ROLE_ADMIN"}}Admin{{else}}Viewer{{end}}' },
+  { label: $localize`:@@Admin_or_Viewer_by_one_role_shape:Admin or Viewer, by one role`, expr: '{{if .Roles | .Keep "ROLE_ADMIN"}}Admin{{else}}Viewer{{end}}' },
   {
-    label: 'Three levels, by role then tag',
+    label: $localize`:@@Three_levels_by_role_then_tag_shape:Three levels, by role then tag`,
     expr: '{{if .Roles | .Keep "ROLE_ADMIN"}}Admin{{else if .Roles | .Keep "tag:TAGNAME"}}Editor{{else}}Viewer{{end}}',
   },
-  { label: 'The same value for everyone', expr: '["admin"]' },
+  { label: $localize`:@@Same_value_for_everyone_shape:The same value for everyone`, expr: '["admin"]' },
 ];
 
 const HOLE = 'TAGNAME';
@@ -216,7 +205,7 @@ const highlight = templateHighlight(ROLE_SYNTAX);
     `,
   ],
   template: `
-    <h2 mat-dialog-title>Roles sent to this service</h2>
+    <h2 mat-dialog-title i18n="@@Roles_sent_to_this_service">Roles sent to this service</h2>
     <mat-dialog-content>
       <div class="cols">
         <div>
@@ -225,14 +214,14 @@ const highlight = templateHighlight(ROLE_SYNTAX);
           <div class="bar">
             <button matButton [matMenuTriggerFor]="starters">
               <mat-icon>content_copy</mat-icon>
-              Start from
+              <ng-container i18n="@@Start_from">Start from</ng-container>
             </button>
             <mat-menu #starters="matMenu">
-              <button mat-menu-item [matMenuTriggerFor]="csv">Comma-separated</button>
-              <button mat-menu-item [matMenuTriggerFor]="jsonArray">JSON array</button>
-              <button mat-menu-item [matMenuTriggerFor]="oneValue">One value</button>
+              <button mat-menu-item [matMenuTriggerFor]="csv" i18n="@@Comma_separated">Comma-separated</button>
+              <button mat-menu-item [matMenuTriggerFor]="jsonArray" i18n="@@JSON_array">JSON array</button>
+              <button mat-menu-item [matMenuTriggerFor]="oneValue" i18n="@@One_value">One value</button>
               @if (reuse().length) {
-                <div class="menu-head">Already sent by</div>
+                <div class="menu-head" i18n="@@Already_sent_by">Already sent by</div>
                 @for (r of reuse(); track r.expr) {
                   <button mat-menu-item (click)="use(r.expr)">
                     <span class="opt-label">{{ r.label }}</span>
@@ -271,14 +260,14 @@ const highlight = templateHighlight(ROLE_SYNTAX);
 
           @if (error(); as e) {
             <div class="out err">
-              <div class="out-head"><mat-icon>error_outline</mat-icon><span>This expression cannot be saved</span></div>
+              <div class="out-head"><mat-icon>error_outline</mat-icon><span i18n="@@This_expression_cannot_be_saved">This expression cannot be saved</span></div>
               <pre class="out-body">{{ e }}</pre>
             </div>
           } @else {
             <div class="out" [class.heavy]="bytes() >= LIMIT">
               <div class="out-head">
                 <mat-icon>play_arrow</mat-icon>
-                <span>
+                <span i18n="@@Sent_on_every_request">
                   Sent on every request:
                   <span class="weight">{{ count() }} roles, {{ bytes() }} bytes</span> of header
                 </span>
@@ -293,12 +282,12 @@ const highlight = templateHighlight(ROLE_SYNTAX);
               <div class="limit">
                 @if (bytes() >= LIMIT) {
                   <mat-icon>warning</mat-icon>
-                  <span>
+                  <span i18n="@@Header_limit_past">
                     Past <strong>8 KB</strong>, the default header limit of Apache, Tomcat and nginx:
                     requests will be refused with a 431 or a 400. Narrow it down.
                   </span>
                 } @else {
-                  <span>
+                  <span i18n="@@Header_limit_default">
                     8 KB is the default header limit of Apache, Tomcat and nginx.
                   </span>
                 }
@@ -309,10 +298,10 @@ const highlight = templateHighlight(ROLE_SYNTAX);
 
         <dl>
           <dt><code tpl=".Roles" [syntax]="SYNTAX"></code></dt>
-          <dd>the roles the user holds, unchanged.</dd>
+          <dd i18n="@@Roles_verb_doc">the roles the user holds, unchanged.</dd>
 
-          <dt><code [tpl]="KEEP" [syntax]="SYNTAX"></code> and <code [tpl]="DROP" [syntax]="SYNTAX"></code></dt>
-          <dd>
+          <dt i18n="@@Keep_drop_verbs"><code [tpl]="KEEP" [syntax]="SYNTAX"></code> and <code [tpl]="DROP" [syntax]="SYNTAX"></code></dt>
+          <dd i18n="@@Keep_drop_verb_doc">
             keep (or remove) the roles the selectors name. <code tpl="&quot;tag:BILLING&quot;" [syntax]="SYNTAX"></code> is a
             <strong>catalogue tag</strong>; anything else is a role name. <strong>A role matching any selector counts</strong>.
             @if (tags().length) {
@@ -324,13 +313,13 @@ const highlight = templateHighlight(ROLE_SYNTAX);
             <code tpl="cutHead &quot;ROLE_&quot;" [syntax]="SYNTAX"></code>,
             <code tpl="cutTail &quot;_V2&quot;" [syntax]="SYNTAX"></code>
           </dt>
-          <dd>remove that prefix or suffix from each name that has it.</dd>
+          <dd i18n="@@Cut_verb_doc">remove that prefix or suffix from each name that has it.</dd>
 
           <dt>
             <code tpl="addHead &quot;app:&quot;" [syntax]="SYNTAX"></code>,
             <code tpl="addTail &quot;:ro&quot;" [syntax]="SYNTAX"></code>
           </dt>
-          <dd>add that prefix or suffix to each name.</dd>
+          <dd i18n="@@Add_verb_doc">add that prefix or suffix to each name.</dd>
 
           <dt><code tpl=".Declared" [syntax]="SYNTAX"></code></dt>
           <dd i18n="@@Declared_verb_doc">
@@ -342,15 +331,15 @@ const highlight = templateHighlight(ROLE_SYNTAX);
           </dd>
 
           <dt><code tpl="lower" [syntax]="SYNTAX"></code>, <code tpl="upper" [syntax]="SYNTAX"></code></dt>
-          <dd>change the case.</dd>
+          <dd i18n="@@Case_verb_doc">change the case.</dd>
 
           <dt><code tpl="join &quot;,&quot;" [syntax]="SYNTAX"></code>, <code tpl="json" [syntax]="SYNTAX"></code></dt>
-          <dd>
+          <dd i18n="@@Join_verb_doc">
             how the list is written: separated, or a JSON array. End the pipeline with one of them.
           </dd>
 
           <dt><code [tpl]="IF_ELSE" [syntax]="SYNTAX"></code></dt>
-          <dd>
+          <dd i18n="@@If_verb_doc">
             gives <strong>one value</strong> instead of a list, such as Grafana's Admin, Editor or Viewer. A
             selection that keeps nothing is false.
             <a href="https://meerkat.softwarity.dev/docs/auth/service-jwt#the-shape-of-the-roles" target="_blank" rel="noopener"
@@ -361,8 +350,8 @@ const highlight = templateHighlight(ROLE_SYNTAX);
       </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton (click)="ref.close()">Cancel</button>
-      <button matButton="tonal" [disabled]="!!error()" (click)="apply()">Apply</button>
+      <button matButton (click)="ref.close()" i18n="@@Cancel">Cancel</button>
+      <button matButton="tonal" [disabled]="!!error()" (click)="apply()" i18n="@@Apply">Apply</button>
     </mat-dialog-actions>
   `,
 })
@@ -512,202 +501,4 @@ function groupByExpr(others: { name: string; expr: string }[], current: string):
       expr,
       label: names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', '),
     }));
-}
-
-// A reader for the same template the gateway runs. Deliberately narrow: it
-// understands the verbs, the text around the actions and if / else if / else,
-// and nothing else, so anything it cannot read is left for the server to judge
-// on save.
-// roleMap (declared name to catalogue name) is what .Declared reads; without
-// it, .Declared keeps nothing.
-export function runRoleExpr(
-  expr: string,
-  roles: string[],
-  tagsOf: Map<string, string[]>,
-  roleMap?: Record<string, string>,
-): { text: string; count: number } {
-  const src = expr.trim();
-  if (!src) return { text: roles.join(','), count: roles.length };
-  const nodes = parseTemplate(src);
-  // The usual shape, one pipeline and nothing around it, counts the roles it
-  // sends. A template that DECIDES - a fixed value, an if - sends one value,
-  // or nothing.
-  if (nodes.length === 1 && nodes[0].kind === 'pipe') {
-    const out = runPipeline(nodes[0].body, roles, tagsOf, roleMap);
-    return { text: out.text ?? out.list.join(','), count: out.list.length };
-  }
-  const text = render(nodes, roles, tagsOf, roleMap);
-  return { text, count: text ? 1 : 0 };
-}
-
-type TplNode =
-  | { kind: 'text'; text: string }
-  | { kind: 'pipe'; body: string }
-  | { kind: 'if'; branches: { cond: string; then: TplNode[] }[]; otherwise: TplNode[] };
-
-// Text and {{actions}}, nested on if / else if / else / end.
-function parseTemplate(src: string): TplNode[] {
-  const tokens: ({ text: string } | { action: string })[] = [];
-  let at = 0;
-  for (const m of src.matchAll(/\{\{-?\s*([\s\S]*?)\s*-?\}\}/g)) {
-    const from = m.index ?? 0;
-    if (from > at) tokens.push({ text: src.slice(at, from) });
-    tokens.push({ action: m[1].trim() });
-    at = from + m[0].length;
-  }
-  if (at < src.length) tokens.push({ text: src.slice(at) });
-
-  let i = 0;
-  const block = (closers: string[]): { nodes: TplNode[]; closer: string } => {
-    const nodes: TplNode[] = [];
-    while (i < tokens.length) {
-      const t = tokens[i++];
-      if ('text' in t) {
-        nodes.push({ kind: 'text', text: t.text });
-        continue;
-      }
-      const a = t.action;
-      const word = a.split(/\s+/)[0];
-      if (closers.includes(word)) return { nodes, closer: a };
-      if (word === 'if') {
-        const branches = [{ cond: a.slice(2).trim(), then: [] as TplNode[] }];
-        let otherwise: TplNode[] = [];
-        let current = branches[0];
-        for (;;) {
-          const inner = block(['else', 'end']);
-          current.then = inner.nodes;
-          if (inner.closer === 'end') break;
-          const rest = inner.closer.slice(4).trim();
-          if (rest.startsWith('if ')) {
-            current = { cond: rest.slice(3).trim(), then: [] };
-            branches.push(current);
-            continue;
-          }
-          otherwise = block(['end']).nodes;
-          break;
-        }
-        nodes.push({ kind: 'if', branches, otherwise });
-        continue;
-      }
-      if (word === 'end' || word === 'else') throw new Error(`${word} without if`);
-      nodes.push({ kind: 'pipe', body: a });
-    }
-    if (closers.length) throw new Error('if without end');
-    return { nodes, closer: '' };
-  };
-  return block([]).nodes;
-}
-
-function render(
-  nodes: TplNode[],
-  roles: string[],
-  tagsOf: Map<string, string[]>,
-  roleMap?: Record<string, string>,
-): string {
-  let out = '';
-  for (const n of nodes) {
-    if (n.kind === 'text') out += n.text;
-    else if (n.kind === 'pipe') {
-      const r = runPipeline(n.body, roles, tagsOf, roleMap);
-      out += r.text ?? r.list.join(',');
-    } else {
-      // A selection is true when it keeps something, as in Go's templates.
-      const hit = n.branches.find((b) => {
-        const r = runPipeline(b.cond, roles, tagsOf, roleMap);
-        return r.text !== null ? r.text !== '' : r.list.length > 0;
-      });
-      out += render(hit ? hit.then : n.otherwise, roles, tagsOf, roleMap);
-    }
-  }
-  return out;
-}
-
-// One pipeline: the list it leaves, and the text when it ends with join or json.
-function runPipeline(
-  body: string,
-  roles: string[],
-  tagsOf: Map<string, string[]>,
-  roleMap?: Record<string, string>,
-): { list: string[]; text: string | null } {
-  let list = [...roles];
-  let text: string | null = null;
-
-  for (const rawStage of splitPipeline(body)) {
-    const stage = rawStage.trim();
-    if (!stage || stage === '.Roles') continue;
-    const [verb, ...rest] = tokenize(stage);
-    const args = rest.map(unquote);
-    switch (verb) {
-      case '.Keep':
-      case '.Drop': {
-        const wanted = new Set(args.filter((a) => !a.startsWith('tag:')));
-        const tags = new Set(args.filter((a) => a.startsWith('tag:')).map((a) => a.slice(4)));
-        const hit = (r: string) => wanted.has(r) || (tagsOf.get(r) ?? []).some((t) => tags.has(t));
-        list = list.filter((r) => (verb === '.Keep' ? hit(r) : !hit(r)));
-        break;
-      }
-      // The declared roles whose catalogue role is held, under the
-      // application's name: sorted, each once, as the gateway does it.
-      case '.Declared': {
-        const held = new Set(list);
-        const out = new Set<string>();
-        for (const [declared, target] of Object.entries(roleMap ?? {})) if (held.has(target)) out.add(declared);
-        list = [...out].sort();
-        break;
-      }
-      case 'cutHead':
-        list = list.map((r) => (r.startsWith(args[0]) ? r.slice(args[0].length) : r));
-        break;
-      case 'cutTail':
-        list = list.map((r) => (r.endsWith(args[0]) ? r.slice(0, -args[0].length) : r));
-        break;
-      case 'addHead':
-        list = list.map((r) => args[0] + r);
-        break;
-      case 'addTail':
-        list = list.map((r) => r + args[0]);
-        break;
-      case 'lower':
-        list = list.map((r) => r.toLowerCase());
-        break;
-      case 'upper':
-        list = list.map((r) => r.toUpperCase());
-        break;
-      case 'join':
-        text = list.join(args[0] ?? ',');
-        break;
-      case 'json':
-        text = JSON.stringify(list);
-        break;
-      default:
-        throw new Error(`unknown verb ${verb}`);
-    }
-  }
-  return { list, text };
-}
-
-// The pipeline's stages, splitting on | outside quotes.
-function splitPipeline(body: string): string[] {
-  const out: string[] = [];
-  let current = '';
-  let quoted = false;
-  for (const ch of body) {
-    if (ch === '"') quoted = !quoted;
-    if (ch === '|' && !quoted) {
-      out.push(current);
-      current = '';
-      continue;
-    }
-    current += ch;
-  }
-  out.push(current);
-  return out;
-}
-
-function tokenize(stage: string): string[] {
-  return stage.match(/"[^"]*"|\S+/g) ?? [];
-}
-
-function unquote(token: string): string {
-  return token.startsWith('"') && token.endsWith('"') ? token.slice(1, -1) : token;
 }

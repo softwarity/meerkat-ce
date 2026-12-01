@@ -76,6 +76,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/gateway"
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 	"github.com/softwarity/meerkat/internal/vault"
 )
 
@@ -876,7 +877,7 @@ func summarize(contentType, body string) string {
 	}
 	body = strings.Join(strings.Fields(body), " ")
 	if len(body) > 200 {
-		body = strings.TrimSpace(body[:200])
+		body = strings.TrimSpace(textclip.Clip(body, 200))
 	}
 	return body
 }

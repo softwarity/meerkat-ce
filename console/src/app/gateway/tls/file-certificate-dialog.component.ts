@@ -9,6 +9,7 @@ import { ApiService, Certificate, MountedCert, MountedPki } from '../../api.serv
 import { coversOne } from './cert-names';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
 
 // The file system door of the pool (SSL-11): what the runtime MOUNTED in this
 // container - a Kubernetes Secret, a Swarm secret, a compose volume - read
@@ -71,7 +72,7 @@ export class FileCertificateDialogComponent {
       next: (created) => this.ref.close(created),
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Request_failed:Request failed`);
+        this.error.set(errorText(e));
       },
     });
   }

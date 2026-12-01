@@ -70,7 +70,7 @@ import {
   RespondFilterComponent,
 } from "../filters/filter-fields.component";
 import { RateLimitsComponent } from "../rate-limits.component";
-import { defaultRoleExprFor, runRoleExpr } from "../role-expr-dialog.component";
+import { defaultRoleExprFor, runRoleExpr } from "../role-expr";
 import { ROLE_SYNTAX } from "../template-highlight";
 import { TplCodeComponent } from "../tpl-code.component";
 import { MeService } from "../../me.service";
@@ -91,7 +91,7 @@ import {
   levelShort,
 } from "../endpoint-security/access-editor.component";
 import { FiltersComponent } from "../filters/filters.component";
-import {
+import type {
   IdentityPreviewData,
   IdentityPreviewDialogComponent,
 } from "../identity-preview-dialog.component";
@@ -116,6 +116,7 @@ import { COMMON_LOCALES } from "../../shared/common-locales";
 import { canonicalTag, languageName } from "../../shared/language-name";
 import { FileButtonComponent } from "../../shared/file-pick";
 import { FilesFilterComponent } from "../filters/files-filter.component";
+import { errorText } from "../../shared/http-error";
 
 // What an empty language script opens on. A sentence describing an argument
 // is read once and forgotten; a line of code that runs names it, shows its
@@ -661,7 +662,6 @@ export class RouteEditorComponent {
   protected readonly mode = computed(
     () => this.terminalSpec()?.type ?? "proxy",
   );
-  protected readonly hasTerminalFilter = () => this.terminalSpec() !== null;
   protected setMode(m: string): void {
     this.draft.update((d) => {
       const rest = d.filters.filter((f) => !this.terminalTypes().has(f.type));
@@ -1165,10 +1165,6 @@ export class RouteEditorComponent {
     }
     return out;
   }
-
-  // The roles format button states: what the value looks like right now.
-  protected readonly stringTip = $localize`:@@Roles_as_string_tip:Sent as a comma-separated string (click for a JSON array)`;
-  protected readonly jsonTip = $localize`:@@Roles_as_json_tip:Sent as a JSON array (click for a comma-separated string)`;
 
   protected toggleAttr(field: string, selected: boolean): void {
     this.draft.update((d) => ({
@@ -2536,11 +2532,7 @@ export class RouteEditorComponent {
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        const msg =
-          err instanceof HttpErrorResponse &&
-          typeof err.error?.error === "string"
-            ? err.error.error
-            : $localize`:@@Save_failed:Save failed`;
+        const msg = errorText(err, $localize`:@@Save_failed:Save failed`);
         this.error.set(msg);
         failed?.(msg);
       },
@@ -2593,11 +2585,12 @@ export class RouteEditorComponent {
   }
 
   // Show what the upstream would receive, from the DRAFT config (no save).
-  protected openIdentityPreview(): void {
+  protected async openIdentityPreview(): Promise<void> {
     const identity = this.buildIdentity();
     if (!identity) return;
+    const { IdentityPreviewDialogComponent: Dialog } = await import("../identity-preview-dialog.component");
     this.dialog.open<IdentityPreviewDialogComponent, IdentityPreviewData>(
-      IdentityPreviewDialogComponent,
+      Dialog,
       {
         width: "700px",
         restoreFocus: true,

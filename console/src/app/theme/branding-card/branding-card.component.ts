@@ -96,6 +96,15 @@ export class BrandingCardComponent {
     this.use(slot, file);
   }
 
+  // A drop zone is a button for the keyboard too: Enter or Space on the zone
+  // itself opens the picker. Not on the remove button inside it, whose own
+  // key press bubbles up here.
+  protected key(e: Event, slot: Slot): void {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    void this.choose(slot);
+  }
+
   protected use(slot: Slot, file: File | undefined): void {
     const s = this.slots[slot];
     this.read(file, s.types, s.maxBytes, s.what, s.target);

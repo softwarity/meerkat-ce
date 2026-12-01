@@ -211,6 +211,11 @@ func backFromReferer(r *http.Request) string {
 	if u.RawQuery != "" {
 		back += "?" + u.RawQuery
 	}
+	// A path is not yet a link that stays here: "//evil.example/x" is a path,
+	// and the browser reads it as another host. The same test as every next=.
+	if safeNext(back) != back {
+		return ""
+	}
 	return back
 }
 

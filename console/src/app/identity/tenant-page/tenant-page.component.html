@@ -51,7 +51,7 @@
               <mat-label i18n="@@Group_mode">Group mode</mat-label>
               <mat-select
                 [value]="t.groupMode || 'MULTIPLE'"
-                (selectionChange)="scope.setGroupMode($event.value)"
+                (selectionChange)="scope.setGroupMode($event.value, $event.source)"
               >
                 <mat-select-trigger>{{ modeLabel(t.groupMode) }}</mat-select-trigger>
                 <mat-option value="MULTIPLE">

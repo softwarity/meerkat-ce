@@ -101,7 +101,9 @@ func (a *API) revokeSession(w http.ResponseWriter, r *http.Request, actor store.
 		writeErr(w, http.StatusForbidden, "sessions require root, the app-admin capability, or administering a tenant")
 		return
 	}
-	_, userID, plane, err := a.st.SessionHashByID(r.Context(), id)
+	// One lookup: what is judged below is what is deleted, by its hash.
+	ref, err := a.st.SessionByID(r.Context(), id)
+	userID, plane := ref.UserID, ref.Plane
 	// Out of the perimeter reads as absent: an application administrator has
 	// no business learning that a console session exists under that id, nor
 	// an organisation's administrator that one exists in another organisation.
@@ -111,8 +113,8 @@ func (a *API) revokeSession(w http.ResponseWriter, r *http.Request, actor store.
 	}
 	tenantID := ""
 	if narrowed {
-		tenantID, err = a.st.SessionTenantByID(r.Context(), id)
-		if err != nil || !slices.Contains(tenants, tenantID) {
+		tenantID = ref.TenantID
+		if !slices.Contains(tenants, tenantID) {
 			writeErr(w, http.StatusNotFound, "session not found")
 			return
 		}
@@ -121,7 +123,7 @@ func (a *API) revokeSession(w http.ResponseWriter, r *http.Request, actor store.
 		writeErr(w, http.StatusUnprocessableEntity, "this is your own session: sign out instead")
 		return
 	}
-	if _, _, err := a.sm.RevokeByID(r.Context(), id); err != nil {
+	if err := a.sm.RevokeHash(r.Context(), ref.Hash); err != nil {
 		a.internal(w, err)
 		return
 	}

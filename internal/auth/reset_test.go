@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -125,6 +126,16 @@ func TestAResetClosesTheOtherDoorsToo(t *testing.T) {
 	if err := st.AddTrustedBrowser(ctx, "tb1", "alice", "bh1", "laptop", 4102444800); err != nil {
 		t.Fatal(err)
 	}
+	// A phone paired by whoever had the password, and a sign-in waiting for it.
+	now := time.Now().Unix()
+	if err := st.CreateMobilePairing(ctx, store.MobilePairing{ID: "mp1", UserID: "alice", Platform: "ios", Format: "phone",
+		Name: "intruder", PublicKey: "k", State: store.MobileActive, CreatedAt: now}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.OpenLoginApproval(ctx, store.LoginApproval{ID: "la1", UserID: "alice", SessionID: "s1", Number: "42",
+		State: store.ApprovalPending, CreatedAt: now, ExpiresAt: now + 120}, now); err != nil {
+		t.Fatal(err)
+	}
 
 	do(t, mux, "POST", "/forgot-password", url.Values{"email": {"alice@example.org"}}, nil)
 	link := resetLink.FindString(box.forRecipient("alice@example.org")[0].Text)
@@ -138,6 +149,12 @@ func TestAResetClosesTheOtherDoorsToo(t *testing.T) {
 	}
 	if browsers, _ := st.ListTrustedBrowsers(ctx, "alice"); len(browsers) != 0 {
 		t.Fatalf("%d trusted browser(s) survived the reset", len(browsers))
+	}
+	if _, err := st.GetMobilePairing(ctx, "mp1"); err == nil {
+		t.Fatal("a paired phone survived the reset")
+	}
+	if _, err := st.GetLoginApproval(ctx, "la1"); err == nil {
+		t.Fatal("a pending sign-in approval survived the reset")
 	}
 
 	// Federated: no local password, no link - and the same neutral page.

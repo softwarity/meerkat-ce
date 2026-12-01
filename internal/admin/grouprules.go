@@ -135,7 +135,7 @@ func (a *API) createGroupRule(w http.ResponseWriter, r *http.Request, actor stor
 	}
 	var rule store.GroupRule
 	if err := decodeStrict(r, &rule); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed rule: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed rule: "+err.Error())
 		return
 	}
 	rule.ID = newID()
@@ -149,7 +149,7 @@ func (a *API) updateGroupRule(w http.ResponseWriter, r *http.Request, actor stor
 	}
 	var rule store.GroupRule
 	if err := decodeStrict(r, &rule); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed rule: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed rule: "+err.Error())
 		return
 	}
 	rule.ID = r.PathValue("ruleId")

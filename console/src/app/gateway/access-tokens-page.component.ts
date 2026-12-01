@@ -1,4 +1,4 @@
-import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,13 +21,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatRippleModule } from '@angular/material/core';
 import { ActivatedRoute } from '@angular/router';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 import { AdminToken, ApiService, DataToken, TokenScope } from '../api.service';
 import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { zoned } from '../shared/zoned-date.pipe';
+import { errorText } from '../shared/http-error';
 
 // One row of the common table: a control-plane token of the caller's, an
 // internal one (perimeter schedules, which a service presents on the internal
@@ -70,7 +70,6 @@ export class AccessTokensPageComponent {
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly dialogs = inject(DialogsService);
-  private readonly locale = inject(LOCALE_ID);
 
   protected readonly me = inject(MeService);
   protected readonly loading = signal(true);
@@ -129,9 +128,6 @@ export class AccessTokensPageComponent {
       error: () => this.loading.set(false),
     });
   }
-
-  protected readonly enableTip = $localize`:@@Enable_token:Enable this token`;
-  protected readonly disableTip = $localize`:@@Disable_token:Disable this token (it can be turned back on)`;
 
   // Under the Internal filter, a token for a service to call the scheduler:
   // the perimeter is not a choice there, it is what makes it internal.
@@ -276,23 +272,13 @@ export class AccessTokensPageComponent {
 
   protected readonly neverLabel = $localize`:@@Never:Never`;
 
-  protected relative(ts: number): string {
-    return DateTime.fromSeconds(ts).reconfigure({ locale: this.locale }).toRelative() ?? '';
+  // The moment it was last used, not its age: an age read later is wrong.
+  protected when(ts: number): string {
+    return zoned(ts, this.me.timezone());
   }
 
   protected day(ts: number): string {
     return zoned(ts, this.me.timezone(), 'day');
-  }
-
-  protected expiryLabel(ts: number): string {
-    if (!ts) return $localize`:@@never_expires:never expires`;
-    return $localize`:@@expires_DATE:expires ${this.day(ts)}:DATE:`;
-  }
-
-  protected lastUsedLabel(ts: number): string {
-    if (!ts) return $localize`:@@never_used:never used`;
-    const rel = DateTime.fromSeconds(ts).reconfigure({ locale: this.locale }).toRelative() ?? '';
-    return $localize`:@@last_used_REL:last used ${rel}:REL:`;
   }
 }
 
@@ -571,6 +557,5 @@ export class TokenRevealDialogComponent {
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

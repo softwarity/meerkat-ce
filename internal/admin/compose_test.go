@@ -34,7 +34,7 @@ routes:
     predicates:
       - type: path
         args:
-          pattern: /billing/**
+          patterns: [/billing/**]
     access:
       level: auth
       roles: [ROLE_BILLING, ROLE_SUPPORT]

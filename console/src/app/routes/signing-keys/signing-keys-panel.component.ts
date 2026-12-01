@@ -16,6 +16,7 @@ import { ApiService, OIDCClient, Route, SigningKeys } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
+import { errorText } from '../../shared/http-error';
 
 // The identity JWT signing keys (signed-jwt): the JWKS the backends should
 // verify against (the recommended path), plus each algorithm's PUBLIC key as a
@@ -220,7 +221,7 @@ export class SigningKeysPanelComponent {
 
   private fail(e: HttpErrorResponse): void {
     this.snack.open(
-      typeof e.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(e),
       $localize`:@@Close:Close`,
       { duration: 10000 },
     );

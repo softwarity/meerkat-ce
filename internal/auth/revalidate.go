@@ -59,6 +59,14 @@ func (h *Handler) aDoorIsOpenFor(ctx context.Context, u store.User) bool {
 //
 // Before any of that: something has to still be open for this person at all.
 func (h *Handler) stillRecognised(ctx context.Context, u store.User) (bool, string) {
+	return h.recognised(ctx, u, true)
+}
+
+// recognised is stillRecognised for a shortcut of either kind. A passkey also
+// answers to each authority's passkey policy; a paired device's key does not,
+// as the policy speaks of passkeys only, and turning them off must not unpair
+// the phones.
+func (h *Handler) recognised(ctx context.Context, u store.User, passkey bool) (bool, string) {
 	if !h.aDoorIsOpenFor(ctx, u) {
 		return false, "no authority is enabled for this account"
 	}
@@ -74,10 +82,10 @@ func (h *Handler) stillRecognised(ctx context.Context, u store.User) (bool, stri
 			// admin turned it off, they did not vouch against anyone.
 			continue
 		}
-		if !passkeysAllowedBy(p) {
+		if passkey && !passkeysAllowedBy(p) {
 			return false, fmt.Sprintf("%s does not allow passkeys", p.Name)
 		}
-		driver, err := idp.New(p)
+		driver, err := idp.Cached(p)
 		if err != nil {
 			continue
 		}

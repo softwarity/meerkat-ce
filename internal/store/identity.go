@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -276,17 +277,45 @@ func (s *Store) listTenants(ctx context.Context, query string, args ...any) ([]T
 // DeleteTenant removes a tenant (memberships cascade) and reports whether it
 // existed.
 func (s *Store) DeleteTenant(ctx context.Context, id string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM tenants WHERE id = ?`, id)
-	if err != nil {
-		return false, fmt.Errorf("store: delete tenant %q: %w", id, err)
-	}
-	n, _ := res.RowsAffected()
-	if n > 0 {
-		if err := s.dropMobilePairings(ctx, "tenant "+id, "tenant_id = ?", id); err != nil {
-			return true, err
+	gone := false
+	err := s.inTx(ctx, "delete tenant "+id, func(tx *transaction) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM tenants WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("store: delete tenant %q: %w", id, err)
 		}
+		n, _ := res.RowsAffected()
+		gone = n > 0
+		if !gone {
+			return nil
+		}
+		return dropMobilePairingsOn(ctx, tx, "tenant "+id, "tenant_id = ?", id)
+	})
+	if gone && err == nil {
+		s.sessionsChanged()
 	}
-	return n > 0, nil
+	return gone && err == nil, err
+}
+
+// inTx runs fn in a transaction, committed when fn succeeds and rolled back
+// otherwise.
+//
+// For a delete that takes several statements: the row and what hangs on it go
+// together or not at all, so a failure half way never leaves a device paired
+// to a tenant that is gone, or a history about a schedule nobody can name.
+// what names the operation in the error a failed begin or commit returns.
+func (s *Store) inTx(ctx context.Context, what string, fn func(tx *transaction) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %s: %w", what, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %s: %w", what, err)
+	}
+	return nil
 }
 
 // SetTenantOwner reassigns a tenant's owner (TENANT-02 transfer). The new owner
@@ -335,20 +364,29 @@ func (s *Store) SaveMembership(ctx context.Context, m Membership) error {
 // DeleteMembership removes a user from a tenant and reports whether the
 // relation existed.
 func (s *Store) DeleteMembership(ctx context.Context, userID, tenantID string) (bool, error) {
-	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM memberships WHERE user_id = ? AND tenant_id = ?`, userID, tenantID)
-	if err != nil {
-		return false, fmt.Errorf("store: delete membership %s@%s: %w", userID, tenantID, err)
-	}
-	n, _ := res.RowsAffected()
-	if n > 0 {
-		s.rightsChanged(tenantID, userID)
-		// A device paired for this tenant has nothing left to open there.
-		if err := s.dropMobilePairings(ctx, "member "+userID+"@"+tenantID, "user_id = ? AND tenant_id = ?", userID, tenantID); err != nil {
-			return true, err
+	gone := false
+	err := s.inTx(ctx, "delete membership "+userID+"@"+tenantID, func(tx *transaction) error {
+		res, err := tx.ExecContext(ctx,
+			`DELETE FROM memberships WHERE user_id = ? AND tenant_id = ?`, userID, tenantID)
+		if err != nil {
+			return fmt.Errorf("store: delete membership %s@%s: %w", userID, tenantID, err)
 		}
+		n, _ := res.RowsAffected()
+		gone = n > 0
+		if !gone {
+			return nil
+		}
+		// A device paired for this tenant has nothing left to open there.
+		return dropMobilePairingsOn(ctx, tx, "member "+userID+"@"+tenantID, "user_id = ? AND tenant_id = ?", userID, tenantID)
+	})
+	if err != nil {
+		return false, err
 	}
-	return n > 0, nil
+	if gone {
+		s.sessionsChanged()
+		s.rightsChanged(tenantID, userID)
+	}
+	return gone, nil
 }
 
 // GetMembership returns the relation or an error wrapping sql.ErrNoRows.
@@ -712,9 +750,14 @@ func (s *Store) seedDefaultTenant() error {
 		return fmt.Errorf("store: seed default tenant: %w", err)
 	}
 	now := time.Now().Unix()
+	// ON CONFLICT: the count above is a question asked before the write, and
+	// a second gateway seeding the same database between the two must find its
+	// insert a no-op rather than a failed start. (On PostgreSQL the migration
+	// lock already serialises them; this is what keeps it true without one.)
 	if _, err := s.db.Exec(
 		`INSERT INTO tenants (id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, created_at, updated_at)
-		 VALUES (?, ?, '', ?, ?, '', '', '', '', ?, ?)`,
+		 VALUES (?, ?, '', ?, ?, '', '', '', '', ?, ?)
+		 ON CONFLICT DO NOTHING`,
 		DefaultTenantID, defaultTenantName, true, string(ba), now, now); err != nil {
 		return fmt.Errorf("store: seed default tenant: %w", err)
 	}
@@ -730,6 +773,17 @@ func (s *Store) GetSetting(ctx context.Context, key string, out any) error {
 	}
 	if err := json.Unmarshal([]byte(value), out); err != nil {
 		return fmt.Errorf("store: setting %q: bad value: %w", key, err)
+	}
+	return nil
+}
+
+// SettingIfSet is GetSetting for a setting that may never have been written:
+// then out is left as it is (its zero value is the default) and nil comes
+// back. Any other failure is returned, for the callers that must not take
+// "the database did not answer" for "off".
+func (s *Store) SettingIfSet(ctx context.Context, key string, out any) error {
+	if err := s.GetSetting(ctx, key, out); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
 	}
 	return nil
 }

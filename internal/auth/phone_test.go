@@ -18,16 +18,23 @@ import (
 type fakePhone struct {
 	mu       sync.Mutex
 	enrolled bool
+	broken   error  // what Enrolled answers when it cannot tell
+	then     []bool // answers Enrolled gives first, one per call
 	paused   time.Time
 	n        int
 	reqs     map[string]PhoneRequest
 	sessions map[string]string
 }
 
-func (f *fakePhone) Enrolled(context.Context, string) bool {
+func (f *fakePhone) Enrolled(context.Context, string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.enrolled
+	if len(f.then) > 0 {
+		on := f.then[0]
+		f.then = f.then[1:]
+		return on, f.broken
+	}
+	return f.enrolled, f.broken
 }
 
 func (f *fakePhone) Ask(_ context.Context, ask PhoneAsk) (PhoneRequest, error) {

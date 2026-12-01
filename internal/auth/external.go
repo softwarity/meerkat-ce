@@ -378,7 +378,7 @@ func (h *Handler) driverFor(ctx context.Context, id string) (idp.Driver, store.A
 		return nil, p, fmt.Errorf("auth: provider %q references unknown vault entries: %s",
 			id, strings.Join(missing, ", "))
 	}
-	d, err := idp.New(p)
+	d, err := idp.Cached(p)
 	return d, p, err
 }
 
@@ -523,7 +523,7 @@ func (h *Handler) serviceMetadata(w http.ResponseWriter, r *http.Request) {
 	doc, err := md.Metadata(h.callbackURL(r, id))
 	if err != nil {
 		slog.Error("service metadata", "provider", id, "err", err)
-		http.Error(w, "this authority's metadata could not be built: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "this authority's metadata could not be built: the gateway log says why", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/samlmetadata+xml")

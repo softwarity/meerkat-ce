@@ -10,6 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, Maintenance, UnavailableReason } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { withCurrent } from '../../shared/iso-duration';
+import { errorText } from '../../shared/http-error';
 
 // What is true of EVERY route at once.
 //
@@ -198,9 +199,8 @@ export class GlobalPanelComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+      errorText(err, $localize`:@@Save_failed:Save failed`),
       undefined,
       { duration: 4000 },
     );

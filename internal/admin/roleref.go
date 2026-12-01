@@ -149,15 +149,6 @@ func roleNames(list []string) []string {
 	return out
 }
 
-func namesRole(list []string, name string) bool {
-	for _, r := range list {
-		if strings.TrimSpace(r) == name {
-			return true
-		}
-	}
-	return false
-}
-
 // refLabels is what a refusal or an answer shows of a reference list: a few,
 // then how many more. A role named by forty endpoints must not answer with
 // forty lines.

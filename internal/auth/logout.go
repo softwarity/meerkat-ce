@@ -56,7 +56,7 @@ func (h *Handler) doLogout(w http.ResponseWriter, r *http.Request) {
 // showLogout is the data plane's GET /logout (see above).
 func (h *Handler) showLogout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if _, err := h.sm.Resolve(r.Context(), r); err != nil {
+	if _, err := h.browserSession(r); err != nil {
 		// Nobody to sign out: nothing to confirm either.
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -86,7 +86,7 @@ func signOutAtOnce(r *http.Request) bool {
 
 // signOut ends the request's session and says so in the security trail.
 func (h *Handler) signOut(w http.ResponseWriter, r *http.Request) {
-	if sess, err := h.sm.Resolve(r.Context(), r); err == nil {
+	if sess, err := h.browserSession(r); err == nil {
 		h.securityOfIn(r, secSignout, sess.UserID, sess.TenantID, "")
 	}
 	if err := h.sm.Destroy(r.Context(), w, r); err != nil {

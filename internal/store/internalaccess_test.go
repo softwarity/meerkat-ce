@@ -136,7 +136,7 @@ func TestTheTokensAreListedByName(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	names, err := st.ScheduleTokenNames(ctx)
+	names, err := st.TokenNamesOfScope(ctx, ScopeSchedules)
 	if err != nil || strings.Join(names, ",") != "billing,stations" {
 		t.Fatalf("%v %v", names, err)
 	}

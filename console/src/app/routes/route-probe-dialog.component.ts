@@ -10,6 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, Route, RouteProbeRequest, RouteProbeResult, RouteProbeStep, Tenant } from '../api.service';
 import { FormFieldComponent } from '../shared/form-field.component';
 import { humanize } from './predicates/args';
+import { errorText } from '../shared/http-error';
 
 // Route probe (ROUTE-15): compose a fictional request criterion by criterion,
 // press play, and see which route of the LIVE snapshot takes it: the whole
@@ -236,9 +237,8 @@ export class RouteProbeDialogComponent {
         this.running.set(false);
       },
       error: (err: unknown) => {
-        const e = err as { error?: { error?: string } };
         this.error.set(
-          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+          errorText(err),
         );
         this.running.set(false);
       },

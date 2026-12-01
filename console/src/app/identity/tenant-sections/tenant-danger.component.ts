@@ -10,6 +10,7 @@ import { ApiService, Member } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { TenantScope } from '../tenant-scope';
 import { TenantsService } from '../../shared/tenants.service';
+import { errorText } from '../../shared/http-error';
 
 // The tenant's Danger zone (a child route of the tenant layout), GitHub-style:
 // outlined error cards for the destructive acts: ownership transfer (reassigns
@@ -180,6 +181,5 @@ export class TenantDangerComponent {
 }
 
 function errMsg(err: unknown): string {
-  const e = err as { error?: { error?: string } };
-  return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+  return errorText(err);
 }

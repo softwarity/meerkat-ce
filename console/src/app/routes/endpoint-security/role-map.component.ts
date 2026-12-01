@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ApiService, Role, RoleMapSave } from '../../api.service';
+import { errorText } from '../../shared/http-error';
 
 // The select's value for "create it": a NUL cannot be in a role name, so it
 // can never be mistaken for a catalogue role.
@@ -273,7 +274,7 @@ export class RoleMapComponent {
         this.error.set(
           e.status === 403
             ? $localize`:@@Role_map_forbidden:Creating roles needs the right to write the catalogue. Map onto existing roles, or ask an application admin.`
-            : (e.error?.error ?? $localize`:@@Request_failed:Request failed`),
+            : (errorText(e)),
         );
       },
     });

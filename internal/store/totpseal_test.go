@@ -23,7 +23,7 @@ func TestTOTPSecretsAreSealedAtRest(t *testing.T) {
 		}
 	}
 	const secret = "JBSWY3DPEHPK3PXP"
-	if err := st.SetUserTOTPPending(ctx, "u1", secret); err != nil {
+	if err := st.SetUserTOTPPending(ctx, "u1", secret, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.EnableUserTOTP(ctx, "u1", secret, []string{"h"}); err != nil {

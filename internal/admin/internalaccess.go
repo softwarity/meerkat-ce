@@ -361,7 +361,7 @@ func (a *API) getInternalAccess(w http.ResponseWriter, r *http.Request, actor st
 func (a *API) putInternalAccess(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in store.InternalAccess
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed internal access: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed internal access: "+err.Error())
 		return
 	}
 	if err := store.SanitizeInternalAccess(&in); err != nil {

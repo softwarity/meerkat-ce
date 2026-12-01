@@ -104,6 +104,12 @@ type Manager struct {
 	// landing while the read was in flight must not see the old answer put
 	// back after it.
 	forgotten uint64
+	// sessionsDropped is the same guard for the session memory (cache): every
+	// drop moves it, and a read from the database is remembered only if it
+	// has not moved while the read was in flight.
+	sessionsDropped uint64
+	// maxSessions bounds cache (maxCachedSessions; smaller in tests).
+	maxSessions int
 	// notify tells the other gateways to drop what this node just changed
 	// (invalidate.go). Nil on a single one.
 	notify func(topic, arg string)
@@ -134,6 +140,12 @@ type tokenEntry struct {
 // cache window are swept before a new one is added.
 const maxCachedTokens = 10000
 
+// maxCachedSessions bounds the session memory the same way. It is keyed by
+// whatever cookie a request carries, and an unknown cookie is remembered too
+// (as absent): without a bound, a client sending a fresh random cookie on
+// every request grew it without end.
+const maxCachedSessions = 10000
+
 // Option tweaks a Manager (tests mostly).
 type Option func(*Manager)
 
@@ -163,6 +175,8 @@ func NewManager(st *store.Store, opts ...Option) *Manager {
 		plane:      DataPlane,
 		cache:      map[string]cacheEntry{},
 		tokens:     map[string]tokenEntry{},
+
+		maxSessions: maxCachedSessions,
 	}
 	for _, o := range opts {
 		o(m)
@@ -188,6 +202,25 @@ func (m *Manager) IssueWith(ctx context.Context, w http.ResponseWriter, r *http.
 // at hoursUntil (unix seconds, 0 for none, TENANT-04): its deadline starts no
 // later, and never slides past it.
 func (m *Manager) IssueWithin(ctx context.Context, w http.ResponseWriter, r *http.Request, userID, tenantID, groupID string, ttl time.Duration, pending, next, method string, hoursUntil int64) (string, error) {
+	return m.issue(ctx, w, r, store.Session{UserID: userID, TenantID: tenantID, GroupID: groupID,
+		Pending: pending, Next: next, Method: method, HoursUntil: hoursUntil}, ttl)
+}
+
+// IssueForDevice is IssueWithin for the web view of a paired device's app
+// (MOBILE-02): the session carries its pairing, so removing the pairing ends
+// it (RevokePairing). No login step is ever owed on it.
+func (m *Manager) IssueForDevice(ctx context.Context, w http.ResponseWriter, r *http.Request, pairingID, userID, tenantID, groupID string, ttl time.Duration, method string, hoursUntil int64) (string, error) {
+	if pairingID == "" {
+		return "", errors.New("session: a device session needs the pairing it belongs to")
+	}
+	return m.issue(ctx, w, r, store.Session{UserID: userID, TenantID: tenantID, GroupID: groupID,
+		Method: method, HoursUntil: hoursUntil, PairingID: pairingID}, ttl)
+}
+
+// issue records sess (what the caller decided: who, where, which step) with
+// the token, the deadline and what a list of sessions shows, and sets the
+// cookies.
+func (m *Manager) issue(ctx context.Context, w http.ResponseWriter, r *http.Request, sess store.Session, ttl time.Duration) (string, error) {
 	if ttl <= 0 {
 		ttl = m.ttl
 	}
@@ -196,25 +229,16 @@ func (m *Manager) IssueWithin(ctx context.Context, w http.ResponseWriter, r *htt
 		return "", err
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	sess := store.Session{
-		TokenHash: hashToken(token),
-		UserID:    userID,
-		TenantID:  tenantID,
-		GroupID:   groupID,
-		Pending:   pending,
-		Next:      next,
-		Method:    method,
-		ExpiresAt: m.now().Add(ttl).Unix(),
-		TTL:       int64(ttl.Seconds()),
-		Plane:     m.plane,
-		// What a list of sessions shows (AUTH-14): when, from where, with what.
-		CreatedAt:  m.now().Unix(),
-		IP:         filters.ClientIP(r),
-		Agent:      clipAgent(r.UserAgent()),
-		HoursUntil: hoursUntil,
-	}
-	if hoursUntil > 0 && sess.ExpiresAt > hoursUntil {
-		sess.ExpiresAt = hoursUntil
+	sess.TokenHash = hashToken(token)
+	sess.ExpiresAt = m.now().Add(ttl).Unix()
+	sess.TTL = int64(ttl.Seconds())
+	sess.Plane = m.plane
+	// What a list of sessions shows (AUTH-14): when, from where, with what.
+	sess.CreatedAt = m.now().Unix()
+	sess.IP = filters.ClientIP(r)
+	sess.Agent = clipAgent(r.UserAgent())
+	if sess.HoursUntil > 0 && sess.ExpiresAt > sess.HoursUntil {
+		sess.ExpiresAt = sess.HoursUntil
 	}
 	if err := m.st.CreateSession(ctx, sess); err != nil {
 		return "", err
@@ -295,6 +319,9 @@ func (m *Manager) slide(w http.ResponseWriter, r *http.Request) {
 	if err != nil || c.Value == "" {
 		return // no browser session: an API token has no deadline to push
 	}
+	m.mu.Lock()
+	epoch := m.sessionsDropped
+	m.mu.Unlock()
 	sess, err := m.Resolve(r.Context(), r)
 	if err != nil {
 		return
@@ -325,7 +352,7 @@ func (m *Manager) slide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess.ExpiresAt = until
-	m.remember(sess.TokenHash, cacheEntry{sess: sess, readAt: now})
+	m.rememberFrom(epoch, sess.TokenHash, cacheEntry{sess: sess, readAt: now})
 	m.setCookies(w, r, c.Value, time.Duration(until-now.Unix())*time.Second, until)
 }
 
@@ -424,6 +451,7 @@ func (m *Manager) Resolve(ctx context.Context, r *http.Request) (store.Session, 
 
 	m.mu.Lock()
 	entry, hit := m.cache[th]
+	epoch := m.sessionsDropped
 	m.mu.Unlock()
 	if hit && now.Sub(entry.readAt) < m.cacheTTL {
 		if entry.invalid || now.Unix() >= entry.sess.ExpiresAt {
@@ -436,10 +464,12 @@ func (m *Manager) Resolve(ctx context.Context, r *http.Request) (store.Session, 
 	if err != nil || sess.Plane != m.plane {
 		// Unknown token OR a token from the other plane (a copied cookie):
 		// both answer exactly "no session".
-		m.remember(th, cacheEntry{invalid: true, readAt: now})
+		m.rememberFrom(epoch, th, cacheEntry{invalid: true, readAt: now})
 		return store.Session{}, ErrNoSession
 	}
-	m.remember(th, cacheEntry{sess: sess, readAt: now})
+	// Remembered only if nothing was dropped while the database answered: a
+	// revocation landing in between must not see the old row put back.
+	m.rememberFrom(epoch, th, cacheEntry{sess: sess, readAt: now})
 	if now.Unix() >= sess.ExpiresAt {
 		return store.Session{}, ErrNoSession
 	}
@@ -640,15 +670,72 @@ func (m *Manager) Destroy(ctx context.Context, w http.ResponseWriter, r *http.Re
 	return nil
 }
 
+// RevokePairing ends every session a paired device's app opened (MOBILE-02),
+// on every node: the rows go, and so do the caches. Called when the pairing
+// is removed - from the profile or from the device - since a session the
+// sliding deadline keeps pushing would otherwise outlive it for as long as
+// the app is used.
+func (m *Manager) RevokePairing(ctx context.Context, pairingID string) error {
+	hashes, err := m.st.DeletePairingSessions(ctx, pairingID)
+	if err != nil {
+		return err
+	}
+	for _, h := range hashes {
+		m.dropped(h)
+	}
+	return nil
+}
+
+// EndCurrent ends the session the request carries, on every node, without
+// touching the cookies: for a caller about to set new ones (a device app
+// opening its web view again).
+func (m *Manager) EndCurrent(ctx context.Context, r *http.Request) error {
+	c, err := r.Cookie(ForScheme(m.cookieName, r))
+	if err != nil || c.Value == "" {
+		return nil
+	}
+	th := hashToken(c.Value)
+	if err := m.st.DeleteSession(ctx, th); err != nil {
+		return err
+	}
+	m.dropped(th)
+	m.revokeOIDC(ctx, th)
+	return nil
+}
+
 // PurgeExpired removes expired sessions from the store (periodic upkeep).
 func (m *Manager) PurgeExpired(ctx context.Context) (int64, error) {
 	return m.st.PurgeExpiredSessions(ctx, m.now().Unix())
 }
 
-func (m *Manager) remember(th string, e cacheEntry) {
+// rememberFrom keeps what was read about a session, unless a session was
+// dropped since epoch (sessionsDropped, noted before the read): then this
+// answer may be the one the drop meant to end, and nothing is kept.
+//
+// Past maxCachedSessions, entries older than the cache window are swept, and
+// if that is not enough, any entry goes: each is a few seconds of saved reads,
+// and losing one costs one read.
+func (m *Manager) rememberFrom(epoch uint64, th string, e cacheEntry) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.sessionsDropped != epoch {
+		return
+	}
+	if _, known := m.cache[th]; !known && len(m.cache) >= m.maxSessions {
+		now := m.now()
+		for k, old := range m.cache {
+			if now.Sub(old.readAt) >= m.cacheTTL {
+				delete(m.cache, k)
+			}
+		}
+		for k := range m.cache {
+			if len(m.cache) < m.maxSessions {
+				break
+			}
+			delete(m.cache, k)
+		}
+	}
 	m.cache[th] = e
-	m.mu.Unlock()
 }
 
 func hashToken(token string) string {
@@ -679,27 +766,40 @@ func (m *Manager) CurrentID(r *http.Request) string {
 // person closing their own sessions cannot close anyone else's by sending
 // another id. "" when it is not theirs, and nothing is closed.
 func (m *Manager) RevokeByIDOf(ctx context.Context, id, owner string) (string, string, error) {
-	_, userID, _, err := m.st.SessionHashByID(ctx, id)
-	if err != nil || userID != owner {
+	ref, err := m.st.SessionByID(ctx, id)
+	if err != nil || ref.UserID != owner {
 		return "", "", err
 	}
-	return m.RevokeByID(ctx, id)
+	if err := m.RevokeHash(ctx, ref.Hash); err != nil {
+		return "", "", err
+	}
+	return ref.UserID, ref.Plane, nil
 }
 
 // RevokeByID ends one session by its public id (AUTH-14, SEC-07), on every
 // node: the row goes, and so do the caches that would have answered for it
 // for a few more seconds. It says whose session it was, for the trail.
 func (m *Manager) RevokeByID(ctx context.Context, id string) (userID, plane string, err error) {
-	hash, userID, plane, err := m.st.SessionHashByID(ctx, id)
+	ref, err := m.st.SessionByID(ctx, id)
 	if err != nil {
 		return "", "", err
 	}
-	if err := m.st.DeleteSession(ctx, hash); err != nil {
+	if err := m.RevokeHash(ctx, ref.Hash); err != nil {
 		return "", "", err
 	}
-	m.dropped(hash)
-	m.revokeOIDC(ctx, hash)
-	return userID, plane, nil
+	return ref.UserID, ref.Plane, nil
+}
+
+// RevokeHash ends the session stored under tokenHash, on every node: the very
+// row a caller found (store.SessionByID) and judged, not a second lookup of
+// the same id.
+func (m *Manager) RevokeHash(ctx context.Context, tokenHash string) error {
+	if err := m.st.DeleteSession(ctx, tokenHash); err != nil {
+		return err
+	}
+	m.dropped(tokenHash)
+	m.revokeOIDC(ctx, tokenHash)
+	return nil
 }
 
 // revokeOIDC ends what a session handed to the applications that sign in

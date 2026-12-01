@@ -49,6 +49,18 @@ const (
 	saltLen    = 16
 )
 
+// The most a file may ask of the key derivation. A file carries its own
+// parameters, and they drive the work done BEFORE the passphrase can be
+// judged: an uploaded file asking for a billion passes or a gigabyte per try
+// would pin a node's processors and memory for whoever sent it. The ceilings
+// sit well above what this gateway writes (kdfTime, kdfMemory, kdfThreads), so
+// a later release may raise its own parameters without orphaning a file.
+const (
+	maxKDFTime    = 10
+	maxKDFMemory  = 256 * 1024 // KiB
+	maxKDFThreads = 8
+)
+
 // PortableEntry is one vault entry as it travels. Timestamps are left out: they
 // describe the install that wrote them, not the secret.
 type PortableEntry struct {
@@ -196,14 +208,21 @@ func CheckPassphrase(passphrase string) error {
 	return nil
 }
 
-// GeneratePassphrase mints one worth using: 24 random bytes, url-safe, so it
-// survives a copy through a terminal, a chat and a password manager.
-func GeneratePassphrase() (string, error) {
-	raw := make([]byte, 24)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("vault: generate passphrase: %w", err)
+// checkKDF refuses parameters this gateway will not run, naming which one and
+// what is allowed.
+func checkKDF(kdf KDF) error {
+	switch {
+	case kdf.Time < 1 || kdf.Time > maxKDFTime:
+		return fmt.Errorf("vault: the file asks for %d key-derivation passes: from 1 to %d are allowed",
+			kdf.Time, maxKDFTime)
+	case kdf.Memory < 1 || kdf.Memory > maxKDFMemory:
+		return fmt.Errorf("vault: the file asks for %d KiB of key-derivation memory: from 1 to %d KiB (%d MiB) are allowed",
+			kdf.Memory, maxKDFMemory, maxKDFMemory/1024)
+	case kdf.Threads < 1 || kdf.Threads > maxKDFThreads:
+		return fmt.Errorf("vault: the file asks for %d key-derivation threads: from 1 to %d are allowed",
+			kdf.Threads, maxKDFThreads)
 	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
+	return nil
 }
 
 func aeadFor(passphrase string, salt []byte) (cipher.AEAD, error) {
@@ -211,11 +230,11 @@ func aeadFor(passphrase string, salt []byte) (cipher.AEAD, error) {
 }
 
 func aeadWith(passphrase string, salt []byte, kdf KDF) (cipher.AEAD, error) {
-	// Guard the parameters a file carries: they drive an allocation, and a file
-	// claiming 16 GiB of memory would take the gateway down before it could
-	// even report a wrong passphrase.
-	if kdf.Time == 0 || kdf.Memory == 0 || kdf.Threads == 0 || kdf.Memory > 1<<20 {
-		return nil, fmt.Errorf("vault: the file's key-derivation parameters are out of range")
+	// Guard the parameters a file carries: they drive an allocation and the
+	// work, and a file claiming 16 GiB of memory, or a billion passes, would
+	// take the gateway down before it could even report a wrong passphrase.
+	if err := checkKDF(kdf); err != nil {
+		return nil, err
 	}
 	key := argon2.IDKey([]byte(passphrase), salt, kdf.Time, kdf.Memory, kdf.Threads, kdfKeyLen)
 	block, err := aes.NewCipher(key)

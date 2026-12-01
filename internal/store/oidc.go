@@ -479,7 +479,7 @@ func (s *Store) SaveOIDCCode(ctx context.Context, c OIDCCode) error {
 // TakeOAuthCode: good once, and "once" has to survive two requests racing.
 func (s *Store) TakeOIDCCode(ctx context.Context, hash string) (OIDCCode, error) {
 	var c OIDCCode
-	err := s.db.QueryRowContext(ctx,
+	err := s.db.queryRowWrite(ctx,
 		`DELETE FROM oidc_codes WHERE code_hash = ?
 		 RETURNING code_hash, client_id, user_id, tenant_id, group_id, session_hash, route_id,
 		   redirect_uri, challenge, nonce, scope, expires_at`, hash).
@@ -530,7 +530,7 @@ func (s *Store) SaveOIDCRefresh(ctx context.Context, r OIDCRefresh) error {
 // presenters stole it.
 func (s *Store) TakeOIDCRefresh(ctx context.Context, hash string) (OIDCRefresh, error) {
 	var r OIDCRefresh
-	err := s.db.QueryRowContext(ctx,
+	err := s.db.queryRowWrite(ctx,
 		`DELETE FROM oidc_refresh WHERE token_hash = ?
 		 RETURNING token_hash, client_id, session_hash, user_id, tenant_id, group_id, scope, expires_at`, hash).
 		Scan(&r.Hash, &r.ClientID, &r.SessionHash, &r.UserID, &r.TenantID, &r.GroupID, &r.Scope, &r.ExpiresAt)

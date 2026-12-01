@@ -20,6 +20,7 @@ import {
   InternalAccessCandidates,
   InternalAccessMode,
 } from "../api.service";
+import { errorText } from "../shared/http-error";
 
 // Who may call the scheduler's API on the internal plane (SCHED-01), in the
 // Scheduler's drawer: HOW a caller is recognised, then WHO gets in.
@@ -95,7 +96,7 @@ export class SchedulerAccessComponent {
       untracked(() =>
         (target === "notifications" ? this.api.notifyAccess() : this.api.internalAccess()).subscribe({
           next: (a) => this.take(a),
-          error: (e: HttpErrorResponse) => this.problem.set(e.error?.error ?? e.message),
+          error: (e: HttpErrorResponse) => this.problem.set(errorText(e, e.message)),
         }),
       );
     });
@@ -222,7 +223,7 @@ export class SchedulerAccessComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.problem.set(e.error?.error ?? e.message);
+        this.problem.set(errorText(e, e.message));
       },
     });
   }

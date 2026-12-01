@@ -45,7 +45,7 @@ var refusedPage = flowPage("refused", refusedBody)
 // message in the query string is a message anyone can rewrite, and this page
 // is reached by following a link.
 func (h *Handler) showRefused(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		// Not signed in: this page has nothing to tell them that the sign-in
 		// page does not tell them better.

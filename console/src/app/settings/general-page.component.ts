@@ -13,10 +13,11 @@ import { DialogsService } from '../shared/dialogs.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { BusinessAccessFormComponent } from '../identity/business-access-form.component';
 import { LiveChangesService } from '../shared/live-changes.service';
+import { errorText } from '../shared/http-error';
 
 // Application-level General settings (root only): the GLOBAL working hours, the
-// value every tenant inherits unless it overrides. A full PUT of /api/settings -
-// the other fields ride along. Two things are deliberately NOT here: the group
+// value every tenant inherits unless it overrides. Saved through
+// updateSettings, which reads the other fields again just before writing. Two things are deliberately NOT here: the group
 // mode (RBAC-03), a per-tenant call, and the session TTL, which is a security
 // policy and lives on the Security page.
 @Component({
@@ -55,7 +56,12 @@ export class GeneralPageComponent {
     // away for news they did not ask for. The same bargain the 409 does from
     // the other end - see stale.interceptor.ts.
     const live = inject(LiveChangesService);
-    live.on('settings', (change) => live.offer(change, () => this.load()));
+    live.on('settings', (change) => {
+      // What is stored moved: the screen's copy follows at once (it is what a
+      // block compares its numbers with), the form only if asked.
+      this.api.settings().subscribe({ next: (s) => this.settings.set(s), error: () => undefined });
+      live.offer(change, () => this.load());
+    });
   }
 
   private load(): void {
@@ -74,10 +80,7 @@ export class GeneralPageComponent {
     if (!s) return;
     this.saving.set(true);
     this.api
-      .saveSettings({
-        ...s,
-        businessAccess: { ...this.businessAccess(), inherited: false },
-      })
+      .updateSettings({ businessAccess: { ...this.businessAccess(), inherited: false } })
       .subscribe({
         next: (saved) => {
           this.settings.set(saved);
@@ -86,9 +89,8 @@ export class GeneralPageComponent {
         },
         error: (err: unknown) => {
           this.saving.set(false);
-          const e = err as { error?: { error?: string } };
           this.snack.open(
-            typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+            errorText(err, $localize`:@@Save_failed:Save failed`),
             undefined,
             { duration: 4000 },
           );
@@ -126,7 +128,7 @@ export class GeneralPageComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.switching.set(false);
-        this.snack.open(e.error?.error ?? $localize`:@@Save_failed:Save failed`, undefined, { duration: 4000 });
+        this.snack.open(errorText(e, $localize`:@@Save_failed:Save failed`), undefined, { duration: 4000 });
       },
     });
   }

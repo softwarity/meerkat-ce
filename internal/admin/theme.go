@@ -48,8 +48,8 @@ func (a *API) putBranding(w http.ResponseWriter, r *http.Request, actor store.Us
 	old := store.DefaultBranding()
 	_ = a.st.GetSetting(r.Context(), store.SettingBranding, &old)
 	var b store.Branding
-	if err := decodeStrict(r, &b); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed branding: "+err.Error())
+	if err := decodeUpTo(r, &b, maxBrandingBody); err != nil {
+		writeErr(w, bodyStatus(err), "malformed branding: "+err.Error())
 		return
 	}
 	if err := store.SanitizeBranding(&b); err != nil {
@@ -114,7 +114,7 @@ func (a *API) listThemes(w http.ResponseWriter, r *http.Request, _ store.User) {
 func (a *API) createTheme(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var t store.Theme
 	if err := decodeStrict(r, &t); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed theme: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed theme: "+err.Error())
 		return
 	}
 	t.Name = strings.TrimSpace(t.Name)
@@ -148,7 +148,7 @@ func (a *API) createTheme(w http.ResponseWriter, r *http.Request, actor store.Us
 func (a *API) updateTheme(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var t store.Theme
 	if err := decodeStrict(r, &t); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed theme: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed theme: "+err.Error())
 		return
 	}
 	t.ID = r.PathValue("id")

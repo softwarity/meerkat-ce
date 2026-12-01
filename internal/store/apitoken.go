@@ -359,21 +359,15 @@ func (s *Store) RevokeAPIToken(ctx context.Context, userID, id string) (bool, er
 // had my password", and that somebody may have minted a token with it - a
 // credential that outlives the password it was minted under.
 func (s *Store) RevokeAllAPITokens(ctx context.Context, userID string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM api_tokens WHERE user_id = ?`, userID)
+	// One statement: the ids returned are exactly the rows deleted, where a
+	// read then a delete would miss a token minted in between - deleted, but
+	// left in the caches.
+	rows, err := s.db.queryWrite(ctx, `DELETE FROM api_tokens WHERE user_id = ? RETURNING id`, userID)
 	if err != nil {
-		return nil, fmt.Errorf("store: tokens of %q: %w", userID, err)
+		return nil, fmt.Errorf("store: revoke tokens of %q: %w", userID, err)
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("store: tokens of %q: %w", userID, err)
-		}
-		ids = append(ids, id)
-	}
-	_ = rows.Close()
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM api_tokens WHERE user_id = ?`, userID); err != nil {
+	ids, err := scanStrings(rows)
+	if err != nil {
 		return nil, fmt.Errorf("store: revoke tokens of %q: %w", userID, err)
 	}
 	return ids, nil
@@ -417,8 +411,8 @@ func (s *Store) ListDataTokens(ctx context.Context, search string) ([]APIToken, 
 	args := []any{PlaneData}
 	where := ""
 	if q := strings.ToLower(strings.TrimSpace(search)); q != "" {
-		where = ` AND (LOWER(a.name) LIKE ? OR LOWER(u.username) LIKE ?)`
-		args = append(args, "%"+q+"%", "%"+q+"%")
+		where = ` AND (LOWER(a.name) LIKE ? ESCAPE '\' OR LOWER(u.username) LIKE ? ESCAPE '\')`
+		args = append(args, likeContains(q), likeContains(q))
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.name, a.prefix, a.plane, a.scope, a.from_cidrs,

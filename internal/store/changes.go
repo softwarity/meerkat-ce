@@ -189,7 +189,7 @@ func (s *Store) Clustered() bool { return s.db.dialect == dialectPostgres }
 // own announcement does not make it reload a second time.
 func (s *Store) MarkChanged(ctx context.Context, topic string) (int64, error) {
 	var v int64
-	err := s.db.QueryRowContext(ctx,
+	err := s.db.queryRowWrite(ctx,
 		`INSERT INTO change_marks (topic, version, at) VALUES (?, 1, ?)
 		 ON CONFLICT (topic) DO UPDATE SET version = change_marks.version + 1, at = excluded.at
 		 RETURNING version`, topic, time.Now().Unix()).Scan(&v)

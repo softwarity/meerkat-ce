@@ -60,6 +60,61 @@ func (d *database) QueryRowContext(ctx context.Context, query string, args ...an
 	return row
 }
 
+// A WRITE that answers rows - INSERT, UPDATE or DELETE ... RETURNING - is
+// still a write, and the pause refuses it like any other. Through the plain
+// Query doors it would not be: they only read, so they do not look.
+
+// queryWrite is QueryContext for a write that returns rows.
+func (d *database) queryWrite(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if d.paused.Load() {
+		return nil, ErrPaused
+	}
+	return d.QueryContext(ctx, query, args...)
+}
+
+// queryRowWrite is QueryRowContext for a write that returns one row. Its Scan
+// answers ErrPaused while the gateway is paused, and nothing is written.
+func (d *database) queryRowWrite(ctx context.Context, query string, args ...any) rowScanner {
+	if d.paused.Load() {
+		return refusedRow{ErrPaused}
+	}
+	return d.QueryRowContext(ctx, query, args...)
+}
+
+// refusedRow is a row that was never asked for.
+type refusedRow struct{ err error }
+
+func (r refusedRow) Scan(...any) error { return r.err }
+
+// likeContains is the LIKE pattern for "contains s", with LIKE's own wildcards
+// in s taken as themselves: a search for "a_b" or "50%" finds those characters
+// rather than any one, or any run. The query writes `LIKE ? ESCAPE '\'`, the
+// escape both databases read the same way.
+func likeContains(s string) string {
+	return "%" + likeEscaper.Replace(s) + "%"
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// scanStrings reads a one-column result into a list, closes it, and says
+// whether the whole of it was read: an iteration that stopped on an error is
+// an error, never a shorter list.
+func scanStrings(rows *sql.Rows) ([]string, error) {
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // step names a query the way OpenTelemetry names a database call - the
 // operation and the table, "SELECT users" - with the statement itself as an
 // attribute. The statement carries placeholders, never the values, so it says
@@ -233,22 +288,48 @@ func (d *database) schemaVersion() (int, error) {
 	return v, nil
 }
 
-// setSchemaVersion records the version reached.
+// setSchemaVersion records the version reached, in a transaction of its own.
 func (d *database) setSchemaVersion(v int) error {
-	switch d.dialect {
+	ctx := context.Background()
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: set schema version: %w", err)
+	}
+	if err := tx.setSchemaVersion(ctx, v); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: set schema version: %w", err)
+	}
+	return nil
+}
+
+// setSchemaVersion records the version reached, inside the transaction.
+//
+// Inside one, always: on PostgreSQL the number is a row that is replaced, and
+// a replacement done as two statements leaves a moment with no row at all -
+// which reads as version zero, a NEW database, to whoever looks then. And a
+// ledger step records its version in its own transaction, so a crash between
+// the step and the record cannot make the next start run the step again.
+//
+// SQLite's pragma is transactional too: the number lives in the file header,
+// which is written with the rest of the transaction.
+func (t *transaction) setSchemaVersion(ctx context.Context, v int) error {
+	switch t.dialect {
 	case dialectPostgres:
-		if _, err := d.DB.Exec(`DELETE FROM schema_version`); err != nil {
+		if _, err := t.ExecContext(ctx, `DELETE FROM schema_version`); err != nil {
 			return fmt.Errorf("store: set schema version: %w", err)
 		}
 		// Through the wrapper, with the placeholder every query in this
 		// package is written with - the rule holds inside the dialect too.
-		if _, err := d.Exec(`INSERT INTO schema_version (version) VALUES (?)`, v); err != nil {
+		if _, err := t.ExecContext(ctx, `INSERT INTO schema_version (version) VALUES (?)`, v); err != nil {
 			return fmt.Errorf("store: set schema version: %w", err)
 		}
 	default:
 		// Interpolated, and it has to be: a pragma takes no parameters. The
 		// value is a constant of this build, never anything a caller supplies.
-		if _, err := d.DB.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
+		if _, err := t.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
 			return fmt.Errorf("store: set schema version: %w", err)
 		}
 	}
@@ -266,16 +347,11 @@ func (d *database) tableNames() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: list tables: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tables: %w", err)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // columnsOf describes one table's columns, in the shape ALTER TABLE ADD COLUMN
@@ -330,13 +406,38 @@ func openPostgres(dataDir, url string, check MigrationCheck) (*Store, error) {
 		_ = raw.Close()
 		return nil, err
 	}
-	if err := s.migrate(check); err != nil {
-		_ = raw.Close()
-		return nil, err
-	}
-	if err := s.sealAtRest(); err != nil {
+	if err := s.prepareShared(check); err != nil {
 		_ = raw.Close()
 		return nil, err
 	}
 	return s, nil
+}
+
+// migrationLock names the advisory lock every gateway takes before touching
+// the schema of a shared database.
+const migrationLock = "schema-migration"
+
+// prepareShared migrates, seeds and seals a database that other gateways may
+// be opening at the same moment - several replicas of one deployment start
+// together, and that is the normal case, not a race to hope away.
+//
+// Without the lock, two nodes on an empty database both create the same types
+// and one fails; on an older one, a node can read the version while another is
+// rewriting it, take the database for a new one and skip the ledger. With it,
+// the first node does the work and the others wait, then find the version it
+// recorded and have nothing left to do. The lock lives on a connection of its
+// own, held for the whole of it; the work itself goes through the pool.
+//
+// The embedded database needs none of this: one file, one process.
+func (s *Store) prepareShared(check MigrationCheck) error {
+	ctx := context.Background()
+	_, release, err := s.lockSession(ctx, migrationLock, `SELECT pg_advisory_lock(?)`, false)
+	if err != nil {
+		return fmt.Errorf("store: wait for the other gateways to finish migrating: %w", err)
+	}
+	defer release()
+	if err := s.migrate(check); err != nil {
+		return err
+	}
+	return s.sealAtRest()
 }

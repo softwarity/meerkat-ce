@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,6 +12,7 @@ import { ApiService, Edition } from '../api.service';
 import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { EE_FEATURES } from './ee-features';
+import { errorText } from '../shared/http-error';
 
 // What this installation IS, in one place - and the only screen that talks
 // about editions at all. Everywhere else, an Enterprise control simply carries
@@ -355,6 +357,7 @@ export class LicensePageComponent {
   private readonly api = inject(ApiService);
   private readonly dialog = inject(MatDialog);
   private readonly dialogs = inject(DialogsService);
+  private readonly snack = inject(MatSnackBar);
   protected readonly me = inject(MeService);
 
   protected readonly fromFile = $localize`:@@License_from_file:Set by the deployment (MEERKAT_LICENSE_FILE). Change it there.`;
@@ -416,7 +419,10 @@ export class LicensePageComponent {
       danger: true,
     });
     if (!ok) return;
-    this.api.deleteLicense().subscribe((e) => this.show(e));
+    this.api.deleteLicense().subscribe({
+      next: (e) => this.show(e),
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 6000 }),
+    });
   }
 
   private show(e: Edition): void {

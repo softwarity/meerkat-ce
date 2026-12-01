@@ -241,7 +241,7 @@
           </button>
         }
         @if (c.source !== 'acme') {
-          <button matIconButton (click)="download(c)" i18n-matTooltip="@@Download" matTooltip="Download">
+          <button matIconButton (click)="download(c)" i18n-matTooltip="@@Download" matTooltip="Download" i18n-aria-label="@@Download" aria-label="Download">
             <mat-icon>download</mat-icon>
           </button>
         }
@@ -424,7 +424,7 @@
                     </button>
                   }
                   @if (c.status === 'failed') {
-                    <button matIconButton (click)="retry(c)" i18n-matTooltip="@@Retry" matTooltip="Retry">
+                    <button matIconButton (click)="retry(c)" i18n-matTooltip="@@Retry" matTooltip="Retry" i18n-aria-label="@@Retry" aria-label="Retry">
                       <mat-icon>refresh</mat-icon>
                     </button>
                   }

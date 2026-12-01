@@ -148,7 +148,7 @@ export class MatcherPredicateComponent {
   selector: 'app-addr-predicate',
   imports: [MatCheckboxModule, StringListComponent],
   template: `
-    <app-string-list [values]="cidrs()" (valuesChange)="set($event)" placeholder="10.0.0.0/8" />
+    <app-string-list [values]="cidrs()" (valuesChange)="set($event)" placeholder="10.0.0.0/8" i18n-label="@@IP_range" label="IP range" />
     @if (spec().type === 'remote-addr') {
       <mat-checkbox [checked]="useForwarded()" (change)="setForwarded($event.checked)">
         <ng-container i18n="@@Trust_first_X_Forwarded_For">

@@ -255,7 +255,13 @@ export class ReleaseNotesPageComponent {
 // paragraphs, bullets wrapped over indented lines, bold, code and web links. That much is
 // rendered here rather than with a library; everything is escaped first.
 export function renderNotes(md: string): string {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   const inline = (s: string) =>
     esc(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')

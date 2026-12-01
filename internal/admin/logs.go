@@ -92,7 +92,7 @@ func (a *API) putLogLevel(w http.ResponseWriter, r *http.Request, actor store.Us
 		Level string `json:"level"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed level: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed level: "+err.Error())
 		return
 	}
 	name := strings.ToLower(strings.TrimSpace(body.Level))

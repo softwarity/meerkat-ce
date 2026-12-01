@@ -38,7 +38,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 	// served from someone's machine right now - changes what the page in front
 	// of them is, whoever they are.
 	topics := []string{events.TopicAll}
-	if sess, err := h.sm.Resolve(r.Context(), r); err == nil && sess.Pending == "" {
+	if sess, err := h.browserSession(r); err == nil && sess.Pending == "" {
 		topics = append(topics, events.UserTopic(sess.UserID))
 		if u, err := h.st.GetUserByID(r.Context(), sess.UserID); err == nil && h.st.DevAllowed(r.Context(), u) {
 			topics = append(topics, events.TopicDev)
@@ -69,7 +69,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 // same, the same one the UI test mode uses (DEV-01): the installation offers
 // the developer surface AND the account holds the capability.
 func (h *Handler) eventsEcho(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		http.Error(w, "sign in with a developer account to use the channel echo", http.StatusUnauthorized)
 		return

@@ -24,6 +24,7 @@ import {
   UserEditorComponent,
   UserEditorView,
 } from "../user-editor/user-editor.component";
+import { errorText } from "../../shared/http-error";
 
 // mfaText renders the resolved global second-factor policy - the label a user's
 // "Inherited" resolves to (the user record sits directly under global).
@@ -306,11 +307,8 @@ export class UsersPageComponent {
           list.map((x) => (x.id === fresh.id ? fresh : x)),
         ),
       error: (err) => {
-        const e = err as { error?: { error?: string } };
         this.snack.open(
-          typeof e?.error?.error === "string"
-            ? e.error.error
-            : $localize`:@@Request_failed:Request failed`,
+          errorText(err),
           undefined,
           { duration: 4000 },
         );

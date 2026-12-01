@@ -10,6 +10,7 @@ import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { zoned } from '../shared/zoned-date.pipe';
+import { errorText } from '../shared/http-error';
 
 // Who is plugged into the cluster, now (DEV-13): one row per plug run, merged
 // over the gateway's replicas, with what it serves - or nothing, for a client
@@ -160,7 +161,7 @@ export class PlugSessionsComponent {
     this.api.closePlugSession(s.id).subscribe({
       next: () => this.load(),
       error: (e) =>
-        this.snack.open(e?.error?.error ?? $localize`:@@Request_failed:Request failed`, undefined, { duration: 4000 }),
+        this.snack.open(errorText(e), undefined, { duration: 4000 }),
     });
   }
 

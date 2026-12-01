@@ -254,7 +254,7 @@ func (a *API) putLicense(w http.ResponseWriter, r *http.Request, actor store.Use
 	}
 	var body licensePayload
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed license: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed license: "+err.Error())
 		return
 	}
 	text := strings.TrimSpace(body.License)

@@ -47,11 +47,12 @@ func (a *API) vaultScopes(ctx context.Context, u store.User) []string {
 	return scopes
 }
 
-// vaultVisibleScopes adds what the caller may READ without editing: a tenant
-// admin sees the application entries their tenant inherits, so they can tell
-// what a $name will resolve to (and shadow it on purpose).
-func (a *API) vaultVisibleScopes(ctx context.Context, u store.User) []string {
-	scopes := a.vaultScopes(ctx, u)
+// visibleFrom adds to the scopes a caller may write (vaultScopes) what they
+// may READ without editing: a tenant admin sees the application entries their
+// tenant inherits, so they can tell what a $name will resolve to (and shadow
+// it on purpose).
+func visibleFrom(writable []string) []string {
+	scopes := slices.Clone(writable)
 	if !slices.Contains(scopes, vault.ScopeApp) {
 		for _, sc := range scopes {
 			if vault.IsTenantScope(sc) {
@@ -96,27 +97,39 @@ type vaultEntryView struct {
 }
 
 func (a *API) listVault(w http.ResponseWriter, r *http.Request, actor store.User) {
+	// The caller's scopes, read once: each one is a query of the tenants they
+	// administer.
 	writable := a.vaultScopes(r.Context(), actor)
 	if len(writable) == 0 {
 		writeErr(w, http.StatusForbidden, "you administer no plane holding vault entries")
 		return
 	}
-	entries, err := a.st.ListVaultEntries(r.Context(), a.vaultVisibleScopes(r.Context(), actor))
+	visible := visibleFrom(writable)
+	entries, err := a.st.ListVaultEntries(r.Context(), visible)
 	if err != nil {
 		a.internal(w, err)
 		return
 	}
-	usage, err := a.vaultUsage(r.Context())
+	// Who uses an entry, as far as the reader may know it: a tenant admin
+	// reads the application entries their tenant falls back to, and another
+	// tenant's schedules fall back to the same ones - their names are that
+	// tenant's business.
+	usage, err := a.vaultUsage(r.Context(), func(sc store.Schedule) bool {
+		if slices.Contains(writable, vault.ScopeApp) {
+			return true
+		}
+		return sc.TenantID != "" && slices.Contains(writable, vault.TenantScope(sc.TenantID))
+	})
 	if err != nil {
 		a.internal(w, err)
 		return
 	}
-	unreadable, err := a.st.UnreadableVaultSecrets(r.Context(), a.vaultVisibleScopes(r.Context(), actor))
+	unreadable, err := a.st.UnreadableVaultSecrets(r.Context(), visible)
 	if err != nil {
 		a.internal(w, err)
 		return
 	}
-	empty, err := a.st.EmptyVaultSecrets(r.Context(), a.vaultVisibleScopes(r.Context(), actor))
+	empty, err := a.st.EmptyVaultSecrets(r.Context(), visible)
 	if err != nil {
 		a.internal(w, err)
 		return
@@ -144,7 +157,7 @@ func (a *API) listVault(w http.ResponseWriter, r *http.Request, actor store.User
 func (a *API) putVaultEntry(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var e vault.Entry
 	if err := decodeStrict(r, &e); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed vault entry: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed vault entry: "+err.Error())
 		return
 	}
 	e.Name = r.PathValue("name")
@@ -203,7 +216,7 @@ func (a *API) deleteVaultEntry(w http.ResponseWriter, r *http.Request, actor sto
 	}
 	// Refuse to delete something the configuration still points at: the routes
 	// would silently keep an unresolved $name.
-	usage, err := a.vaultUsage(r.Context())
+	usage, err := a.vaultUsage(r.Context(), nil)
 	if err != nil {
 		a.internal(w, err)
 		return
@@ -237,7 +250,10 @@ func vaultKey(scope, name string) string { return scope + "/" + name }
 // and a holder missing from here is a holder whose secret can be deleted from
 // under it, leaving an authority to fail at the next sign-in with an
 // unresolved $name.
-func (a *API) vaultUsage(ctx context.Context) (map[string][]string, error) {
+//
+// showSchedule, when set, keeps out the schedules the reader may not know of;
+// nil keeps them all, which is what a deletion's refusal counts.
+func (a *API) vaultUsage(ctx context.Context, showSchedule func(store.Schedule) bool) (map[string][]string, error) {
 	usage := map[string][]string{}
 	add := func(label string, holder any, scopes ...string) error {
 		raw, err := json.Marshal(holder)
@@ -296,6 +312,9 @@ func (a *API) vaultUsage(ctx context.Context) (map[string][]string, error) {
 		return nil, err
 	}
 	for _, sc := range schedules {
+		if showSchedule != nil && !showSchedule(sc) {
+			continue
+		}
 		scopes := []string{vault.ScopeApp}
 		if sc.TenantID != "" {
 			scopes = vault.ResolutionOrder(vault.TenantScope(sc.TenantID))

@@ -53,7 +53,7 @@ func (h *Handler) setLocale(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not one of the languages this gateway's routes speak", http.StatusUnprocessableEntity)
 		return
 	}
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -80,7 +80,7 @@ func (h *Handler) setScheme(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "malformed body", http.StatusBadRequest)
 		return
 	}
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -353,7 +353,7 @@ func (h *Handler) userButtonJSON(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		writeUserButtonJSON(w, payload)
 		return

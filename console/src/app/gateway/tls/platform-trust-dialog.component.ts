@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,6 +10,7 @@ import { ApiService, HttpsSwitch, PlatformAuthorities, PlatformAuthority } from 
 import { SnippetComponent } from '../../shared/snippet.component';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 import { MeService } from '../../me.service';
+import { errorText } from '../../shared/http-error';
 
 // The authorities the cluster publishes (SSL-09), found by the gateway rather
 // than fetched by hand: the files Kubernetes and OpenShift mount, the
@@ -125,7 +125,7 @@ spec:
         await firstValueFrom(this.api.takePlatformAuthority(ref));
         this.taken++;
       } catch (e) {
-        failed[ref] = (e as HttpErrorResponse).error?.error ?? $localize`:@@Request_failed:Request failed`;
+        failed[ref] = errorText(e);
       }
     }
     this.failed.set(failed);
@@ -157,7 +157,7 @@ spec:
         const route = await firstValueFrom(this.api.getRoute(s.routeId));
         await firstValueFrom(this.api.putRoute({ ...route, upstream: s.to }));
       } catch (e) {
-        failed[s.routeId] = (e as HttpErrorResponse).error?.error ?? $localize`:@@Request_failed:Request failed`;
+        failed[s.routeId] = errorText(e);
       }
     }
     this.switching.set(false);

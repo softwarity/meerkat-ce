@@ -136,6 +136,15 @@ func TestMailRelayTestResolvesVaultRefs(t *testing.T) {
 		}
 	}
 
+	// The references resolve toward the SAVED relay only: what the vault
+	// holds is not handed to a host nobody saved.
+	if err := f.api.st.SetSetting(ctx, store.SettingSMTP, mail.Config{
+		Host: "${smtp-host}", Port: 587, Security: "starttls", Username: "u",
+		Password: "${smtp-password}", From: "${smtp-from}",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	var used mail.Config
 	f.api.MailerWith = func(_ context.Context, cfg mail.Config, _ mail.Message) error {
 		used = cfg

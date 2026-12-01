@@ -33,6 +33,8 @@ import {
   ScheduleRun,
   SchedulesService,
 } from "./schedules.service";
+import { errorText } from "../shared/http-error";
+import { isRefusal } from "../shared/http-error";
 
 // The scheduled calls (SCHED-01): what this gateway calls on a timer, for
 // whom, and how the last run ended.
@@ -128,20 +130,33 @@ export class SchedulerPageComponent {
   protected readonly retention = signal(0);
   protected readonly retentionChoices = signal<number[]>([]);
 
-  // The lists the filters offer. Read once: an account, an organisation and a
-  // route are not what changes while somebody watches a scheduler. A list the
-  // viewer may not read (an application admin is refused the routes) is an
-  // empty one: toSignal rethrows an error on every read, and one refused list
-  // took the whole screen down with it.
-  protected readonly users = toSignal(this.api.listUsers().pipe(catchError(() => of([]))), {
-    initialValue: [],
-  });
-  protected readonly tenants = toSignal(this.api.listTenants().pipe(catchError(() => of([]))), {
-    initialValue: [],
-  });
-  protected readonly routes = toSignal(this.api.listRoutes().pipe(catchError(() => of([]))), {
-    initialValue: [],
-  });
+  // The lists the filters offer. Read once: an organisation and a route are
+  // not what changes while somebody watches a scheduler. A list the viewer may
+  // not read (an application admin is refused the routes) is an empty one:
+  // toSignal rethrows an error on every read, and one refused list took the
+  // whole screen down with it. Any other failure is said, under the banner: an
+  // empty filter would otherwise read as "nothing to filter on".
+  protected readonly unread = signal<string[]>([]);
+  protected readonly tenants = toSignal(
+    this.api.listTenants().pipe(
+      catchError((e: unknown) => {
+        if (!isRefusal(e))
+          this.unread.update((l) => [...l, $localize`:@@Tenants_unread:Could not read the tenants: ${errorText(e)}:reason:`]);
+        return of([]);
+      }),
+    ),
+    { initialValue: [] },
+  );
+  protected readonly routes = toSignal(
+    this.api.listRoutes().pipe(
+      catchError((e: unknown) => {
+        if (!isRefusal(e))
+          this.unread.update((l) => [...l, $localize`:@@Routes_unread:Could not read the routes: ${errorText(e)}:reason:`]);
+        return of([]);
+      }),
+    ),
+    { initialValue: [] },
+  );
 
   protected readonly columns = [
     "name",

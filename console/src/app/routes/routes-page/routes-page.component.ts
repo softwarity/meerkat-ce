@@ -13,16 +13,16 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LiveTopic, LivewireClient } from '@softwarity/livewire';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { forkJoin } from 'rxjs';
+import { EMPTY, catchError, forkJoin, startWith, switchMap } from 'rxjs';
 import { ApiService, CatalogEntry, Edition, Maintenance, Route, RouteHealth } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { ChangeRow, LiveChangesService } from '../../shared/live-changes.service';
 import { RouteEditorComponent } from '../route-editor/route-editor.component';
-import { RouteProbeDialogComponent } from '../route-probe-dialog.component';
 import { RoutesTableComponent } from '../routes-table/routes-table.component';
 import { GlobalPanelComponent } from '../global-panel/global-panel.component';
 import { SigningKeysPanelComponent } from '../signing-keys/signing-keys-panel.component';
+import { errorText } from '../../shared/http-error';
 
 @Component({
   selector: 'app-routes-page',
@@ -98,6 +98,7 @@ export class RoutesPageComponent {
   // with the list and refreshed with it: this screen shows what is configured,
   // and it now shows what answers.
   protected readonly health = signal<Record<string, RouteHealth>>({});
+  protected readonly healthUnread = signal('');
 
   // The URL drives the drawer (F5-proof): /routes/new = creating,
   // /routes/:id/:section = editing that route on that section.
@@ -127,15 +128,30 @@ export class RoutesPageComponent {
     // the routes are what this page is for, and a badge that could not be
     // fetched must not put a red box in front of them.
     this.api.maintenance().subscribe({ next: (m) => this.maintenance.set(m), error: () => {} });
-    this.api.routeHealth().subscribe({ next: (h) => this.health.set(h), error: () => {} });
-    // A route's target went up or down (SVC-04): the gateway checks them in
-    // the background and says so here, and the hearts are read again.
+    // The hearts, now and each time a route's target went up or down (SVC-04):
+    // the gateway checks them in the background and says so here. One read at
+    // a time, the newest winning. A failed read is one quiet line rather than
+    // hearts that silently stop meaning anything.
     new LiveTopic(inject(LivewireClient), 'route-health')
       .open(null)
-      .pipe(takeUntilDestroyed())
-      .subscribe(() =>
-        this.api.routeHealth().subscribe({ next: (h) => this.health.set(h), error: () => {} }),
-      );
+      .pipe(
+        startWith(null),
+        switchMap(() =>
+          this.api.routeHealth().pipe(
+            catchError((e: unknown) => {
+              this.healthUnread.set(
+                $localize`:@@Route_health_unread:Could not read the routes' health: ${errorText(e)}:reason:`,
+              );
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((h) => {
+        this.health.set(h);
+        this.healthUnread.set('');
+      });
     // Whether traces leave at all, for the mark beside each traced route. Read
     // again when a setting moves, silently: it changes a mark, not a form, so
     // there is nothing to ask anybody.
@@ -290,7 +306,8 @@ export class RoutesPageComponent {
 
   // Route probe (ROUTE-15): compose a fictional request, see which route takes
   // it. The dialog shows the page's route list from the start.
-  protected openProbe(): void {
+  protected async openProbe(): Promise<void> {
+    const { RouteProbeDialogComponent } = await import('../route-probe-dialog.component');
     // maxWidth too: Material clamps dialogs to 560px otherwise.
     this.dialog.open(RouteProbeDialogComponent, {
       width: '760px',
@@ -487,7 +504,7 @@ export class RoutesPageComponent {
           // A 409 already has its own snack (staleInterceptor); a second one
           // on top would push it away before it could be read.
           if (e.status === 409) return;
-          this.snack.open(e.error?.error ?? $localize`:@@Request_failed:Request failed`, undefined, { duration: 6000 });
+          this.snack.open(errorText(e), undefined, { duration: 6000 });
         },
       });
   }

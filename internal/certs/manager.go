@@ -224,20 +224,17 @@ func served(materials []*Material, acmeHosts []string) string {
 // NextProtos carries h2 explicitly: HTTP/2 over TLS is what every browser
 // prefers, it costs nothing here, and leaving the field to chance is how a
 // gateway ends up serving HTTP/1.1 to everyone without anyone noticing. The
-// ACME protocol joins the list when an authority is configured, because the
-// challenge arrives on this same listener.
+// ACME protocol is ALWAYS on the list, because the challenge arrives on this
+// same listener: a door is opened with the configuration of its moment, and
+// an authority configured after it opened could never see its TLS-ALPN-01
+// challenge answered. Offering it costs nothing - GetCertificate answers a
+// challenge only for a host an authority is configured for, and no browser
+// asks for that protocol.
 func (m *Manager) TLSConfig() *tls.Config {
-	m.mu.RLock()
-	withACME := len(m.acme) > 0
-	m.mu.RUnlock()
-	protos := []string{"h2", "http/1.1"}
-	if withACME {
-		protos = append(protos, acme.ALPNProto)
-	}
 	return &tls.Config{
 		GetCertificate: m.GetCertificate,
 		MinVersion:     tls.VersionTLS12,
-		NextProtos:     protos,
+		NextProtos:     []string{"h2", "http/1.1", acme.ALPNProto},
 	}
 }
 

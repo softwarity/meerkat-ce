@@ -446,7 +446,7 @@ func (a *API) placeCertificate(w http.ResponseWriter, r *http.Request, actor sto
 	}
 	var p placement
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed placement: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed placement: "+err.Error())
 		return
 	}
 	var leaving []string
@@ -553,7 +553,7 @@ func (a *API) newACMEOrder(w http.ResponseWriter, r *http.Request, actor store.U
 	}
 	var p orderPayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed order: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed order: "+err.Error())
 		return
 	}
 	cfg := a.st.RawTLS(r.Context())
@@ -626,7 +626,7 @@ type importPayload struct {
 func (a *API) importCertificate(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p importPayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed certificate: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed certificate: "+err.Error())
 		return
 	}
 	var (
@@ -675,7 +675,7 @@ type generatePayload struct {
 func (a *API) selfSignedCertificate(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p generatePayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	req, err := request(p.Names, p.KeyType, p.Days, p.Subject)
@@ -706,7 +706,7 @@ func (a *API) newSigningRequest(w http.ResponseWriter, r *http.Request, actor st
 		KeyType string `json:"keyType,omitempty"`
 	}
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	req, err := request(p.Names, p.KeyType, 0, p.Subject)
@@ -755,7 +755,7 @@ func (a *API) adoptCertificate(w http.ResponseWriter, r *http.Request, actor sto
 		CertPEM string `json:"certPem"`
 	}
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed certificate: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed certificate: "+err.Error())
 		return
 	}
 	m, err := certs.Adopt(row.KeyPEM, p.CertPEM)
@@ -944,7 +944,7 @@ func (a *API) putTLS(w http.ResponseWriter, r *http.Request, actor store.User) {
 		HSTSMaxAge int  `json:"hstsMaxAge,omitempty"`
 	}
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed TLS settings: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed TLS settings: "+err.Error())
 		return
 	}
 	if p.HSTSMaxAge < 0 || p.HSTSMaxAge > certs.MaxHSTS {
@@ -1076,7 +1076,7 @@ type filePayload struct {
 func (a *API) fileCertificate(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p filePayload
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed certificate: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed certificate: "+err.Error())
 		return
 	}
 	found, _ := a.mounted()

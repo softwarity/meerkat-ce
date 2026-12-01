@@ -13,6 +13,12 @@
     appFileDrop
     [accept]="accept('logo')"
     (click)="choose('logo')"
+    role="button"
+    tabindex="0"
+    i18n-aria-label="@@Choose_a_logo"
+    aria-label="Choose a logo"
+    (keydown.enter)="key($event, 'logo')"
+    (keydown.space)="key($event, 'logo')"
     (filesDropped)="use('logo', $event[0])"
   >
     @if (logo()) {
@@ -48,6 +54,12 @@
       appFileDrop
       [accept]="accept('icon')"
       (click)="choose('icon')"
+      role="button"
+      tabindex="0"
+      i18n-aria-label="@@Choose_a_tab_icon"
+      aria-label="Choose a browser tab icon"
+      (keydown.enter)="key($event, 'icon')"
+      (keydown.space)="key($event, 'icon')"
       (filesDropped)="use('icon', $event[0])"
     >
       @if (tabIcon(); as icon) {
@@ -99,6 +111,12 @@
       appFileDrop
       [accept]="accept('background')"
       (click)="choose('background')"
+      role="button"
+      tabindex="0"
+      i18n-aria-label="@@Choose_a_background_picture"
+      aria-label="Choose a background picture"
+      (keydown.enter)="key($event, 'background')"
+      (keydown.space)="key($event, 'background')"
       (filesDropped)="use('background', $event[0])"
     >
       @if (background()) {
@@ -162,6 +180,12 @@
         appFileDrop
         [accept]="accept('backgroundDark')"
         (click)="choose('backgroundDark')"
+        role="button"
+        tabindex="0"
+        i18n-aria-label="@@Choose_a_dark_background_picture"
+        aria-label="Choose a background picture for the dark scheme"
+        (keydown.enter)="key($event, 'backgroundDark')"
+        (keydown.space)="key($event, 'backgroundDark')"
         (filesDropped)="use('backgroundDark', $event[0])"
       >
         @if (backgroundDark()) {

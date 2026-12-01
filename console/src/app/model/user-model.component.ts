@@ -8,6 +8,7 @@ import { AccountPreferences, ApiService, UserFieldDef } from '../api.service';
 import { MeService } from '../me.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { FieldDefsComponent } from './field-defs.component';
+import { errorText } from '../shared/http-error';
 
 // Infra > Model: the SHAPE of the objects this installation keeps - the
 // account, and with several organisations, the organisation (MODEL-03).
@@ -25,7 +26,7 @@ import { FieldDefsComponent } from './field-defs.component';
     <div class="banner">
       <h1 i18n="@@Model">Model</h1>
       <span class="grow"></span>
-      <button matButton="filled" (click)="save()" [disabled]="saving() || !dirty()" i18n="@@Save">Save</button>
+      <button matButton="filled" (click)="save()" [disabled]="saving() || !dirty() || !!loadError()" i18n="@@Save">Save</button>
     </div>
 
     <div class="content">
@@ -66,6 +67,12 @@ import { FieldDefsComponent } from './field-defs.component';
         <app-field-defs [(fields)]="tenantFields" />
       }
 
+      @if (loadError()) {
+        <p class="warn">
+          <mat-icon>report</mat-icon>
+          <span>{{ loadError() }}</span>
+        </p>
+      }
       @if (error()) {
         <p class="warn">
           <mat-icon>report</mat-icon>
@@ -169,12 +176,21 @@ export class UserModelComponent {
       on: this.prefs().currency,
     },
   ]);
-  private readonly savedUser = signal<string>('[]');
-  private readonly savedTenant = signal<string>('[]');
+  // Empty until the list was read: a list that was never read is not an
+  // empty list, and saving it would wipe the fields stored.
+  private readonly savedUser = signal<string>('');
+  private readonly savedTenant = signal<string>('');
   protected readonly saving = signal(false);
   protected readonly error = signal('');
-  private readonly userDirty = computed(() => JSON.stringify(this.userFields()) !== this.savedUser());
-  private readonly tenantDirty = computed(() => JSON.stringify(this.tenantFields()) !== this.savedTenant());
+  // A read that failed: said on the screen, and Save stays off until a
+  // reload reads everything again.
+  protected readonly loadError = signal('');
+  private readonly userDirty = computed(
+    () => this.savedUser() !== '' && JSON.stringify(this.userFields()) !== this.savedUser(),
+  );
+  private readonly tenantDirty = computed(
+    () => this.savedTenant() !== '' && JSON.stringify(this.tenantFields()) !== this.savedTenant(),
+  );
   protected readonly dirty = computed(() => this.userDirty() || this.tenantDirty() || this.prefsDirty());
 
   constructor() {
@@ -197,18 +213,23 @@ export class UserModelComponent {
   }
 
   private load(): void {
+    this.loadError.set('');
+    const failed = (e: unknown) =>
+      this.loadError.set(
+        $localize`:@@Model_unread:Could not read the model: ${errorText(e)}:reason:. Saving is off until the page is reloaded.`,
+      );
     this.api.accountPreferences().subscribe({
       next: (p) => this.seedPrefs(p),
-      error: () => undefined,
+      error: failed,
     });
     this.api.userFields().subscribe({
       next: (r) => this.seed(this.userFields, this.savedUser, r.fields),
-      error: () => undefined,
+      error: failed,
     });
     if (this.multiTenant()) {
       this.api.tenantFields().subscribe({
         next: (r) => this.seed(this.tenantFields, this.savedTenant, r.fields),
-        error: () => undefined,
+        error: failed,
       });
     }
   }
@@ -274,7 +295,7 @@ export class UserModelComponent {
         this.saving.set(false);
         // The server's own sentence: it names what is allowed, and rewriting
         // it here would be a second, worse copy of that rule.
-        this.error.set(e?.error?.error ?? $localize`:@@Save_failed:Save failed`);
+        this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
       },
     });
   }

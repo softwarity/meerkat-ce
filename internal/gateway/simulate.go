@@ -38,7 +38,7 @@ var errSimulationRefused = errors.New(
 // names the tool for the audit trail.
 func (rt *Router) simulationActor(req *http.Request) (actor store.User, via string, ok bool) {
 	if rt.AdminSessions != nil {
-		if sess, err := rt.AdminSessions.Resolve(req.Context(), req); err == nil && sess.Pending == "" {
+		if sess, err := rt.AdminSessions.Resolve(req.Context(), req); err == nil && sess.Pending == "" && fullPerimeter(sess) {
 			if u, err := rt.st.GetUserByID(req.Context(), sess.UserID); err == nil && u.Enabled &&
 				(u.Root || u.InfraAdmin || u.Dev) {
 				return u, "console-swagger", true
@@ -58,6 +58,15 @@ func (rt *Router) simulationActor(req *http.Request) (actor store.User, via stri
 		}
 	}
 	return store.User{}, "", false
+}
+
+// fullPerimeter says whether an admin-plane session may act with everything
+// its user may: a person signed in (no token), or a token whose perimeter is
+// full. A read-only, schedules or notifications token is let into the admin
+// API for that perimeter alone, and posing an identity on the data plane, or
+// walking through maintenance, is in none of them.
+func fullPerimeter(sess store.Session) bool {
+	return sess.TokenID == "" || sess.TokenScope == store.ScopeFull
 }
 
 type simKey struct{}
@@ -91,20 +100,37 @@ func simulationMeta(ctx context.Context) (simMeta, bool) {
 	return m, ok
 }
 
-// specReadKey marks an IN-PROCESS spec read (admin API docs): the caller was
-// already verified root/infra-admin on the control plane, and reading a
-// route's OpenAPI contract must not additionally require a data session -
-// actual calls stay gated. Never set on a network request.
+// specReadKey marks an IN-PROCESS spec read (developer docs): the caller was
+// already verified, and reading a route's OpenAPI contract must not
+// additionally require a data session - actual calls stay gated. Never set on
+// a network request.
+//
+// The mark names the ONE route whose contract is being read. It used to be a
+// bare yes, and the request it rode was matched like any other: a Host chosen
+// by the caller could land it on another route, whose gates it walked through
+// all the same. The router now honours it on that route alone (specReadFor).
 type specReadKey struct{}
 
-// WithSpecRead marks ctx as an internal spec read that access gates let through.
-func WithSpecRead(ctx context.Context) context.Context {
-	return context.WithValue(ctx, specReadKey{}, true)
+// WithSpecRead marks ctx as an internal read of routeID's spec, which that
+// route's access gates let through.
+func WithSpecRead(ctx context.Context, routeID string) context.Context {
+	return context.WithValue(ctx, specReadKey{}, routeID)
 }
 
 func isSpecRead(ctx context.Context) bool {
-	ok, _ := ctx.Value(specReadKey{}).(bool)
-	return ok
+	id, _ := ctx.Value(specReadKey{}).(string)
+	return id != ""
+}
+
+// specReadFor is req as route routeID must see it: the spec-read mark kept
+// when the read is for this route, dropped otherwise - so another route the
+// request happens to match gates it as it gates anybody.
+func specReadFor(req *http.Request, routeID string) *http.Request {
+	id, _ := req.Context().Value(specReadKey{}).(string)
+	if id == "" || id == routeID {
+		return req
+	}
+	return req.WithContext(context.WithValue(req.Context(), specReadKey{}, ""))
 }
 
 // WithAgentCaller poses the identity an administrator's agent calls a route
@@ -237,29 +263,57 @@ type simTokenClaims struct {
 func (rt *Router) MintSimulationToken(user string, roles []string, ttl time.Duration) (string, time.Time) {
 	exp := time.Now().Add(ttl)
 	payload, _ := json.Marshal(simTokenClaims{User: user, Roles: roles, Exp: exp.Unix()})
+	return SimTokenPrefix + rt.seal(simTokenLabel, payload), exp
+}
+
+// The labels the simulation key seals under, one per kind of seal, so that
+// none verifies as another. The swagger token's is empty: it was the first,
+// and its tokens already in hands carry no label.
+const (
+	simTokenLabel = ""
+	uiSimLabel    = "ui-test\x00"
+)
+
+// seal is payload with its HMAC under the simulation key, label first:
+// base64url(payload) "." base64url(mac), both unpadded.
+func (rt *Router) seal(label string, payload []byte) string {
+	return base64.RawURLEncoding.EncodeToString(payload) + "." +
+		base64.RawURLEncoding.EncodeToString(rt.sealMAC(label, payload))
+}
+
+// open is the payload of a value seal wrote under label, false for anything
+// malformed or forged. Whether the payload is still valid (its expiry) is
+// the caller's to read.
+func (rt *Router) open(label, v string) ([]byte, bool) {
+	p64, m64, ok := strings.Cut(v, ".")
+	if !ok {
+		return nil, false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(p64)
+	if err != nil {
+		return nil, false
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(m64)
+	if err != nil {
+		return nil, false
+	}
+	if !hmac.Equal(sig, rt.sealMAC(label, payload)) {
+		return nil, false
+	}
+	return payload, true
+}
+
+func (rt *Router) sealMAC(label string, payload []byte) []byte {
 	mac := hmac.New(sha256.New, rt.simKey())
+	mac.Write([]byte(label))
 	mac.Write(payload)
-	return SimTokenPrefix + base64.RawURLEncoding.EncodeToString(payload) +
-		"." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), exp
+	return mac.Sum(nil)
 }
 
 // verifySimulationToken authenticates a minted token and yields its identity.
 func (rt *Router) verifySimulationToken(token string) (identityData, bool) {
-	payloadB64, macB64, ok := strings.Cut(strings.TrimPrefix(token, SimTokenPrefix), ".")
+	payload, ok := rt.open(simTokenLabel, strings.TrimPrefix(token, SimTokenPrefix))
 	if !ok {
-		return identityData{}, false
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(payloadB64)
-	if err != nil {
-		return identityData{}, false
-	}
-	sig, err := base64.RawURLEncoding.DecodeString(macB64)
-	if err != nil {
-		return identityData{}, false
-	}
-	mac := hmac.New(sha256.New, rt.simKey())
-	mac.Write(payload)
-	if !hmac.Equal(sig, mac.Sum(nil)) {
 		return identityData{}, false
 	}
 	var claims simTokenClaims

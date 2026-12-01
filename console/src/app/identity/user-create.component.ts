@@ -8,9 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService, User } from '../api.service';
-import { PasswordDialogComponent } from './password-dialog.component';
 import { UserAccountFormComponent } from './user-account-form.component';
 import { UserFieldsFormComponent } from './user-fields-form.component';
+import { errorText } from '../shared/http-error';
 
 // A new account, in the drawer the account itself is edited in.
 //
@@ -228,7 +228,7 @@ export class UserCreateComponent {
         validUntil: this.validUntil(),
       }, invite)
       .subscribe({
-        next: ({ user, password, email, validHours }) => {
+        next: async ({ user, password, email, validHours }) => {
           this.saving.set(false);
           if (invite) {
             this.snack.open($localize`:@@Invitation_mailed_EMAIL:Invitation mailed to ${email}:EMAIL:`, undefined, {
@@ -237,6 +237,7 @@ export class UserCreateComponent {
           } else {
             // Shown once and never again: the generated password exists in
             // this response and nowhere else.
+            const { PasswordDialogComponent } = await import('./password-dialog.component');
             this.dialog.open(PasswordDialogComponent, {
               data: { username: user.username, password, validHours },
             });
@@ -245,7 +246,7 @@ export class UserCreateComponent {
         },
         error: (e: { error?: { error?: string } }) => {
           this.saving.set(false);
-          this.error.set(e?.error?.error ?? $localize`:@@Save_failed:Save failed`);
+          this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
         },
       });
   }

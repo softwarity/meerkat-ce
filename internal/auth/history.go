@@ -183,7 +183,7 @@ const profileHistoryBody = `    <style>
 
 // showProfileHistory renders the sign-in history, reached from Security.
 func (h *Handler) showProfileHistory(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.String()), http.StatusSeeOther)
 		return

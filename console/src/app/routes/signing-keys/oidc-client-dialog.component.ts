@@ -15,6 +15,7 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { ApiService, OIDCClient, OIDCSecretSource } from '../../api.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { DurationChoice, humanIso, withCurrent } from '../../shared/iso-duration';
+import { errorText } from '../../shared/http-error';
 
 // Creating or editing an OIDC client: an application that signs its users in
 // through Meerkat. Opened from the OIDC / JWT drawer and from a route's Auth
@@ -460,7 +461,7 @@ export class OidcClientDialogComponent {
       next: (c: OIDCClient) => this.ref.close(c),
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(e.error?.error ?? $localize`:@@Request_failed:Request failed`);
+        this.error.set(errorText(e));
       },
     };
     if (!this.editing()) {

@@ -91,9 +91,13 @@ func (t *Traffic) saw(plane, scheme, peer string) {
 	now := t.now()
 	k := doorKey{plane, scheme}
 	t.mu.Lock()
-	prev := t.local[k]
 	t.local[k] = Seen{Plane: plane, Scheme: scheme, Peer: peer, At: now.Unix()}
-	tell := prev.Peer != peer || now.Sub(t.told[k]) >= tellEvery
+	// At most once per tellEvery per door, whatever changed. A change of
+	// peer used to be told at once, and two callers taking turns on one door
+	// - two proxies, a proxy and a person - were a relay to every node, and a
+	// goroutine to send it, on EVERY request. A new peer is now said with the
+	// next tell, within tellEvery, well inside TrafficWindow.
+	tell := now.Sub(t.told[k]) >= tellEvery
 	if tell {
 		t.told[k] = now
 	}

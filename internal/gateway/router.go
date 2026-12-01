@@ -115,6 +115,13 @@ type Router struct {
 	// New puts here is only what a router with no usable store falls back on.
 	simTokenKey []byte
 
+	// reloadMu makes Reload one at a time. A reload writes fields the
+	// compilation reads (traceExport, traceSample, defaultTimeouts) outside
+	// mu, and two at once - a write on this node and a bus signal from
+	// another - raced on them and could swap in the OLDER of the two
+	// snapshots last.
+	reloadMu sync.Mutex
+
 	mu     sync.RWMutex
 	routes []compiledRoute
 	// problems is why each route that is NOT in routes was left out, by route
@@ -240,6 +247,8 @@ func New(st *store.Store, sm *session.Manager) *Router {
 // aborts the reload with a precise error - the previous snapshot keeps
 // serving.
 func (rt *Router) Reload(ctx context.Context) error {
+	rt.reloadMu.Lock()
+	defer rt.reloadMu.Unlock()
 	// The authorities first (SSL-09): the routes compiled below take their
 	// transports from the pool this installs.
 	rt.applyTrust(ctx)
@@ -535,7 +544,7 @@ func observed(r *compiledRoute, req *http.Request, ww *watched, start time.Time)
 	// template comparisons, and paying them on the way out keeps them off the
 	// path of a request that is still waiting for its upstream.
 	endpoint := ""
-	if op := r.ops.of(req); op != nil {
+	if op := r.ops.of(req, status); op != nil {
 		op.Observe(status, took)
 		endpoint = op.Path
 	}
@@ -768,6 +777,13 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// into a search, landing on the line - and it costs one header. Not a
 	// secret: it is the name of a journey the caller is already on.
 	w.Header().Set(tracing.HeaderOut, tracing.ID(req.Context()))
+	// A "." or ".." segment, ;parameters removed, is refused before anything
+	// reads the path: the route a rule would choose for /api/public/..;/admin
+	// and the resource a servlet container serves for it are not the same.
+	if routing.HasDotSegment(req.URL.Path) {
+		http.Error(w, "path refused: a \".\" or \"..\" segment (with or without ;parameters) is not allowed; send the path already resolved", http.StatusBadRequest)
+		return
+	}
 	// So are the files a route's custom code links (injections.go): the
 	// route's own path belongs to the application behind it.
 	if (req.Method == http.MethodGet || req.Method == http.MethodHead) && strings.HasPrefix(req.URL.Path, store.RouteAssetPath) {
@@ -843,7 +859,7 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// dev session sends through the tested route - so it is applied BEFORE
 		// the rule is evaluated, or the test would be judged on the real
 		// person rather than on the identity under test.
-		r, hit := &routes[i], rt.applyUISim(req, routes[i].id)
+		r, hit := &routes[i], rt.applyUISim(specReadFor(req, routes[i].id), routes[i].id)
 		if r.access.Empty() {
 			// A route with no rule is still a route that was chosen, and the
 			// span should say which one answered.
@@ -1462,6 +1478,16 @@ func validateRouteType(r store.Route) error {
 					return fmt.Errorf("identity claim %q for %s is not allowed: letters, digits, and _ - . only", a.As, a.Field)
 				}
 			}
+			if id.Mechanism == "jwt" || id.Mechanism == "signed-jwt" {
+				name := a.As
+				if name == "" {
+					name = a.Field
+				}
+				if slices.Contains(reservedClaims, name) {
+					return fmt.Errorf("identity claim %q for %s is not allowed: %s are written by the gateway itself; give it another name",
+						name, a.Field, strings.Join(reservedClaims, ", "))
+				}
+			}
 		}
 		if id.TTL != "" {
 			if _, err := store.ParseISODuration(id.TTL); err != nil {
@@ -1832,11 +1858,22 @@ func (rt *Router) readIdentity(req *http.Request, sess store.Session) (identityE
 // cache.
 func (rt *Router) roleTags(req *http.Request) map[string][]string {
 	rt.tagsMu.Lock()
-	defer rt.tagsMu.Unlock()
-	if time.Since(rt.tagsReadAt) < 5*time.Second && rt.tagsCache != nil {
-		return rt.tagsCache
+	if time.Since(rt.tagsReadAt) < 5*time.Second {
+		c := rt.tagsCache
+		rt.tagsMu.Unlock()
+		return c
 	}
+	// The clock moves BEFORE the read, and whatever the read answers: the
+	// requests arriving meanwhile take the table in hand rather than queue
+	// behind this one, and a database that does not answer is asked again in
+	// five seconds, not by every request. The read used to happen under the
+	// lock, and an outage held every request of every route on it in turn.
+	rt.tagsReadAt = time.Now()
+	rt.tagsMu.Unlock()
+
 	roles, err := rt.st.ListRoles(req.Context())
+	rt.tagsMu.Lock()
+	defer rt.tagsMu.Unlock()
 	if err != nil {
 		// Keeping the previous table beats forwarding nothing: a database
 		// hiccup must not silently strip every role from every request.
@@ -1848,7 +1885,7 @@ func (rt *Router) roleTags(req *http.Request) map[string][]string {
 			byRole[r.Name] = r.Tags
 		}
 	}
-	rt.tagsCache, rt.tagsReadAt = byRole, time.Now()
+	rt.tagsCache = byRole
 	return byRole
 }
 
@@ -2638,6 +2675,31 @@ func (rt *Router) caller(_ *http.Request, d identityData, ok bool) store.Caller 
 		Roles: d.Roles, Capabilities: d.Capabilities, Memberships: d.Memberships}
 }
 
+// methodCovers says whether an endpoint rule written for rule (upper case, or
+// "*") applies to a request of method. A GET rule covers HEAD too, unless an
+// explicit HEAD rule matches the same path (headRuled): a HEAD is a GET
+// without its body, and a rule shutting a GET that a HEAD walks around still
+// answers whether the resource exists, and with which headers.
+func methodCovers(rule, method string, headRuled bool) bool {
+	return rule == "*" || rule == method ||
+		(method == http.MethodHead && rule == http.MethodGet && !headRuled)
+}
+
+// explicitHead is whether, for a HEAD request, one of the n rules is a HEAD
+// rule matching its path (isHead(i)). False for any other method, which never
+// needs the scan.
+func explicitHead(method string, n int, isHead func(int) bool) bool {
+	if method != http.MethodHead {
+		return false
+	}
+	for i := 0; i < n; i++ {
+		if isHead(i) {
+			return true
+		}
+	}
+	return false
+}
+
 // endpointGuard enforces per-operation security (RBAC-07) inside an API route.
 // Every override path is precompiled once at reload; per request the guard
 // undoes the route's strip-prefix to recover the OpenAPI coordinate, then
@@ -2680,8 +2742,11 @@ func (rt *Router) endpointGuard(sec store.EndpointSecurity, routeAccess store.Ac
 
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		specPath := routing.StripSegments(req.URL.Path, strip)
+		headRuled := explicitHead(req.Method, len(eps), func(i int) bool {
+			return eps[i].method == http.MethodHead && eps[i].path.Match(specPath)
+		})
 		for i := range eps {
-			if (eps[i].method == "*" || eps[i].method == req.Method) && eps[i].path.Match(specPath) {
+			if methodCovers(eps[i].method, req.Method, headRuled) && eps[i].path.Match(specPath) {
 				eps[i].gate.ServeHTTP(w, req)
 				return
 			}
@@ -2824,18 +2889,13 @@ func (rt *Router) identityForwardFilter(cfg store.IdentityForward, routeName str
 		}
 	}
 	return func(pr *httputil.ProxyRequest) {
-		for _, f := range store.IdentityFields {
-			pr.Out.Header.Del(f)
-		}
+		// The catalogue and the remote user names are purged on every route
+		// already (buildProxy); a mapped name is this route's own.
+		purgeIdentityHeaders(pr.Out.Header)
 		for _, a := range cfg.Attributes {
 			if a.As != "" {
 				pr.Out.Header.Del(a.As)
 			}
-		}
-		// Purged like the rest: an inbound one is a caller claiming to be
-		// someone, and these are the headers applications trust most.
-		for _, name := range remoteUserNames {
-			pr.Out.Header.Del(name)
 		}
 		ctx, endForward := tracing.Step(pr.In.Context(), "identity forward",
 			tracing.String("meerkat.identity.mechanism", "headers"),
@@ -2879,6 +2939,17 @@ const (
 
 // remoteUserNames is what carries the account, and what is purged before it.
 var remoteUserNames = []string{RemoteUserHeader, RemoteUserHeaderX}
+
+// purgeIdentityHeaders drops what a caller sent under a name the gateway
+// writes identity in: the catalogue fields and the remote user names.
+func purgeIdentityHeaders(h http.Header) {
+	for _, f := range store.IdentityFields {
+		h.Del(f)
+	}
+	for _, name := range remoteUserNames {
+		h.Del(name)
+	}
+}
 
 // identityHeaderPairs renders the headers cfg emits for the caller d, in
 // attribute order: each selected fact under its mapped name, roles as a JSON
@@ -2985,19 +3056,7 @@ func identityClaims(cfg store.IdentityForward, routeName, issuer string, d ident
 			ttl = parsed
 		}
 	}
-	claims := map[string]any{
-		"iss": issuer,
-		"iat": now.Unix(),
-		"exp": now.Add(ttl).Unix(),
-	}
-	if cfg.Audience != "" {
-		claims["aud"] = cfg.Audience
-	} else if routeName != "" {
-		claims["aud"] = routeName
-	}
-	if d.UserID != "" {
-		claims["sub"] = d.UserID
-	}
+	claims := map[string]any{}
 	for _, a := range cfg.Attributes {
 		name := a.As
 		if name == "" {
@@ -3022,8 +3081,30 @@ func identityClaims(cfg store.IdentityForward, routeName, issuer string, d ident
 			claims[name] = v
 		}
 	}
+	// The attributes FIRST, the registered claims after: an attribute named
+	// "exp" or "sub" (refused at validation, but a route saved before that
+	// rule still carries it) must never stretch a token's life or change whom
+	// it names.
+	for _, c := range reservedClaims {
+		delete(claims, c)
+	}
+	claims["iss"] = issuer
+	claims["iat"] = now.Unix()
+	claims["exp"] = now.Add(ttl).Unix()
+	if cfg.Audience != "" {
+		claims["aud"] = cfg.Audience
+	} else if routeName != "" {
+		claims["aud"] = routeName
+	}
+	if d.UserID != "" {
+		claims["sub"] = d.UserID
+	}
 	return claims
 }
+
+// reservedClaims are the registered claims (RFC 7519) the gateway writes in
+// a route's identity token, and that no attribute may be named.
+var reservedClaims = []string{"iss", "sub", "aud", "exp", "iat", "nbf", "jti"}
 
 // mintUnsignedJWT encodes an unsigned (alg:none) JWT: header.payload with an
 // empty signature. It carries structure, not trust - the verifiable variant is
@@ -3371,6 +3452,7 @@ func carriesGatewayInternals(req *http.Request) bool {
 }
 
 func buildProxy(r store.Route, cf routing.CompiledFilters, defaults store.RouteTimeouts, unavailable string) (http.Handler, error) {
+	forwards := r.Identity != nil && r.Identity.Mechanism != ""
 	target, err := url.Parse(r.Upstream)
 	if err != nil {
 		return nil, fmt.Errorf("bad upstream %q: %w", r.Upstream, err)
@@ -3404,6 +3486,18 @@ func buildProxy(r store.Route, cf routing.CompiledFilters, defaults store.RouteT
 			// without strip-prefix must not carry a stranger's idea of its
 			// own prefix either. Same reasoning as the identity headers.
 			pr.Out.Header.Del(routing.ForwardedPrefixHeader)
+			// REMOTE_USER and X-Remote-User on EVERY route, forwarding or
+			// not: applications trust them as the account, and only the
+			// gateway writes them. The catalogue's plain names (tenant,
+			// locale, roles...) only where the route forwards an identity:
+			// elsewhere they may be an API's own headers, sent by its own
+			// clients.
+			for _, name := range remoteUserNames {
+				pr.Out.Header.Del(name)
+			}
+			if forwards {
+				purgeIdentityHeaders(pr.Out.Header)
+			}
 			// Only the encodings the gateway can read back: an upstream that
 			// answers in one it cannot (zstd, which browsers offer and CDNs
 			// prefer) hands over a body nothing can be injected into, and the

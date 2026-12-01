@@ -16,9 +16,10 @@
 //   - a Fetch APPLIES NOTHING. It hands back bytes; the caller shelves them as
 //     a saved configuration, and a human still has to activate it. Whoever can
 //     write to the branch must not be able to reconfigure the gateway.
-//   - a Commit NEVER FORCES. It is handed the revision the caller believes the
-//     branch is at, and a branch that has moved is a refusal to report, never
-//     history to overwrite.
+//   - a Commit NEVER FORCES. It replaces the remote's directory, on top of
+//     whatever the branch holds when it pushes: what it replaced is the
+//     previous commit of the history, and the rest of the repository is left
+//     as it is. A branch that moved meanwhile is built upon, never rewritten.
 //   - a Check WRITES NOTHING. It exists so that a wrong token is found on the
 //     screen that sets it, rather than during the first push.
 package confrepo

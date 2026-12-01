@@ -255,12 +255,6 @@ func SanitizePlug(p *PlugSetting) error {
 	return nil
 }
 
-// PlugOpen says whether the tunnel may run: its own switch, on Infra, Plug.
-// Who may use it is DevAllowed's answer, per account.
-func (s *Store) PlugOpen(ctx context.Context) bool {
-	return s.Plug(ctx).Enabled
-}
-
 // PlugAllowed is DevAllowed for the tunnel: the account may use the
 // developer tooling AND the tunnel is open. It guards the page where a key is
 // deposited - a key for a door that does not exist is a key nobody can use,

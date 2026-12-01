@@ -216,9 +216,9 @@ const horizonYears = 5
 // DAYLIGHT SAVING. In spring an hour does not exist: 2:30 that morning is
 // normalised forward by the standard library, so the job runs at 3:30 rather
 // than being skipped for the year. In autumn an hour happens twice: the moment
-// built is the first of the two, the run happens once, and the next search
-// starts after it and lands on the following day. A daily schedule fires once
-// a day even on a day of twenty-five hours.
+// built is the first of the two still ahead of t (instant, below), the run
+// happens once, and the next search starts after it and lands on the following
+// day. A daily schedule fires once a day even on a day of twenty-five hours.
 func (s Schedule) Next(t time.Time) (time.Time, bool) {
 	loc := t.Location()
 	// The date is walked in UTC deliberately: it stands for a calendar day
@@ -254,13 +254,54 @@ func (s Schedule) Next(t time.Time) (time.Time, bool) {
 			}
 			for ; m <= 59; m++ {
 				if s.minute&(1<<uint(m)) != 0 {
-					return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, loc), true
+					if next, ok := instant(day, h, m, loc, t); ok {
+						return next, true
+					}
 				}
 			}
 			m = 0
 		}
 		day = day.AddDate(0, 0, 1)
 		h, m = 0, 0
+	}
+	return time.Time{}, false
+}
+
+// instant is the moment a civil minute stands for in loc, the earliest one
+// strictly after t.
+//
+// time.Date leaves the choice open when a wall-clock time happens twice, and
+// in practice took the SECOND: */15 in Paris at 02:10 summer time went to
+// 02:15 winter time, sixty-five minutes later, against what Next promises. So
+// both offsets around the minute are tried, and the earliest instant that
+// really reads as this minute in loc, and is still ahead of t, wins. When the
+// first is already behind t - t sits in the repeated hour's second pass - the
+// second one is the answer.
+//
+// A minute with no instant at all (the hour skipped in spring) keeps the
+// standard library's normalisation forward, as long as it lands after t.
+func instant(day time.Time, h, m int, loc *time.Location, t time.Time) (time.Time, bool) {
+	naive := time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, loc)
+	wall := time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, time.UTC)
+	var best time.Time
+	exists, found := false, false
+	for _, probe := range []time.Time{naive.Add(-3 * time.Hour), naive.Add(3 * time.Hour)} {
+		_, offset := probe.Zone()
+		cand := wall.Add(-time.Duration(offset) * time.Second).In(loc)
+		if cand.Year() != day.Year() || cand.Month() != day.Month() || cand.Day() != day.Day() ||
+			cand.Hour() != h || cand.Minute() != m {
+			continue
+		}
+		exists = true
+		if cand.After(t) && (!found || cand.Before(best)) {
+			best, found = cand, true
+		}
+	}
+	if found {
+		return best, true
+	}
+	if !exists && naive.After(t) {
+		return naive, true
 	}
 	return time.Time{}, false
 }

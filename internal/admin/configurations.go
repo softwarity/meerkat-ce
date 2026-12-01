@@ -119,7 +119,7 @@ func (a *API) captureConfiguration(w http.ResponseWriter, r *http.Request, actor
 		Description string `json:"description"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		writeErr(w, bodyStatus(err), err.Error())
 		return
 	}
 	if err := a.roomForAnother(r.Context()); err != nil {
@@ -223,7 +223,7 @@ func (a *API) renameConfiguration(w http.ResponseWriter, r *http.Request, actor 
 		Description string `json:"description"`
 	}
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		writeErr(w, bodyStatus(err), err.Error())
 		return
 	}
 	name, ok := a.freeName(w, r, body.Name, c.ID)

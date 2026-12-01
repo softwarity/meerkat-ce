@@ -45,7 +45,7 @@ func (a *API) putMobilePortal(w http.ResponseWriter, r *http.Request, actor stor
 	ctx := r.Context()
 	var cfg store.MobileConfig
 	if err := decodeStrict(r, &cfg); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed mobile portal: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed mobile portal: "+err.Error())
 		return
 	}
 	routes, err := a.st.ListRoutes(ctx)

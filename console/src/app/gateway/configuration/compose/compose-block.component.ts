@@ -26,7 +26,7 @@ import {
 // from a side or cleared, an element in or out, a list in order, a pairing.
 // What rides beside a route: its deposited spec, its files.
 // The name the deposited spec goes by on the files line.
-const SPEC = 'OpenAPI spec';
+const SPEC = $localize`:@@OpenAPI_spec:OpenAPI spec`;
 
 export type Media = { left?: MediaInfo; right?: MediaInfo; result?: MediaInfo };
 
@@ -534,17 +534,17 @@ export type PickEvent =
         <div class="rowhead" [attr.data-head]="e.path">
           <span class="badges">
             @if (mediaLabel('result'); as m) {
-              <span class="badge" matTooltip="Deposited beside the route, following it">{{ m }}</span>
+              <span class="badge" i18n-matTooltip="@@Deposited_beside_route_tip" matTooltip="Deposited beside the route, following it">{{ m }}</span>
             }
             @if (e.pairedWith) {
-              <span class="badge" matTooltip="The result keeps {{ e.id }}; it was {{ e.pairedWith }} on the right">
+              <span class="badge" i18n-matTooltip="@@Result_keeps_id_tip" matTooltip="The result keeps {{ e.id }}; it was {{ e.pairedWith }} on the right" i18n="@@Paired_id_kept">
                 paired, id kept
               </span>
             }
           </span>
           <span class="incl">
             <mat-checkbox [checked]="!!e.result" (change)="pick.emit({ type: 'include', path: e.path, on: $event.checked })">
-              in the result
+              <ng-container i18n="@@In_the_result">in the result</ng-container>
             </mat-checkbox>
           </span>
           @for (w of warnings(); track w) {
@@ -555,13 +555,13 @@ export type PickEvent =
           <ng-container *ngTemplateOutlet="panels" />
         } @else {
           <div class="cell"></div>
-          <div class="cell"><div class="card absent"><span>not in the result</span></div></div>
+          <div class="cell"><div class="card absent"><span i18n="@@Not_in_the_result">not in the result</span></div></div>
           <div class="cell"></div>
         }
         @if (isPortal()) {
           <!-- The bar each side describes, a miniature in its column, under the fields. -->
           <div class="cell"><app-portal-preview [portal]="e.left" [name]="leftName()" /></div>
-          <div class="cell"><app-portal-preview [portal]="e.result" name="Result" /></div>
+          <div class="cell"><app-portal-preview [portal]="e.result" i18n-name="@@Result" name="Result" /></div>
           <div class="cell"><app-portal-preview [portal]="e.right" [name]="rightName()" /></div>
         }
       } @else {
@@ -597,11 +597,11 @@ export type PickEvent =
               [attr.data-pick]="e.path"
               tabindex="0"
               role="radio"
-              matTooltip="Choose it: the object is left out of the result"
+              i18n-matTooltip="@@Choose_it_left_out" matTooltip="Choose it: the object is left out of the result"
               (click)="pick.emit({ type: 'whole', path: e.path, from: 'none' })"
             >
               <span class="radio" [class.on]="!e.result"></span>
-              <span>not in {{ leftName() }}</span>
+              <span i18n="@@Not_in_side">not in {{ leftName() }}</span>
             </div>
           }
         </div>
@@ -620,7 +620,7 @@ export type PickEvent =
                 @if (e.status === 'same') {
                   <span class="incl">
                     <mat-checkbox checked (change)="pick.emit({ type: 'include', path: e.path, on: $event.checked })">
-                      in the result
+                      <ng-container i18n="@@In_the_result">in the result</ng-container>
                     </mat-checkbox>
                   </span>
                 }
@@ -628,13 +628,13 @@ export type PickEvent =
               @if (pulledBy().length || e.pairedWith || mediaLabel('result')) {
                 <div class="meta">
                   @if (mediaLabel('result'); as m) {
-                    <span class="badge" matTooltip="Deposited beside the route, following it">{{ m }}</span>
+                    <span class="badge" i18n-matTooltip="@@Deposited_beside_route_tip" matTooltip="Deposited beside the route, following it">{{ m }}</span>
                   }
                   @if (pulledBy().length) {
-                    <span class="badge pulled">added because {{ pulledBy().join(', ') }} names it</span>
+                    <span class="badge pulled" i18n="@@Added_because_names_it">added because {{ pulledBy().join(', ') }} names it</span>
                   }
                   @if (e.pairedWith) {
-                    <span class="badge">paired, id kept: {{ e.id }}</span>
+                    <span class="badge" i18n="@@Paired_id_kept_value">paired, id kept: {{ e.id }}</span>
                   }
                 </div>
               }
@@ -645,16 +645,16 @@ export type PickEvent =
           } @else {
             <div class="card absent">
               @if (e.left && e.right) {
-                <span>not in the result</span>
+                <span i18n="@@Not_in_the_result">not in the result</span>
                 <span class="incl">
                   <mat-checkbox (change)="pick.emit({ type: 'include', path: e.path, on: $event.checked })">
-                    in the result
+                    <ng-container i18n="@@In_the_result">in the result</ng-container>
                   </mat-checkbox>
                 </span>
               } @else if (e.left) {
-                <span>not in the result: the gateway drops it</span>
+                <span i18n="@@Not_in_the_result_dropped">not in the result: the gateway drops it</span>
               } @else {
-                <span>not in the result</span>
+                <span i18n="@@Not_in_the_result">not in the result</span>
               }
             </div>
           }
@@ -683,7 +683,7 @@ export type PickEvent =
               <div class="meta"><span>{{ summary(e.right) }}</span>@if (mediaLabel('right'); as m) {<span class="badge">{{ m }}</span>}</div>
             </div>
           } @else if (keepsRegardless()) {
-            <div class="card absent"><span>not in {{ rightName() }}</span></div>
+            <div class="card absent"><span i18n="@@Not_in_side">not in {{ rightName() }}</span></div>
           } @else {
             <div
               class="card absent choice"
@@ -691,17 +691,19 @@ export type PickEvent =
               [attr.data-pick]="e.path"
               tabindex="0"
               role="radio"
-              matTooltip="Choose it: the object is removed"
+              i18n-matTooltip="@@Choose_it_removed" matTooltip="Choose it: the object is removed"
               (click)="pick.emit({ type: 'whole', path: e.path, from: 'none' })"
             >
               <span class="radio" [class.on]="!e.result"></span>
-              <span>not in {{ rightName() }}</span>
+              <span i18n="@@Not_in_side">not in {{ rightName() }}</span>
               @if (pairProposal(); as other) {
                 <button
                   matButton="outlined"
                   class="pairbtn"
+                  i18n-matTooltip="@@Pair_tip"
                   matTooltip="Same name under another id: paired, the gateway updates {{ e.id }} instead of removing it and adding {{ other }}"
                   (click)="$event.stopPropagation(); pick.emit({ type: 'pair', kind: e.kind, left: e.id, right: other })"
+                  i18n="@@Pair_with"
                 >
                   Pair with {{ other }}
                 </button>
@@ -758,7 +760,7 @@ export type PickEvent =
               (click)="!f.same && f.left !== undefined && pick.emit({ type: 'field', path: fieldPath(f), from: 'left' })"
             >
               <span class="k">{{ f.path }}</span>
-              <span class="v" [class.unset]="f.left === undefined">{{ f.left === undefined || f.left === '' ? 'not set' : short(f.left) }}</span>
+              <span class="v" [class.unset]="f.left === undefined">{{ f.left === undefined || f.left === '' ? NOT_SET : short(f.left) }}</span>
               @if (!f.same && f.left !== undefined) {
                 <span class="radio" [class.on]="scalarSide(f) === 'left'"></span>
               }
@@ -767,7 +769,7 @@ export type PickEvent =
         }
         @if (files().length) {
           <div class="fcell val side-left same">
-            <span class="k">files</span>
+            <span class="k" i18n="@@Files_line">files</span>
             <span class="chips">
               @for (l of filesOn('left'); track l.name) {
                 <span class="el ro" [class.moved]="l.state !== 'same'" [matTooltip]="fileTip(l)">{{ l.name }}</span>
@@ -800,28 +802,28 @@ export type PickEvent =
                 }
               </span>
               @if (codeOf(f).length) {
-                <button class="codebtn" matTooltip="See the code of both sides, line by line" (click)="$event.stopPropagation(); openCode(f)">code</button>
+                <button class="codebtn" i18n-matTooltip="@@See_code_both_sides" matTooltip="See the code of both sides, line by line" (click)="$event.stopPropagation(); openCode(f)" i18n="@@Code_button">code</button>
               }
               @if (!f.same && hasElements(f)) {
-                <button class="unset" matTooltip="Not set in the result" (click)="pick.emit({ type: 'field', path: fieldPath(f), from: 'unset' })">x</button>
+                <button class="unset" i18n-matTooltip="@@Not_set_in_the_result" matTooltip="Not set in the result" (click)="pick.emit({ type: 'field', path: fieldPath(f), from: 'unset' })">x</button>
               }
             </div>
           } @else {
             <div class="fcell res" [class]="'fcell res ' + (f.same ? 'same from-both' : 'from-' + scalarSide(f))" [attr.data-fcard]="fieldPath(f) + ':res'">
               <span class="k">{{ f.path }}</span>
-              <span class="v" [class.unset]="f.result === undefined">{{ f.result === undefined || f.result === '' ? 'not set' : short(f.result) }}</span>
+              <span class="v" [class.unset]="f.result === undefined">{{ f.result === undefined || f.result === '' ? NOT_SET : short(f.result) }}</span>
               @if (codeOf(f).length) {
-                <button class="codebtn" matTooltip="See the code of both sides, line by line" (click)="$event.stopPropagation(); openCode(f)">code</button>
+                <button class="codebtn" i18n-matTooltip="@@See_code_both_sides" matTooltip="See the code of both sides, line by line" (click)="$event.stopPropagation(); openCode(f)" i18n="@@Code_button">code</button>
               }
               @if (!f.same && f.result !== undefined) {
-                <button class="unset" matTooltip="Not set in the result" (click)="pick.emit({ type: 'field', path: fieldPath(f), from: 'unset' })">x</button>
+                <button class="unset" i18n-matTooltip="@@Not_set_in_the_result" matTooltip="Not set in the result" (click)="pick.emit({ type: 'field', path: fieldPath(f), from: 'unset' })">x</button>
               }
             </div>
           }
         }
         @if (files().length) {
           <div class="fcell res same">
-            <span class="k">files</span>
+            <span class="k" i18n="@@Files_line">files</span>
             <span class="chips">
               @for (l of filesOn('result'); track l.name) {
                 <span class="el ro" [class.moved]="l.state !== 'same'" [matTooltip]="fileTip(l)">{{ l.name }}</span>
@@ -874,7 +876,7 @@ export type PickEvent =
               (click)="!f.same && f.right !== undefined && pick.emit({ type: 'field', path: fieldPath(f), from: 'right' })"
             >
               <span class="k">{{ f.path }}</span>
-              <span class="v" [class.unset]="f.right === undefined">{{ f.right === undefined || f.right === '' ? 'not set' : short(f.right) }}</span>
+              <span class="v" [class.unset]="f.right === undefined">{{ f.right === undefined || f.right === '' ? NOT_SET : short(f.right) }}</span>
               @if (!f.same && f.right !== undefined) {
                 <span class="radio" [class.on]="scalarSide(f) === 'right'"></span>
               }
@@ -883,7 +885,7 @@ export type PickEvent =
         }
         @if (files().length) {
           <div class="fcell val side-right same">
-            <span class="k">files</span>
+            <span class="k" i18n="@@Files_line">files</span>
             <span class="chips">
               @for (l of filesOn('right'); track l.name) {
                 <span class="el ro" [class.moved]="l.state !== 'same'" [matTooltip]="fileTip(l)">{{ l.name }}</span>
@@ -964,13 +966,13 @@ export class ComposeBlockComponent {
   protected fileTip(l: FileLine): string {
     switch (l.state) {
       case 'changed':
-        return 'Its content differs between the two sides';
+        return $localize`:@@Content_differs_both_sides:Its content differs between the two sides`;
       case 'left':
-        return `Only in ${this.leftName()}`;
+        return $localize`:@@Only_in:Only in ${this.leftName()}:SIDE:`;
       case 'right':
-        return `Only in ${this.rightName()}`;
+        return $localize`:@@Only_in:Only in ${this.rightName()}:SIDE:`;
       default:
-        return 'The same on both sides';
+        return $localize`:@@Same_on_both_sides:The same on both sides`;
     }
   }
 
@@ -978,8 +980,8 @@ export class ComposeBlockComponent {
     const m = this.media()?.[side];
     if (!m) return '';
     const parts = [];
-    if (m.spec) parts.push('spec');
-    if (m.files) parts.push(m.files === 1 ? '1 file' : `${m.files} files`);
+    if (m.spec) parts.push($localize`:@@Spec_media:spec`);
+    if (m.files) parts.push(m.files === 1 ? $localize`:@@One_file:1 file` : $localize`:@@Files_count:${m.files}:COUNT: files`);
     return parts.join(', ');
   }
 
@@ -993,6 +995,7 @@ export class ComposeBlockComponent {
   }
 
   protected readonly short = short;
+  protected readonly NOT_SET = $localize`:@@Not_set_value:not set`;
 
   // Framed in red until decided: everything the sides disagree on, except
   // what the composition added by itself.
@@ -1024,14 +1027,14 @@ export class ComposeBlockComponent {
     const e = this.entity();
     switch (e.kind) {
       case 'route':
-        return `${o['upstream'] ?? ''} ${o['enabled'] === false ? '(disabled)' : ''}`.trim();
+        return `${o['upstream'] ?? ''} ${o['enabled'] === false ? $localize`:@@Disabled_paren:(disabled)` : ''}`.trim();
       case 'role':
-        return o['parent'] ? `parent ${o['parent']}` : 'top-level';
+        return o['parent'] ? $localize`:@@Parent_role:parent ${o['parent']}:PARENT:` : $localize`:@@Top_level:top-level`;
       case 'group':
         return `${o['tenantId'] ?? ''}: ${(Array.isArray(o['roles']) ? o['roles'] : []).join(', ')}`;
       case 'oidcClient':
-        if (!o['confidential']) return 'public';
-        return typeof o['secretRef'] === 'string' && o['secretRef'] ? `confidential, secret read from ${o['secretRef']}` : 'confidential';
+        if (!o['confidential']) return $localize`:@@Public_client:public`;
+        return typeof o['secretRef'] === 'string' && o['secretRef'] ? $localize`:@@Confidential_secret_from:confidential, secret read from ${o['secretRef']}:SECRET:` : $localize`:@@Confidential_client:confidential`;
       default:
         return typeof o['description'] === 'string' ? (o['description'] as string) : short(o).slice(0, 80);
     }
@@ -1090,7 +1093,7 @@ export class ComposeBlockComponent {
     const name = this.chipName(el);
     if (!v || typeof v !== 'object' || Array.isArray(v)) return name;
     const o = v as Record<string, unknown>;
-    return o['disabled'] === true || o['enabled'] === false ? `${name} (off)` : name;
+    return o['disabled'] === true || o['enabled'] === false ? $localize`:@@Off_paren:${name}:NAME: (off)` : name;
   }
 
   // Its label, name, title, description or id; a brick by its type and first
@@ -1101,14 +1104,14 @@ export class ComposeBlockComponent {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return short(v);
     const o = v as Record<string, unknown>;
     if ((o['kind'] === 'css' || o['kind'] === 'js') && typeof o['position'] === 'string') {
-      const what = typeof o['file'] === 'string' && o['file'] ? o['file'] : 'code';
+      const what = typeof o['file'] === 'string' && o['file'] ? o['file'] : $localize`:@@Code_fallback:code`;
       return `${(o['kind'] as string).toUpperCase()} ${what}, ${o['position']}`;
     }
     for (const k of ['label', 'name', 'title', 'description', 'id']) {
       if (typeof o[k] === 'string' && o[k]) return o[k] as string;
     }
     if (typeof o['routeId'] === 'string') return this.routeNames().get(o['routeId']) ?? o['routeId'];
-    if (o['special'] === 'notifications') return 'Notifications';
+    if (o['special'] === 'notifications') return $localize`:@@Notifications:Notifications`;
     if (typeof o['type'] === 'string') {
       const args = o['args'];
       const first = args && typeof args === 'object' ? Object.values(args as Record<string, unknown>)[0] : undefined;

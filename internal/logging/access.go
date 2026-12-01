@@ -92,6 +92,10 @@ type Access struct {
 	Token string
 	// IP is the caller as the gateway resolved it, trusted proxies included.
 	IP string
+	// Peer is the address the connection came from, when it is not IP: the
+	// trusted proxy that relayed the call. Empty when the caller connected
+	// directly.
+	Peer string
 	// Outcome says in one word what happened, so the interesting lines are
 	// greppable without knowing the status codes by heart: ok, refused,
 	// failed, upstream-down.
@@ -127,6 +131,7 @@ func Write(a Access) {
 		{"tenant", a.Tenant},
 		{"token", a.Token},
 		{"ip", a.IP},
+		{"peer", a.Peer},
 	} {
 		if kv.v != "" {
 			attrs = append(attrs, kv.k, kv.v)

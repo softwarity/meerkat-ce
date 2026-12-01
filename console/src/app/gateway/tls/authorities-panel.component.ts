@@ -13,6 +13,7 @@ import { AcmeAuthority, AcmeProvider, ApiService } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { SecretFieldComponent } from '../../shared/secret-field.component';
+import { errorText } from '../../shared/http-error';
 
 // The ACME authorities (SSL-05), in the TLS screen's drawer: the form at the
 // top, the authorities already there underneath - the same shape as the git
@@ -416,7 +417,7 @@ export class AuthoritiesPanelComponent {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.snack.open(message(err), undefined, { duration: 8000 });
+        this.snack.open(errorText(err), undefined, { duration: 8000 });
       },
     });
   }
@@ -431,16 +432,11 @@ export class AuthoritiesPanelComponent {
     if (!ok) return;
     this.api.deleteAcmeAuthority(a.id).subscribe({
       next: () => this.reload(),
-      error: (err: unknown) => this.snack.open(message(err), undefined, { duration: 8000 }),
+      error: (err: unknown) => this.snack.open(errorText(err), undefined, { duration: 8000 }),
     });
   }
 }
 
 function blank(): Partial<AcmeAuthority> {
   return { provider: 'letsencrypt-staging', name: "Let's Encrypt (staging)", acceptTos: false };
-}
-
-function message(e: unknown): string {
-  const err = e as { error?: { error?: string }; message?: string };
-  return err?.error?.error ?? err?.message ?? $localize`:@@Something_went_wrong:Something went wrong`;
 }

@@ -1,10 +1,60 @@
 package vault
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
+
+// GeneratePassphrase mints one worth using: 24 random bytes, url-safe, so it
+// survives a copy through a terminal, a chat and a password manager.
+func GeneratePassphrase() (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("vault: generate passphrase: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// TestKDFParametersAreCapped: a file carries its own key-derivation recipe,
+// and Time was not capped at all - a file asking for a billion passes pinned a
+// processor before the passphrase could be judged. Memory was allowed 1 GiB.
+func TestKDFParametersAreCapped(t *testing.T) {
+	file, err := SealVault(sample(), "correct horse battery staple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What this gateway writes stays within its own ceilings.
+	if err := checkKDF(file.KDF); err != nil {
+		t.Fatalf("the gateway's own export is refused: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		kdf  func(*KDF)
+		want string
+	}{
+		{"time", func(k *KDF) { k.Time = 1 << 30 }, "passes"},
+		{"time zero", func(k *KDF) { k.Time = 0 }, "passes"},
+		{"memory", func(k *KDF) { k.Memory = 1 << 20 }, "memory"},
+		{"threads", func(k *KDF) { k.Threads = 64 }, "threads"},
+	} {
+		bad := *file
+		tc.kdf(&bad.KDF)
+		_, err := OpenVault(&bad, "correct horse battery staple")
+		if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "allowed") {
+			t.Errorf("%s: %v, want a refusal naming the %s and what is allowed", tc.name, err, tc.want)
+		}
+	}
+	// The ceilings themselves still open.
+	at := *file
+	at.KDF.Time, at.KDF.Threads = maxKDFTime, maxKDFThreads
+	if err := checkKDF(at.KDF); err != nil {
+		t.Fatalf("the ceiling itself is refused: %v", err)
+	}
+}
 
 func sample() []PortableEntry {
 	return []PortableEntry{

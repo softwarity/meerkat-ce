@@ -178,16 +178,14 @@ func (s *Store) ConfigRemoteInUse(ctx context.Context, id string) ([]string, err
 	if err != nil {
 		return nil, fmt.Errorf("store: git location in use: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	out := []string{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, fmt.Errorf("store: git location in use: %w", err)
-		}
-		out = append(out, name)
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: git location in use: %w", err)
 	}
-	return out, rows.Err()
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
 }
 
 // BindConfiguration points a saved configuration at a git location, or at none

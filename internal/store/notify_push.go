@@ -3,8 +3,16 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/softwarity/meerkat/internal/textclip"
 )
+
+// rowsPerStatement bounds the rows one statement names or writes: a
+// notification to thousands of readers takes a few round trips, not one per
+// reader, and no statement nears a database's limit on parameters.
+const rowsPerStatement = 200
 
 // The notifications' push queue (MOBILE-04): one row per device a
 // notification goes to, beside the recipient rows, so what is still to push
@@ -56,13 +64,28 @@ type QueuedPush struct {
 // named, due at once, a temporary refusal tried again until deadline. A
 // device that already has this push is left as it is.
 func (s *Store) QueuePushes(ctx context.Context, id, kind string, targets []PushTarget, now, deadline int64) error {
-	for _, t := range targets {
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO notification_pushes (notification_id, pairing_id, kind,
-			user_id, state, next_at, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (notification_id, pairing_id, kind) DO NOTHING`,
-			id, t.PairingID, kind, t.UserID, PushPending, now, deadline, now); err != nil {
-			return fmt.Errorf("store: queue the push of %q to the device %q: %w", id, t.PairingID, err)
+	if len(targets) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: queue the pushes of %q: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for batch := range slices.Chunk(targets, rowsPerStatement) {
+		args := make([]any, 0, 8*len(batch))
+		for _, t := range batch {
+			args = append(args, id, t.PairingID, kind, t.UserID, PushPending, now, deadline, now)
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notification_pushes (notification_id, pairing_id, kind,
+			user_id, state, next_at, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`+
+			strings.Repeat(`, (?, ?, ?, ?, ?, ?, ?, ?)`, len(batch)-1)+`
+			ON CONFLICT (notification_id, pairing_id, kind) DO NOTHING`, args...); err != nil {
+			return fmt.Errorf("store: queue the pushes of %q, %d from the device %q: %w", id, len(batch), batch[0].PairingID, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: queue the pushes of %q: %w", id, err)
 	}
 	return nil
 }
@@ -108,9 +131,7 @@ func (s *Store) ClaimPushes(ctx context.Context, node string, now, lease int64, 
 // PushPending again with nextAt for a temporary refusal, or a final state.
 // code is the relay's word for it, when it gave one.
 func (s *Store) SettlePush(ctx context.Context, node string, p QueuedPush, state, code string, nextAt int64) error {
-	if len(code) > 200 {
-		code = code[:200]
-	}
+	code = textclip.Clip(code, 200)
 	if _, err := s.db.ExecContext(ctx, `UPDATE notification_pushes SET state = ?, attempts = ?, next_at = ?, code = ?,
 		claimed_by = '', claimed_until = 0
 		WHERE notification_id = ? AND pairing_id = ? AND kind = ? AND state = ? AND claimed_by = ?`,
@@ -233,20 +254,32 @@ func (s *Store) PushDone(ctx context.Context, id string, now int64) (bool, error
 }
 
 // PushPairings are the devices of a tenant a push can reach: active, with a
-// push token, belonging to one of userIDs. A pairing made while its account
-// had several tenants and chose none belongs to no tenant in particular, and
-// is the account's wherever the notification is sent.
+// push token, belonging to one of userIDs, by account then oldest first. A
+// pairing is always made in a tenant: a session in none pairs nothing.
 func (s *Store) PushPairings(ctx context.Context, tenantID string, userIDs []string) ([]MobilePairing, error) {
-	if len(userIDs) == 0 {
-		return nil, nil
+	users := slices.Clone(userIDs)
+	slices.Sort(users)
+	users = slices.Compact(users)
+	var out []MobilePairing
+	for batch := range slices.Chunk(users, rowsPerStatement) {
+		args := make([]any, 0, len(batch)+2)
+		args = append(args, MobileActive, tenantID)
+		for _, u := range batch {
+			args = append(args, u)
+		}
+		got, err := s.pushPairings(ctx, tenantID, placeholders(len(batch)), args)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
 	}
-	wanted := make(map[string]bool, len(userIDs))
-	for _, u := range userIDs {
-		wanted[u] = true
-	}
+	return out, nil
+}
+
+func (s *Store) pushPairings(ctx context.Context, tenantID, in string, args []any) ([]MobilePairing, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+mobilePairingColumns+` FROM mobile_pairings
-		WHERE state = ? AND push_token <> '' AND (tenant_id = ? OR tenant_id = '') ORDER BY user_id, created_at`,
-		MobileActive, tenantID)
+		WHERE state = ? AND push_token <> '' AND tenant_id = ? AND user_id IN (`+in+`) ORDER BY user_id, created_at`,
+		args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: the devices of the tenant %q: %w", tenantID, err)
 	}
@@ -257,11 +290,12 @@ func (s *Store) PushPairings(ctx context.Context, tenantID string, userIDs []str
 		if err != nil {
 			return nil, fmt.Errorf("store: the devices of the tenant %q: %w", tenantID, err)
 		}
-		if wanted[p.UserID] {
-			out = append(out, p)
-		}
+		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: the devices of the tenant %q: %w", tenantID, err)
+	}
+	return out, nil
 }
 
 // UserPushPairings are one account's devices a push can reach, in every

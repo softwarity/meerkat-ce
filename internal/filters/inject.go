@@ -6,6 +6,7 @@ package filters
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -263,14 +264,38 @@ func AcceptReadable(offered string) string {
 	return strings.Join(keep, ", ")
 }
 
+// errInflatedTooFar is a compressed body that decodes past the rewrite
+// ceiling. The caller hands the original bytes on untouched, as it does for
+// any body over the ceiling.
+var errInflatedTooFar = errors.New("decoded body is over the rewrite ceiling")
+
+// decode reads a compressed body back to its plain bytes, at most the rewrite
+// ceiling of them. The ceiling is checked on the compressed size before this,
+// and a few kilobytes of gzip or brotli can inflate to gigabytes: read without
+// a bound, one such page through a route carrying a body filter was a node
+// out of memory.
 func decode(encoding string, data []byte) ([]byte, error) {
 	switch encoding {
 	case "gzip":
 		return gunzip(data)
 	case "br":
-		return io.ReadAll(brotli.NewReader(bytes.NewReader(data)))
+		return readBounded(brotli.NewReader(bytes.NewReader(data)))
 	}
 	return data, nil
+}
+
+// readBounded reads r to its end, or fails once it holds more than the
+// rewrite ceiling.
+func readBounded(r io.Reader) ([]byte, error) {
+	limit := MaxRewritableBody()
+	plain, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(plain)) > limit {
+		return nil, errInflatedTooFar
+	}
+	return plain, nil
 }
 
 func encode(encoding string, data []byte) ([]byte, error) {
@@ -302,7 +327,7 @@ func gunzip(data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	plain, err := io.ReadAll(zr)
+	plain, err := readBounded(zr)
 	if cerr := zr.Close(); err == nil {
 		err = cerr
 	}

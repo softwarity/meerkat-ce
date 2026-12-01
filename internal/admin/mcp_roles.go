@@ -20,12 +20,12 @@ import (
 // and somebody has to put them there - but to take the rename out of the tool's
 // hands: save_role works BY NAME. A name it does not know is a new role; a name
 // it knows is that role, and the only things it can change are what the role
-// says about itself. Renaming stays a console act, in front of the rules that
-// point at it.
+// says about itself. A role is not renamed at all, here or in the console: its
+// name is its identity, and changing it is declaring the new role and deleting
+// the old one once the rules naming it have moved.
 //
-// Granting is not here either, and that is a different reason: a role becomes
-// somebody's through a group, per organisation, and who gets what is a policy
-// decision rather than a task.
+// Granting is not here either: a role becomes somebody's through a group, per
+// organisation, and that is save_group and save_member (mcp_grants.go).
 func (a *API) roleTools() []mcp.Tool {
 	return []mcp.Tool{
 		{
@@ -49,8 +49,8 @@ func (a *API) roleTools() []mcp.Tool {
 				"hold, which looks complete and is not. Changing a name is declaring the new role " +
 				"and deleting the old one once the rules naming it have been changed; " +
 				"list_role_references says which those are. \n\nGranting a role to somebody is a " +
-				"group's business, per tenant, and no tool does it: who gets what is a " +
-				"decision, not a task.",
+				"group's business, per tenant, and not this tool's: save_group says which roles a " +
+				"group grants, save_member who holds the group.",
 			Schema: object(map[string]any{
 				"name": str("The role's name, exactly as the rules and the services spell it, e.g. ROLE_ADMIN."),
 				"grantedBy": str("The role that also grants this one, by name. A role implies its " +

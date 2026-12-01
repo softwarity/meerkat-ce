@@ -15,8 +15,9 @@ import { VaultEntryFormComponent, VaultEntryFormData } from '../shared/vault-ent
 import { VaultService } from '../shared/vault.service';
 import { MeService } from '../me.service';
 import { ZonedDatePipe } from '../shared/zoned-date.pipe';
-import { VaultFileDialogComponent, VaultFileDialogData } from './vault-file-dialog.component';
+import type { VaultFileDialogComponent, VaultFileDialogData } from './vault-file-dialog.component';
 import { LiveChangesService } from '../shared/live-changes.service';
+import { errorText } from '../shared/http-error';
 
 type Trouble = 'unreadable' | 'empty' | 'expired';
 const TROUBLES: Trouble[] = ['unreadable', 'empty', 'expired'];
@@ -131,17 +132,19 @@ export class VaultPageComponent {
   // The encrypted vault file: taking the values somewhere else, or bringing
   // them in. An import may fill entries a configuration import left empty, so
   // the table is reloaded after it.
-  protected exportFile(): void {
-    this.dialog.open<VaultFileDialogComponent, VaultFileDialogData>(VaultFileDialogComponent, {
+  protected async exportFile(): Promise<void> {
+    const { VaultFileDialogComponent: Dialog } = await import('./vault-file-dialog.component');
+    this.dialog.open<VaultFileDialogComponent, VaultFileDialogData>(Dialog, {
       data: { mode: 'export' },
       width: '560px',
       restoreFocus: true,
     });
   }
 
-  protected importFile(): void {
+  protected async importFile(): Promise<void> {
+    const { VaultFileDialogComponent: Dialog } = await import('./vault-file-dialog.component');
     this.dialog
-      .open<VaultFileDialogComponent, VaultFileDialogData>(VaultFileDialogComponent, {
+      .open<VaultFileDialogComponent, VaultFileDialogData>(Dialog, {
         data: { mode: 'import' },
         width: '560px',
         restoreFocus: true,
@@ -173,9 +176,8 @@ export class VaultPageComponent {
     this.api.deleteVaultEntry(entry.scope, entry.name).subscribe({
       next: () => void this.vault.reload(),
       error: (err: unknown) => {
-        const e = err as { error?: { error?: string } };
         this.snack.open(
-          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+          errorText(err),
           undefined,
           { duration: 5000 },
         );

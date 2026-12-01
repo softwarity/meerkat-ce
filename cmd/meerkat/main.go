@@ -298,6 +298,13 @@ func run(o options) error {
 	adminSessions := session.NewManager(st, session.ForAdminPlane())
 	defer tracing.Stop()
 
+	// The change bus is built BEFORE anything is loaded, because that is when
+	// it reads the versions this node is about to apply. Built after, a write
+	// another gateway made between the first load and the bus would count as
+	// applied while this node serves what it read before it - until the next
+	// change to the same thing, however long that takes.
+	bus := cluster.New(st)
+
 	// The wordings this installation corrected or added (I18N), pushed into
 	// the data plane before a single page is served. Missed, every built-in
 	// page would speak the strings we ship until somebody opened the editor
@@ -389,7 +396,7 @@ func run(o options) error {
 	// others reload too. Registered here rather than inside each package
 	// because this is the only file that knows there are exactly two things a
 	// node keeps in memory. On the embedded database Run returns at once.
-	bus := cluster.New(st)
+	// (Built further up, before the first load: see there.)
 	bus.Register(store.TopicRouting, router.Reload)
 	adminAPI.Bus = bus
 	adminAPI.Served = served
@@ -849,18 +856,15 @@ func run(o options) error {
 	// healthz handler and the flow pages are requests like the others, and a
 	// deadline that only moved on SOME paths would end sessions at random.
 	everything := func(*http.Request) bool { return true }
-	dataPlane := whilePaused(st, everything, router.ServePaused, sessions.Sliding(afterWrites(mux, "/", identityChanged,
+	dataPlane := whilePaused(st, everything, router.ServePaused, sessions.Sliding(afterWrites(mux, "/", identityChanged, sessionCarried(sessions),
 		// The OpenID provider's writes are its own codes and refresh tokens,
 		// never an identity - and an application refreshing its tokens is
 		// traffic, not an administrator's write.
 		oidcprovider.PathPrefix)))
 	adminAPI.DataPlane = dataPlane
 	notifyPlane = dataPlane
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           dataPlane,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := certs.NewServer(dataPlane)
+	srv.Addr = addr
 
 	// Scheduled calls (SCHED-01). The scheduler is given the data plane's own
 	// handler, not an address: a scheduled call enters by the front door, in
@@ -890,15 +894,12 @@ func run(o options) error {
 	schedCtx, stopSchedules := context.WithCancel(context.Background())
 	defer stopSchedules()
 	go sched.Run(schedCtx)
-	adminHandler := whilePaused(st, refusesWhilePaused, refusePaused, adminSessions.Sliding(afterWrites(adminMux, "", identityChanged)))
+	adminHandler := whilePaused(st, refusesWhilePaused, refusePaused, adminSessions.Sliding(afterWrites(adminMux, "", identityChanged, sessionCarried(adminSessions))))
 	// The agent calls the control plane through the very chain a request
 	// meets (MCP-09): the same pause, the same reload after a write.
 	adminAPI.Self = adminHandler
-	adminSrv := &http.Server{
-		Addr:              adminAddr,
-		Handler:           adminHandler,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	adminSrv := certs.NewServer(adminHandler)
+	adminSrv.Addr = adminAddr
 	// Internal plane (:7070): the services behind the gateway, by token. No
 	// session slides here and no write changes an identity, so neither
 	// wrapper the control plane carries has anything to do.
@@ -906,11 +907,8 @@ func run(o options) error {
 	mountInternal(internalMux, adminAPI)
 	internalPlane := whilePaused(st, refusesWhilePaused, refusePaused, internalMux)
 	adminAPI.InternalPlane = internalPlane
-	internalSrv := &http.Server{
-		Addr:              o.internalAddr,
-		Handler:           internalPlane,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	internalSrv := certs.NewServer(internalPlane)
+	internalSrv.Addr = o.internalAddr
 
 	// TLS (SSL-01/02): one HTTPS door per plane, opened and closed while the
 	// gateway runs. The certificate a handshake receives comes from a
@@ -1193,26 +1191,89 @@ func run(o options) error {
 // that application's business, and the one kind of write that arrives by the
 // thousand. So are the paths under each of quiet: writes that touch no
 // identity, made by programs at their own pace.
-func afterWrites(mux *http.ServeMux, proxied string, changed func(), quiet ...string) http.Handler {
+func afterWrites(mux *http.ServeMux, proxied string, changed func(), signedIn func(*http.Request) bool, quiet ...string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r)
-		switch r.Method {
-		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		if !mayChangeIdentity(mux, proxied, r, quiet) {
+			mux.ServeHTTP(w, r)
 			return
 		}
-		if proxied != "" {
-			if _, pattern := mux.Handler(r); pattern == proxied {
-				return
-			}
+		// Asked BEFORE serving: a sign-out deletes the very session that
+		// carried it, and is still a write somebody signed in made.
+		//
+		// Somebody signed in, and a write that was accepted: an anonymous POST
+		// (or one turned away) changes nobody's identity, and used to empty
+		// the identity cache on every node all the same - a request per
+		// second from anybody was a cache that never held.
+		carried := signedIn(r)
+		sw := &writeStatus{ResponseWriter: w, status: http.StatusOK}
+		mux.ServeHTTP(sw, r)
+		if carried && sw.status < http.StatusBadRequest {
+			changed()
 		}
-		for _, prefix := range quiet {
-			if strings.HasPrefix(r.URL.Path, prefix) {
-				return
-			}
-		}
-		changed()
 	})
 }
+
+// mayChangeIdentity says whether a request is one afterWrites has to look at:
+// a write, served by anything on mux but the proxied pattern and the quiet
+// prefixes.
+func mayChangeIdentity(mux *http.ServeMux, proxied string, r *http.Request, quiet []string) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	if proxied != "" {
+		if _, pattern := mux.Handler(r); pattern == proxied {
+			return false
+		}
+	}
+	for _, prefix := range quiet {
+		if strings.HasPrefix(r.URL.Path, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
+// sessionCarried is afterWrites' signedIn for one plane: the request resolves
+// to a session of that plane, a person's (a pending login step included) or a
+// token's.
+func sessionCarried(sm *session.Manager) func(*http.Request) bool {
+	return func(r *http.Request) bool {
+		_, err := sm.Resolve(r.Context(), r)
+		return err == nil
+	}
+}
+
+// writeStatus remembers the status a handler answered, for afterWrites.
+type writeStatus struct {
+	http.ResponseWriter
+	status int
+	wrote  bool
+}
+
+func (w *writeStatus) WriteHeader(code int) {
+	if !w.wrote && code >= 200 {
+		w.status, w.wrote = code, true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *writeStatus) Write(b []byte) (int, error) {
+	w.wrote = true
+	return w.ResponseWriter.Write(b)
+}
+
+// Flush and Unwrap keep a streaming answer streaming (the agent endpoint
+// answers a POST that way): a plain type assertion sees Flush, and
+// http.ResponseController follows Unwrap.
+func (w *writeStatus) Flush() {
+	w.wrote = true
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *writeStatus) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // whilePaused answers a request with refuse while the gateway is paused for a
 // database move (store/pause.go). The probes go through: a paused node is
@@ -1418,6 +1479,16 @@ func purge(ctx context.Context, sessions *session.Manager, st *store.Store) {
 	// again anyway.
 	if _, err := st.PurgeSpentAssertions(ctx, time.Now().Unix()); err != nil {
 		slog.Error("spent assertion purge failed", "err", err)
+	}
+	// The signed requests of the paired devices, once their signed time is
+	// refused anyway (MOBILE-02).
+	if _, err := st.PurgeMobileRequests(ctx, time.Now().Unix()); err != nil {
+		slog.Error("signed device request purge failed", "err", err)
+	}
+	// The sign-ins approved on the phone, a day after they were asked
+	// (MOBILE-06).
+	if _, err := st.PurgeLoginApprovals(ctx, time.Now().Unix()); err != nil {
+		slog.Error("sign-in approval purge failed", "err", err)
 	}
 	// The one-shot challenges (passkey ceremonies, the sign-up captcha), the
 	// trusted browsers past their trust, the agents' OAuth codes and refresh

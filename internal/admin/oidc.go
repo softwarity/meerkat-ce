@@ -56,7 +56,7 @@ type oidcTryIn struct {
 func (a *API) postOIDCTry(w http.ResponseWriter, r *http.Request, _ store.User) {
 	var in oidcTryIn
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed trial: "+err.Error()+` - send {"user": "...", "tenant": "..."}`)
+		writeErr(w, bodyStatus(err), "malformed trial: "+err.Error()+` - send {"user": "...", "tenant": "..."}`)
 		return
 	}
 	out, err := a.tryOIDCSignIn(r.Context(), r.PathValue("id"), in)
@@ -254,7 +254,7 @@ func (a *API) writeOIDCErr(w http.ResponseWriter, err error) {
 func (a *API) postOIDCClient(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in oidcClientIn
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed OIDC client: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed OIDC client: "+err.Error())
 		return
 	}
 	out, err := a.createOIDCClient(r.Context(), actor, in)
@@ -268,7 +268,7 @@ func (a *API) postOIDCClient(w http.ResponseWriter, r *http.Request, actor store
 func (a *API) putOIDCClient(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in oidcClientIn
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed OIDC client: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed OIDC client: "+err.Error())
 		return
 	}
 	id := r.PathValue("id")
@@ -298,7 +298,7 @@ type oidcSecretIn struct {
 func (a *API) postOIDCSecret(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var in oidcSecretIn
 	if err := decodeStrict(r, &in); err != nil && !errors.Is(err, io.EOF) {
-		writeErr(w, http.StatusBadRequest, "malformed secret: "+err.Error()+` - send nothing to draw one, or {"secret": "..."} to keep the application's`)
+		writeErr(w, bodyStatus(err), "malformed secret: "+err.Error()+` - send nothing to draw one, or {"secret": "..."} to keep the application's`)
 		return
 	}
 	out, err := a.regenerateOIDCSecret(r.Context(), actor, r.PathValue("id"), in.Secret, in.SecretRef)

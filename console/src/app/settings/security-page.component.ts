@@ -13,6 +13,7 @@ import { DialogsService } from '../shared/dialogs.service';
 import { EeLockComponent } from '../shared/ee-lock.component';
 import { humanDuration } from '../shared/duration';
 import { LiveChangesService } from '../shared/live-changes.service';
+import { errorText } from '../shared/http-error';
 
 /** The settings this screen saves the moment they change. */
 type ImmediateKey = 'mfaRequired' | 'mfaEmailOtp' | 'mfaPhoneApproval' | 'emailSignin' | 'passkeysAllowed' | 'apiTokens' | 'sessionTTL';
@@ -128,7 +129,12 @@ export class SecurityPageComponent {
     // away for news they did not ask for. The same bargain the 409 does from
     // the other end - see stale.interceptor.ts.
     const live = inject(LiveChangesService);
-    live.on('settings', (change) => live.offer(change, () => this.load()));
+    live.on('settings', (change) => {
+      // What is stored moved: the screen's copy follows at once (it is what a
+      // block compares its numbers with), the form only if asked.
+      this.api.settings().subscribe({ next: (s) => this.settings.set(s), error: () => undefined });
+      live.offer(change, () => this.load());
+    });
   }
 
   private load(): void {
@@ -195,9 +201,11 @@ export class SecurityPageComponent {
   // A switch or a choice in a list is saved the moment it changes: there is
   // nothing to type, so nothing to confirm. The blocks made of numbers to type
   // (the password rules, the rate limits) have their own Save, enabled once
-  // something in them differs from what is stored. Each write sends what is
-  // STORED plus its own change: a switch flipped while a block holds unsaved
-  // numbers saves the switch, not the numbers.
+  // something in them differs from what is stored. Each write reads what is
+  // stored again and sends it with its own change only: a switch flipped while
+  // a block holds unsaved numbers saves the switch, not the numbers, and a
+  // field somebody else changed since this screen opened is not put back.
+  // The writes go one after the other (updateSettings queues them).
 
   /** A switch or a list, saved now; put back as it was when refused. */
   protected setNow<K extends ImmediateKey>(sig: WritableSignal<Settings[K]>, key: K, value: Settings[K]): void {
@@ -278,7 +286,7 @@ export class SecurityPageComponent {
     const s = this.settings();
     if (!s) return;
     this.saving.set(true);
-    this.api.saveSettings({ ...s, ...change }).subscribe({
+    this.api.updateSettings(change).subscribe({
       next: (saved) => {
         this.settings.set(saved);
         this.saving.set(false);
@@ -290,9 +298,8 @@ export class SecurityPageComponent {
       error: (err: unknown) => {
         this.saving.set(false);
         undo?.();
-        const e = err as { error?: { error?: string } };
         this.snack.open(
-          typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`,
+          errorText(err, $localize`:@@Save_failed:Save failed`),
           undefined,
           { duration: 4000 },
         );

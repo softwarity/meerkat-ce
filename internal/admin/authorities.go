@@ -87,7 +87,7 @@ func (a *API) createAuthority(w http.ResponseWriter, r *http.Request, actor stor
 	}
 	var x certs.Authority
 	if err := decodeStrict(r, &x); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed authority: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed authority: "+err.Error())
 		return
 	}
 	x = x.Normalize()
@@ -129,7 +129,7 @@ func (a *API) updateAuthority(w http.ResponseWriter, r *http.Request, actor stor
 	// would make that a 400. They are read-only, so they are taken and dropped.
 	var in authorityView
 	if err := decodeStrict(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed authority: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed authority: "+err.Error())
 		return
 	}
 	x := in.Authority

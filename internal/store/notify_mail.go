@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // The notifications' mail queue (NOTIF-05): one recipient row carries its
@@ -52,12 +55,30 @@ type QueuedMail struct {
 // names each one. A row that already carries a mail is left as it is.
 func (s *Store) QueueMails(ctx context.Context, id string, userIDs []string, now, deadline int64,
 	messageID func(userID string) string) error {
-	for _, u := range userIDs {
-		if _, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET mail_state = ?, mail_next_at = ?,
-			mail_deadline = ?, mail_id = ? WHERE notification_id = ? AND user_id = ? AND mail_state = ''`,
-			MailPending, now, deadline, messageID(u), id, u); err != nil {
-			return fmt.Errorf("store: queue the mail of %q to %q: %w", id, u, err)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: queue the mails of %q: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for batch := range slices.Chunk(userIDs, rowsPerStatement) {
+		// One statement per batch: each row its own message id, by a CASE.
+		args := make([]any, 0, 4+3*len(batch))
+		args = append(args, MailPending, now, deadline)
+		for _, u := range batch {
+			args = append(args, u, messageID(u))
 		}
+		args = append(args, id)
+		for _, u := range batch {
+			args = append(args, u)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE notification_recipients SET mail_state = ?, mail_next_at = ?,
+			mail_deadline = ?, mail_id = CASE user_id`+strings.Repeat(` WHEN ? THEN ?`, len(batch))+` END
+			WHERE notification_id = ? AND mail_state = '' AND user_id IN (`+placeholders(len(batch))+`)`, args...); err != nil {
+			return fmt.Errorf("store: queue the mails of %q, %d from %q: %w", id, len(batch), batch[0], err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: queue the mails of %q: %w", id, err)
 	}
 	return nil
 }
@@ -96,9 +117,7 @@ func (s *Store) ClaimMail(ctx context.Context, node string, now, lease int64) (Q
 // code and reply are the relay's answer, when it gave one.
 func (s *Store) SettleMail(ctx context.Context, node string, m QueuedMail, state string, code int, reply string,
 	nextAt int64) error {
-	if len(reply) > 300 {
-		reply = reply[:300]
-	}
+	reply = textclip.Clip(reply, 300)
 	if _, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET mail_state = ?, mail_attempts = ?,
 		mail_next_at = ?, mail_code = ?, mail_error = ?, mail_claimed_by = '', mail_claimed_until = 0
 		WHERE notification_id = ? AND user_id = ? AND mail_state = ? AND mail_claimed_by = ?`,
@@ -221,18 +240,35 @@ func (s *Store) MailDone(ctx context.Context, id string, now int64) (bool, error
 
 // QueueDigest asks for ONE mail to an account for the notifications ids it
 // was given at once: the first row sends it, the others wait inside it.
+//
+// One transaction, the rows that wait written before the one that sends: a
+// node claiming the pending row finds the whole digest, never a part.
 func (s *Store) QueueDigest(ctx context.Context, userID string, ids []string, digest, messageID string,
 	now, deadline int64) error {
-	for i, id := range ids {
-		state := MailDigest
-		if i == 0 {
-			state = MailPending
+	if len(ids) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: queue the digest of %q: %w", userID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	set := `UPDATE notification_recipients SET mail_state = ?, mail_next_at = ?, mail_deadline = ?, mail_id = ?,
+		mail_digest = ? WHERE user_id = ? AND mail_state = '' AND notification_id IN `
+	for batch := range slices.Chunk(ids[1:], rowsPerStatement) {
+		args := []any{MailDigest, now, deadline, messageID, digest, userID}
+		for _, id := range batch {
+			args = append(args, id)
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET mail_state = ?, mail_next_at = ?,
-			mail_deadline = ?, mail_id = ?, mail_digest = ? WHERE notification_id = ? AND user_id = ? AND mail_state = ''`,
-			state, now, deadline, messageID, digest, id, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, set+`(`+placeholders(len(batch))+`)`, args...); err != nil {
 			return fmt.Errorf("store: queue the digest of %q: %w", userID, err)
 		}
+	}
+	if _, err := tx.ExecContext(ctx, set+`(?)`, MailPending, now, deadline, messageID, digest, userID, ids[0]); err != nil {
+		return fmt.Errorf("store: queue the digest of %q: %w", userID, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: queue the digest of %q: %w", userID, err)
 	}
 	return nil
 }
@@ -263,25 +299,30 @@ func (s *Store) DigestRows(ctx context.Context, userID, digest string) ([]string
 // it: the outcome of the mail for ids, cancelled for the others.
 func (s *Store) SettleDigest(ctx context.Context, userID, digest string, ids []string, state string, code int,
 	reply string) error {
-	if len(reply) > 300 {
-		reply = reply[:300]
-	}
-	rows, err := s.DigestRows(ctx, userID, digest)
+	reply = textclip.Clip(reply, 300)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("store: settle the digest %q of %q: %w", digest, userID, err)
 	}
-	for _, id := range rows {
-		st, c, r := MailCancelled, 0, ""
-		for _, sent := range ids {
-			if sent == id {
-				st, c, r = state, code, reply
-			}
+	defer func() { _ = tx.Rollback() }()
+	set := `UPDATE notification_recipients SET mail_state = ?, mail_code = ?, mail_error = ?
+		WHERE user_id = ? AND mail_digest = ? AND mail_state = ?`
+	// The rows the mail carried take its outcome, a few hundred at a time;
+	// what is still waiting after that was not in it: cancelled.
+	for batch := range slices.Chunk(ids, rowsPerStatement) {
+		args := []any{state, code, reply, userID, digest, MailDigest}
+		for _, id := range batch {
+			args = append(args, id)
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE notification_recipients SET mail_state = ?, mail_code = ?,
-			mail_error = ? WHERE notification_id = ? AND user_id = ? AND mail_digest = ? AND mail_state = ?`,
-			st, c, r, id, userID, digest, MailDigest); err != nil {
+		if _, err := tx.ExecContext(ctx, set+` AND notification_id IN (`+placeholders(len(batch))+`)`, args...); err != nil {
 			return fmt.Errorf("store: settle the digest %q of %q: %w", digest, userID, err)
 		}
+	}
+	if _, err := tx.ExecContext(ctx, set, MailCancelled, 0, "", userID, digest, MailDigest); err != nil {
+		return fmt.Errorf("store: settle the digest %q of %q: %w", digest, userID, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: settle the digest %q of %q: %w", digest, userID, err)
 	}
 	return nil
 }

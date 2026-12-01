@@ -12,6 +12,7 @@ import { EeLockComponent } from '../../shared/ee-lock.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { IdentityDrawer } from '../identity-drawer';
+import { errorText } from '../../shared/http-error';
 
 // One group of an organisation, in the right drawer of the page that hosts
 // the groups or members matrix (opened by clicking the group's name): its
@@ -105,7 +106,7 @@ export class GroupEditorComponent {
         },
         error: (e) => {
           this.saving.set(false);
-          this.error.set(typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`);
+          this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
         },
       });
   }
@@ -124,7 +125,7 @@ export class GroupEditorComponent {
     this.api.deleteGroup(this.tenantId(), g.id).subscribe({
       next: () => this.drawer.close(),
       error: (e) =>
-        this.error.set(typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`),
+        this.error.set(errorText(e)),
     });
   }
 }

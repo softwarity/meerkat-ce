@@ -1,13 +1,11 @@
 package discovery
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -75,7 +73,7 @@ const (
 func NewCallers() *Callers {
 	c := newCallers()
 	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
-		if api, err := newK8sAPI(); err == nil {
+		if api, err := clusterAPI(); err == nil {
 			c.api = api
 			c.root = strings.TrimSuffix(api.base, "/api/v1/namespaces/"+api.ns)
 		}
@@ -408,23 +406,11 @@ func (c *Callers) clusterRefused(kind string) bool {
 
 // send asks the API server, with the gateway's own ServiceAccount.
 func (c *Callers) send(ctx context.Context, method, u string, body, out any, what string) error {
-	var rdr io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		rdr = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rdr)
+	raw, contentType, err := jsonBody(body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.api.token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := c.api.client.Do(req)
+	res, err := c.api.do(ctx, method, u, contentType, raw)
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}

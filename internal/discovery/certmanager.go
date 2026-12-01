@@ -1,11 +1,9 @@
 package discovery
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -95,7 +93,7 @@ func NewCertManager() (*CertManager, string) {
 	if name == "" {
 		return nil, "the chart does not let it ask cert-manager: install it with internalTls.certManager=true"
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		return nil, "it cannot talk to Kubernetes: " + err.Error()
 	}
@@ -136,23 +134,15 @@ func (m *CertManager) certificate() string {
 
 // do sends one request to the API server.
 func (m *CertManager) do(ctx context.Context, method, u, contentType string, body any) (*http.Response, error) {
-	var r io.Reader
+	var raw []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return nil, err
 		}
-		r = bytes.NewReader(b)
+		raw = b
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, r)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+m.api.token)
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	return m.api.client.Do(req)
+	return m.api.do(ctx, method, u, contentType, raw)
 }
 
 // answer reads a reply into out, or says what the API server refused.

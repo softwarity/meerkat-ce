@@ -202,15 +202,16 @@ func (rt *Router) devDocsCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 	// Users to impersonate, each with their groups in this tenant (so their
 	// rights are known, and SINGLE mode offers the group submenu).
+	// The tenant's memberships read in one query, not one per user.
+	var byUser map[string][]store.Group
+	if tenantID != "" {
+		byUser, _ = rt.st.MembersGroups(r.Context(), tenantID)
+	}
 	if users, err := rt.st.ListUsers(r.Context()); err == nil {
 		for _, usr := range users {
 			ref := userRef{Name: usr.Username, Groups: []groupRef{}}
-			if tenantID != "" {
-				if mg, err := rt.st.MemberGroups(r.Context(), tenantID, usr.ID); err == nil {
-					for _, g := range mg {
-						ref.Groups = append(ref.Groups, resolveGroup(g))
-					}
-				}
+			for _, g := range byUser[usr.ID] {
+				ref.Groups = append(ref.Groups, resolveGroup(g))
 			}
 			out.Users = append(out.Users, ref)
 		}
@@ -319,23 +320,42 @@ func (rt *Router) fetchDevSpecThroughRoute(r *http.Request, route store.Route, r
 	path := routeMatchPrefix(route) + "/" + strings.TrimLeft(rel, "/")
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(WithSpecRead(ctx), http.MethodGet, "http://gateway.internal"+path, nil)
+	host, err := specReadHost(route, r.Host)
 	if err != nil {
 		return nil, err
 	}
-	if host := routeLiteralHost(route); host != "" {
-		req.Host = host
-	} else if h, _, splitErr := net.SplitHostPort(r.Host); splitErr == nil {
-		req.Host = h
-	} else {
-		req.Host = r.Host
+	req, err := http.NewRequestWithContext(WithSpecRead(ctx, route.ID), http.MethodGet, "http://gateway.internal"+path, nil)
+	if err != nil {
+		return nil, err
 	}
+	req.Host = host
 	rec := &devSpecRecorder{header: http.Header{}, status: http.StatusOK}
 	rt.ServeHTTP(rec, req)
 	if rec.status != http.StatusOK {
 		return nil, fmt.Errorf("the route answered %d for %s", rec.status, path)
 	}
 	return openapi.Normalize(rec.buf.Bytes())
+}
+
+// specReadHost is the Host a spec read through route is sent with: a name the
+// route answers to, never one the caller merely chose. Its literal host when
+// it has one; the caller's when the route takes any host, or when it is one
+// the route's wildcards cover; refused otherwise.
+func specReadHost(route store.Route, callerHost string) (string, error) {
+	if host := routeLiteralHost(route); host != "" {
+		return host, nil
+	}
+	host := callerHost
+	if h, _, err := net.SplitHostPort(callerHost); err == nil {
+		host = h
+	}
+	for _, names := range routing.HostNames(route.Predicates) {
+		if !routing.HostMatches(names, host) {
+			return "", fmt.Errorf("the route %s answers to %s, not to %s: open this page on one of those names to read its spec",
+				route.Name, strings.Join(names, ", "), host)
+		}
+	}
+	return host, nil
 }
 
 // devSpecRecorder captures the in-process answer, bounded.

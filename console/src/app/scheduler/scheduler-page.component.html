@@ -92,6 +92,9 @@
         <ng-container i18n="@@Access">Access</ng-container>
       </button>
     </div>
+    @for (u of unread(); track u) {
+      <p class="text-error px-6 m-0" role="alert">{{ u }}</p>
+    }
 
     <div class="body">
       @if (list().length === 0) {

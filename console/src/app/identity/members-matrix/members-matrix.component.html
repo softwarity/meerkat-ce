@@ -1,4 +1,7 @@
 <!-- the search lives in the drawer's right-zone header. -->
+@if (unread()) {
+  <p class="text-error m-0" role="alert">{{ unread() }}</p>
+}
 @if (loading()) {
   <loading-indicator withContainer />
 } @else if (rows().length === 0) {

@@ -13,6 +13,7 @@ import { FileButtonComponent } from '../../shared/file-pick';
 import { FontCatalogue, ThemeColors, ThemeFonts } from '../../api.service';
 import { Contrast, CoreKey, derivedCore, fromBuilderJson, isHex, toBuilderJson } from '../m3';
 import { CORE_ROWS, ROLE_GROUPS, roleLabel } from '../theme-tokens';
+import { saveText } from '../../shared/save-text';
 
 // A recipe read from a file, handed to the page: it replaces what is on
 // screen and is saved only when the operator says so.
@@ -168,6 +169,11 @@ export class PaletteEditorComponent {
 
   // Back to "derived from the primary". The primary has nothing to be derived
   // from, so it has no such button.
+  // The name of the typed field beside a colour picker: both say which colour.
+  protected hexLabel(label: string): string {
+    return $localize`:@@Hex_value_of_COLOR:${label}:color: hex value`;
+  }
+
   protected unset(key: CoreKey): void {
     if (key !== 'primary') this.setColor(key, '');
   }
@@ -184,13 +190,7 @@ export class PaletteEditorComponent {
       flat: this.flat(),
       pagesScheme: this.pagesScheme(),
     });
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = (this.name().trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'theme') + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    saveText((this.name().trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'theme') + '.json', json, 'application/json');
   }
 
   // Import fills the editor (it does NOT save): the operator reviews the

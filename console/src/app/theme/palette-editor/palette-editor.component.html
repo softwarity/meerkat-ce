@@ -6,6 +6,8 @@
     @if (renaming()) {
       <input
         class="rename"
+        i18n-aria-label="@@Theme_name"
+        aria-label="Theme name"
         [value]="name()"
         (blur)="name.set($any($event.target).value.trim() || name()); renaming.set(false)"
         (keydown.enter)="$any($event.target).blur()"
@@ -89,12 +91,14 @@
       <span class="cell wide-cell">
         <input
           type="color"
+          [attr.aria-label]="row.label"
           [value]="shown()[row.key]"
           [disabled]="readOnly()"
           (input)="setColor(row.key, $any($event.target).value)"
         />
         <input
           class="hex"
+          [attr.aria-label]="hexLabel(row.label)"
           [value]="set ? colors()[row.key] : ''"
           [placeholder]="shown()[row.key]"
           [disabled]="readOnly()"

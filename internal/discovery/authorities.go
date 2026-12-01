@@ -1,12 +1,10 @@
 package discovery
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -94,7 +92,7 @@ func FindAuthorities(ctx context.Context) PlatformAuthorities {
 		out.Found = append(out.Found, FoundAuthority{Ref: "openshift/service-ca", Source: "openshift",
 			Name: "openshift-service-ca", PEM: string(pem), Ready: true})
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		out.Notes = append(out.Notes, SourceNote{Source: "cert-manager", Why: "the Kubernetes API cannot be reached: " + err.Error()})
 	} else {
@@ -130,7 +128,7 @@ func TakeAuthority(ctx context.Context, ref string) (FoundAuthority, error) {
 		}
 		return FoundAuthority{}, fmt.Errorf("%s is not offered by this platform", ref)
 	case "issuer", "clusterissuer":
-		api, err := newK8sAPI()
+		api, err := clusterAPI()
 		if err != nil {
 			return FoundAuthority{}, fmt.Errorf("the Kubernetes API cannot be reached: %w", err)
 		}
@@ -144,7 +142,7 @@ func TakeAuthority(ctx context.Context, ref string) (FoundAuthority, error) {
 		}
 		return FoundAuthority{Ref: ref, Source: "cert-manager", Name: name, PEM: pem, Ready: true}, nil
 	case "bundle":
-		api, err := newK8sAPI()
+		api, err := clusterAPI()
 		if err != nil {
 			return FoundAuthority{}, fmt.Errorf("the Kubernetes API cannot be reached: %w", err)
 		}
@@ -164,23 +162,11 @@ func TakeAuthority(ctx context.Context, ref string) (FoundAuthority, error) {
 
 // k8sDo sends one request to the API server and reads the answer into out.
 func k8sDo(ctx context.Context, api *k8sAPI, method, u string, body, out any) (int, error) {
-	var r io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return 0, err
-		}
-		r = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, u, r)
+	raw, contentType, err := jsonBody(body)
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("Authorization", "Bearer "+api.token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := api.client.Do(req)
+	res, err := api.do(ctx, method, u, contentType, raw)
 	if err != nil {
 		return 0, err
 	}
@@ -407,7 +393,7 @@ func IssuedCertificates(ctx context.Context) ([]IssuedFor, []SourceNote) {
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return nil, nil
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		return nil, []SourceNote{{Source: "cert-manager", Why: "the Kubernetes API cannot be reached: " + err.Error()}}
 	}
@@ -495,7 +481,7 @@ func ServiceOf(ctx context.Context, host string) (ServiceTarget, bool) {
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return ServiceTarget{}, false
 	}
-	api, err := newK8sAPI()
+	api, err := clusterAPI()
 	if err != nil {
 		return ServiceTarget{}, false
 	}

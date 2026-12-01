@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/softwarity/meerkat/internal/cron"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // Scheduled calls (SCHED-01).
@@ -977,15 +978,17 @@ func (s *Store) PauseSchedule(ctx context.Context, id string, paused bool) error
 
 // DeleteSchedule removes one.
 func (s *Store) DeleteSchedule(ctx context.Context, id string) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM schedules WHERE id = ?`, id); err != nil {
-		return fmt.Errorf("store: delete schedule %q: %w", id, err)
-	}
-	// Its history goes with it: rows about a schedule nobody can name any
-	// more are rows nobody will ever read.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM schedule_runs WHERE schedule_id = ?`, id); err != nil {
-		return fmt.Errorf("store: delete the history of schedule %q: %w", id, err)
-	}
-	return nil
+	return s.inTx(ctx, "delete schedule "+id, func(tx *transaction) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM schedules WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("store: delete schedule %q: %w", id, err)
+		}
+		// Its history goes with it: rows about a schedule nobody can name any
+		// more are rows nobody will ever read.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_runs WHERE schedule_id = ?`, id); err != nil {
+			return fmt.Errorf("store: delete the history of schedule %q: %w", id, err)
+		}
+		return nil
+	})
 }
 
 // THE LIFE OF A RUN, and every statement below carries its own condition.
@@ -1323,7 +1326,7 @@ func (s *Store) settleHealth(ctx context.Context, was Schedule, end RunEnd, row 
 			// Shorter than the history's own clip, so the run named after it
 			// is never what gets cut.
 			if len(d) > 300 {
-				d = d[:300] + "..."
+				d = textclip.Clip(d, 300) + "..."
 			}
 			ev.Detail += ": " + d
 		}
@@ -1434,23 +1437,7 @@ func (s *Store) affected(ctx context.Context, what, query string, args ...any) (
 
 // clip keeps a run's detail to what a row and a screen can hold.
 func clip(detail string) string {
-	if len(detail) > 500 {
-		return detail[:500]
-	}
-	return detail
-}
-
-// SchedulesForRoute answers the one question the route editor asks: is
-// anything scheduled against this service? Deleting a route with schedules on
-// it is how a schedule becomes a call to nowhere.
-func (s *Store) SchedulesForRoute(ctx context.Context, routeID string) (int, error) {
-	var n int
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM schedules WHERE route_id = ?`, routeID).Scan(&n)
-	if err != nil && err != sql.ErrNoRows {
-		return 0, fmt.Errorf("store: schedules for route %q: %w", routeID, err)
-	}
-	return n, nil
+	return textclip.Clip(detail, 500)
 }
 
 // maxScheduleRoles bounds what one call may ask to carry. A call needs one

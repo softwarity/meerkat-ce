@@ -125,8 +125,8 @@ type composed struct {
 // written to the response.
 func (a *API) compose(w http.ResponseWriter, r *http.Request) (*composed, bool) {
 	var body composeBody
-	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+	if err := decodeUpTo(r, &body, maxComposeBody); err != nil {
+		writeErr(w, bodyStatus(err), err.Error())
 		return nil, false
 	}
 	left, lname, _, ok := a.composeSide(w, r, body.Left, "left")

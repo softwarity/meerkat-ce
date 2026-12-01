@@ -12,12 +12,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { sessionStored } from '@softwarity/store';
-import { DateTime } from 'luxon';
+import { relativeTime } from '../shared/relative-time';
 import { ApiService, Issue, IssueStatus } from '../api.service';
 import { MeService } from '../me.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { ZonedDatePipe } from '../shared/zoned-date.pipe';
+import { errorText } from '../shared/http-error';
 
 // The embedded issue tracker (ISSUE-03): the reports users file from the
 // injected user-button panel, with their screenshot and captured context.
@@ -219,9 +220,8 @@ export class IssuesPageComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 4000 },
     );
@@ -244,6 +244,6 @@ export class IssuesPageComponent {
 
   // The moment is written out; how long ago, on hover.
   protected relWhen(at: number): string {
-    return DateTime.fromSeconds(at).reconfigure({ locale: this.locale }).toRelative() ?? '';
+    return relativeTime(at, this.locale);
   }
 }

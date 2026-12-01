@@ -84,27 +84,11 @@ func (s *Store) PasskeyBlobs(ctx context.Context, userID string) ([]string, erro
 	if err != nil {
 		return nil, fmt.Errorf("store: read passkeys for %q: %w", userID, err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var data string
-		if err := rows.Scan(&data); err != nil {
-			return nil, fmt.Errorf("store: scan passkey blob: %w", err)
-		}
-		out = append(out, data)
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: read passkeys for %q: %w", userID, err)
 	}
-	return out, rows.Err()
-}
-
-// HasPasskeys reports whether the user has at least one credential (drives the
-// "Sign in with a passkey" affordance and whether the password may be replaced).
-func (s *Store) HasPasskeys(ctx context.Context, userID string) (bool, error) {
-	var n int
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM webauthn_credentials WHERE user_id = ?`, userID).Scan(&n); err != nil {
-		return false, fmt.Errorf("store: count passkeys for %q: %w", userID, err)
-	}
-	return n > 0, nil
+	return out, nil
 }
 
 // UpdatePasskeyData rewrites a credential's blob (e.g. the sign counter after a

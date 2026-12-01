@@ -69,10 +69,11 @@ func (s *Store) PurgeAttemptsBefore(ctx context.Context, cutoff time.Time) (int6
 // the prefix is whatever an address looks like, and LIKE would read its own
 // wildcards in it.
 func (s *Store) CountAttemptKeys(ctx context.Context, prefix string, since time.Time) (int, error) {
+	under, args := s.underPrefix(prefix)
 	var n int
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(DISTINCT key) FROM login_attempts WHERE substr(key, 1, ?) = ? AND at > ?`,
-		len(prefix), prefix, since.UnixMilli()).Scan(&n); err != nil {
+		`SELECT COUNT(DISTINCT key) FROM login_attempts WHERE `+under+` AND at > ?`,
+		append(args, since.UnixMilli())...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("store: count attempt keys: %w", err)
 	}
 	return n, nil
@@ -81,9 +82,52 @@ func (s *Store) CountAttemptKeys(ctx context.Context, prefix string, since time.
 // ClearAttemptsPrefix forgives every key under prefix at once: a sign-in that
 // succeeds clears the account's addresses with its counter.
 func (s *Store) ClearAttemptsPrefix(ctx context.Context, prefix string) error {
+	under, args := s.underPrefix(prefix)
 	if _, err := s.db.ExecContext(ctx,
-		`DELETE FROM login_attempts WHERE substr(key, 1, ?) = ?`, len(prefix), prefix); err != nil {
+		`DELETE FROM login_attempts WHERE `+under, args...); err != nil {
 		return fmt.Errorf("store: clear attempts: %w", err)
 	}
 	return nil
+}
+
+// underPrefix is the condition "key starts with prefix", and its arguments.
+//
+// A RANGE, from the prefix to the first string past every string that starts
+// with it: that is what an index on key can answer, where substr(key, ...) has
+// to be computed on every row of the table - and the table is largest exactly
+// when somebody is hammering the sign-in.
+//
+// Compared byte by byte, as the prefix test it replaces did. SQLite compares
+// text that way already; PostgreSQL compares it in the database's collation,
+// where '}' may well sort before '|' and the range would hold nothing - so
+// there the comparison names the "C" collation, and an index of that
+// collation answers it (postgresIndexesSQL).
+//
+// A prefix whose last byte cannot be incremented into valid text keeps the
+// substr form, which is right on any database, just slower.
+func (s *Store) underPrefix(prefix string) (string, []any) {
+	upper, ok := prefixSuccessor(prefix)
+	switch {
+	case !ok:
+		return `substr(key, 1, ?) = ?`, []any{len(prefix), prefix}
+	case s.db.dialect == dialectPostgres:
+		return `key COLLATE "C" >= ? AND key COLLATE "C" < ?`, []any{prefix, upper}
+	default:
+		return `key >= ? AND key < ?`, []any{prefix, upper}
+	}
+}
+
+// prefixSuccessor is the smallest string greater than every string that
+// starts with prefix: the prefix with its last byte incremented ("acctip|x|"
+// gives "acctip|x}"). Only for a last byte that stays ASCII once incremented -
+// past it the result would not be valid UTF-8, which PostgreSQL refuses.
+func prefixSuccessor(prefix string) (string, bool) {
+	if prefix == "" {
+		return "", false
+	}
+	last := prefix[len(prefix)-1]
+	if last >= 0x7f {
+		return "", false
+	}
+	return prefix[:len(prefix)-1] + string(rune(last+1)), true
 }

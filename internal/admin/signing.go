@@ -51,7 +51,7 @@ type identityPreviewResponse struct {
 func (a *API) previewIdentity(w http.ResponseWriter, r *http.Request, _ store.User) {
 	var req identityPreviewRequest
 	if err := decodeStrict(r, &req); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed identity: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed identity: "+err.Error())
 		return
 	}
 	res, err := a.identityPreview(r.Context(), req)
@@ -232,7 +232,7 @@ type issuerChange struct {
 func (a *API) putIssuer(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var p issuerChange
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed issuer: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed issuer: "+err.Error())
 		return
 	}
 	view, err := a.setIssuer(r.Context(), actor, p.Issuer)

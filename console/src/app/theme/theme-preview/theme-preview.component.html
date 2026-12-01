@@ -5,6 +5,7 @@
       <iframe
         [src]="url"
         title="Dark preview"
+        i18n-title="@@Dark_preview"
         (load)="frameReady($event)"
         [style.transform]="'scale(' + scale() + ')'"
       ></iframe>
@@ -16,6 +17,7 @@
       <iframe
         [src]="url"
         title="Light preview"
+        i18n-title="@@Light_preview"
         (load)="frameReady($event)"
         [style.transform]="'scale(' + scale() + ')'"
       ></iframe>

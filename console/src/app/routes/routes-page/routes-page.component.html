@@ -15,7 +15,12 @@
            long list they are hard to pick out: the marker beside a name only
            helps once you have found the row. -->
       <mat-form-field class="kind" subscriptSizing="dynamic">
-        <mat-select [value]="kind()" (selectionChange)="kind.set($event.value)">
+        <mat-select
+          [value]="kind()"
+          (selectionChange)="kind.set($event.value)"
+          i18n-aria-label="@@Kind_of_route"
+          aria-label="Kind of route"
+        >
           <mat-option value="all" i18n="@@All_routes">All routes</mat-option>
           <mat-option value="ui" i18n="@@UI_routes">UI routes</mat-option>
           <mat-option value="service" i18n="@@Service_routes">Service routes</mat-option>
@@ -63,6 +68,9 @@
       </button>
     </div>
 
+    @if (healthUnread()) {
+      <p class="text-muted px-6 m-0">{{ healthUnread() }}</p>
+    }
     <div class="content">
       @if (loading()) {
         <loading-indicator withContainer />

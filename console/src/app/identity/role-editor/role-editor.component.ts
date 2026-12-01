@@ -15,6 +15,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiService, Role } from '../../api.service';
 import { DialogsService } from '../../shared/dialogs.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
+import { errorText } from '../../shared/http-error';
 
 // One catalogue role, hosted in the roles-page right drawer (opened by clicking
 // a row, like a route or a user). Its technical name, the human description the
@@ -199,9 +200,8 @@ export class RoleEditorComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 4000 },
     );

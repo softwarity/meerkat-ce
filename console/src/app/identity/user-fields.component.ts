@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ApiService, User } from '../api.service';
 import { UserAccountFormComponent } from './user-account-form.component';
 import { UserFieldsFormComponent } from './user-fields-form.component';
+import { errorText } from '../shared/http-error';
 
 // The identity section of a user's drawer: who the person is, this
 // installation's own fields, and the validity window - on one account.
@@ -116,7 +117,7 @@ export class UserFieldsComponent {
       },
       error: (e: { error?: { error?: string } }) => {
         this.saving.set(false);
-        this.error.set(e?.error?.error ?? $localize`:@@Save_failed:Save failed`);
+        this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
       },
     });
   }

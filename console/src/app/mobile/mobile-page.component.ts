@@ -14,6 +14,7 @@ import { EeLockComponent } from '../shared/ee-lock.component';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { ModuleDraft, ModuleEditorComponent, ModuleFormData } from '../portal/module-editor.component';
 import { SvgIconComponent } from '../portal/svg-icon.component';
+import { errorText } from '../shared/http-error';
 
 type FormatName = 'phone' | 'tablet';
 
@@ -335,7 +336,6 @@ export class MobilePageComponent {
   }
 
   private message(err: unknown): string {
-    const e = err as { error?: { error?: string } };
-    return typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+    return errorText(err);
   }
 }

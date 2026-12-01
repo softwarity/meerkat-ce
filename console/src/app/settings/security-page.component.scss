@@ -44,16 +44,6 @@ h3 {
 .rl-num {
   width: 220px;
 }
-.smtp-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 16px;
-}
-.smtp-test {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
 /* The password checklist as the flow pages draw it: a preview, not a control.
    Same shape as what the person on the other side reads, so a policy written
@@ -79,15 +69,6 @@ h3 {
   border-radius: 50%;
   border: 1.5px solid currentColor;
   opacity: 0.5;
-}
-
-/* Stacked toggles: a <br> between two of them leaves the thumbs touching, and
-   the pair reads as one control with two states rather than two questions. */
-.toggles {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
 }
 
 /* The force-a-change action: a button and its one-line consequence, side by

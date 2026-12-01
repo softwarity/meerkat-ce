@@ -285,7 +285,7 @@ func (a *API) copyDatabase(w http.ResponseWriter, r *http.Request, actor store.U
 	}
 	var p copyRequest
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed copy: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed copy: "+err.Error())
 		return
 	}
 	raw, err := p.target()
@@ -345,7 +345,7 @@ func (a *API) checkDatabase(w http.ResponseWriter, r *http.Request, _ store.User
 	}
 	var p copyRequest
 	if err := decodeStrict(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed check: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed check: "+err.Error())
 		return
 	}
 	raw, err := p.target()

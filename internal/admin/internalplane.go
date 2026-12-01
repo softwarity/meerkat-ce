@@ -221,10 +221,15 @@ func (a *API) serveDiscovery(w http.ResponseWriter, r *http.Request) {
 	}
 	// Not cached by anything in between while the provider can answer: the
 	// document then depends on the provider's state, and on the host asked.
+	// Without it, the caller may keep it a while, but no shared cache may:
+	// the JWKS address is built from the Host and X-Forwarded-Proto the
+	// request carried, and a cache in between would serve one caller's
+	// headers to every other one.
 	if doc.TokenEndpoint != "" {
 		w.Header().Set("Cache-Control", "no-store")
 	} else {
-		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.Header().Set("Cache-Control", "private, max-age=300")
+		w.Header().Add("Vary", "Host, X-Forwarded-Proto")
 	}
 	writeJSON(w, http.StatusOK, doc)
 }

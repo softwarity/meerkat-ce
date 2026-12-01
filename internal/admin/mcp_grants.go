@@ -31,7 +31,7 @@ import (
 func (a *API) grantTools() []mcp.Tool {
 	return []mcp.Tool{
 		{
-			Name: "list_groups", Allow: administersIdentity, Title: "List a tenant's groups", ReadOnly: true,
+			Name: "list_groups", Allow: a.administersATenant, Title: "List a tenant's groups", ReadOnly: true,
 			Description: "The groups of one tenant and the roles each one grants, by name. A " +
 				"group is how a role becomes somebody's: the catalogue holds roles, a tenant " +
 				"holds groups, a member holds groups.",
@@ -41,7 +41,7 @@ func (a *API) grantTools() []mcp.Tool {
 			Call: a.toolListGroups,
 		},
 		{
-			Name: "save_group", Allow: administersIdentity, Title: "Add a group, or change what it grants",
+			Name: "save_group", Allow: a.administersATenant, Title: "Add a group, or change what it grants",
 			Description: "Add a group to a tenant, or change its description and the roles it " +
 				"grants. It works BY NAME inside that tenant: a name it does not hold is a new " +
 				"group, a name it holds is that group. Roles are named as list_roles spells them - a " +
@@ -58,7 +58,7 @@ func (a *API) grantTools() []mcp.Tool {
 			Call: a.toolSaveGroup,
 		},
 		{
-			Name: "delete_group", Allow: administersIdentity, Title: "Remove a group",
+			Name: "delete_group", Allow: a.administersATenant, Title: "Remove a group",
 			Description: "Remove a group from a tenant. Refused while members still hold it - " +
 				"deleting it would take their roles away without saying whose. The refusal counts them; " +
 				"list_members says who.",
@@ -69,7 +69,7 @@ func (a *API) grantTools() []mcp.Tool {
 			Call: a.toolDeleteGroup,
 		},
 		{
-			Name: "list_members", Allow: administersIdentity, Title: "List who is in a tenant", ReadOnly: true,
+			Name: "list_members", Allow: a.administersATenant, Title: "List who is in a tenant", ReadOnly: true,
 			Description: "The people in one tenant: their username, whether the membership is " +
 				"enabled, whether they administer it, and the groups they hold there - which is what " +
 				"decides the roles they carry INSIDE that tenant and nowhere else.",
@@ -79,7 +79,7 @@ func (a *API) grantTools() []mcp.Tool {
 			Call: a.toolListMembers,
 		},
 		{
-			Name: "save_member", Allow: administersIdentity, Title: "Put somebody in a tenant, with what they hold",
+			Name: "save_member", Allow: a.administersATenant, Title: "Put somebody in a tenant, with what they hold",
 			Description: "Join somebody to a tenant and set the groups they hold there, in one " +
 				"call: the account must exist, the membership is created if it is missing, and the " +
 				"groups REPLACE what they held. This is one decision - who holds what, where - and it " +
@@ -99,12 +99,43 @@ func (a *API) grantTools() []mcp.Tool {
 	}
 }
 
+// administersATenant is the REST rule behind these tools (tenantScoped): root,
+// or whoever administers at least one tenant - its owner or an ADMIN member.
+// Being an app admin is not it: the console refuses an app admin the groups
+// and members of a tenant they do not administer, and an agent must not be a
+// second door into what the console refuses.
+func (a *API) administersATenant(ctx context.Context) bool {
+	u := mcpActor(ctx)
+	if u.Root {
+		return true
+	}
+	if u.ID == "" {
+		return false
+	}
+	tenants, err := a.st.ListTenantsAdministeredBy(ctx, u.ID)
+	return err == nil && len(tenants) > 0
+}
+
 // tenantByName resolves what an agent typed - a name, an id, or nothing at all
-// in an installation with one organisation.
+// when the caller reaches a single organisation - among the tenants the caller
+// administers: all of them for root, their own for anybody else.
 func (a *API) tenantByName(ctx context.Context, given string) (store.Tenant, error) {
-	tenants, err := a.st.ListTenants(ctx)
+	actor := mcpActor(ctx)
+	var (
+		tenants []store.Tenant
+		err     error
+	)
+	if actor.Root {
+		tenants, err = a.st.ListTenants(ctx)
+	} else {
+		tenants, err = a.st.ListTenantsAdministeredBy(ctx, actor.ID)
+	}
 	if err != nil {
 		return store.Tenant{}, err
+	}
+	if len(tenants) == 0 {
+		return store.Tenant{}, fmt.Errorf("you administer no tenant: groups and members are their " +
+			"tenant's administrators' and root's")
 	}
 	given = strings.TrimSpace(given)
 	if given == "" {
@@ -115,7 +146,7 @@ func (a *API) tenantByName(ctx context.Context, given string) (store.Tenant, err
 		for _, t := range tenants {
 			names = append(names, t.Name)
 		}
-		return store.Tenant{}, fmt.Errorf("which tenant: this installation has %d (%s)",
+		return store.Tenant{}, fmt.Errorf("which tenant: you administer %d (%s)",
 			len(tenants), strings.Join(names, ", "))
 	}
 	for _, t := range tenants {
@@ -127,7 +158,7 @@ func (a *API) tenantByName(ctx context.Context, given string) (store.Tenant, err
 	for _, t := range tenants {
 		names = append(names, t.Name)
 	}
-	return store.Tenant{}, fmt.Errorf("no tenant is called %q: this installation has %s",
+	return store.Tenant{}, fmt.Errorf("no tenant you administer is called %q: you administer %s",
 		given, strings.Join(names, ", "))
 }
 

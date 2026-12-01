@@ -53,22 +53,34 @@ func Code(secret string, t time.Time) (string, error) {
 // Validate reports whether code is the TOTP for secret around now, tolerating
 // one step of clock skew on either side (the usual ±30s window). The digit
 // comparison is constant-time.
+//
+// It says nothing about whether the code was already used: a sign-in checks
+// that with ValidateStep, which names the step the code belongs to.
 func Validate(secret, code string, now time.Time) bool {
+	_, ok := ValidateStep(secret, code, now)
+	return ok
+}
+
+// ValidateStep is Validate, plus the time step (unix seconds / 30) the code
+// matched. A code is good for the whole window around it, so whoever saw it
+// typed could type it again: the caller records the step and refuses a code at
+// or below the last one it accepted.
+func ValidateStep(secret, code string, now time.Time) (int64, bool) {
 	code = strings.Join(strings.Fields(code), "")
 	if len(code) != digits {
-		return false
+		return 0, false
 	}
 	counter := now.Unix() / period
 	for _, skew := range []int64{0, -1, 1} {
 		want, err := hotp(secret, uint64(counter+skew))
 		if err != nil {
-			return false
+			return 0, false
 		}
 		if subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
-			return true
+			return counter + skew, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 // hotp is the RFC 4226 HMAC-based one-time password for a counter, which TOTP

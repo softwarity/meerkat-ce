@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // Issue reports on the DATA plane (ISSUE-01): the injected user-button panel
@@ -54,11 +55,7 @@ func issueErr(w http.ResponseWriter, status int, msg string) {
 
 // clip bounds a free-text context field without failing the report over it.
 func clip(s string, limit int) string {
-	s = strings.TrimSpace(s)
-	if len(s) > limit {
-		return s[:limit]
-	}
-	return s
+	return textclip.Clip(strings.TrimSpace(s), limit)
 }
 
 func (h *Handler) postIssue(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +63,7 @@ func (h *Handler) postIssue(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil || sess.Pending != "" {
 		issueErr(w, http.StatusUnauthorized, "sign in to report an issue")
 		return

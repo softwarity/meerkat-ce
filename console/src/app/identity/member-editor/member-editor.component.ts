@@ -9,6 +9,7 @@ import { LiveChangesService } from '../../shared/live-changes.service';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { LoginHistoryComponent } from '../login-history.component';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
+import { errorText } from '../../shared/http-error';
 
 // One member of an organisation, in the right drawer of the page that hosts
 // the members matrix. Two pages, each opened by its own button on the
@@ -100,7 +101,7 @@ export class MemberEditorComponent {
       },
       error: (e) => {
         this.saving.set(false);
-        this.error.set(typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Save_failed:Save failed`);
+        this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
       },
     });
   }

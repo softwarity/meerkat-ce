@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
 	netmail "net/mail"
 	"strings"
@@ -95,10 +96,16 @@ func (h *Handler) sendMail(ctx context.Context, msg mail.Message) error {
 // the database so every gateway counts the same attempts - see
 // internal/store/attempts.go for why that is not a map any more.
 //
-// Every method FAILS OPEN. If the database will not answer, refusing the
-// sign-in would turn a blip into a lockout, and the sign-in was going to fail
-// on the very next query anyway: it needs the user row.
+// Recording and clearing are best effort. COUNTING FAILS CLOSED: a count the
+// database will not give is answered as "over every limit", so the throttle
+// refuses rather than lets everything through. Answering 0 there turned any
+// trouble reading the counters - a lock, a full disk - into an unlimited
+// password guesser, which is exactly the moment somebody is hammering.
 type rateLimiter struct{ st *store.Store }
+
+// countUnknown is what count answers when the database would not count: more
+// than any limit a policy can name.
+const countUnknown = math.MaxInt32
 
 func newRateLimiter(st *store.Store) *rateLimiter { return &rateLimiter{st: st} }
 
@@ -113,10 +120,17 @@ func (l *rateLimiter) hit(ctx context.Context, key string) {
 func (l *rateLimiter) count(ctx context.Context, key string, window time.Duration) int {
 	n, err := l.st.CountAttempts(ctx, key, time.Now().Add(-window))
 	if err != nil {
-		slog.Warn("attempts not counted", "err", err)
-		return 0
+		slog.Warn("attempts not counted: refusing as if over the limit", "key", keyKind(key), "err", err)
+		return countUnknown
 	}
 	return n
+}
+
+// keyKind is the part of a counter key that names the counter ("totp",
+// "reg"...), for a log line that should not carry the address or the name.
+func keyKind(key string) string {
+	kind, _, _ := strings.Cut(key, "|")
+	return kind
 }
 
 // reset clears the key (a successful sign-in forgives the failures).
@@ -632,7 +646,7 @@ func (h *Handler) notifyAdminsNewAccount(ctx context.Context, u store.User) {
 // showAccountPending is the waiting room (AUTH-12): signed in, confirmed, but
 // no access granted yet - offer the public routes meanwhile.
 func (h *Handler) showAccountPending(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.sm.Resolve(r.Context(), r)
+	sess, err := h.browserSession(r)
 	if err != nil {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

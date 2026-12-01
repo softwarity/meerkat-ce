@@ -80,7 +80,7 @@ func (a *API) getAgentSetting(w http.ResponseWriter, r *http.Request) {
 func (a *API) putAgentSetting(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body agentSetting
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	before := agentSetting{Enabled: a.agentEnabled(r.Context())}

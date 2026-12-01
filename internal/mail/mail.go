@@ -172,8 +172,16 @@ func failed(err error, lost bool, format string, args ...any) error {
 	return se
 }
 
-// Send delivers msg through cfg. The dial is bounded; every failure names the
-// step so an admin can act on it.
+// sendTimeout bounds a whole send when the caller set no deadline of its own:
+// the connection, the handshake, the authentication and the message. A relay
+// that accepts the connection and then says nothing held its caller - the
+// daily digest, a queue worker - for as long as the operating system kept
+// the socket. A variable so a test can wait less than a minute.
+var sendTimeout = 60 * time.Second
+
+// Send delivers msg through cfg. The whole exchange is bounded (sendTimeout,
+// or the caller's own deadline); every failure names the step so an admin can
+// act on it.
 func Send(ctx context.Context, cfg Config, msg Message) error {
 	if !cfg.Configured() {
 		return fmt.Errorf("mail: SMTP is not configured (a host and a sender address are required; " +
@@ -189,17 +197,25 @@ func Send(ctx context.Context, cfg Config, msg Message) error {
 	}
 	addr := net.JoinHostPort(cfg.Host, fmt.Sprint(port))
 
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, sendTimeout)
+		defer cancel()
+	}
 	d := net.Dialer{Timeout: 10 * time.Second}
 	var conn net.Conn
 	if cfg.Security == "tls" {
-		conn, err = tls.DialWithDialer(&d, "tcp", addr, &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12})
+		// The implicit-TLS dial honours the context too: its handshake is
+		// where a relay that accepts and never answers would hold the caller.
+		td := tls.Dialer{NetDialer: &d, Config: &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}}
+		conn, err = td.DialContext(ctx, "tcp", addr)
 	} else {
 		conn, err = d.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
 		return failed(err, false, "mail: connect %s", addr)
 	}
-	// A relay that stops answering holds nobody past the caller's deadline.
+	// A relay that stops answering holds nobody past the deadline.
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	}

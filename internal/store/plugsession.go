@@ -167,16 +167,10 @@ func (s *Store) ReleaseNodePlugHolds(ctx context.Context, node, end string) ([]P
 	if err != nil {
 		return nil, fmt.Errorf("store: node plug holds: %w", err)
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("store: node plug holds: %w", err)
-		}
-		ids = append(ids, id)
+	ids, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: node plug holds: %w", err)
 	}
-	_ = rows.Close()
 	var ended []PlugSession
 	for _, id := range ids {
 		ps, last, err := s.ReleasePlugSession(ctx, id, node, end, "")

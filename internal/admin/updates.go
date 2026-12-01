@@ -81,7 +81,7 @@ func (a *API) getUpdates(w http.ResponseWriter, r *http.Request, _ store.User) {
 func (a *API) putUpdates(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var body updatesPayload
 	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed setting: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed setting: "+err.Error())
 		return
 	}
 	ctx := r.Context()

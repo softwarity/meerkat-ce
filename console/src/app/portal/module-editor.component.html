@@ -1,6 +1,6 @@
 <div class="head">
   <h2>{{ data().title }}</h2>
-  <button matIconButton (click)="closed.emit()" matTooltip="Close" i18n-matTooltip="@@Close"><mat-icon>close</mat-icon></button>
+  <button matIconButton (click)="closed.emit()" matTooltip="Close" i18n-matTooltip="@@Close" i18n-aria-label="@@Close" aria-label="Close"><mat-icon>close</mat-icon></button>
 </div>
 
 @if (data().existing) {
@@ -11,9 +11,9 @@
     <!-- The arrows point the way the entry's own surface runs: across for a
          row of tabs, down for a rail or the links list. -->
     <button matIconButton [disabled]="!data().canUp" (click)="moved.emit(-1)"
-            [matTooltip]="data().horizontal ? moveLeft : moveUp"><mat-icon>{{ data().horizontal ? 'arrow_back' : 'arrow_upward' }}</mat-icon></button>
+            [matTooltip]="data().horizontal ? moveLeft : moveUp" [attr.aria-label]="data().horizontal ? moveLeft : moveUp"><mat-icon>{{ data().horizontal ? 'arrow_back' : 'arrow_upward' }}</mat-icon></button>
     <button matIconButton [disabled]="!data().canDown" (click)="moved.emit(1)"
-            [matTooltip]="data().horizontal ? moveRight : moveDown"><mat-icon>{{ data().horizontal ? 'arrow_forward' : 'arrow_downward' }}</mat-icon></button>
+            [matTooltip]="data().horizontal ? moveRight : moveDown" [attr.aria-label]="data().horizontal ? moveRight : moveDown"><mat-icon>{{ data().horizontal ? 'arrow_forward' : 'arrow_downward' }}</mat-icon></button>
     <!-- One way to change level: Move under, whose list is the top level
          first, then the containers. A container never moves into another. -->
     @if (data().kind !== 'container' && !data().mobile) {
@@ -35,13 +35,13 @@
     }
     <span class="grow"></span>
     @if (data().kind === 'container') {
-      <button matIconButton (click)="addedSub.emit()" matTooltip="Add a sub-module" i18n-matTooltip="@@Portal_add_submodule">
+      <button matIconButton (click)="addedSub.emit()" matTooltip="Add a sub-module" i18n-matTooltip="@@Portal_add_submodule" i18n-aria-label="@@Portal_add_submodule" aria-label="Add a sub-module">
         <mat-icon>add</mat-icon>
       </button>
     }
     <mat-slide-toggle [checked]="!disabled()" (change)="toggleDisabled(!$event.checked)"
                       matTooltip="Enabled" i18n-matTooltip="@@Enabled" />
-    <button matIconButton (click)="removed.emit()" matTooltip="Remove" i18n-matTooltip="@@Remove"><mat-icon>delete</mat-icon></button>
+    <button matIconButton (click)="removed.emit()" matTooltip="Remove" i18n-matTooltip="@@Remove" i18n-aria-label="@@Remove" aria-label="Remove"><mat-icon>delete</mat-icon></button>
   </div>
 }
 
@@ -121,7 +121,7 @@
         <mat-button-toggle value="svg">SVG</mat-button-toggle>
       </mat-button-toggle-group>
       @if (icon()) {
-        <button matIconButton (click)="icon.set('')" matTooltip="Clear" i18n-matTooltip="@@Portal_clear_icon"><mat-icon>close</mat-icon></button>
+        <button matIconButton (click)="icon.set('')" matTooltip="Clear" i18n-matTooltip="@@Portal_clear_icon" i18n-aria-label="@@Portal_clear_icon" aria-label="Clear"><mat-icon>close</mat-icon></button>
       }
     </div>
 
@@ -129,7 +129,8 @@
       <mat-form-field appearance="outline" class="icon-search">
         <mat-icon matPrefix>search</mat-icon>
         <input matInput [value]="query()" (input)="onQuery($any($event.target).value)"
-               placeholder="Search icons" i18n-placeholder="@@Portal_search_icons_ph" autocomplete="off" />
+               placeholder="Search icons" i18n-placeholder="@@Portal_search_icons_ph" autocomplete="off"
+               aria-label="Search icons" i18n-aria-label="@@Portal_search_icons_ph" />
       </mat-form-field>
       <div class="icon-grid">
         @for (i of results(); track i.name) {
@@ -154,6 +155,7 @@
       }
       <mat-form-field appearance="outline" class="icon-paste" appFileDrop (filesDropped)="loadSvg($event[0])">
         <textarea matInput rows="6" [value]="icon()" (input)="icon.set($any($event.target).value)"
+                  aria-label="SVG code" i18n-aria-label="@@Portal_svg_code"
                   placeholder="&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;&lt;path d=&quot;...&quot;/&gt;&lt;/svg&gt;"></textarea>
       </mat-form-field>
     }

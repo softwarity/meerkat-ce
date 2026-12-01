@@ -34,7 +34,7 @@
       <span class="badge" i18n="@@Recommended">Recommended</span>
       <code class="path">{{ discoveryUrl() }}</code>
       <span class="spacer"></span>
-      <button matIconButton (click)="copy(discoveryUrl())" i18n-matTooltip="@@Copy" matTooltip="Copy">
+      <button matIconButton (click)="copy(discoveryUrl())" i18n-matTooltip="@@Copy" matTooltip="Copy" i18n-aria-label="@@Copy" aria-label="Copy">
         <mat-icon>content_copy</mat-icon>
       </button>
     </div>
@@ -47,7 +47,7 @@
         <span class="lbl" i18n="@@Issuer_internal">Issuer (internal)</span>
         <code class="path">{{ iss }}</code>
         <span class="spacer"></span>
-        <button matIconButton (click)="copy(iss)" i18n-matTooltip="@@Copy" matTooltip="Copy">
+        <button matIconButton (click)="copy(iss)" i18n-matTooltip="@@Copy" matTooltip="Copy" i18n-aria-label="@@Copy" aria-label="Copy">
           <mat-icon>content_copy</mat-icon>
         </button>
       </div>
@@ -69,7 +69,7 @@
         <span class="lbl" i18n="@@Oidc_discovery_public">OIDC discovery (public)</span>
         <code class="path">{{ pub }}</code>
         <span class="spacer"></span>
-        <button matIconButton (click)="copy(pub)" i18n-matTooltip="@@Copy" matTooltip="Copy">
+        <button matIconButton (click)="copy(pub)" i18n-matTooltip="@@Copy" matTooltip="Copy" i18n-aria-label="@@Copy" aria-label="Copy">
           <mat-icon>content_copy</mat-icon>
         </button>
       </div>
@@ -78,7 +78,7 @@
       <span class="lbl" i18n="@@JWKS_endpoint">JWKS</span>
       <code class="path">{{ jwksUrl() }}</code>
       <span class="spacer"></span>
-      <button matIconButton (click)="copy(jwksUrl())" i18n-matTooltip="@@Copy" matTooltip="Copy">
+      <button matIconButton (click)="copy(jwksUrl())" i18n-matTooltip="@@Copy" matTooltip="Copy" i18n-aria-label="@@Copy" aria-label="Copy">
         <mat-icon>content_copy</mat-icon>
       </button>
     </div>

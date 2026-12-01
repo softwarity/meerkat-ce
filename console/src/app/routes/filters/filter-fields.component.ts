@@ -308,13 +308,13 @@ export class MaintenanceFilterComponent {
 // scannable and the sentence has the width it needs. The charset is dropped
 // from the suggestions for the same reason - it can still be typed.
 const CONTENT_TYPES: { value: string; what: string }[] = [
-  { value: 'application/json', what: 'What an API answers' },
-  { value: 'text/plain', what: 'A bare value: a name, a token' },
-  { value: 'text/html', what: 'A page or a fragment' },
-  { value: 'application/problem+json', what: 'A JSON error (RFC 9457)' },
+  { value: 'application/json', what: $localize`:@@Content_type_json:What an API answers` },
+  { value: 'text/plain', what: $localize`:@@Content_type_text:A bare value: a name, a token` },
+  { value: 'text/html', what: $localize`:@@Content_type_html:A page or a fragment` },
+  { value: 'application/problem+json', what: $localize`:@@Content_type_problem:A JSON error (RFC 9457)` },
   { value: 'application/xml', what: 'XML' },
   { value: 'text/csv', what: 'CSV' },
-  { value: 'application/javascript', what: 'A small script to inject' },
+  { value: 'application/javascript', what: $localize`:@@Content_type_js:A small script to inject` },
 ];
 
 
@@ -377,7 +377,7 @@ const CONTENT_TYPES: { value: string; what: string }[] = [
       <!-- What the answer IS comes before what it says: the type and the code
            are decided once, the body is written after. -->
       <mat-form-field>
-        <mat-label>Content type</mat-label>
+        <mat-label i18n="@@Content_type">Content type</mat-label>
         <input
           matInput
           [matAutocomplete]="ct"
@@ -403,24 +403,24 @@ const CONTENT_TYPES: { value: string; what: string }[] = [
       <div class="body">
         <app-respond-editor [value]="body()" (changed)="set('body', $event)" />
         <div class="vars">
-          <p class="lead">
+          <p class="lead" i18n="@@Respond_vars_lead">
             Sent as typed, except what is between
             <code>&#123;&#123;</code> and <code>&#125;&#125;</code>, replaced by a value about the caller.
           </p>
           <dl>
             <dt><code>{{ GOOD }}</code></dt>
-            <dd>
+            <dd i18n="@@Respond_var_username">
               the caller's name, <strong>quoted and escaped</strong>. Always use <code>json</code>:
               <code>{{ BAD }}</code> breaks on a name holding a quote.
             </dd>
             <dt><code>{{ WRAP }}</code></dt>
-            <dd>the roles as one-key objects: <code>{{ WRAP_OUT }}</code>. Empty list if the caller holds none.</dd>
+            <dd i18n="@@Respond_var_wrap">the roles as one-key objects: <code>{{ WRAP_OUT }}</code>. Empty list if the caller holds none.</dd>
             <dt><code>{{ JOIN }}</code></dt>
-            <dd>the roles as one string: <code>ROLE_A,ROLE_B</code>.</dd>
+            <dd i18n="@@Respond_var_join">the roles as one string: <code>ROLE_A,ROLE_B</code>.</dd>
             <dt><code>{{ IFELSE }}</code></dt>
-            <dd>two answers in one route. Nobody is signed in when the route has no access rule.</dd>
+            <dd i18n="@@Respond_var_ifelse">two answers in one route. Nobody is signed in when the route has no access rule.</dd>
           </dl>
-          <p class="also">
+          <p class="also" i18n="@@Respond_vars_also">
             Also available: <code>.UserID</code> <code>.Fullname</code> <code>.Email</code> <code>.Tenant</code>
             <code>.TenantID</code> <code>.Timezone</code> <code>.Roles</code>. For a shape none of the above
             covers, loop: <code>{{ LOOP }}</code>, with <code>{{ COMMA }}</code> to separate the elements.
@@ -433,7 +433,6 @@ const CONTENT_TYPES: { value: string; what: string }[] = [
 export class RespondFilterComponent {
   readonly spec = model.required<Spec>();
   protected readonly contentTypes = CONTENT_TYPES;
-  protected readonly EXAMPLE = '{"name": {{json .Username}}, "authorities": {{json (wrap "authority" .Roles)}}}';
   protected readonly GOOD = '{{json .Username}}';
   protected readonly BAD = '"{{.Username}}"';
   protected readonly JOIN = '{{join "," .Roles}}';

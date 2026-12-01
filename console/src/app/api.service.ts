@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, defer, firstValueFrom, from, map, switchMap } from 'rxjs';
 
 // The developer tunnel (DEV-11), Infra, Plug. Mirrors admin.plugAnswer.
 export interface PlugSetting {
@@ -2612,10 +2612,6 @@ export interface PageLayout {
   side?: string;
 }
 
-// The catalogue, in the order the Layout tab offers it. Mirrors
-// store.PageLayouts on the server, which is what validates a save.
-export const PAGE_LAYOUTS = ['centered', 'split', 'drawer', 'banner', 'bare'] as const;
-
 // The navigation portal (PORTAL-01). `layout` says which surface carries the
 // PARENTS: 'header' puts them in a top strip (children in a rail), 'rail' puts
 // them in a rail (children in a top strip). `side` is which edge the rail
@@ -2761,9 +2757,6 @@ export interface PortalSubEntry {
   disabled?: boolean;
   overlay?: boolean;
 }
-
-export const PORTAL_LAYOUTS = ['header', 'rail'] as const;
-export const PORTAL_DISPLAYS = ['both', 'icon', 'label'] as const;
 
 // One icon as the picker gets it from the backend catalogue: a Material
 // Symbols name and its SVG (viewBox + path). The chosen svg is what gets stored
@@ -3553,12 +3546,6 @@ export class ApiService {
     return this.http.get<User[]>('/api/users');
   }
 
-  lookupUser(username: string): Observable<{ id: string; username: string; fullname: string }> {
-    return this.http.get<{ id: string; username: string; fullname: string }>('/api/users/lookup', {
-      params: { username },
-    });
-  }
-
   // invite: the person is mailed a link to choose their password and none is
   // shown (AUTH-25); otherwise the answer carries the one-time password.
   createUser(user: Partial<User>, invite = false): Observable<CreatedUser> {
@@ -3827,17 +3814,31 @@ export class ApiService {
     return this.http.get<Settings>('/api/settings');
   }
 
-  saveSettings(s: Settings): Observable<Settings> {
+  private saveSettings(s: Settings): Observable<Settings> {
     return this.http.put<Settings>('/api/settings', s);
   }
 
-  // Sends one test message through the STORED SMTP config (save first).
-  // Empty recipient: the server falls back to the caller's account email.
-  testSmtp(to: string): Observable<{ sent: string }> {
-    return this.http.post<{ sent: string }>('/api/settings/mail-relay/test', {
-      to,
+  // PUT /api/settings replaces the whole object and carries no revision: a
+  // write built on what a screen read when it opened puts back, field by
+  // field, whatever somebody changed since. So a change reads the settings
+  // again right before writing and applies only itself on top, and the writes
+  // go one after the other: two switches flipped in a row both land.
+  private settingsWrites: Promise<unknown> = Promise.resolve();
+
+  updateSettings(change: Partial<Settings> | ((s: Settings) => Partial<Settings>)): Observable<Settings> {
+    return defer(() => {
+      const write = () =>
+        firstValueFrom(
+          this.settings().pipe(
+            switchMap((s) => this.saveSettings({ ...s, ...(typeof change === 'function' ? change(s) : change) })),
+          ),
+        );
+      const done = this.settingsWrites.then(write, write);
+      this.settingsWrites = done.catch(() => undefined);
+      return from(done);
     });
   }
+
 
   // The audit trail, scoped server-side to the caller (root/app-admin see all,
   // a tenant admin only their tenants'). Filters ride as query params.

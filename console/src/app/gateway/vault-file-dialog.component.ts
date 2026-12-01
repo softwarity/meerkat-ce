@@ -8,6 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiService, VaultImportReport } from '../api.service';
 import { FileButtonComponent } from '../shared/file-pick';
+import { errorText } from '../shared/http-error';
+import { saveText } from '../shared/save-text';
 
 export interface VaultFileDialogData {
   mode: 'export' | 'import';
@@ -282,12 +284,7 @@ export class VaultFileDialogComponent {
     this.api.exportVault(this.passphrase()).subscribe({
       next: (text) => {
         this.busy.set(false);
-        const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'meerkat-vault.json';
-        a.click();
-        URL.revokeObjectURL(url);
+        saveText('meerkat-vault.json', text, 'application/json');
         this.ref.close();
       },
       error: (err: unknown) => {
@@ -312,9 +309,8 @@ export class VaultFileDialogComponent {
   }
 
   private fail(err: unknown): void {
-    const e = err as { error?: { error?: string } };
     this.snack.open(
-      typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+      errorText(err),
       undefined,
       { duration: 8000 },
     );

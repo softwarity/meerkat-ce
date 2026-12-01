@@ -14,6 +14,7 @@ import { MeService } from '../../me.service';
 import { TenantScope } from '../tenant-scope';
 import { TenantsService } from '../../shared/tenants.service';
 import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
+import { errorText } from '../../shared/http-error';
 
 // The tenant's General section (a child route of the tenant layout): identity,
 // the organisation's own fields (MODEL-03) and working hours, committed
@@ -118,9 +119,8 @@ export class TenantGeneralComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          const e = err as { error?: { error?: string } };
           this.snack.open(
-            typeof e?.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`,
+            errorText(err),
             undefined,
             { duration: 4000 },
           );

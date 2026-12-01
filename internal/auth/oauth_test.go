@@ -169,12 +169,21 @@ func TestAnAgentConnectsWithoutACopiedSecret(t *testing.T) {
 		t.Error("an authorisation code was accepted twice")
 	}
 
-	// 6. So: approve again, and exchange properly.
+	// 6. So: approve again, and exchange properly - with the redirect_uri the
+	// request named, as RFC 6749 asks: a code is not spent for another address.
+	location = postForm(t, srv.URL+"/oauth/authorize", form, cookie)
+	back, _ = url.Parse(location)
+	if _, err := exchange(t, meta.TokenEndpoint, url.Values{
+		"grant_type": {"authorization_code"}, "code": {back.Query().Get("code")},
+		"client_id": {reg.ClientID}, "code_verifier": {verifier}, "redirect_uri": {"http://127.0.0.1:60002/callback"},
+	}); err == nil {
+		t.Error("a code was exchanged for another redirect_uri than the one it was sent to")
+	}
 	location = postForm(t, srv.URL+"/oauth/authorize", form, cookie)
 	back, _ = url.Parse(location)
 	tokens, err := exchange(t, meta.TokenEndpoint, url.Values{
 		"grant_type": {"authorization_code"}, "code": {back.Query().Get("code")},
-		"client_id": {reg.ClientID}, "code_verifier": {verifier},
+		"client_id": {reg.ClientID}, "code_verifier": {verifier}, "redirect_uri": {ask.Get("redirect_uri")},
 	})
 	if err != nil {
 		t.Fatalf("exchanging the code: %v", err)

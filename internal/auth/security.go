@@ -8,6 +8,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/filters"
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/textclip"
 )
 
 // passwordCost is the bcrypt cost every local password is hashed at (SEC-05).
@@ -101,12 +102,9 @@ func (h *Handler) securityIn(r *http.Request, action string, u store.User, tenan
 	if h.adminPlane {
 		target = store.AuditTargetConsole
 	}
-	name := u.Username
-	if len(name) > 100 {
-		// A name field is a free text box, and the trail must stay bounded
-		// whatever somebody pastes into it.
-		name = name[:100]
-	}
+	// A name field is a free text box, and the trail must stay bounded
+	// whatever somebody pastes into it, on a character boundary.
+	name := textclip.Clip(u.Username, 100)
 	ip, peer := filters.ClientAndPeer(r)
 	ev := store.AuditEvent{
 		ActorID: u.ID, Action: action, Target: target,

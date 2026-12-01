@@ -37,6 +37,7 @@ import { FormFieldComponent } from '../../shared/form-field.component';
 import { JsonEditorComponent } from '../../shared/json-editor.component';
 import { SnippetComponent } from '../../shared/snippet.component';
 import { IdentityDrawer } from '../identity-drawer';
+import { errorText } from '../../shared/http-error';
 
 // The notification builder on a tenant's page (NOTIF-05): a guided form, the
 // message it writes on a second tab - the very JSON a service publishes on
@@ -495,7 +496,7 @@ export class TenantNotificationComposeComponent {
       error: (e: HttpErrorResponse) => {
         this.sending.set(false);
         const field = typeof e.error?.field === 'string' ? e.error.field : '';
-        const message = typeof e.error?.error === 'string' ? e.error.error : $localize`:@@Request_failed:Request failed`;
+        const message = errorText(e);
         // The server's sentence, shown as one.
         this.refusal.set({ field, message: message.charAt(0).toUpperCase() + message.slice(1) });
         if (['expires', 'id', 'mail'].includes(field)) this.moreOpen.set(true);

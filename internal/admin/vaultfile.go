@@ -61,7 +61,7 @@ func (a *API) registerVaultFile(mux Mux) {
 func (a *API) exportVault(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var req vaultFileRequest
 	if err := decodeStrict(r, &req); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	if err := vault.CheckPassphrase(req.Passphrase); err != nil {
@@ -105,8 +105,8 @@ func (a *API) exportVault(w http.ResponseWriter, r *http.Request, actor store.Us
 // importVault opens the file and writes what the caller may write.
 func (a *API) importVault(w http.ResponseWriter, r *http.Request, actor store.User) {
 	var req vaultFileRequest
-	if err := decodeStrict(r, &req); err != nil {
-		writeErr(w, http.StatusBadRequest, "malformed request: "+err.Error())
+	if err := decodeUpTo(r, &req, maxVaultFileBody); err != nil {
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error())
 		return
 	}
 	var file vault.PortableFile
