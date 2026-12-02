@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.29.1
+
+<!-- release: built=2026-12-02T14:29:36Z migrates=true -->
+- **This version migrates the database** (schema 114 to 115). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **A phone paired through a phone test address no longer blocks the sign-in once that
   address has closed.** It could not answer any more, yet the sign-in still waited on it.
   It now offers the code instead, or has an authenticator app set up when the phone was
