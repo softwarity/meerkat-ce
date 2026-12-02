@@ -519,6 +519,5 @@
   "phonePairOff": "Zatwierdzanie logowań na telefonie jest wyłączone na tej bramie.",
   "openOnPhone": "Otwórz na moim telefonie",
   "openOnPhoneHint": "Zeskanowany w Meerkat Companion ten kod otwiera stronę, z której przychodzisz.",
-  "mobileLocalOnly": "%s jest znany tylko w tej sieci: telefon sparujesz tu tylko w tej sieci lub przez VPN, a aplikacja otworzy Twoje aplikacje tylko tam.",
-  "mobileLocalApprove": "Aby zatwierdzać logowania z dowolnego miejsca, dodaj telefon w sekcji Bezpieczeństwo."
+  "mobileLocalOnly": "%s jest znany tylko w tej sieci: telefon sparujesz tu tylko w tej sieci lub przez VPN, a aplikacja otworzy Twoje aplikacje tylko tam."
 }

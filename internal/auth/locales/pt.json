@@ -519,6 +519,5 @@
   "phonePairOff": "A aprovação de inícios de sessão num telefone está desativada neste gateway.",
   "openOnPhone": "Abrir no meu telefone",
   "openOnPhoneHint": "Lido com o Meerkat Companion, este código abre a página de onde veio.",
-  "mobileLocalOnly": "%s só é conhecido nesta rede: um telefone emparelha-se aqui apenas nesta rede ou pela sua VPN, e a aplicação só abre as suas aplicações aí.",
-  "mobileLocalApprove": "Para aprovar os seus inícios de sessão em qualquer lugar, adicione antes o telefone em Segurança."
+  "mobileLocalOnly": "%s só é conhecido nesta rede: um telefone emparelha-se aqui apenas nesta rede ou pela sua VPN, e a aplicação só abre as suas aplicações aí."
 }

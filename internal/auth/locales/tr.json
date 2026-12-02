@@ -519,6 +519,5 @@
   "phonePairOff": "Telefonda giriş onayı bu ağ geçidinde kapalı.",
   "openOnPhone": "Telefonumda aç",
   "openOnPhoneHint": "Meerkat Companion ile tarandığında bu kod geldiğiniz sayfayı açar.",
-  "mobileLocalOnly": "%s yalnızca bu ağda biliniyor: bir telefon burada yalnızca bu ağda veya VPN'iniz üzerinden eşleşir ve uygulama uygulamalarınızı yalnızca orada açar.",
-  "mobileLocalApprove": "Girişlerinizi her yerden onaylamak için telefonu bunun yerine Güvenlik'e ekleyin."
+  "mobileLocalOnly": "%s yalnızca bu ağda biliniyor: bir telefon burada yalnızca bu ağda veya VPN'iniz üzerinden eşleşir ve uygulama uygulamalarınızı yalnızca orada açar."
 }

@@ -519,6 +519,5 @@
   "phonePairOff": "Phê duyệt đăng nhập trên điện thoại đang tắt trên cổng này.",
   "openOnPhone": "Mở trên điện thoại của tôi",
   "openOnPhoneHint": "Khi quét bằng Meerkat Companion, mã này mở trang bạn vừa xem.",
-  "mobileLocalOnly": "%s chỉ được biết trong mạng này: điện thoại chỉ ghép nối ở đây qua mạng này hoặc VPN của bạn, và ứng dụng chỉ mở các ứng dụng của bạn ở đó.",
-  "mobileLocalApprove": "Để phê duyệt đăng nhập từ bất cứ đâu, hãy thêm điện thoại trong Bảo mật."
+  "mobileLocalOnly": "%s chỉ được biết trong mạng này: điện thoại chỉ ghép nối ở đây qua mạng này hoặc VPN của bạn, và ứng dụng chỉ mở các ứng dụng của bạn ở đó."
 }

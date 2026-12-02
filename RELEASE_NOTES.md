@@ -23,8 +23,7 @@
   asks no further proof.
 - **The Mobile app page warns before a phone scans an address known on this network only**
   (a local name, a name that does not resolve, or private addresses only): a phone pairs
-  there on that network or through a VPN, and approving sign-ins from Security needs no
-  address at all.
+  there on that network or through a VPN.
 - **API changes.** `GET /api/settings` carries `phoneRelay`, the last check of the push
   relay (read only). Turning `mfaPhoneApproval` on is no longer refused on the community
   image.

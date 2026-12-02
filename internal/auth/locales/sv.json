@@ -519,6 +519,5 @@
   "phonePairOff": "Att godkänna inloggningar på en telefon är avstängt på denna gateway.",
   "openOnPhone": "Öppna på min telefon",
   "openOnPhoneHint": "Skannad med Meerkat Companion öppnar den här koden sidan du kom från.",
-  "mobileLocalOnly": "%s är bara känd i det här nätverket: en telefon paras här bara i det här nätverket eller via ert VPN, och appen öppnar dina program bara där.",
-  "mobileLocalApprove": "För att godkänna dina inloggningar var du än är, lägg i stället till telefonen under Säkerhet."
+  "mobileLocalOnly": "%s är bara känd i det här nätverket: en telefon paras här bara i det här nätverket eller via ert VPN, och appen öppnar dina program bara där."
 }

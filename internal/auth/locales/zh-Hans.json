@@ -519,6 +519,5 @@
   "phonePairOff": "此网关已关闭手机批准登录。",
   "openOnPhone": "在我的手机上打开",
   "openOnPhoneHint": "用 Meerkat Companion 扫描后，此代码会打开您来自的页面。",
-  "mobileLocalOnly": "%s 仅在此网络中可识别：手机只能在此网络或通过您的 VPN 在此配对，应用也只能在那里打开您的应用程序。",
-  "mobileLocalApprove": "若要随时随地批准登录，请改为在安全设置中添加手机。"
+  "mobileLocalOnly": "%s 仅在此网络中可识别：手机只能在此网络或通过您的 VPN 在此配对，应用也只能在那里打开您的应用程序。"
 }
