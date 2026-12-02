@@ -15,6 +15,10 @@
 - **Open on my phone** (Enterprise): a phone icon in the portal bar, or an entry of the
   account button without a portal bar, opens the page in front of you in the Meerkat
   Companion app, pairing the phone first when it is not yet.
+- **The Mobile app page warns before a phone scans an address known on this network only**
+  (a local name, a name that does not resolve, or private addresses only): a phone pairs
+  there on that network or through a VPN, and approving sign-ins from Security needs no
+  address at all.
 - **API changes.** `GET /api/settings` carries `phoneRelay`, the last check of the push
   relay (read only). Turning `mfaPhoneApproval` on is no longer refused on the community
   image.

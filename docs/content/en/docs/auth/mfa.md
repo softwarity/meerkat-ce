@@ -176,6 +176,8 @@ checked at* and the time, or that it is unreachable, with the reason.
 4. Scan it with the app. The page names the phone that scanned, its name and model.
 5. Type on the page the six-digit code the app shows.
 
+![The profile's Approve sign-ins on a phone page after Confirm it is you: the store links, the phones that approve the account (none yet), and the QR code to scan with Meerkat Companion, which carries no address of the gateway](img/console/phone-profile.webp)
+
 The same page lists the phones that approve the account, each with **Remove**.
 Such a phone belongs to the **account**, not to a tenant: the second factor
 comes before the tenant is chosen. In the app it shows *Approves your

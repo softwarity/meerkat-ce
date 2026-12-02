@@ -1889,6 +1889,13 @@ const SHOTS = [
   {
     file: 'phone-approval', on: phoneBrowser, prepare: seedMobile, act: approveFromPhone, cleanup: dropPhone,
   },
+  // Approving sign-ins on a phone, in every edition: the profile's Security
+  // entry, the QR drawn once the person confirmed it is them, paired through
+  // the push relay (no address of the gateway in it).
+  {
+    file: 'phone-profile', on: phoneBrowser, path: '/profile/phone', prepare: allowPhoneApproval, settle: 1200,
+    act: showPhoneQr,
+  },
   // Test mode open (MOBILE-08): the Mobile screen with the temporary address,
   // the time it closes and who opened it, the console's banner above.
   {
@@ -2084,6 +2091,27 @@ async function scanFromPhone(page) {
   ({ id: phone.id, code: phone.code } = await r.json());
   await api.dispose();
   await page.locator('#mb-codebox:not([hidden])').waitFor();
+  await page.waitForTimeout(600);
+}
+// The approval switched on by root: the profile then offers its entry.
+async function allowPhoneApproval() {
+  const root = await request.newContext({ storageState: `${tmp}/state.json` });
+  const settings = await (await root.get(`${ADMIN}/api/settings`)).json();
+  const on = await root.put(`${ADMIN}/api/settings`, { data: { ...settings, mfaPhoneApproval: true } });
+  if (!on.ok()) throw new Error(`phone approval: ${on.status()} ${await on.text()}`);
+  await root.dispose();
+}
+// The profile's page for the phones that approve: Confirm it is you, then the
+// QR, which the page asks the gateway for.
+async function showPhoneQr(page) {
+  const prove = page.locator('a.ph-prove');
+  if (await prove.isVisible()) {
+    await prove.click();
+    await page.getByText('My password', { exact: true }).click();
+    await page.locator('input[name=password]').fill('Capture-User-Password-1');
+    await page.locator('input[name=password]').press('Enter');
+  }
+  await page.locator('#ph-qr[src^="data:"]').waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
 }
 // The code typed, the phone given its approval key, the approval switched
