@@ -117,3 +117,10 @@ updates:
     groups:
       test-servers:
         patterns: ["*"]
+    # osixia/openldap 2.x is a rewrite of the image, not a newer OpenLDAP in
+    # the same box: its entrypoint no longer knows `--copy-service` and the
+    # container never comes up healthy (tried 2026-12-02). Moving to it is a
+    # migration of the bench, done by hand; patches of 1.x still come.
+    ignore:
+      - dependency-name: osixia/openldap
+        update-types: ["version-update:semver-major"]
