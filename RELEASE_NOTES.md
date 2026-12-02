@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.30.0
+
+<!-- release: built=2026-12-02T19:12:03Z migrates=true -->
+- **This version migrates the database** (schema 115 to 116). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **Sign-in approval on a phone is in every edition, Community included.** A person adds a
   phone from their profile, *Security*, *Approve sign-ins on a phone*, with the free Meerkat
   Companion app: a QR code, then the code the app shows. The pairing and the answers go
