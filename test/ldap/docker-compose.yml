@@ -8,18 +8,21 @@
 #   make ldap-down    stop and forget
 services:
   openldap:
-    image: osixia/openldap:1.5.0
+    # 2.x: OpenLDAP 2.6 on Alpine, run as a user (ports 3890/6360 inside),
+    # seeded once by slapadd from the data LDIFs. The suffix entry comes from
+    # the image, the people and groups from init.ldif.
+    image: osixia/openldap:2.6.15
     container_name: meerkat-openldap
-    command: --copy-service
     environment:
-      LDAP_ORGANISATION: "Example Inc."
-      LDAP_DOMAIN: "example.com"
-      LDAP_ADMIN_PASSWORD: "adminpassword"
-      LDAP_TLS: "false"
+      OPENLDAP_BOOTSTRAP_ORGANIZATION: "Example Inc."
+      OPENLDAP_BOOTSTRAP_SUFFIX: "dc=example,dc=com"
+      # cn=admin,dc=example,dc=com / adminpassword, what the tests bind with
+      # (slappasswd -s adminpassword: the image takes only a hash).
+      OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED: "{SSHA}eywMbst5dMNZKV0VzWrCSui3T5ogXORA"
     ports:
-      - "3389:389"
+      - "3389:3890"
     volumes:
-      - ./openldap/init.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/init.ldif:ro
+      - ./openldap/init.ldif:/container/services/openldap-bootstrap/assets/ldif/data/custom/90-init.ldif:ro
     # Two rhythms, and the second one is the one that matters on a laptop: a
     # probe every few seconds is right while `make ldap-up` is waiting for the
     # thing to come up, and wrong for the rest of the day. `interval` never
@@ -27,7 +30,7 @@ services:
     # container on this machine put together, and each probe is a process spawn
     # through the VM, which is what actually costs.
     healthcheck:
-      test: ["CMD", "ldapsearch", "-x", "-H", "ldap://localhost", "-b", "dc=example,dc=com", "-D", "cn=admin,dc=example,dc=com", "-w", "adminpassword"]
+      test: ["CMD", "ldapsearch", "-x", "-H", "ldap://localhost:3890", "-b", "dc=example,dc=com", "-D", "cn=admin,dc=example,dc=com", "-w", "adminpassword"]
       start_period: 60s
       start_interval: 2s
       interval: 60s
