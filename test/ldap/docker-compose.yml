@@ -8,7 +8,7 @@
 #   make ldap-down    stop and forget
 services:
   openldap:
-    image: osixia/openldap:1.5.0
+    image: osixia/openldap:2.6.15
     container_name: meerkat-openldap
     command: --copy-service
     environment:
