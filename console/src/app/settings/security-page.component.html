@@ -29,23 +29,26 @@
         <ng-container i18n="@@Allow_email_code">Allow a one-time code by e-mail</ng-container>
       </mat-slide-toggle>
 
-      <!-- Approving on the paired phone: a second factor of its own, which
-           each person turns on in the Meerkat app. -->
-      <div ee-feature="mobile">
-        <p class="hint text-muted" i18n="@@MFA_phone_approval_hint" style="margin-top:16px;">
-          The sign-in page shows a number, typed on the paired phone. Each person turns it on in the Meerkat app.
+      <!-- Approving on a phone: a second factor of its own, in every
+           edition. Each person adds a phone from their profile; the phone and
+           the gateway only need to reach the push relay. -->
+      <p class="hint text-muted" i18n="@@MFA_phone_approval_hint_2" style="margin-top:16px;">
+        The sign-in page shows a number, typed on the person's phone in the Meerkat Companion app.
+        Each person adds a phone on their profile, Security. The gateway needs no public address,
+        only to reach push.softwarity.io.
+      </p>
+      <mat-slide-toggle [checked]="mfaPhoneApproval()" (change)="setNow(mfaPhoneApproval, 'mfaPhoneApproval', $event.checked)">
+        <ng-container i18n="@@Allow_phone_approval_2">Allow approving sign-ins on a phone</ng-container>
+      </mat-slide-toggle>
+      @if (mfaPhoneApproval() && phoneRelay(); as relay) {
+        <p class="hint" [class.text-error]="!relay.ok" [class.text-muted]="relay.ok">
+          @if (relay.ok) {
+            <ng-container i18n="@@Phone_relay_ok">Push relay reachable, checked at {{ relay.at | date: 'shortTime' }}.</ng-container>
+          } @else {
+            <ng-container i18n="@@Phone_relay_down">Push relay unreachable at {{ relay.at | date: 'shortTime' }}: {{ relay.problem }}. Phones cannot approve until the gateway reaches push.softwarity.io.</ng-container>
+          }
         </p>
-        <div class="flex items-center gap-2">
-          <mat-slide-toggle [checked]="mfaPhoneApproval()" (change)="setNow(mfaPhoneApproval, 'mfaPhoneApproval', $event.checked)">
-            <ng-container i18n="@@Allow_phone_approval">Allow approving sign-ins on a paired phone</ng-container>
-          </mat-slide-toggle>
-          <app-ee-lock
-            feature="mobile"
-            i18n-why="@@Phone_approval_ee_why"
-            why="Approve a sign-in on the Meerkat app, by typing the number the page shows."
-          />
-        </div>
-      </div>
+      }
     </mat-card>
 
     <mat-card appearance="outlined">

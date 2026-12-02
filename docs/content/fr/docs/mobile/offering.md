@@ -17,7 +17,9 @@ bref, est sur [L'application Meerkat](/docs/mobile/overview).
 
 > [!NOTE] **Édition Enterprise.**
 > L'écran Mobile et tout ce que l'application demande à la gateway viennent avec
-> l'image Enterprise.
+> l'image Enterprise. Pas l'approbation des connexions sur un téléphone : elle est
+> dans toutes les éditions et ne demande pas que l'application soit proposée ici
+> (voir [Approuver les connexions](#approuver-les-connexions)).
 
 Vous ne publiez rien, n'avez ni compte Apple ni compte Google et n'écrivez aucun
 code mobile : vous choisissez, dans la console, les pages que l'application
@@ -38,8 +40,10 @@ qu'une application placée derrière la gateway doit savoir est sur
   `https://apps.example.com`, jamais sous un chemin comme
   `https://example.com/gateway/` : l'application reçoit le schéma et l'hôte, et
   rien d'autre.
-  Une gateway sans nom public, sur un portable ou un hôte interne, s'essaie
-  quand même avec un téléphone : voir [Mode test](/docs/mobile/test-mode).
+  Une gateway sans nom public, sur un portable ou un hôte interne, peut quand
+  même essayer les menus de l'application avec un téléphone : voir
+  [Mode test](/docs/mobile/test-mode). L'approbation des connexions n'en a pas
+  besoin.
 - **Une sortie vers le relais de push**, pour les notifications et les demandes
   de connexion qui atteignent un téléphone application fermée : du HTTPS
   sortant vers `https://push.softwarity.io`, rien d'entrant. Il est fixe : seul
@@ -208,11 +212,15 @@ faut un appareil à vous, appairé avec les notifications autorisées (voir
 
 ## Approuver les connexions
 
-Un téléphone appairé peut servir de second facteur : la page de connexion
-affiche deux chiffres, l'application les demande, et la biométrie du téléphone
-signe la réponse. Vous l'autorisez sur **Application, Security**
-(`/application/security`) avec l'interrupteur **Allow approving sign-ins on a paired
-phone** ; chacun l'active ensuite dans l'application. Voir
+Un téléphone peut servir de second facteur : la page de connexion affiche deux
+chiffres, l'application les demande, et la biométrie du téléphone signe la
+réponse. C'est dans toutes les éditions, et cela ne demande pas que l'application
+soit proposée ici. Vous l'autorisez sur **Application, Security**
+(`/application/security`) avec l'interrupteur **Allow approving sign-ins on a
+phone** ; chacun ajoute ensuite un téléphone depuis son profil, **Sécurité**, par
+le relais de push de Softwarity, sans adresse de la gateway que le téléphone
+aurait à joindre. Un téléphone déjà appairé ici peut approuver lui aussi : la
+personne l'active dans le menu de l'application. Voir
 [Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone) pour les règles, et
 ce que la désactiver fait aux comptes qui en dépendaient.
 

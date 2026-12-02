@@ -507,5 +507,16 @@
   "mobileTestClosed": "Test adresi kapandı",
   "mailPhoneOffSubject": "%s hesabınız için telefonda onay kapatıldı",
   "mailPhoneOffIntro": "Bir yönetici, eşleştirilmiş telefonda giriş onayını kapattı. Bu, %s hesabınızın ikinci adımıydı.",
-  "mailPhoneOffOutro": "Bir sonraki girişinizde bunun yerine bir doğrulama uygulaması ayarlamanız istenecek."
+  "mailPhoneOffOutro": "Bir sonraki girişinizde bunun yerine bir doğrulama uygulaması ayarlamanız istenecek.",
+  "phoneProfileTitle": "Girişleri telefonda onayla",
+  "phoneProfileIntro": "Girişlerinizi telefonunuzda Meerkat Companion uygulamasıyla onaylayın. Telefonun yalnızca internete ihtiyacı var: bu ağ geçidine hiç ulaşması gerekmez.",
+  "phoneProfileScan": "2. Bu kodu Meerkat Companion ile tarayın",
+  "phoneProfileNone": "Henüz hiçbir telefon girişlerinizi onaylamıyor.",
+  "phoneKindApp": "Companion uygulaması",
+  "phoneKindApproval": "Girişlerinizi onaylar",
+  "phoneRecovery": "Kurtarma kodlarınızı saklayın: telefon kaybolursa veya çevrimdışıysa içeri girmenizi sağlar.",
+  "phonePairExpired": "Bu kodun süresi doldu veya zaten kullanıldı: profilinizde yeniden gösterin.",
+  "phonePairOff": "Telefonda giriş onayı bu ağ geçidinde kapalı.",
+  "openOnPhone": "Telefonumda aç",
+  "openOnPhoneHint": "Meerkat Companion ile tarandığında bu kod geldiğiniz sayfayı açar."
 }

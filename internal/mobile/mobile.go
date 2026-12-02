@@ -16,6 +16,7 @@ import (
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/events"
 	"github.com/softwarity/meerkat/internal/notifier"
+	"github.com/softwarity/meerkat/internal/phone"
 	"github.com/softwarity/meerkat/internal/session"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -92,6 +93,10 @@ type Deps struct {
 	// Test is what the phone test address needs from the deployment
 	// (MOBILE-08).
 	Test TestDeps
+	// Phone approves sign-ins on phones (MOBILE-06, every edition): a
+	// device of the app approves through it, and its requests are checked by
+	// it.
+	Phone *phone.Core
 }
 
 // TestDeps is the deployment's side of the phone test address (MOBILE-08).

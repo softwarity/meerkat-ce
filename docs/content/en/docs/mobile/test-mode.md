@@ -2,7 +2,7 @@
 title: Test mode
 section: Meerkat Companion
 order: 189
-summary: Pair the Meerkat app with a gateway that has no public name, a laptop or an internal host, through a temporary address that Cloudflare opens and that only the app can use.
+summary: Try the Meerkat app's menus on a gateway that has no public name, a laptop or an internal host, through a temporary address that Cloudflare opens and that only the app can use.
 ---
 
 # Test mode
@@ -11,6 +11,10 @@ The app pairs with a gateway it can reach over HTTPS, under the gateway's own
 host name. A gateway on a laptop (`https://localhost:8443`) or behind an
 internal name has neither for a phone: test mode gives it one for a while,
 without a DNS record of yours and without opening a port.
+
+Test mode is only useful to try the app's **menus**. Approving sign-ins on a
+phone does not need it: the phone goes through Softwarity's push relay and never
+reaches the gateway (see [Two-factor](/docs/auth/mfa#approving-on-a-phone)).
 
 > [!NOTE] **Enterprise edition.**
 > Test mode comes with the Enterprise image, like the rest of the app.

@@ -12,9 +12,9 @@ application d'authentification. Deux compléments l'entourent : un code par e-ma
 jour où l'application d'authentification n'est pas à portée de main, et les navigateurs de
 confiance pour que le code ne soit pas demandé à chaque connexion.
 
-Le code, sa solution de secours par e-mail et les navigateurs de confiance sont
-disponibles dans les éditions Community et Enterprise ;
-[l'approbation sur un téléphone](#approuver-sur-un-tlphone) relève de l'édition Enterprise.
+Le code, sa solution de secours par e-mail, les navigateurs de confiance et
+[l'approbation sur un téléphone](#approuver-sur-un-tlphone) sont disponibles dans
+les éditions Community et Enterprise.
 
 ![Application > Security : la carte Two-factor, avec Require two-factor for everyone et Allow a one-time code by e-mail, au-dessus de Sign in by e-mail et de la durée de session](img/console/security.webp)
 
@@ -162,26 +162,63 @@ two-factor* est cochée ne sont pas sollicitées (voir plus haut).
 
 ## Approuver sur un téléphone
 
-**Édition Enterprise.** À côté du code, une connexion peut être approuvée sur le téléphone
-appairé au compte par l'application Meerkat : la page de connexion affiche deux chiffres,
-l'application les demande, et la biométrie du téléphone signe la réponse. Cela compte comme
-second facteur. **Application > Security**, *Allow approving sign-ins on a paired phone*,
-puis chacun l'active dans l'application, sur un téléphone déjà appairé
-([L'appairer](/docs/mobile/using#lappairer)).
+À côté du code, une connexion peut être approuvée sur un téléphone, dans toutes les
+éditions : la page de connexion affiche deux chiffres, la personne les tape dans
+l'application **Meerkat Companion** (gratuite, sur l'App Store et Google Play), et la
+biométrie du téléphone signe la réponse. Cela compte comme second facteur. C'est
+**désactivé** à la livraison : activez *Allow approving sign-ins on a phone* dans
+**Application > Security**. La carte dit alors si le relais de push répond : *Push relay
+reachable, checked at* suivi de l'heure, ou qu'il est injoignable, avec la raison.
 
 ![La page de connexion après le mot de passe, pour un compte dont le téléphone approuve les connexions : Approve on your phone, avec les deux chiffres que demande l'application](img/console/phone-approval.webp)
 
-*Not me*, sur le téléphone, refuse la connexion et prévient le compte par e-mail. Trois
-refus d'affilée suspendent l'approbation pendant un quart d'heure ; le code reste ouvert
-pendant ce temps. Ce que la personne voit sur le téléphone est sur
-[Utiliser l'application Meerkat](/docs/mobile/using#approuver-vos-connexions).
+### Ajouter un téléphone, côté utilisateur
 
-**La désactiver** - l'interrupteur, ou l'application mobile tout entière - ne laisse
-personne avec son seul mot de passe. Un compte dont le téléphone était le seul second
-facteur est dirigé vers la configuration d'une application d'authentification à sa
-prochaine connexion, que le second facteur soit exigé pour lui ou non, et en est prévenu
-par e-mail quand un relais est configuré. Ses téléphones gardent leur clé d'approbation :
-réactiver l'approbation les lui rend tels quels.
+1. Connecté, ouvrez votre profil (`/profile`), **Sécurité**, puis **Approbation sur mobile**. La page est `/profile/phone`.
+2. Installez **Meerkat Companion** depuis les liens des stores de la page.
+3. **Confirmez que c'est vous** (voir [Confirmer que c'est bien vous](/docs/auth/flow-pages#confirmer-que-cest-bien-vous)) : la page affiche alors un QR code.
+4. Scannez-le avec l'application. La page nomme le téléphone qui a scanné, son nom et son modèle.
+5. Saisissez sur la page le code à six chiffres qu'affiche l'application.
+
+La même page liste les téléphones qui approuvent le compte, chacun avec **Retirer**. Un
+tel téléphone appartient au **compte**, pas à un tenant : le second facteur vient avant
+le choix du tenant. Dans l'application, il affiche *Valide vos connexions*, sans menu.
+Dans l'édition Enterprise, une application appairée pour
+[les menus de l'application](/docs/mobile/overview) peut approuver elle aussi
+([Approuver vos connexions](/docs/mobile/using#approuver-vos-connexions)).
+
+### Par le relais de push
+
+L'appairage et les réponses passent par le relais de push de Softwarity,
+`push.softwarity.io`, scellés de bout en bout : le relais ne lit rien et ne peut pas
+forger une approbation. Le téléphone ne joint jamais la gateway, et le QR code ne porte
+aucune adresse de celle-ci. Une gateway sur un portable, dans le réseau d'une
+entreprise ou connue seulement par un nom interne propose l'approbation, du moment
+qu'elle joint `https://push.softwarity.io` (sortie HTTPS) et que le téléphone a
+Internet.
+
+Ce que le téléphone change ensuite, un nouveau jeton de push ou son propre retrait dans
+l'application, atteint la gateway en quelques minutes : la gateway relève sa boîte au
+relais toutes les quelques minutes.
+
+### À la connexion
+
+*Not me*, sur le téléphone, refuse la connexion et prévient le compte par e-mail. Un
+nombre faux refuse aussi. Trois refus d'affilée suspendent l'approbation pendant un
+quart d'heure ; le code reste ouvert pendant ce temps. Un navigateur de confiance se
+passe du téléphone comme il se passe du code. Ce que la personne voit sur le téléphone
+est sur [Utiliser l'application Meerkat](/docs/mobile/using#approuver-vos-connexions).
+
+Si le relais est injoignable, la page de connexion propose le code ou un code de
+secours à la place. **Gardez vos codes de secours**, a fortiori quand le téléphone est
+votre seul second facteur.
+
+**La désactiver** ne laisse personne avec son seul mot de passe. Un compte dont le
+téléphone était le seul second facteur est dirigé vers la configuration d'une
+application d'authentification à sa prochaine connexion, que le second facteur soit
+exigé pour lui ou non, et en est prévenu par e-mail quand un relais est configuré. Ses
+téléphones gardent leur clé d'approbation : réactiver l'approbation les lui rend tels
+quels.
 
 ## Le seul manque à anticiper
 

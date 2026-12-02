@@ -15,6 +15,8 @@ pour la personne qui l'utilise ; le côté administrateur est sur
 
 > [!NOTE] **Édition Enterprise.**
 > L'application s'appaire à une gateway qui tourne avec l'image Enterprise.
+> L'approbation de vos connexions fait exception : elle fonctionne avec toutes les
+> éditions, Community comprise (voir [Approuver vos connexions](#approuver-vos-connexions)).
 
 L'application est proposée quand votre administrateur l'a activée. Vous trouvez
 alors un lien **Application mobile** dans votre profil, qu'ouvre le menu du
@@ -63,6 +65,19 @@ page nomme sous le QR code quand il y en a plusieurs. Pour appairer le même
 téléphone avec un autre tenant, passez votre session dans celui-ci et affichez
 de nouveau le QR code. Une session dans aucun tenant n'a pas de page
 Application mobile.
+
+## Ouvrir sur mon téléphone
+
+Une page ouverte dans le navigateur s'ouvre sur votre téléphone en un scan : l'icône
+de téléphone dans la barre du portail, à côté de la cloche, ou **Ouvrir sur mon
+téléphone** dans le bouton du compte quand il n'y a pas de barre du portail. Elle mène
+à la page **Application mobile** de votre profil, cette page nommée. Son QR code
+appaire le téléphone dans le tenant de votre session et ouvre la page dans
+l'application ; sur un téléphone déjà appairé avec cette gateway, il ouvre la page
+tout de suite.
+
+Contrairement à l'approbation de vos connexions, cela demande que le téléphone joigne
+la gateway : son nom public, le réseau de l'entreprise ou un VPN.
 
 ## Plusieurs comptes et tenants sur un téléphone
 
@@ -150,12 +165,29 @@ sur chaque appairage de la liste, et sur **Notifications** dans le menu.
 
 Quand la gateway l'autorise, votre téléphone peut approuver vos connexions dans
 n'importe quel navigateur, à la place d'un code (voir
-[Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone)).
+[Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone)). Cela fonctionne dans
+toutes les éditions, et le téléphone n'a besoin que d'Internet : il parle au relais
+de push de Softwarity, jamais à la gateway, si bien qu'une gateway sur un portable ou
+dans le réseau d'une entreprise le propose aussi.
 
-**Activez-la** avec **Valider les connexions** dans le menu d'un appairage. Le
-téléphone a besoin d'un verrouillage de l'écran : l'activer demande sa
-biométrie ou son code. Elle vaut pour votre compte, sur cette gateway : un seul
-appairage suffit, quel que soit son tenant.
+**Ajoutez un téléphone** depuis votre profil, **Sécurité**, **Approbation sur
+mobile** :
+
+1. Installez **Meerkat Companion**, gratuite : la page renvoie vers les stores.
+2. **Confirmez que c'est vous** : la page affiche alors un QR code.
+3. Scannez-le avec l'application. La page nomme le téléphone qui a scanné, son nom
+   et son modèle.
+4. Saisissez sur la page le code à six chiffres qu'affiche l'application.
+
+Ce téléphone est celui de votre compte, pas d'un tenant : dans l'application, il
+affiche *Valide vos connexions*, sans menu. La même page du profil liste les
+téléphones qui approuvent votre compte, chacun avec **Retirer**.
+
+**Avec l'application déjà appairée** (édition Enterprise), activez-la plutôt avec
+**Valider les connexions** dans le menu d'un appairage. Le téléphone a besoin d'un
+verrouillage de l'écran : l'activer demande sa biométrie ou son code. Elle vaut pour
+votre compte, sur cette gateway : un seul appairage suffit, quel que soit son
+tenant.
 
 **Puis, à une connexion :**
 
@@ -177,7 +209,12 @@ un code**, sur la page, reste offert tout du long.
 **Ce n'était pas moi** refuse la connexion et vous prévient par e-mail : la
 personne qui a essayé connaît votre mot de passe, changez-le. Un nombre faux
 refuse aussi. Trois refus d'affilée suspendent l'approbation pendant un quart
-d'heure ; le code fonctionne toujours.
+d'heure ; le code fonctionne toujours. Un navigateur de confiance se passe du
+téléphone, comme il se passe du code.
+
+Si le relais de push est injoignable, la page propose un code de votre application
+d'authentification ou un code de secours à la place. Gardez vos codes de secours, a
+fortiori quand le téléphone est votre seul second facteur.
 
 Si la biométrie du téléphone change, désactivez puis réactivez l'approbation.
 
@@ -188,6 +225,9 @@ Si la biométrie du téléphone change, désactivez puis réactivez l'approbatio
   l'oublie et ses notifications cessent.
 - **Depuis votre profil** : **Application mobile**, **Vos appareils**,
   **Retirer**. Cela met fin à la session que son application avait ouverte.
+- **Un téléphone qui ne fait qu'approuver vos connexions** : profil, **Sécurité**,
+  **Approbation sur mobile**, **Retirer**. Retiré dans l'application, il
+  disparaît de la gateway en quelques minutes.
 
 Un appairage retiré ailleurs, par vous ou par un administrateur, ou que votre
 compte a perdu (un tenant quitté, un mot de passe réinitialisé), dit sur le
@@ -200,7 +240,9 @@ Depuis un ordinateur, tout de suite :
 
 1. Votre **profil**, **Application mobile**, **Vos appareils** : **Retirer**
    chaque appairage de ce téléphone, un par tenant. Ses sessions se terminent,
-   et il ne reçoit plus vos notifications ni n'approuve plus vos connexions.
+   et il ne reçoit plus vos notifications ni n'approuve plus vos connexions. Un
+   téléphone qui ne fait qu'approuver vos connexions se retire depuis **Sécurité**,
+   **Approbation sur mobile**.
 2. Si le téléphone servait à approuver vos connexions, connectez-vous avec un
    code de votre application d'authentification, ou un code de secours.
 3. Si vous ne pouvez pas vous connecter, un administrateur le retire de votre

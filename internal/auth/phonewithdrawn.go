@@ -39,13 +39,10 @@ func (h *Handler) phoneWithdrawn(ctx context.Context, userID string) (bool, erro
 }
 
 // phoneApprovalOn says whether a sign-in may be approved on a phone at all:
-// the approval is on, and the app is offered in at least one format.
+// the administrator's switch alone, in every edition (the app's own menus,
+// Enterprise, are not needed to approve).
 func phoneApprovalOn(ctx context.Context, st *store.Store) bool {
-	if !st.PhoneApprovalEnabled(ctx) {
-		return false
-	}
-	cfg := st.Mobile(ctx)
-	return cfg.Phone.Enabled || cfg.Tablet.Enabled
+	return st.PhoneApprovalEnabled(ctx)
 }
 
 // PhoneApprovalWatch is the administrator's hook: called BEFORE a change that

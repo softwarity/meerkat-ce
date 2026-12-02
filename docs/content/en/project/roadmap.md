@@ -76,9 +76,12 @@ transform it, an access rule decides, and what happened is visible afterwards.
 - **Meerkat Companion** (Enterprise): the app Softwarity publishes on the App
   Store and Google Play, filled by your gateway. A person pairs it from their
   profile, and finds your applications' phone or tablet menu in it, signed in,
-  with native notifications and sign-in approval. The integrator writes no
-  mobile code and goes through no store review. See
-  [Meerkat Companion](/product/companion).
+  with native notifications. The integrator writes no mobile code and goes
+  through no store review. See [Meerkat Companion](/product/companion).
+- **Sign-in approval on a phone** (every edition): the same app approves a
+  person's sign-ins, paired from their profile through the push relay, so the
+  phone never needs to reach the gateway. See
+  [Two-factor](/docs/auth/mfa#approving-on-a-phone).
 
 ## Being finished
 

@@ -507,5 +507,16 @@
   "mobileTestClosed": "Adresă de test închisă",
   "mailPhoneOffSubject": "Aprobarea pe telefon este dezactivată pentru contul dumneavoastră %s",
   "mailPhoneOffIntro": "Un administrator a dezactivat aprobarea conectărilor pe un telefon asociat. Era al doilea factor al contului dumneavoastră %s.",
-  "mailPhoneOffOutro": "La următoarea conectare vi se va cere să configurați în schimb o aplicație de autentificare."
+  "mailPhoneOffOutro": "La următoarea conectare vi se va cere să configurați în schimb o aplicație de autentificare.",
+  "phoneProfileTitle": "Aprobă autentificările pe telefon",
+  "phoneProfileIntro": "Aprobă-ți autentificările pe telefon cu aplicația Meerkat Companion. Telefonul are nevoie doar de Internet: nu trebuie să ajungă niciodată la acest gateway.",
+  "phoneProfileScan": "2. Scanează acest cod cu Meerkat Companion",
+  "phoneProfileNone": "Niciun telefon nu îți aprobă încă autentificările.",
+  "phoneKindApp": "Aplicația Companion",
+  "phoneKindApproval": "Îți aprobă autentificările",
+  "phoneRecovery": "Păstrează codurile de recuperare: te lasă să intri dacă telefonul e pierdut sau offline.",
+  "phonePairExpired": "Acest cod a expirat sau a fost deja folosit: afișează-l din nou în profil.",
+  "phonePairOff": "Aprobarea autentificărilor pe telefon este dezactivată pe acest gateway.",
+  "openOnPhone": "Deschide pe telefonul meu",
+  "openOnPhoneHint": "Scanat cu Meerkat Companion, acest cod deschide pagina de unde vii."
 }

@@ -1839,6 +1839,12 @@ const profileSecurityBody = `    <style>
             <span class="mfa-state">{{if .Passkeys}}{{len .Passkeys}}{{end}} &rsaquo;</span>
           </a>
           {{end}}
+          {{if .PhoneApproval}}
+          <a class="mfa-link" href="/profile/phone">
+            <span class="mfa-label">{{.T.phoneProfileTitle}}</span>
+            <span class="mfa-state">&rsaquo;</span>
+          </a>
+          {{end}}
           {{if .Authorities}}
           <a class="mfa-link" href="/profile/authorities">
             <span class="mfa-label">{{.T.authorities}}</span>
@@ -3371,6 +3377,9 @@ type profileSecurityData struct {
 	// passkey section disappears (the ceremonies refuse server-side too).
 	PasskeysAllowed bool
 	Passkeys        []passkeyView
+	// PhoneApproval offers the phones that approve sign-ins (MOBILE-06): the
+	// administrator allowed it, and its page lives on the data plane.
+	PhoneApproval bool
 	// APITokens mirrors the gateway-wide personal-token policy (AUTH-16).
 	APITokens bool
 	// Authorities are the redirect authorities this person may connect their
@@ -3912,6 +3921,7 @@ func (h *Handler) renderProfileSecurity(w http.ResponseWriter, r *http.Request, 
 	}
 	data.MFARequired, _ = h.st.MFARequiredForUser(r.Context(), sess.UserID)
 	data.PasskeysAllowed = h.passkeysOffered(r.Context())
+	data.PhoneApproval = !h.adminPlane && phoneProfile != nil && phoneProfile(r.Context())
 	// Personal tokens call the DATA plane's routes, and their pages live there:
 	// offering the entry from the console would lead to a 404 and, worse, to
 	// the belief that this is where control-plane tokens are made (they are

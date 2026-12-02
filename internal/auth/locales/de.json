@@ -507,5 +507,16 @@
   "mobileTestClosed": "Testadresse geschlossen",
   "mailPhoneOffSubject": "Die Bestätigung per Telefon ist für Ihr %s-Konto ausgeschaltet",
   "mailPhoneOffIntro": "Ein Administrator hat die Bestätigung von Anmeldungen auf einem gekoppelten Telefon ausgeschaltet. Sie war der zweite Faktor Ihres %s-Kontos.",
-  "mailPhoneOffOutro": "Bei Ihrer nächsten Anmeldung werden Sie gebeten, stattdessen eine Authenticator-App einzurichten."
+  "mailPhoneOffOutro": "Bei Ihrer nächsten Anmeldung werden Sie gebeten, stattdessen eine Authenticator-App einzurichten.",
+  "phoneProfileTitle": "Anmeldungen am Telefon bestätigen",
+  "phoneProfileIntro": "Bestätigen Sie Ihre Anmeldungen auf Ihrem Telefon mit der App Meerkat Companion. Das Telefon braucht nur Internet: Es muss dieses Gateway nie erreichen.",
+  "phoneProfileScan": "2. Scannen Sie diesen Code mit Meerkat Companion",
+  "phoneProfileNone": "Noch kein Telefon bestätigt Ihre Anmeldungen.",
+  "phoneKindApp": "Companion-App",
+  "phoneKindApproval": "Bestätigt Ihre Anmeldungen",
+  "phoneRecovery": "Bewahren Sie Ihre Wiederherstellungscodes auf: Sie lassen Sie hinein, wenn das Telefon verloren oder offline ist.",
+  "phonePairExpired": "Dieser Code ist abgelaufen oder wurde bereits verwendet: Zeigen Sie ihn in Ihrem Profil erneut an.",
+  "phonePairOff": "Das Bestätigen von Anmeldungen am Telefon ist auf diesem Gateway ausgeschaltet.",
+  "openOnPhone": "Auf meinem Telefon öffnen",
+  "openOnPhoneHint": "Mit Meerkat Companion gescannt, öffnet dieser Code die Seite, von der Sie kommen."
 }

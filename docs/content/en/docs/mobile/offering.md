@@ -17,7 +17,8 @@ account's sign-ins. What it gives, in short, is on
 
 > [!NOTE] **Enterprise edition.**
 > The Mobile screen and everything the app asks of the gateway come with the
-> Enterprise image.
+> Enterprise image. Approving sign-ins on a phone does not: it is in every
+> edition and needs no app offered here (see [Approving sign-ins](#approving-sign-ins)).
 
 You publish nothing, hold no Apple or Google account and write no mobile code:
 you choose, in the console, which pages the app offers.
@@ -36,8 +37,9 @@ gateway should know is on [Applications in the app](/docs/mobile/applications).
   `https://apps.example.com`, never under a path such as
   `https://example.com/gateway/`: the app is given the scheme and the host, and
   nothing else.
-  A gateway with no public name, on a laptop or an internal host, can still be
-  tried with a phone: see [Test mode](/docs/mobile/test-mode).
+  A gateway with no public name, on a laptop or an internal host, can still try
+  the app's menus with a phone: see [Test mode](/docs/mobile/test-mode).
+  Approving sign-ins does not need it.
 - **A way out to the push relay**, for the notifications and the sign-in
   requests that reach a phone with the app closed: outbound HTTPS to
   `https://push.softwarity.io`, nothing coming in. It is fixed: only
@@ -198,10 +200,14 @@ device of your own, paired with notifications allowed (see
 
 ## Approving sign-ins
 
-A paired phone can be a second factor: the sign-in page shows two digits, the
-app asks for them, and the phone's biometrics sign the answer. You allow it on
+A phone can be a second factor: the sign-in page shows two digits, the app asks
+for them, and the phone's biometrics sign the answer. It is in every edition,
+and it does not need the app to be offered here. You allow it on
 **Application, Security** (`/application/security`) with the switch **Allow
-approving sign-ins on a paired phone**; then each person turns it on in the app. See
+approving sign-ins on a phone**; then each person adds a phone from their
+profile, **Security**, through Softwarity's push relay, with no address of the
+gateway for the phone to reach. A phone already paired here can approve too:
+the person turns it on in the app's menu. See
 [Two-factor](/docs/auth/mfa#approving-on-a-phone) for the rules, and what
 turning it off does to the accounts that relied on it.
 

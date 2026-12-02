@@ -507,5 +507,16 @@
   "mobileTestClosed": "Testadressen stängd",
   "mailPhoneOffSubject": "Godkännande på telefonen är avstängt för ditt %s-konto",
   "mailPhoneOffIntro": "En administratör har stängt av godkännande av inloggningar på en kopplad telefon. Det var den andra faktorn för ditt %s-konto.",
-  "mailPhoneOffOutro": "Vid nästa inloggning blir du ombedd att konfigurera en autentiseringsapp i stället."
+  "mailPhoneOffOutro": "Vid nästa inloggning blir du ombedd att konfigurera en autentiseringsapp i stället.",
+  "phoneProfileTitle": "Godkänn inloggningar på en telefon",
+  "phoneProfileIntro": "Godkänn dina inloggningar på telefonen med appen Meerkat Companion. Telefonen behöver bara internet: den behöver aldrig nå denna gateway.",
+  "phoneProfileScan": "2. Skanna den här koden med Meerkat Companion",
+  "phoneProfileNone": "Ingen telefon godkänner dina inloggningar ännu.",
+  "phoneKindApp": "Companion-appen",
+  "phoneKindApproval": "Godkänner dina inloggningar",
+  "phoneRecovery": "Spara dina återställningskoder: de släpper in dig om telefonen tappas bort eller är offline.",
+  "phonePairExpired": "Den här koden har gått ut eller redan använts: visa den igen i din profil.",
+  "phonePairOff": "Att godkänna inloggningar på en telefon är avstängt på denna gateway.",
+  "openOnPhone": "Öppna på min telefon",
+  "openOnPhoneHint": "Skannad med Meerkat Companion öppnar den här koden sidan du kom från."
 }

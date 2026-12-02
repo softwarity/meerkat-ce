@@ -19,7 +19,6 @@ import (
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/license"
-	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -1440,10 +1439,14 @@ type settingsPayload struct {
 	SessionTTL     string               `json:"sessionTTL"`
 	MFARequired    bool                 `json:"mfaRequired"` // gateway-wide second-factor policy (MFA-04)
 	MFAEmailOTP    bool                 `json:"mfaEmailOtp"` // second-factor-by-mail fallback (MFA-02)
-	// MFAPhoneApproval lets a sign-in be approved on the paired phone
-	// (MOBILE-06), a second factor beside the code. Enterprise: turning it on
-	// needs the mobile app in the image.
+	// MFAPhoneApproval lets a sign-in be approved on a paired phone
+	// (MOBILE-06), a second factor beside the code, in every edition: each
+	// person adds a phone from their profile, through the push relay.
 	MFAPhoneApproval bool `json:"mfaPhoneApproval"`
+	// PhoneRelay is the last check of the push relay the approval goes
+	// through (read only: the gateway writes it, every few minutes, while the
+	// approval is on).
+	PhoneRelay *phoneRelayState `json:"phoneRelay,omitempty"`
 	// EmailSignin opens signing in with a mailed code INSTEAD of a password
 	// (AUTH-16). Data plane only, and the second factor still runs behind it.
 	EmailSignin     bool                       `json:"emailSignin"`
@@ -1527,6 +1530,10 @@ func (a *API) loadSettingsPayload(ctx context.Context) (settingsPayload, error) 
 	}
 	p.MFAEmailOTP = a.st.MFAEmailOTPEnabled(ctx)
 	p.MFAPhoneApproval = a.st.PhoneApprovalEnabled(ctx)
+	var relay phoneRelayState
+	if err := a.st.GetSetting(ctx, store.SettingPhoneRelay, &relay); err == nil {
+		p.PhoneRelay = &relay
+	}
 	p.EmailSignin = a.st.EmailSigninEnabled(ctx)
 	p.PasswordPolicy = a.st.GetPasswordPolicy(ctx)
 	tb, err := a.st.GetTrustedBrowserPolicy(ctx)
@@ -1679,14 +1686,6 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 			return
 		}
 	}
-	// Approving on the phone needs the phone's app, which only the
-	// Enterprise image carries. Gated on turning it ON: turning it off is
-	// always allowed.
-	if p.MFAPhoneApproval && !before.MFAPhoneApproval && !mobile.Linked() {
-		writeErr(w, http.StatusUnprocessableEntity, "approving sign-ins on a paired phone is part of the Enterprise "+
-			"edition, and this is the Community edition: leave mfaPhoneApproval false")
-		return
-	}
 	// Rate limiting (SEC-10): sane bounds; 0 attempts disables a limiter.
 	if p.RateLimit.LoginAttempts < 0 || p.RateLimit.LoginAttempts > 1000 ||
 		p.RateLimit.TotpAttempts < 0 || p.RateLimit.TotpAttempts > 100 ||
@@ -1817,4 +1816,12 @@ func checkedPreferences(u store.User) error {
 		}
 	}
 	return store.ValidCurrency(u.Currency)
+}
+
+// phoneRelayState is what the Security screen says of the push relay: the
+// gateway's last check (internal/phone).
+type phoneRelayState struct {
+	OK      bool   `json:"ok"`
+	At      string `json:"at"`
+	Problem string `json:"problem,omitempty"`
 }

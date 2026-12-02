@@ -13,7 +13,8 @@ users install it, pair it with their account from their profile, and find on
 their phone what the gateway already does for them on the web.
 
 > [!NOTE] **Enterprise edition.**
-> The app pairs with a gateway running the Enterprise image.
+> The app's menus and notifications need a gateway running the Enterprise
+> image. Sign-in approval works with every edition, Community included.
 
 ## What it gives
 
@@ -35,7 +36,11 @@ opens the page it leads to, in the app.
 **Sign-in approval on the phone.** A second factor beside the authenticator
 code: the sign-in page shows two digits, the person types them on the phone,
 and the phone's biometrics sign the answer. It works for a sign-in in any
-browser, a shared computer or one an automated test drives.
+browser, a shared computer or one an automated test drives. It is in every
+edition and needs no app offered by the administrator: each person adds a
+phone from their profile, **Security**, and the phone and the gateway only
+need to reach Softwarity's push relay, so a gateway with no public name offers
+it too (see [Two-factor](/docs/auth/mfa#approving-on-a-phone)).
 
 And around them:
 
@@ -46,6 +51,9 @@ And around them:
   applications offer them, kept on the account as on the web;
 - **a Home Screen shortcut** per application and tenant, its icon your logo
   with the tenant's initials;
+- **Open on my phone**: a phone icon in the portal bar, or an entry in the
+  account button, leads to a QR code that opens the current page in the app (see
+  [Open on my phone](/docs/mobile/using#open-on-my-phone));
 - **paired phones in the console**: an administrator sees an account's or a
   member's phones and removes one, a lost phone included; a disabled account,
   a member removed or a password reset take the phones with them.
@@ -68,7 +76,7 @@ And around them:
   profile or the console, a phone opens nothing more and receives nothing more.
 - **The gateway needs** the Enterprise edition, HTTPS, its own host name, and an
   outbound HTTPS way to Softwarity's push relay for the notifications that reach
-  a closed app.
+  a closed app. Sign-in approval alone needs only that way out to the relay.
 
 ## Where to go next
 
@@ -84,3 +92,8 @@ And around them:
 1. An administrator turns it on and builds the menus: **Application, Mobile** (`/application/mobile`), see [Offering the app](/docs/mobile/offering#offer-the-app).
 2. Each person installs the app and pairs it from their profile: see [Pair it](/docs/mobile/using#pair-it).
 3. A service sends to the phones by adding the mobile channel to a notification, `"channels": ["web", "mobile"]`: see [Notifying your users](/docs/operations/notifications).
+
+For sign-in approval alone, none of this: the administrator turns on **Allow
+approving sign-ins on a phone** in **Application, Security**, and each person
+adds a phone from their profile, **Security**: see
+[Approving your sign-ins](/docs/mobile/using#approving-your-sign-ins).

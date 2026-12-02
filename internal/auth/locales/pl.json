@@ -507,5 +507,16 @@
   "mobileTestClosed": "Adres testowy zamknięty",
   "mailPhoneOffSubject": "Zatwierdzanie na telefonie jest wyłączone dla twojego konta %s",
   "mailPhoneOffIntro": "Administrator wyłączył zatwierdzanie logowań na sparowanym telefonie. Był to drugi składnik twojego konta %s.",
-  "mailPhoneOffOutro": "Przy następnym logowaniu zostaniesz poproszony o skonfigurowanie w zamian aplikacji uwierzytelniającej."
+  "mailPhoneOffOutro": "Przy następnym logowaniu zostaniesz poproszony o skonfigurowanie w zamian aplikacji uwierzytelniającej.",
+  "phoneProfileTitle": "Zatwierdzaj logowania na telefonie",
+  "phoneProfileIntro": "Zatwierdzaj logowania na telefonie w aplikacji Meerkat Companion. Telefon potrzebuje tylko internetu: nigdy nie musi łączyć się z tą bramą.",
+  "phoneProfileScan": "2. Zeskanuj ten kod w Meerkat Companion",
+  "phoneProfileNone": "Żaden telefon nie zatwierdza jeszcze Twoich logowań.",
+  "phoneKindApp": "Aplikacja Companion",
+  "phoneKindApproval": "Zatwierdza Twoje logowania",
+  "phoneRecovery": "Zachowaj kody odzyskiwania: pozwolą Ci wejść, gdy telefon zginie lub będzie offline.",
+  "phonePairExpired": "Ten kod wygasł lub został już użyty: wyświetl go ponownie w swoim profilu.",
+  "phonePairOff": "Zatwierdzanie logowań na telefonie jest wyłączone na tej bramie.",
+  "openOnPhone": "Otwórz na moim telefonie",
+  "openOnPhoneHint": "Zeskanowany w Meerkat Companion ten kod otwiera stronę, z której przychodzisz."
 }

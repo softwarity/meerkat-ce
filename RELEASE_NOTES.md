@@ -2,6 +2,23 @@
 
 ## NEXT RELEASE
 
+- **Sign-in approval on a phone is in every edition, Community included.** A person adds a
+  phone from their profile, *Security*, *Approve sign-ins on a phone*, with the free Meerkat
+  Companion app: a QR code, then the code the app shows. The pairing and the answers go
+  through the push relay, sealed end to end, so the phone never needs to reach the gateway:
+  a gateway on a laptop, inside a company network or with an internal name offers it, as
+  long as it can reach push.softwarity.io. Such a phone belongs to the account, not to a
+  tenant. The administrator's switch, *Application, Security*, no longer needs the mobile
+  app to be offered, and the screen says whether the relay answers. A phone's later
+  changes (a new push token, its removal in the app) reach the gateway within minutes.
+  Schema 116 adds one column, filled in on its own.
+- **Open on my phone** (Enterprise): a phone icon in the portal bar, or an entry of the
+  account button without a portal bar, opens the page in front of you in the Meerkat
+  Companion app, pairing the phone first when it is not yet.
+- **API changes.** `GET /api/settings` carries `phoneRelay`, the last check of the push
+  relay (read only). Turning `mfaPhoneApproval` on is no longer refused on the community
+  image.
+
 ---
 
 ## 1.29.1

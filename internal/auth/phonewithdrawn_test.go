@@ -121,10 +121,11 @@ func TestTurningPhoneApprovalOffTellsWhoReliedOnIt(t *testing.T) {
 	if !strings.Contains(got[0].Subject, "téléphone") {
 		t.Fatalf("the notice is not in the account's language: %q", got[0].Subject)
 	}
-	// The app turned off takes the approval with it.
+	// The app's menus turned off (Enterprise) leave the approval alone: it
+	// is the Security switch's, in every edition.
 	set(true, true)
-	if got := change(true, false); len(got) != 1 {
-		t.Fatalf("the app turned off: %d mails, want 1", len(got))
+	if got := change(true, false); len(got) != 0 {
+		t.Fatalf("the app turned off: %d mails, want none", len(got))
 	}
 	// No relay: nobody.
 	set(true, true)

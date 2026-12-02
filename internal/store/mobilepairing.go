@@ -87,18 +87,29 @@ type MobilePairing struct {
 	// too (PROTOCOL.md, "The answer, through the relay"): it said so with its
 	// push token.
 	RelayAnswers bool `json:"-"`
+	// Kind is what the pairing is for: MobileKindApp or MobileKindApproval.
+	Kind string `json:"kind"`
 }
+
+// What a pairing is for (mobile_pairings.kind, v116).
+const (
+	// MobileKindApp is the companion app in a tenant (EE).
+	MobileKindApp = "app"
+	// MobileKindApproval is a device of the account that only approves its
+	// sign-ins, paired through the relay (CE).
+	MobileKindApproval = "approval"
+)
 
 const mobilePairingColumns = `id, user_id, tenant_id, platform, format, name, model, public_key, push_token, push_env,
   app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key, group_id,
-  test_host, test_closed_at, relay_answers`
+  test_host, test_closed_at, relay_answers, kind`
 
 func scanMobilePairing(row interface{ Scan(...any) error }) (MobilePairing, error) {
 	var p MobilePairing
 	var failures, relay int64
 	err := row.Scan(&p.ID, &p.UserID, &p.TenantID, &p.Platform, &p.Format, &p.Name, &p.Model, &p.PublicKey,
 		&p.PushToken, &p.PushEnv, &p.AppVersion, &p.CodeHash, &failures, &p.State, &p.CreatedAt, &p.ExpiresAt,
-		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID, &p.TestHost, &p.TestClosed, &relay)
+		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID, &p.TestHost, &p.TestClosed, &relay, &p.Kind)
 	p.Failures = int(failures)
 	p.RelayAnswers = relay == 1
 	p.Notifications = p.PushToken != ""
@@ -184,11 +195,14 @@ func (s *Store) CreateMobilePairing(ctx context.Context, p MobilePairing, notifi
 	if p.State == "" {
 		p.State = MobilePending
 	}
+	if p.Kind == "" {
+		p.Kind = MobileKindApp
+	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO mobile_pairings (`+mobilePairingColumns+`, notification_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.UserID, p.TenantID, p.Platform, p.Format, p.Name, p.Model, p.PublicKey, p.PushToken, p.PushEnv,
 		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey,
-		p.GroupID, p.TestHost, p.TestClosed, boolInt(p.RelayAnswers), sealed)
+		p.GroupID, p.TestHost, p.TestClosed, boolInt(p.RelayAnswers), p.Kind, sealed)
 	if err != nil {
 		return fmt.Errorf("store: create pairing: %w", err)
 	}

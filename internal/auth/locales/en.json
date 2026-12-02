@@ -507,5 +507,16 @@
   "mobileTestClosed": "Test address closed",
   "mailPhoneOffSubject": "Phone approval is off for your %s account",
   "mailPhoneOffIntro": "An administrator turned off sign-in approval on a paired phone. It was the second factor of your %s account.",
-  "mailPhoneOffOutro": "At your next sign-in, you will be asked to set up an authenticator app instead."
+  "mailPhoneOffOutro": "At your next sign-in, you will be asked to set up an authenticator app instead.",
+  "phoneProfileTitle": "Approve sign-ins on a phone",
+  "phoneProfileIntro": "Approve your sign-ins on your phone with the Meerkat Companion app. It works wherever the phone has Internet: it never needs to reach this gateway.",
+  "phoneProfileScan": "2. Scan this code with Meerkat Companion",
+  "phoneProfileNone": "No phone approves your sign-ins yet.",
+  "phoneKindApp": "Companion app",
+  "phoneKindApproval": "Approves your sign-ins",
+  "phoneRecovery": "Keep your backup codes: they let you in if your phone is lost or offline.",
+  "phonePairExpired": "This code has expired or was already used: show it again on your profile.",
+  "phonePairOff": "Approving sign-ins on a phone is off on this gateway.",
+  "openOnPhone": "Open on my phone",
+  "openOnPhoneHint": "Scanned with Meerkat Companion, this code opens the page you came from."
 }

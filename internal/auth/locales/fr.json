@@ -507,5 +507,16 @@
   "mobileTestClosed": "Adresse de test fermée",
   "mailPhoneOffSubject": "L'approbation sur téléphone est désactivée pour votre compte %s",
   "mailPhoneOffIntro": "Un administrateur a désactivé l'approbation des connexions sur un téléphone appairé. C'était le second facteur de votre compte %s.",
-  "mailPhoneOffOutro": "À votre prochaine connexion, il vous sera demandé de configurer une application d'authentification à la place."
+  "mailPhoneOffOutro": "À votre prochaine connexion, il vous sera demandé de configurer une application d'authentification à la place.",
+  "phoneProfileTitle": "Approbation sur mobile",
+  "phoneProfileIntro": "Validez vos connexions sur votre téléphone avec l'application Meerkat Companion. Il suffit que le téléphone ait Internet : il n'a jamais besoin de joindre cette passerelle.",
+  "phoneProfileScan": "2. Scannez ce code avec Meerkat Companion",
+  "phoneProfileNone": "Aucun téléphone ne valide encore vos connexions.",
+  "phoneKindApp": "Application Companion",
+  "phoneKindApproval": "Valide vos connexions",
+  "phoneRecovery": "Gardez vos codes de secours : ils vous laissent entrer si le téléphone est perdu ou hors ligne.",
+  "phonePairExpired": "Ce code a expiré ou a déjà servi : affichez-le à nouveau dans votre profil.",
+  "phonePairOff": "La validation des connexions sur un téléphone est désactivée sur cette passerelle.",
+  "openOnPhone": "Ouvrir sur mon téléphone",
+  "openOnPhoneHint": "Scanné avec Meerkat Companion, ce code ouvre la page d'où vous venez."
 }

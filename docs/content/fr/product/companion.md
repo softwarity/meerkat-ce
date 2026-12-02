@@ -16,9 +16,9 @@ l'installent, l'appairent avec leur compte et y retrouvent vos applications,
 déjà connectés.
 
 > [!NOTE] **Édition Enterprise.**
-> Meerkat Companion fonctionne avec une passerelle en édition Enterprise : le
-> portail mobile, les notifications sur le téléphone et la validation des
-> connexions sont des fonctions de cette édition.
+> Le portail mobile et les notifications sur le téléphone demandent une
+> passerelle en édition Enterprise. La validation des connexions fonctionne
+> avec toutes les éditions, Community comprise.
 
 ::: gallery
 ![Les appairages de l'application](img/companion/iphone-1-list.webp) Une seule application pour toutes les passerelles : chaque appairage montre son application, son tenant et la passerelle.
@@ -59,6 +59,12 @@ du téléphone signe la réponse. Cela marche pour une connexion depuis n'import
 quel navigateur, un poste partagé ou un poste piloté par un test automatique,
 et un push accepté par habitude n'approuve rien.
 
+C'est dans toutes les éditions. Une personne ajoute un téléphone depuis son
+profil, **Sécurité** : l'appairage et les réponses passent par le relais de push
+de Softwarity, scellés de bout en bout, si bien que le téléphone n'a jamais
+besoin de joindre la passerelle, et qu'une passerelle sur un portable ou dans le
+réseau d'une entreprise la propose aussi.
+
 ## Et autour
 
 - **Plusieurs comptes et tenants sur un téléphone**, chaque appairage
@@ -66,6 +72,9 @@ et un push accepté par habitude n'approuve rien.
 - **Clair ou sombre, et la langue**, proposés dans l'application quand vos
   applications les proposent, gardés sur le compte comme sur le web.
 - **Un raccourci sur l'écran d'accueil** par application et par tenant.
+- **Ouvrir sur mon téléphone** : une icône de téléphone dans la barre du
+  portail, ou une entrée du bouton du compte, mène à un QR code qui ouvre la
+  page en cours dans l'application.
 - **Les administrateurs gardent la main** : ils voient dans la console les
   téléphones appairés d'un compte et en retirent un, un téléphone perdu
   compris ; un compte désactivé, un membre retiré ou un mot de passe
@@ -96,6 +105,11 @@ Enterprise et joignable depuis les téléphones à son adresse publique.
 3. **Vos services publient vers le téléphone.** Une notification l'atteint
    quand elle est publiée avec le canal mobile, `"channels": ["web", "mobile"]`.
    Voir [Notifier vos utilisateurs](/docs/operations/notifications).
+
+Seulement la validation des connexions ? Rien de tout cela : activez **Allow
+approving sign-ins on a phone** dans **Application, Security**, et chacun ajoute
+un téléphone depuis son profil, **Sécurité**. Voir
+[Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone).
 
 ![La page Mobile app d'un utilisateur, étape 2 : le QR code à scanner avec le téléphone, le tenant de l'appairage, et une fois scanné, les cases pour le code à six chiffres qu'affiche le téléphone](img/console/mobile-pair.webp)
 

@@ -15,9 +15,9 @@ your users install it, pair it with their account, and find your applications
 in it, already signed in.
 
 > [!NOTE] **Enterprise edition.**
-> Meerkat Companion works with a gateway in the Enterprise edition: the
-> mobile portal, the notifications on the phone and the sign-in approval are
-> features of that edition.
+> The mobile portal and the notifications on the phone need a gateway in the
+> Enterprise edition. The sign-in approval works with every edition,
+> Community included.
 
 ::: gallery
 ![The pairings of the app](img/companion/iphone-1-list.webp) One app for every gateway: each pairing shows its application, its tenant and the gateway.
@@ -55,6 +55,11 @@ digits, the person types them on the phone, and the phone's biometrics sign
 the answer. It works for a sign-in from any browser, a shared computer or one
 an automated test drives, and a push accepted out of habit approves nothing.
 
+It is in every edition. A person adds a phone from their profile, **Security**:
+the pairing and the answers go through Softwarity's push relay, sealed end to
+end, so the phone never needs to reach the gateway, and a gateway on a laptop
+or inside a company network offers it too.
+
 ## And around it
 
 - **Several accounts and tenants on one phone**, each pairing showing its
@@ -62,6 +67,8 @@ an automated test drives, and a push accepted out of habit approves nothing.
 - **Light or dark, and the language**, offered in the app when your
   applications offer them, kept on the account as on the web.
 - **A Home Screen shortcut** per application and tenant.
+- **Open on my phone**: a phone icon in the portal bar, or an entry in the
+  account button, leads to a QR code that opens the current page in the app.
 - **Administrators keep the hand**: they see an account's paired phones in
   the console and remove one, a lost phone included; a disabled account, a
   member removed or a password reset take the phones with them.
@@ -89,6 +96,10 @@ edition and reachable from the phones at its public address.
 3. **Your services publish to the phone.** A notification reaches it when it is
    published with the mobile channel, `"channels": ["web", "mobile"]`. See
    [Notifying your users](/docs/operations/notifications).
+
+Only approving sign-ins? None of the above: turn on **Allow approving sign-ins
+on a phone** in **Application, Security**, and each person adds a phone from
+their profile, **Security**. See [Two-factor](/docs/auth/mfa#approving-on-a-phone).
 
 ![A user's Mobile app page, step 2: the QR code to scan with the phone, the tenant it pairs in, and once scanned, the boxes for the six-digit code the phone shows](img/console/mobile-pair.webp)
 

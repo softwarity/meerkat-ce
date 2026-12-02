@@ -2,7 +2,7 @@
 title: Mode test
 section: Meerkat Companion
 order: 189
-summary: Appairer l'application Meerkat avec une gateway sans nom public, un portable ou un nom interne, par une adresse temporaire que Cloudflare ouvre et que seule l'application peut utiliser.
+summary: Essayer les menus de l'application Meerkat sur une gateway sans nom public, un portable ou un nom interne, par une adresse temporaire que Cloudflare ouvre et que seule l'application peut utiliser.
 ---
 
 # Mode test
@@ -12,6 +12,11 @@ d'hôte de la gateway. Une gateway sur un portable
 (`https://localhost:8443`) ou derrière un nom interne n'a ni l'un ni l'autre
 pour un téléphone : le mode test lui en donne un pour un temps, sans
 enregistrement DNS à vous et sans ouvrir de port.
+
+Le mode test ne sert qu'à essayer les **menus** de l'application. L'approbation
+des connexions sur un téléphone n'en a pas besoin : le téléphone passe par le
+relais de push de Softwarity et ne joint jamais la gateway (voir
+[Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone)).
 
 > [!NOTE] **Édition Enterprise.**
 > Le mode test vient avec l'image Enterprise, comme le reste de l'application.

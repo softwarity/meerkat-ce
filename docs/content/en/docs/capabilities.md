@@ -32,6 +32,7 @@ The ways in, all served by the gateway in your colours, in 22 languages.
 |---|---|
 | [Local accounts and password policy](/docs/auth/local-accounts) | Community |
 | [Two-factor: authenticator app, recovery codes, trusted browsers](/docs/auth/mfa) | Community |
+| [Approving sign-ins on a phone](/docs/auth/mfa#approving-on-a-phone), in the free Meerkat Companion app | Community |
 | [Passkeys](/docs/auth/passkeys), as a first factor | Community, *partly* |
 | [Sign in by e-mail code](/docs/auth/email-code) | Community, *partly* |
 | [OpenID Connect](/docs/auth/oidc): Entra ID, Okta, Google, Keycloak, any compliant provider | Community |
@@ -80,7 +81,8 @@ The ways in, all served by the gateway in your colours, in 22 languages.
 | [User button and portal](/docs/concepts/data-plane-chrome) | Profile, sign-out, tenant, language, light or dark, and the navigation across your applications, added to the pages the gateway serves. | To build in each application. No product does it. | Community, navigation bar Enterprise |
 | [Per-role CSS, your CSS and JavaScript](/docs/customise/injections) | Roles stamped on the page server-side, and your own code per route. | Front-end code in each application. | Community |
 | [Notifying your users](/docs/operations/notifications) | A service sends one request; its users see it in whichever application they have open, with a count, a snackbar, a desktop notification, a mail if asked, and an acknowledgement when it matters. | A notification service and its inbox widget in every application, or Novu, Knock, Courier. | Enterprise, *partly* |
-| [The Meerkat app](/docs/mobile/overview) | Your applications on your users' phones and tablets, signed in, from a phone and a tablet menu declared in the console; native notifications, sealed end to end; sign-in approval on the phone. Nothing to publish: one app by Softwarity. | An iOS app and an Android app to write, publish, keep through store reviews, and a push service. | Enterprise |
+| [The Meerkat app](/docs/mobile/overview) | Your applications on your users' phones and tablets, signed in, from a phone and a tablet menu declared in the console; native notifications, sealed end to end; the page open in the browser opened on the phone in one scan. Nothing to publish: one app by Softwarity. | An iOS app and an Android app to write, publish, keep through store reviews, and a push service. | Enterprise |
+| [Sign-in approval on a phone](/docs/auth/mfa#approving-on-a-phone) | A second factor in the free Meerkat Companion app: the sign-in page shows two digits, the person types them on the phone, its biometrics sign the answer. Through Softwarity's push relay, sealed end to end, so a gateway with no public address offers it too. | A push approval service and its app, wired into each application. | Community |
 | Issue reporting | A screenshot and its technical context, tracked in the console. | Sentry self-hosted, or Marker.io, Jam, Userback. | Community |
 | [Theme and branding](/docs/customise/theme) | Material 3 themes, light and dark, your logo and background; more page layouts and no Meerkat mark with Enterprise. | A theme per tool. | Community, layouts Enterprise |
 

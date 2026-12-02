@@ -14,7 +14,9 @@ profil, et retrouvent sur leur téléphone ce que la gateway fait déjà pour eu
 sur le web.
 
 > [!NOTE] **Édition Enterprise.**
-> L'application s'appaire à une gateway qui tourne avec l'image Enterprise.
+> Les menus et les notifications de l'application demandent une gateway qui
+> tourne avec l'image Enterprise. L'approbation des connexions fonctionne avec
+> toutes les éditions, Community comprise.
 
 ## Ce qu'elle apporte
 
@@ -39,7 +41,11 @@ vers laquelle elle mène, dans l'application.
 code d'authentification : la page de connexion affiche deux chiffres, la
 personne les tape sur le téléphone, et la biométrie du téléphone signe la
 réponse. Cela vaut pour une connexion dans n'importe quel navigateur, un poste
-partagé ou celui que pilote un test automatisé.
+partagé ou celui que pilote un test automatisé. C'est dans toutes les éditions,
+sans que l'administrateur ait à proposer l'application : chacun ajoute un
+téléphone depuis son profil, **Sécurité**, et le téléphone comme la gateway n'ont
+qu'à joindre le relais de push de Softwarity, si bien qu'une gateway sans nom
+public la propose aussi (voir [Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone)).
 
 Et autour :
 
@@ -51,6 +57,9 @@ Et autour :
   applications les proposent, gardés sur le compte comme sur le web ;
 - **un raccourci sur l'écran d'accueil** par application et par tenant, son
   icône votre logo avec les initiales du tenant ;
+- **Ouvrir sur mon téléphone** : une icône de téléphone dans la barre du portail,
+  ou une entrée du bouton du compte, mène à un QR code qui ouvre la page en cours
+  dans l'application (voir [Ouvrir sur mon téléphone](/docs/mobile/using#ouvrir-sur-mon-tlphone)) ;
 - **les téléphones appairés dans la console** : un administrateur voit les
   téléphones d'un compte ou d'un membre et en retire un, un téléphone perdu
   compris ; un compte désactivé, un membre retiré ou un mot de passe
@@ -75,7 +84,8 @@ Et autour :
   profil ou la console, un téléphone n'ouvre plus rien et ne reçoit plus rien.
 - **La gateway a besoin** de l'édition Enterprise, de HTTPS, de son propre nom
   d'hôte, et d'une sortie HTTPS vers le relais de push de Softwarity pour les
-  notifications qui atteignent une application fermée.
+  notifications qui atteignent une application fermée. L'approbation des
+  connexions seule n'a besoin que de cette sortie vers le relais.
 
 ## Pour aller plus loin
 
@@ -91,3 +101,8 @@ Et autour :
 1. Un administrateur l'active et construit les menus : **Application, Mobile** (`/application/mobile`), voir [Proposer l'application](/docs/mobile/offering#proposer-lapplication).
 2. Chaque personne installe l'application et l'appaire depuis son profil : voir [L'appairer](/docs/mobile/using#lappairer).
 3. Un service envoie aux téléphones en ajoutant le canal mobile à une notification, `"channels": ["web", "mobile"]` : voir [Notifier vos utilisateurs](/docs/operations/notifications).
+
+Pour la seule approbation des connexions, rien de tout cela : l'administrateur
+active **Allow approving sign-ins on a phone** dans **Application, Security**, et
+chacun ajoute un téléphone depuis son profil, **Sécurité** : voir
+[Approuver vos connexions](/docs/mobile/using#approuver-vos-connexions).

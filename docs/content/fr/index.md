@@ -76,8 +76,8 @@ rôles.
 ### Une connexion solide, intégrée
 
 Les passkeys comme premier facteur, une application d'authentification qui se
-souvient d'un navigateur de confiance, et une politique de mots de passe qui se
-règle au lieu de se réécrire. [Comment on se connecte](/docs/auth/overview).
+souvient d'un navigateur de confiance, une connexion approuvée sur le téléphone,
+et une politique de mots de passe qui se règle au lieu de se réécrire. [Comment on se connecte](/docs/auth/overview).
 
 ### Elle habille vos pages
 
@@ -106,9 +106,9 @@ pas de fichier de configuration à redéployer. [Les routes](/docs/concepts/rout
 
 Vos utilisateurs retrouvent vos applications dans Meerkat Companion,
 l'application que Softwarity publie sur l'App Store et Google Play : connectés,
-avec les notifications qu'envoient vos services et une connexion approuvée sur
-le téléphone. Rien à publier de votre côté.
-[Meerkat Companion](/product/companion) (Enterprise).
+avec les notifications qu'envoient vos services. Rien à publier de votre côté.
+[Meerkat Companion](/product/companion) (Enterprise ; l'approbation d'une
+connexion sur le téléphone est dans toutes les éditions).
 
 ### Pilotée par un agent
 

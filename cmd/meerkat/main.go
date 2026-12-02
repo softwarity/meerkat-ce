@@ -47,6 +47,7 @@ import (
 	"github.com/softwarity/meerkat/internal/mobile"
 	"github.com/softwarity/meerkat/internal/notifier"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
+	"github.com/softwarity/meerkat/internal/phone"
 	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/scheduler"
 	"github.com/softwarity/meerkat/internal/session"
@@ -509,8 +510,15 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	var phoneUpkeep func(context.Context)
+	// Approving sign-ins on a phone (MOBILE-06), in every edition: paired
+	// and answered through the push relay, from the profile's Security.
+	phones := phone.New(phone.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(),
+		AdminHub: adminAuth.Events(), Pages: authHandler, Audit: adminAPI.Record})
+	phones.Mount(mux)
+	phoneUpkeep = phones.Upkeep
 	mob := mobile.New(mobile.Deps{Store: st, Sessions: sessions, Hub: authHandler.Events(), Pages: authHandler,
-		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData,
+		Audit: adminAPI.Record, AdminHub: adminAuth.Events(), Push: notify.PushNow, Plane: lateData, Phone: phones,
 		Certificate: func(host string) *tls.Certificate {
 			if m := appCerts.Load(); m != nil {
 				return m.Serving(host)
@@ -873,6 +881,11 @@ func run(o options) error {
 			}
 			ran, err := st.TryLock(ctx, "upkeep", func(ctx context.Context) error {
 				purge(ctx, sessions, st)
+				// The phones' inbox at the relay, and whether the relay
+				// answers: every few minutes, by the node holding the lock.
+				if phoneUpkeep != nil {
+					phoneUpkeep(ctx)
+				}
 				return nil
 			})
 			if err != nil {

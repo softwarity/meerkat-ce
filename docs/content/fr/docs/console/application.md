@@ -57,7 +57,8 @@ quelque chose y a changé.
   accès à son application d'authentification : il nécessite un
   [relais de messagerie](/docs/console/mail-relay) et n'est proposé qu'aux comptes qui
   ont une adresse et ont déjà configuré une application d'authentification. Et, dans
-  l'édition Enterprise, **l'approbation des connexions sur un téléphone appairé** : voir
+  toutes les éditions, **l'approbation des connexions sur un téléphone**, avec l'état
+  du relais de push par lequel elle passe : voir
   [Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone), y compris ce que sa
   désactivation fait aux comptes qui s'appuyaient dessus.
 - **Session duration** (la durée de vie d'une session, ou TTL) - le temps que vit

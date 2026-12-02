@@ -507,5 +507,16 @@
   "mobileTestClosed": "Alamat uji ditutup",
   "mailPhoneOffSubject": "Persetujuan di ponsel dinonaktifkan untuk akun %s Anda",
   "mailPhoneOffIntro": "Administrator menonaktifkan persetujuan masuk di ponsel yang dipasangkan. Itu adalah faktor kedua akun %s Anda.",
-  "mailPhoneOffOutro": "Saat Anda masuk berikutnya, Anda akan diminta menyiapkan aplikasi autentikator sebagai gantinya."
+  "mailPhoneOffOutro": "Saat Anda masuk berikutnya, Anda akan diminta menyiapkan aplikasi autentikator sebagai gantinya.",
+  "phoneProfileTitle": "Setujui masuk di ponsel",
+  "phoneProfileIntro": "Setujui proses masuk Anda di ponsel dengan aplikasi Meerkat Companion. Ponsel cukup terhubung ke Internet: tidak perlu menjangkau gateway ini.",
+  "phoneProfileScan": "2. Pindai kode ini dengan Meerkat Companion",
+  "phoneProfileNone": "Belum ada ponsel yang menyetujui proses masuk Anda.",
+  "phoneKindApp": "Aplikasi Companion",
+  "phoneKindApproval": "Menyetujui proses masuk Anda",
+  "phoneRecovery": "Simpan kode pemulihan Anda: kode itu membuat Anda tetap bisa masuk jika ponsel hilang atau offline.",
+  "phonePairExpired": "Kode ini sudah kedaluwarsa atau sudah dipakai: tampilkan lagi di profil Anda.",
+  "phonePairOff": "Persetujuan masuk di ponsel dimatikan di gateway ini.",
+  "openOnPhone": "Buka di ponsel saya",
+  "openOnPhoneHint": "Dipindai dengan Meerkat Companion, kode ini membuka halaman asal Anda."
 }

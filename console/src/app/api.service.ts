@@ -2587,8 +2587,10 @@ export interface Settings {
   // one-time code by e-mail. Needs a relay; shows only for accounts with an
   // address that already set up an authenticator.
   mfaEmailOtp: boolean;
-  /** A sign-in may be approved on the paired phone (Enterprise). */
+  /** A sign-in may be approved on a phone, in every edition (MOBILE-06). */
   mfaPhoneApproval: boolean;
+  /** The gateway's last check of the push relay the approval goes through. */
+  phoneRelay?: PhoneRelayState;
   /** Sign in with a code mailed to the address, instead of a password (AUTH-16). */
   emailSignin: boolean;
   // Gateway-wide passkey policy (AUTH-15) - global, the login precedes the tenant.
@@ -2732,6 +2734,14 @@ export interface PortalConfig {
   // 0 (as drawn) to 50 (circle), in percent of the logo's box.
   logoRadius?: number;
   entries?: PortalEntry[];
+}
+
+// The last check of the push relay (MOBILE-06): read only, written by the
+// gateway every few minutes while the phone approval is on.
+export interface PhoneRelayState {
+  ok: boolean;
+  at: string;
+  problem?: string;
 }
 
 // The mobile portal (MOBILE-03): the menu of the companion app, one list per

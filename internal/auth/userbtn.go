@@ -188,6 +188,9 @@ type userButtonPayload struct {
 	// dev capability, which is the whole gate. Same reason as Issues for
 	// riding here: the JS is cached, this payload is not.
 	DevDocs bool `json:"devDocs,omitempty"`
+	// Mobile offers to open this page on the person's phone (MOBILE-09), in
+	// the companion app: Enterprise, a session in a tenant.
+	Mobile bool `json:"mobile,omitempty"`
 	// DevKey says this developer has already deposited a public key (DEV-11).
 	// It carries a CHECK MARK in the menu and nothing else - never the key
 	// itself, which is public but has no business travelling to every page.
@@ -261,6 +264,7 @@ func userButtonMenuLabels(t map[string]string) map[string]string {
 		"tenant":       t["tenant"],
 		"group":        t["group"],
 		"applications": t["applications"],
+		"openOnPhone":  t["openOnPhone"],
 		// The Developer submenu, the UI test bar it opens, and the plug
 		// banner every page draws while a service is plugged.
 		"developer":   t["developer"],
@@ -371,6 +375,7 @@ func (h *Handler) userButtonJSON(w http.ResponseWriter, r *http.Request) {
 	payload.Email = u.Email
 	payload.Initials = initials(u)
 	payload.Issues = h.issuesEnabled(r)
+	payload.Mobile = h.MobileHere(r)
 	// Both halves: the installation offers the developer surface, and this
 	// account holds the capability (DEV-01).
 	payload.DevDocs = h.st.DevAllowed(r.Context(), u)
@@ -939,6 +944,13 @@ const userButtonJS = `(() => {
             return head + '<a class="item' + (a.group ? ' in' : '') + '" href="' + esc(a.href) + '"><span>' + esc(a.name) + '</span>' +
               (cur ? mark() : '') + '</a>';
           }).join(''), 'apps'));
+        }
+        // This page on the person's phone (MOBILE-09): the Mobile app page
+        // with this page named, whose code opens it in the app. Inside the
+        // portal bar, the bar's own icon does it.
+        if (data.mobile && !inPortal) {
+          items.push('<a class="item" href="/profile/mobile?open=' + encodeURIComponent(location.pathname + location.search) +
+            '"><span>' + esc(L.openOnPhone || 'Open on my phone') + '</span></a>');
         }
         if ((data.tenants || []).length > 1) {
           items.push(subMenu(L.tenant, data.tenants.map(t =>

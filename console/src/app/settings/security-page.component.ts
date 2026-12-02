@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -8,9 +9,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { ApiService, Settings } from '../api.service';
+import { ApiService, PhoneRelayState, Settings } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
-import { EeLockComponent } from '../shared/ee-lock.component';
 import { humanDuration } from '../shared/duration';
 import { LiveChangesService } from '../shared/live-changes.service';
 import { errorText, isRefusal } from '../shared/http-error';
@@ -43,7 +43,7 @@ const SESSION_TTL_CHOICES = ['PT15M', 'PT30M', 'PT1H', 'PT2H', 'PT4H', 'PT8H', '
     MatSlideToggleModule,
     LoadingIndicatorComponent,
     LoadFailedComponent,
-    EeLockComponent,
+    DatePipe,
   ],
   styleUrl: './security-page.component.scss',
   templateUrl: './security-page.component.html',
@@ -68,6 +68,7 @@ export class SecurityPageComponent {
   protected readonly mfaRequired = signal(false);
   protected readonly mfaEmailOtp = signal(false);
   protected readonly mfaPhoneApproval = signal(false);
+  protected readonly phoneRelay = signal<PhoneRelayState | null>(null);
   protected readonly emailSignin = signal(false);
   protected readonly rlLogin = signal(10);
   protected readonly rlTotp = signal(5);
@@ -149,6 +150,7 @@ export class SecurityPageComponent {
         this.mfaRequired.set(s.mfaRequired);
         this.mfaEmailOtp.set(s.mfaEmailOtp);
         this.mfaPhoneApproval.set(s.mfaPhoneApproval);
+        this.phoneRelay.set(s.phoneRelay ?? null);
         this.emailSignin.set(s.emailSignin);
         this.rlLogin.set(s.rateLimit?.loginAttempts ?? 10);
         this.rlTotp.set(s.rateLimit?.totpAttempts ?? 5);

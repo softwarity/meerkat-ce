@@ -507,5 +507,16 @@
   "mobileTestClosed": "Dirección de prueba cerrada",
   "mailPhoneOffSubject": "La aprobación en el teléfono está desactivada para tu cuenta de %s",
   "mailPhoneOffIntro": "Un administrador ha desactivado la aprobación de inicios de sesión en un teléfono vinculado. Era el segundo factor de tu cuenta de %s.",
-  "mailPhoneOffOutro": "En tu próximo inicio de sesión, se te pedirá que configures una aplicación de autenticación en su lugar."
+  "mailPhoneOffOutro": "En tu próximo inicio de sesión, se te pedirá que configures una aplicación de autenticación en su lugar.",
+  "phoneProfileTitle": "Aprobar inicios de sesión en un teléfono",
+  "phoneProfileIntro": "Apruebe sus inicios de sesión en su teléfono con la aplicación Meerkat Companion. Basta con que el teléfono tenga Internet: nunca necesita alcanzar esta pasarela.",
+  "phoneProfileScan": "2. Escanee este código con Meerkat Companion",
+  "phoneProfileNone": "Ningún teléfono aprueba aún sus inicios de sesión.",
+  "phoneKindApp": "Aplicación Companion",
+  "phoneKindApproval": "Aprueba sus inicios de sesión",
+  "phoneRecovery": "Conserve sus códigos de recuperación: le permiten entrar si el teléfono se pierde o está sin conexión.",
+  "phonePairExpired": "Este código ha caducado o ya se ha usado: muéstrelo de nuevo en su perfil.",
+  "phonePairOff": "La aprobación de inicios de sesión en un teléfono está desactivada en esta pasarela.",
+  "openOnPhone": "Abrir en mi teléfono",
+  "openOnPhoneHint": "Escaneado con Meerkat Companion, este código abre la página de la que viene."
 }

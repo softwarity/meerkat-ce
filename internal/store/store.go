@@ -1506,7 +1506,12 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   -- 1 when the app said it answers a sign-in through the push relay too
   -- (v115, MOBILE-06): it can approve even when the address it knows the
   -- gateway by stopped answering.
-  relay_answers    BIGINT NOT NULL DEFAULT 0
+  relay_answers    BIGINT NOT NULL DEFAULT 0,
+  -- What the pairing is for (v116): 'app', the companion app in a tenant
+  -- (EE), or 'approval', a device of the ACCOUNT that only approves its
+  -- sign-ins, paired through the relay, with no tenant and no address of the
+  -- gateway (CE).
+  kind             TEXT NOT NULL DEFAULT 'app'
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
 -- The signed requests of the paired devices already received: a request is
@@ -1717,7 +1722,9 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // address before (MOBILE-08).
 // 115 carries no step: mobile_pairings.relay_answers is filled in by the
 // additive pass, 0 - no app said it answers through the relay before.
-const schemaVersion = 115
+// 116 carries no step: mobile_pairings.kind is filled in by the additive
+// pass, 'app' - every pairing before it was the companion app's.
+const schemaVersion = 116
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

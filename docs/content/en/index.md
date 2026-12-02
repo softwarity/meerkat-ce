@@ -82,7 +82,8 @@ roles the tokens carry, and a sign-in can be tried for anyone before they try it
 ### Strong sign-in, built in
 
 Passkeys as a first factor, an authenticator app that remembers a browser you
-trust, and a password policy that is a setting rather than a rewrite.
+trust, a sign-in approved on the phone, and a password policy that is a setting
+rather than a rewrite.
 [How someone signs in](/docs/auth/overview).
 
 ### It completes your pages
@@ -102,8 +103,9 @@ configuration file to redeploy. [Routes](/docs/concepts/routes).
 
 Your users find your applications in Meerkat Companion, the app Softwarity
 publishes on the App Store and Google Play, signed in, with the notifications
-your services send and a sign-in approved on the phone. Nothing to publish on
-your side. [Meerkat Companion](/product/companion) (Enterprise).
+your services send. Nothing to publish on your side.
+[Meerkat Companion](/product/companion) (Enterprise; approving a sign-in on the
+phone is in every edition).
 
 ### Driven by an agent
 

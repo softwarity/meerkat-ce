@@ -13,7 +13,9 @@ approval of your sign-ins. This page is for the person who uses it; the
 administrator's side is on [Offering the app](/docs/mobile/offering).
 
 > [!NOTE] **Enterprise edition.**
-> The app pairs with a gateway running the Enterprise image.
+> The app pairs with a gateway running the Enterprise image. Approving your
+> sign-ins is the exception: it works with every edition, Community included
+> (see [Approving your sign-ins](#approving-your-sign-ins)).
 
 The app is offered when your administrator turned it on. You then find a
 **Mobile app** link in your profile, which the account menu opens.
@@ -54,6 +56,18 @@ A pairing is made **in a tenant**: the one your web session is in, which the
 page names under the QR code when there are several. To pair the same phone
 with another tenant, switch your session to it and show the QR code again. A
 session in no tenant has no Mobile app page.
+
+## Open on my phone
+
+A page you have open in the browser opens on your phone in one scan: the phone
+icon in the portal bar, beside the bell, or **Open on my phone** in the account
+button when there is no portal bar. It leads to your profile's **Mobile app**
+page, with that page named. Its QR code pairs the phone in your session's tenant
+and opens the page in the app; on a phone already paired with this gateway, it
+opens the page at once.
+
+Unlike the approval of your sign-ins, this needs the phone to reach the
+gateway: its public name, the company network or a VPN.
 
 ## Several accounts and tenants on one phone
 
@@ -136,11 +150,28 @@ of the list, and on **Notifications** in the menu.
 ## Approving your sign-ins
 
 When the gateway allows it, your phone can approve your sign-ins in any browser,
-instead of a code (see [Two-factor](/docs/auth/mfa#approving-on-a-phone)).
+instead of a code (see [Two-factor](/docs/auth/mfa#approving-on-a-phone)). It
+works in every edition, and the phone only needs Internet: it talks to
+Softwarity's push relay, never to the gateway, so a gateway on a laptop or
+inside a company network offers it too.
 
-**Turn it on** with **Approve sign-ins** in a pairing's menu. The phone needs a
-screen lock: turning it on asks for its biometrics or its code. It is your
-account's, on that gateway: one pairing is enough, whatever its tenant.
+**Add a phone** from your profile, **Security**, **Approve sign-ins on a
+phone**:
+
+1. Install **Meerkat Companion**, free: the page links to the stores.
+2. **Confirm it is you**: the page then shows a QR code.
+3. Scan it with the app. The page names the phone that scanned, its name and
+   model.
+4. Type on the page the six-digit code the app shows.
+
+That phone is your account's, not a tenant's: in the app it shows *Approves
+your sign-ins*, with no menu. The same profile page lists the phones that
+approve your account, each with **Remove**.
+
+**With the app already paired** (Enterprise edition), turn it on with **Approve
+sign-ins** in a pairing's menu instead. The phone needs a screen lock: turning
+it on asks for its biometrics or its code. It is your account's, on that
+gateway: one pairing is enough, whatever its tenant.
 
 **Then, at a sign-in:**
 
@@ -160,7 +191,12 @@ stays open all along.
 
 **It was not me** refuses the sign-in and mails you: whoever tried knows your
 password, change it. A wrong number refuses too. Three refusals in a row pause
-the approval for a quarter of an hour; the code still works.
+the approval for a quarter of an hour; the code still works. A browser you
+trust skips the phone, as it skips the code.
+
+If the push relay cannot be reached, the page offers a code from your
+authenticator app or a backup code instead. Keep your backup codes, all the
+more when the phone is your only second factor.
 
 If the phone's biometrics change, turn the approval off and on again.
 
@@ -170,6 +206,9 @@ If the phone's biometrics change, turn the approval off and on again.
   **Remove this device**. The gateway forgets it and its notifications stop.
 - **From your profile**: **Mobile app**, **Your devices**, **Remove**. It ends
   the session its app opened.
+- **A phone that only approves your sign-ins**: profile, **Security**,
+  **Approve sign-ins on a phone**, **Remove**. Removed in the app instead, it leaves
+  the gateway within a few minutes.
 
 A pairing removed elsewhere, by you or by an administrator, or that your
 account lost (a tenant you left, a password reset), says on the phone that it
@@ -182,7 +221,9 @@ From a computer, at once:
 
 1. Your **profile**, **Mobile app**, **Your devices**: **Remove** each pairing of
    that phone, one per tenant. Its sessions end, and it neither receives your
-   notifications nor approves your sign-ins any more.
+   notifications nor approves your sign-ins any more. A phone that only
+   approves your sign-ins is removed from **Security**, **Approve sign-ins on a
+   phone**.
 2. If the phone was how you approve your sign-ins, sign in with a code from your
    authenticator app, or a backup code.
 3. If you cannot sign in, an administrator removes it from your account.

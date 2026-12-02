@@ -4366,9 +4366,19 @@
             "type": "boolean",
             "description": "Mailed code as a fallback second factor"
           },
+          "phoneRelay": {
+            "type": "object",
+            "readOnly": true,
+            "description": "The gateway's last check of the push relay the phone approval goes through, every few minutes while it is on. Absent before the first check",
+            "properties": {
+              "ok": {"type": "boolean", "description": "The relay answered"},
+              "at": {"type": "string", "format": "date-time", "description": "When it was checked"},
+              "problem": {"type": "string", "description": "What was wrong, when it did not answer"}
+            }
+          },
           "mfaPhoneApproval": {
             "type": "boolean",
-            "description": "A sign-in may be approved on the paired phone, as the second factor (Enterprise)"
+            "description": "A sign-in may be approved on a phone, as the second factor, in every edition: each person adds a phone from their profile, Security, with the Meerkat Companion app. The gateway must reach push.softwarity.io"
           },
           "emailSignin": {
             "type": "boolean",

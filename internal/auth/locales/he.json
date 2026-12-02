@@ -507,5 +507,16 @@
   "mobileTestClosed": "כתובת הבדיקה נסגרה",
   "mailPhoneOffSubject": "האישור בטלפון כבוי עבור חשבון %s שלך",
   "mailPhoneOffIntro": "מנהל כיבה את אישור ההתחברויות בטלפון המצומד. זה היה הגורם השני של חשבון %s שלך.",
-  "mailPhoneOffOutro": "בהתחברות הבאה שלך תתבקש להגדיר במקומו אפליקציית אימות."
+  "mailPhoneOffOutro": "בהתחברות הבאה שלך תתבקש להגדיר במקומו אפליקציית אימות.",
+  "phoneProfileTitle": "אישור כניסות בטלפון",
+  "phoneProfileIntro": "אשרו את הכניסות שלכם בטלפון באמצעות האפליקציה Meerkat Companion. הטלפון צריך רק אינטרנט: הוא אף פעם לא צריך להגיע לשער הזה.",
+  "phoneProfileScan": "2. סרקו את הקוד הזה עם Meerkat Companion",
+  "phoneProfileNone": "אף טלפון עדיין לא מאשר את הכניסות שלכם.",
+  "phoneKindApp": "אפליקציית Companion",
+  "phoneKindApproval": "מאשר את הכניסות שלכם",
+  "phoneRecovery": "שמרו את קודי השחזור: הם יכניסו אתכם אם הטלפון אבד או לא מחובר.",
+  "phonePairExpired": "הקוד הזה פג תוקף או כבר נוצל: הציגו אותו שוב בפרופיל.",
+  "phonePairOff": "אישור כניסות בטלפון כבוי בשער הזה.",
+  "openOnPhone": "פתח בטלפון שלי",
+  "openOnPhoneHint": "כשסורקים אותו עם Meerkat Companion, הקוד הזה פותח את הדף שממנו הגעתם."
 }

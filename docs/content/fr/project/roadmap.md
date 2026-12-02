@@ -85,9 +85,13 @@ visible après coup.
 - **Meerkat Companion** (Enterprise) : l'application que Softwarity publie sur
   l'App Store et Google Play, remplie par votre gateway. Une personne l'appaire
   depuis son profil, et y retrouve le menu téléphone ou tablette de vos
-  applications, connectée, avec les notifications natives et l'approbation des
-  connexions. L'intégrateur n'écrit aucun code mobile et ne passe par aucune
-  revue de store. Voir [Meerkat Companion](/product/companion).
+  applications, connectée, avec les notifications natives. L'intégrateur
+  n'écrit aucun code mobile et ne passe par aucune revue de store. Voir
+  [Meerkat Companion](/product/companion).
+- **Approbation des connexions sur un téléphone** (toutes les éditions) : la
+  même application approuve les connexions d'une personne, appairée depuis son
+  profil par le relais de push, sans que le téléphone ait jamais à joindre la
+  gateway. Voir [Second facteur](/docs/auth/mfa#approuver-sur-un-tlphone).
 
 ## En cours d'achèvement
 

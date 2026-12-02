@@ -55,10 +55,10 @@ each have their own Save, enabled once something in them changed.
   e-mail** as a fallback for an enrolled user who cannot reach their
   authenticator: it needs a
   [mail relay](/docs/console/mail-relay) and only shows for accounts that carry
-  an address and have already set up an authenticator. And, in the Enterprise
-  edition, **approving sign-ins on a paired phone**: see
-  [Two-factor](/docs/auth/mfa#approving-on-a-phone), including what turning it off
-  does to the accounts that relied on it.
+  an address and have already set up an authenticator. And, in every edition,
+  **approving sign-ins on a phone**, with whether the push relay it goes through
+  answers: see [Two-factor](/docs/auth/mfa#approving-on-a-phone), including what
+  turning it off does to the accounts that relied on it.
 - **Session duration** (the session lifetime, or TTL) - how long a session lives before the user must sign in again.
 - **Passwords** - what a new password must contain: length, and how many
   lowercase, uppercase, digits and special characters. **Zero means the rule is

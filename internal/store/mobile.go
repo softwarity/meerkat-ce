@@ -17,6 +17,11 @@ const SettingMobile = "mobile"
 // runs its tunnel. A state, not a configuration: empty when none is open.
 const SettingMobileTest = "mobile.test"
 
+// SettingPhoneRelay is the last check of the push relay by a gateway that
+// approves sign-ins on phones (MOBILE-06): whether it answered, when, and
+// what was wrong. A state, not a configuration.
+const SettingPhoneRelay = "phone.relay"
+
 // MobileConfig is what the companion app shows once a device is paired: a
 // header with the application's name and a menu of entries. It is GLOBAL, like
 // the web portal, and personalised per person by the same thing - the access

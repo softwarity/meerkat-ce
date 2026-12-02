@@ -507,5 +507,16 @@
   "mobileTestClosed": "Endereço de teste fechado",
   "mailPhoneOffSubject": "A aprovação no telemóvel está desativada para a sua conta %s",
   "mailPhoneOffIntro": "Um administrador desativou a aprovação de inícios de sessão num telemóvel emparelhado. Era o segundo fator da sua conta %s.",
-  "mailPhoneOffOutro": "No próximo início de sessão, ser-lhe-á pedido que configure uma aplicação de autenticação em seu lugar."
+  "mailPhoneOffOutro": "No próximo início de sessão, ser-lhe-á pedido que configure uma aplicação de autenticação em seu lugar.",
+  "phoneProfileTitle": "Aprovar inícios de sessão num telefone",
+  "phoneProfileIntro": "Aprove os seus inícios de sessão no telefone com a aplicação Meerkat Companion. Basta o telefone ter Internet: nunca precisa de alcançar este gateway.",
+  "phoneProfileScan": "2. Leia este código com o Meerkat Companion",
+  "phoneProfileNone": "Nenhum telefone aprova ainda os seus inícios de sessão.",
+  "phoneKindApp": "Aplicação Companion",
+  "phoneKindApproval": "Aprova os seus inícios de sessão",
+  "phoneRecovery": "Guarde os seus códigos de recuperação: deixam-no entrar se o telefone se perder ou estiver sem ligação.",
+  "phonePairExpired": "Este código expirou ou já foi usado: mostre-o de novo no seu perfil.",
+  "phonePairOff": "A aprovação de inícios de sessão num telefone está desativada neste gateway.",
+  "openOnPhone": "Abrir no meu telefone",
+  "openOnPhoneHint": "Lido com o Meerkat Companion, este código abre a página de onde veio."
 }

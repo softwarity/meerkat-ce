@@ -507,5 +507,16 @@
   "mobileTestClosed": "Testadres gesloten",
   "mailPhoneOffSubject": "Goedkeuren op de telefoon staat uit voor uw %s-account",
   "mailPhoneOffIntro": "Een beheerder heeft het goedkeuren van aanmeldingen op een gekoppelde telefoon uitgeschakeld. Dat was de tweede factor van uw %s-account.",
-  "mailPhoneOffOutro": "Bij uw volgende aanmelding wordt u gevraagd in plaats daarvan een authenticator-app in te stellen."
+  "mailPhoneOffOutro": "Bij uw volgende aanmelding wordt u gevraagd in plaats daarvan een authenticator-app in te stellen.",
+  "phoneProfileTitle": "Aanmeldingen goedkeuren op een telefoon",
+  "phoneProfileIntro": "Keur uw aanmeldingen goed op uw telefoon met de app Meerkat Companion. De telefoon heeft alleen internet nodig: hij hoeft deze gateway nooit te bereiken.",
+  "phoneProfileScan": "2. Scan deze code met Meerkat Companion",
+  "phoneProfileNone": "Nog geen telefoon keurt uw aanmeldingen goed.",
+  "phoneKindApp": "Companion-app",
+  "phoneKindApproval": "Keurt uw aanmeldingen goed",
+  "phoneRecovery": "Bewaar uw herstelcodes: daarmee komt u binnen als de telefoon kwijt of offline is.",
+  "phonePairExpired": "Deze code is verlopen of al gebruikt: toon hem opnieuw in uw profiel.",
+  "phonePairOff": "Aanmeldingen goedkeuren op een telefoon staat uit op deze gateway.",
+  "openOnPhone": "Openen op mijn telefoon",
+  "openOnPhoneHint": "Gescand met Meerkat Companion opent deze code de pagina waar u vandaan komt."
 }

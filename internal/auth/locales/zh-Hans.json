@@ -507,5 +507,16 @@
   "mobileTestClosed": "测试地址已关闭",
   "mailPhoneOffSubject": "您的 %s 账户已关闭手机批准",
   "mailPhoneOffIntro": "管理员已关闭在已配对手机上批准登录的功能。这是您 %s 账户的第二重验证。",
-  "mailPhoneOffOutro": "下次登录时，系统将要求您改为设置身份验证器应用。"
+  "mailPhoneOffOutro": "下次登录时，系统将要求您改为设置身份验证器应用。",
+  "phoneProfileTitle": "在手机上批准登录",
+  "phoneProfileIntro": "使用 Meerkat Companion 应用在手机上批准登录。手机只需联网，无需访问此网关。",
+  "phoneProfileScan": "2. 用 Meerkat Companion 扫描此代码",
+  "phoneProfileNone": "还没有手机批准您的登录。",
+  "phoneKindApp": "Companion 应用",
+  "phoneKindApproval": "批准您的登录",
+  "phoneRecovery": "请保存恢复代码：手机丢失或离线时，可用它们登录。",
+  "phonePairExpired": "此代码已过期或已被使用：请在个人资料中重新显示。",
+  "phonePairOff": "此网关已关闭手机批准登录。",
+  "openOnPhone": "在我的手机上打开",
+  "openOnPhoneHint": "用 Meerkat Companion 扫描后，此代码会打开您来自的页面。"
 }

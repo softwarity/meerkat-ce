@@ -30,7 +30,7 @@ Read more: [How someone signs in](/docs/auth/overview), and [single sign-on for 
 ![Application, Built-in pages, Theme: six source colours, the contrast level and the fonts, with the sign-in page previewed in dark and light beside them](img/console/built-in-pages-theme.webp)
 
 - **Getting in**: sign-in by password, passkey, emailed code or an external authority; sign-up with address confirmation; forgotten password; an expired link that says what to do next.
-- **Securing the account**: authenticator app enrolment and challenge, recovery codes, passkeys, trusted browsers.
+- **Securing the account**: authenticator app enrolment and challenge, recovery codes, passkeys, trusted browsers, sign-in approval on a phone.
 - **Managing the account**: profile, password, address, active sessions, sign-in history, API tokens.
 - **Being let in, or not, clearly**: the choice of a tenant and a group, a waiting room for an account with no access yet, refusals that say why and whom to contact, a maintenance page that reloads by itself when it ends.
 - **On every one of these pages**: 22 languages, any translation corrected or a language added from the console; your theme, light and dark, the contrast of every text measured by the test suite; your logo and background; a preview of each page in the console; emails in the same colours.
@@ -113,7 +113,8 @@ Read more: [Meerkat Companion](/product/companion), then [the documentation](/do
 
 - **Your pages, signed in, nothing published**: a phone menu and a tablet menu declared in the console, previewed there, each person seeing only what their access opens, under the app's header in your application's name and colours.
 - **Native notifications**: what your services publish reaches the phone even with the app closed, sealed end to end for each device; acknowledge and actions work from the phone.
-- **Sign-in approval**: a second factor, two digits shown by the sign-in page, typed on the phone, signed by its biometrics.
+- **Sign-in approval**: a second factor, two digits shown by the sign-in page, typed on the phone, signed by its biometrics. In every edition, Community included: the phone goes through Softwarity's push relay and never needs to reach the gateway.
+- **Open on my phone**: the page open in the browser opens in the app, from a phone icon in the portal bar or an entry in the account button.
 - **Several accounts and tenants on one phone**, unread counts, light or dark and the language in the app's header, a Home Screen shortcut per application.
 - **Paired from the profile**: a QR code, then the code the phone shows, after the person confirmed it is them; an administrator sees and removes the paired phones.
 

@@ -51,6 +51,7 @@ var staysHome = map[string]string{
 	"SettingAgentEnabled":          "whether the agent endpoint is open on THIS gateway, which is a decision about this deployment's exposure",
 	"SettingEmailSignin":           "depends on SMTP being configured here, and SMTP does not travel",
 	"SettingMobileTest":            "the phone test address open right now: a tunnel THIS gateway's process runs, for minutes, and a state, not a configuration",
+	"SettingPhoneRelay":            "the last check of the push relay by THIS gateway: a state, not a configuration",
 
 	// Markers: something already happened, and it happened HERE.
 	"SettingConfigSeed":         "records that this installation was seeded",

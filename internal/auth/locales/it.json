@@ -507,5 +507,16 @@
   "mobileTestClosed": "Indirizzo di test chiuso",
   "mailPhoneOffSubject": "L'approvazione sul telefono è disattivata per il tuo account %s",
   "mailPhoneOffIntro": "Un amministratore ha disattivato l'approvazione degli accessi su un telefono associato. Era il secondo fattore del tuo account %s.",
-  "mailPhoneOffOutro": "Al prossimo accesso ti verrà chiesto di configurare al suo posto un'app di autenticazione."
+  "mailPhoneOffOutro": "Al prossimo accesso ti verrà chiesto di configurare al suo posto un'app di autenticazione.",
+  "phoneProfileTitle": "Approva gli accessi su un telefono",
+  "phoneProfileIntro": "Approva i tuoi accessi sul telefono con l'app Meerkat Companion. Basta che il telefono abbia Internet: non deve mai raggiungere questo gateway.",
+  "phoneProfileScan": "2. Scansiona questo codice con Meerkat Companion",
+  "phoneProfileNone": "Nessun telefono approva ancora i tuoi accessi.",
+  "phoneKindApp": "App Companion",
+  "phoneKindApproval": "Approva i tuoi accessi",
+  "phoneRecovery": "Conserva i codici di recupero: ti fanno entrare se il telefono è perso o offline.",
+  "phonePairExpired": "Questo codice è scaduto o è già stato usato: mostralo di nuovo nel tuo profilo.",
+  "phonePairOff": "L'approvazione degli accessi su un telefono è disattivata su questo gateway.",
+  "openOnPhone": "Apri sul mio telefono",
+  "openOnPhoneHint": "Scansionato con Meerkat Companion, questo codice apre la pagina da cui provieni."
 }

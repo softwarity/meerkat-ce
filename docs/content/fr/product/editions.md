@@ -45,7 +45,8 @@ et être protégé.
 Tout ce que décrit la [page des fonctionnalités](/product/features), sauf les
 lignes du tableau ci-dessous : le routage avec ses onze prédicats et ses
 trente-quatre filtres, les pages de connexion à vos couleurs, les comptes
-locaux, OpenID Connect et GitHub, les rôles et les groupes de rôles, le menu des
+locaux, OpenID Connect et GitHub, le second facteur avec l'approbation des
+connexions sur un téléphone, les rôles et les groupes de rôles, le menu des
 applications dans le bouton utilisateur, le coffre, TLS (certificats générés, importés ou signés sur
 demande), les limites de débit, le journal d'audit, les écrans de trafic et de
 métriques, toute la console et le point d'entrée des agents IA. En production,
@@ -69,7 +70,7 @@ en entreprise, pour un usage commercial, gratuitement.
 | **Navigation entre applications** | Le menu des applications dans le bouton utilisateur, regroupé par conteneur | Une barre de navigation sur chaque page d'application, en en-tête ou en rail. Voir [le catalogue d'applications](/docs/customise/portal). |
 | **Pages intégrées** | Vos couleurs, votre logo, votre nom, la disposition centrée (*Centered*) | Les dispositions *Split*, *Drawer*, *Banner* et *Bare* en plus, et la marque Meerkat retirée des pages que vous servez. |
 | **Notifier vos utilisateurs** | - | Un service dit quelque chose à ses utilisateurs, qui le voient dans l'application qu'ils ont ouverte, sur leur bureau ou par mail, avec acquittement quand il le faut. Voir [Notifier vos utilisateurs](/docs/operations/notifications). |
-| **Téléphones et tablettes** | - | Meerkat Companion, l'application que Softwarity publie sur l'App Store et Google Play : les pages de vos applications sur téléphone et tablette, connectées, avec les notifications natives et l'approbation des connexions. Voir [Meerkat Companion](/product/companion). |
+| **Téléphones et tablettes** | L'approbation des connexions sur un téléphone, dans Meerkat Companion, l'application gratuite que Softwarity publie sur l'App Store et Google Play | Les menus de l'application en plus : les pages de vos applications sur téléphone et tablette, connectées, avec les notifications natives, et la page ouverte dans le navigateur ouverte sur le téléphone en un scan. Voir [Meerkat Companion](/product/companion). |
 | **Tunnel développeur** | plug, gratuit, tourne seul à côté de la gateway ; Meerkat n'en sait rien | plug intégré à la gateway : chaque développeur se connecte avec sa propre clé, et chaque substitution est nommée et annoncée aux utilisateurs. Voir [Mode développement](/product/dev-mode). |
 | **Support** | Le dépôt : un ticket est lu, et la réponse reste là où elle servira au suivant | Compris dans l'accord : vous joignez ceux qui ont écrit la gateway, pas un premier niveau de support. |
 
@@ -108,8 +109,9 @@ Quatre questions, et un seul oui suffit :
 2. Vos comptes sont-ils dans **LDAP ou Active Directory**, ou derrière **SAML** ?
 3. La gateway doit-elle **survivre à la perte d'une machine** ?
 4. Vous faut-il **une autre ligne du tableau ci-dessus** : certificats ACME,
-   configurations dans git, export OpenTelemetry, notifications, application
-   mobile, fournisseur OpenID, plages horaires d'accès ?
+   configurations dans git, export OpenTelemetry, notifications, vos
+   applications dans l'application mobile, fournisseur OpenID, plages horaires
+   d'accès ?
 
 Si c'est non quatre fois, Community est tout le produit et il n'y a rien à
 acheter. Si seule la deuxième ou la quatrième est oui, Team suffit. Si la

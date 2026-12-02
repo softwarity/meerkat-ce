@@ -30,7 +30,7 @@ Pour en savoir plus : [Comment on se connecte](/docs/auth/overview), et [une seu
 ![Application, Built-in pages, Theme : six couleurs sources, le niveau de contraste et les polices, avec la page de connexion prévisualisée en sombre et en clair à côté](img/console/built-in-pages-theme.webp)
 
 - **Entrer** : connexion par mot de passe, passkey, code par e-mail ou autorité externe ; inscription avec confirmation de l'adresse ; mot de passe oublié ; un lien expiré qui dit quoi faire ensuite.
-- **Sécuriser le compte** : mise en place et vérification de l'application d'authentification, codes de secours, passkeys, navigateurs de confiance.
+- **Sécuriser le compte** : mise en place et vérification de l'application d'authentification, codes de secours, passkeys, navigateurs de confiance, approbation des connexions sur un téléphone.
 - **Gérer son compte** : profil, mot de passe, adresse, sessions actives, historique des connexions, jetons d'API.
 - **Être admis, ou non, clairement** : le choix d'un tenant et d'un groupe, une salle d'attente pour un compte sans accès, des refus qui disent pourquoi et qui contacter, une page de maintenance qui se recharge d'elle-même quand elle prend fin.
 - **Sur chacune de ces pages** : 22 langues, chaque traduction corrigée ou une langue ajoutée depuis la console ; votre thème, en clair et en sombre, le contraste de chaque texte mesuré par la suite de tests ; votre logo et votre image de fond ; l'aperçu de chaque page dans la console ; des e-mails aux mêmes couleurs.
@@ -114,7 +114,8 @@ En savoir plus : [Meerkat Companion](/product/companion), puis [la documentation
 
 - **Vos pages, connectées, sans rien publier** : un menu téléphone et un menu tablette déclarés dans la console, prévisualisés là, chacun ne voyant que ce que ses accès ouvrent, sous l'en-tête de l'application au nom et aux couleurs de la vôtre.
 - **Des notifications natives** : ce que publient vos services atteint le téléphone même application fermée, scellé de bout en bout pour chaque appareil ; l'acquittement et les actions se font depuis le téléphone.
-- **L'approbation des connexions** : un second facteur, deux chiffres affichés par la page de connexion, tapés sur le téléphone, signés par sa biométrie.
+- **L'approbation des connexions** : un second facteur, deux chiffres affichés par la page de connexion, tapés sur le téléphone, signés par sa biométrie. Dans toutes les éditions, Community comprise : le téléphone passe par le relais de push de Softwarity et n'a jamais besoin de joindre la gateway.
+- **Ouvrir sur mon téléphone** : la page ouverte dans le navigateur s'ouvre dans l'application, depuis une icône de téléphone dans la barre du portail ou une entrée du bouton du compte.
 - **Plusieurs comptes et tenants sur un téléphone**, les compteurs de non lues, clair ou sombre et la langue dans l'en-tête de l'application, un raccourci sur l'écran d'accueil par application.
 - **Appairée depuis le profil** : un QR code, puis le code affiché par le téléphone, après que la personne a confirmé que c'est bien elle ; un administrateur voit et retire les téléphones appairés.
 

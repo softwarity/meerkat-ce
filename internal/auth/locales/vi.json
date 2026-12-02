@@ -507,5 +507,16 @@
   "mobileTestClosed": "Địa chỉ thử nghiệm đã đóng",
   "mailPhoneOffSubject": "Phê duyệt trên điện thoại đã tắt cho tài khoản %s của bạn",
   "mailPhoneOffIntro": "Quản trị viên đã tắt phê duyệt đăng nhập trên điện thoại đã ghép nối. Đó là yếu tố thứ hai của tài khoản %s của bạn.",
-  "mailPhoneOffOutro": "Ở lần đăng nhập tiếp theo, bạn sẽ được yêu cầu thiết lập ứng dụng xác thực thay thế."
+  "mailPhoneOffOutro": "Ở lần đăng nhập tiếp theo, bạn sẽ được yêu cầu thiết lập ứng dụng xác thực thay thế.",
+  "phoneProfileTitle": "Phê duyệt đăng nhập trên điện thoại",
+  "phoneProfileIntro": "Phê duyệt các lần đăng nhập trên điện thoại bằng ứng dụng Meerkat Companion. Điện thoại chỉ cần có Internet: không bao giờ cần kết nối tới cổng này.",
+  "phoneProfileScan": "2. Quét mã này bằng Meerkat Companion",
+  "phoneProfileNone": "Chưa có điện thoại nào phê duyệt đăng nhập của bạn.",
+  "phoneKindApp": "Ứng dụng Companion",
+  "phoneKindApproval": "Phê duyệt đăng nhập của bạn",
+  "phoneRecovery": "Hãy giữ mã khôi phục: chúng cho bạn vào nếu điện thoại bị mất hoặc ngoại tuyến.",
+  "phonePairExpired": "Mã này đã hết hạn hoặc đã được dùng: hãy hiển thị lại trong hồ sơ của bạn.",
+  "phonePairOff": "Phê duyệt đăng nhập trên điện thoại đang tắt trên cổng này.",
+  "openOnPhone": "Mở trên điện thoại của tôi",
+  "openOnPhoneHint": "Khi quét bằng Meerkat Companion, mã này mở trang bạn vừa xem."
 }

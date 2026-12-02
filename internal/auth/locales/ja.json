@@ -507,5 +507,16 @@
   "mobileTestClosed": "テストアドレスは閉じられました",
   "mailPhoneOffSubject": "%s アカウントのスマートフォン承認がオフになりました",
   "mailPhoneOffIntro": "管理者が、ペアリング済みスマートフォンでのサインイン承認をオフにしました。これはあなたの %s アカウントの 2 段階目の確認でした。",
-  "mailPhoneOffOutro": "次回のサインイン時に、代わりに認証アプリの設定を求められます。"
+  "mailPhoneOffOutro": "次回のサインイン時に、代わりに認証アプリの設定を求められます。",
+  "phoneProfileTitle": "電話でサインインを承認",
+  "phoneProfileIntro": "Meerkat Companion アプリで、電話からサインインを承認します。電話はインターネットにつながっていれば十分で、このゲートウェイに接続する必要はありません。",
+  "phoneProfileScan": "2. このコードを Meerkat Companion でスキャン",
+  "phoneProfileNone": "まだサインインを承認する電話はありません。",
+  "phoneKindApp": "Companion アプリ",
+  "phoneKindApproval": "サインインを承認します",
+  "phoneRecovery": "リカバリーコードを保管してください。電話をなくしたりオフラインのときにサインインできます。",
+  "phonePairExpired": "このコードは期限切れか、すでに使われています。プロフィールでもう一度表示してください。",
+  "phonePairOff": "このゲートウェイでは電話によるサインインの承認がオフです。",
+  "openOnPhone": "自分の電話で開く",
+  "openOnPhoneHint": "Meerkat Companion でスキャンすると、このコードは元のページを開きます。"
 }

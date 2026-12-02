@@ -12,9 +12,9 @@ shows. Two other pieces sit around it - a code by e-mail for the day the
 authenticator is out of reach, and trusted browsers so the challenge is not
 asked on every sign-in.
 
-The code, its e-mail fallback and trusted browsers are available in the
-community and Enterprise editions; [approving on a phone](#approving-on-a-phone)
-is Enterprise.
+The code, its e-mail fallback, trusted browsers and
+[approving on a phone](#approving-on-a-phone) are available in the community
+and Enterprise editions.
 
 ![Application > Security: the Two-factor card, with Require two-factor for everyone and Allow a one-time code by e-mail, above Sign in by e-mail and the session duration](img/console/security.webp)
 
@@ -158,26 +158,61 @@ ticked are not asked (see above).
 
 ## Approving on a phone
 
-**Enterprise edition.** Beside the code, a sign-in can be approved on the phone
-paired with the account through the Meerkat app: the sign-in page shows two
-digits, the app asks for them, and the phone's biometrics sign the answer. It
-counts as the second factor. **Application > Security**, *Allow approving
-sign-ins on a paired phone*, then each person turns it on in the app, on a phone
-already paired ([Pair it](/docs/mobile/using#pair-it)).
+Beside the code, a sign-in can be approved on a phone, in every edition: the
+sign-in page shows two digits, the person types them in the **Meerkat
+Companion** app (free, on the App Store and Google Play), and the phone's
+biometrics sign the answer. It counts as the second factor. It ships **off**:
+turn on *Allow approving sign-ins on a phone* in **Application > Security**.
+The card then says whether the push relay answers: *Push relay reachable,
+checked at* and the time, or that it is unreachable, with the reason.
 
 ![The sign-in page after the password, for an account whose phone approves its sign-ins: Approve on your phone, with the two digits the app asks for](img/console/phone-approval.webp)
 
-*Not me*, pressed on the phone, refuses the sign-in and mails the account.
-Three refusals in a row pause the approval for a quarter of an hour; the code
-stays open meanwhile. What the person sees on the phone is on
+### Adding a phone, as a user
+
+1. Signed in, open your profile (`/profile`), **Security**, then **Approve sign-ins on a phone**. The page is `/profile/phone`.
+2. Install **Meerkat Companion** from the store links on the page.
+3. **Confirm it is you** (see [Confirm it is you](/docs/auth/flow-pages#confirm-it-is-you)): the page then shows a QR code.
+4. Scan it with the app. The page names the phone that scanned, its name and model.
+5. Type on the page the six-digit code the app shows.
+
+The same page lists the phones that approve the account, each with **Remove**.
+Such a phone belongs to the **account**, not to a tenant: the second factor
+comes before the tenant is chosen. In the app it shows *Approves your
+sign-ins*, with no menu. In the Enterprise edition, an app paired for
+[the app's menus](/docs/mobile/overview) can approve too
+([Approving your sign-ins](/docs/mobile/using#approving-your-sign-ins)).
+
+### Through the push relay
+
+The pairing and the answers go through Softwarity's push relay,
+`push.softwarity.io`, sealed end to end: the relay reads nothing and cannot
+forge an approval. The phone never reaches the gateway, and the QR code carries
+no address of it. A gateway on a laptop, inside a company network or known only
+by an internal name offers the approval, as long as it reaches
+`https://push.softwarity.io` (outbound HTTPS) and the phone has Internet.
+
+What the phone changes later, a new push token or removing itself in the app,
+reaches the gateway within a few minutes: the gateway reads its inbox at the
+relay every few minutes.
+
+### At a sign-in
+
+*Not me*, pressed on the phone, refuses the sign-in and mails the account. A
+wrong number refuses too. Three refusals in a row pause the approval for a
+quarter of an hour; the code stays open meanwhile. A trusted browser skips the
+phone as it skips the code. What the person sees on the phone is on
 [Using the Meerkat app](/docs/mobile/using#approving-your-sign-ins).
 
-**Turning it off** - the switch, or the mobile app altogether - does not leave
-anybody on their password alone. An account whose only second factor was the
-phone is sent to set up an authenticator app at its next sign-in, whether
-two-factor is required for it or not, and is told so by mail when a relay is
-configured. Its phones keep their approval key: turning the approval back on
-gives them back as they were.
+If the relay cannot be reached, the sign-in page offers the code or a backup
+code instead. **Keep your backup codes**, all the more when the phone is your
+only second factor.
+
+**Turning it off** does not leave anybody on their password alone. An account
+whose only second factor was the phone is sent to set up an authenticator app
+at its next sign-in, whether two-factor is required for it or not, and is told
+so by mail when a relay is configured. Its phones keep their approval key:
+turning the approval back on gives them back as they were.
 
 ## The one gap worth planning around
 

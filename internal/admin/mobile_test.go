@@ -56,11 +56,13 @@ func TestMobilePortalSavesTwoMenusAndRefusesWhatIsNotAPage(t *testing.T) {
 	}
 }
 
-// Approving sign-ins on a phone needs the phone's app: the community image
-// refuses turning it on, and a client that does not name the field keeps it.
-func TestPhoneApprovalIsTurnedOnOnlyWithTheMobileApp(t *testing.T) {
+// Approving sign-ins on a phone is offered in every edition, and a client
+// that does not name the field keeps it.
+func TestPhoneApprovalIsOfferedInEveryEdition(t *testing.T) {
 	was := mobile.Linked()
 	t.Cleanup(func() { mobile.SetLinked(was) })
+	// The community image: no companion app, and yet the approval (security
+	// is not sold: the phone pairs through the relay, from the profile).
 	mobile.SetLinked(false)
 	f := setupBare(t)
 	// The screen sends back what it read, with the switch set.
@@ -76,18 +78,8 @@ func TestPhoneApprovalIsTurnedOnOnlyWithTheMobileApp(t *testing.T) {
 		return string(out)
 	}
 	on := with(func(s map[string]any) { s["mfaPhoneApproval"] = true })
-	if code, body := f.call(t, "PUT", "/api/settings", on, f.rootC); code != http.StatusUnprocessableEntity ||
-		!strings.Contains(body, "Enterprise") {
-		t.Fatalf("community image: want 422 naming the edition, got %d %s", code, body)
-	}
-	off := with(func(s map[string]any) { s["mfaPhoneApproval"] = false })
-	if code, body := f.call(t, "PUT", "/api/settings", off, f.rootC); code != http.StatusOK {
-		t.Fatalf("off is always allowed: %d %s", code, body)
-	}
-
-	mobile.SetLinked(true)
 	if code, body := f.call(t, "PUT", "/api/settings", on, f.rootC); code != http.StatusOK {
-		t.Fatalf("on: %d %s", code, body)
+		t.Fatalf("community image: on: %d %s", code, body)
 	}
 	without := with(func(s map[string]any) { delete(s, "mfaPhoneApproval") })
 	if code, body := f.call(t, "PUT", "/api/settings", without, f.rootC); code != http.StatusOK {
@@ -96,5 +88,9 @@ func TestPhoneApprovalIsTurnedOnOnlyWithTheMobileApp(t *testing.T) {
 	_, body := f.call(t, "GET", "/api/settings", "", f.rootC)
 	if !strings.Contains(body, `"mfaPhoneApproval":true`) {
 		t.Fatalf("a client that does not name it keeps it: %s", body)
+	}
+	off := with(func(s map[string]any) { s["mfaPhoneApproval"] = false })
+	if code, body := f.call(t, "PUT", "/api/settings", off, f.rootC); code != http.StatusOK {
+		t.Fatalf("off: %d %s", code, body)
 	}
 }
