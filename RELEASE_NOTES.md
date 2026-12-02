@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.29.0
+
+<!-- release: built=2026-12-02T09:56:30Z migrates=true -->
+- **This version migrates the database** (schema 113 to 114). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **Phone test mode** (Enterprise). To try the Meerkat Companion app on a gateway no phone can reach
   (a laptop, an internal name), an application admin opens a temporary public address from Application,
   Mobile, for 15 minutes to 4 hours. While it is open, the profile's pairing code carries that address
