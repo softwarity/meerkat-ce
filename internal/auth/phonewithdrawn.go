@@ -27,7 +27,9 @@ import (
 
 // phoneWithdrawn says the account has devices that approved its sign-ins and
 // no longer do. Asked only once the phone is known not to be an enrolled
-// factor (nextStepAfterPassword): what is left is the approval turned off.
+// factor (nextStepAfterPassword): what is left is the approval turned off, or
+// devices paired through a phone test address that has closed since (they
+// can no longer answer, but the account relied on them all the same).
 func (h *Handler) phoneWithdrawn(ctx context.Context, userID string) (bool, error) {
 	devices, err := h.st.ApprovalPairings(ctx, userID)
 	if err != nil {

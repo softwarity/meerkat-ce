@@ -1502,7 +1502,11 @@ CREATE TABLE IF NOT EXISTS mobile_pairings (
   -- its host name, '' for the gateway's own address; and when that address
   -- closed, 0 while it is open. The pairing is kept, marked.
   test_host        TEXT NOT NULL DEFAULT '',
-  test_closed_at   BIGINT NOT NULL DEFAULT 0
+  test_closed_at   BIGINT NOT NULL DEFAULT 0,
+  -- 1 when the app said it answers a sign-in through the push relay too
+  -- (v115, MOBILE-06): it can approve even when the address it knows the
+  -- gateway by stopped answering.
+  relay_answers    BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_mobile_pairings_user ON mobile_pairings (user_id);
 -- The signed requests of the paired devices already received: a request is
@@ -1711,7 +1715,9 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 114 carries no step: mobile_pairings.test_host and test_closed_at are filled
 // in by the additive pass, empty - no device was paired through a phone test
 // address before (MOBILE-08).
-const schemaVersion = 114
+// 115 carries no step: mobile_pairings.relay_answers is filled in by the
+// additive pass, 0 - no app said it answers through the relay before.
+const schemaVersion = 115
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

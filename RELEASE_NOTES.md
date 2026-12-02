@@ -2,6 +2,16 @@
 
 ## NEXT RELEASE
 
+- **A phone paired through a phone test address no longer blocks the sign-in once that
+  address has closed.** It could not answer any more, yet the sign-in still waited on it.
+  It now offers the code instead, or has an authenticator app set up when the phone was
+  the account's only second factor. The device stays listed, marked *Test address closed*.
+- **A phone answers a sign-in to approve through the push relay as well as directly**, so
+  a gateway the phone cannot reach (inside a company network, or known by a test address
+  since closed) can still be approved from it. The answer is sealed for the gateway and
+  checked exactly as one received directly; the relay reads nothing. It needs the mobile
+  app's next release; schema 115 adds one column, filled in on its own.
+
 ---
 
 ## 1.29.0

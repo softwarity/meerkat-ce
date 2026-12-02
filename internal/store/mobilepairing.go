@@ -83,19 +83,24 @@ type MobilePairing struct {
 	// the address it knows the gateway by leads nowhere any more.
 	TestClosed   int64  `json:"-"`
 	TestClosedAt string `json:"testClosedAt,omitempty"`
+	// RelayAnswers says the app answers a sign-in through the push relay
+	// too (PROTOCOL.md, "The answer, through the relay"): it said so with its
+	// push token.
+	RelayAnswers bool `json:"-"`
 }
 
 const mobilePairingColumns = `id, user_id, tenant_id, platform, format, name, model, public_key, push_token, push_env,
   app_version, code_hash, failures, state, created_at, expires_at, confirmed_at, seen_at, approval_key, group_id,
-  test_host, test_closed_at`
+  test_host, test_closed_at, relay_answers`
 
 func scanMobilePairing(row interface{ Scan(...any) error }) (MobilePairing, error) {
 	var p MobilePairing
-	var failures int64
+	var failures, relay int64
 	err := row.Scan(&p.ID, &p.UserID, &p.TenantID, &p.Platform, &p.Format, &p.Name, &p.Model, &p.PublicKey,
 		&p.PushToken, &p.PushEnv, &p.AppVersion, &p.CodeHash, &failures, &p.State, &p.CreatedAt, &p.ExpiresAt,
-		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID, &p.TestHost, &p.TestClosed)
+		&p.ConfirmedAt, &p.SeenAt, &p.ApprovalKey, &p.GroupID, &p.TestHost, &p.TestClosed, &relay)
 	p.Failures = int(failures)
+	p.RelayAnswers = relay == 1
 	p.Notifications = p.PushToken != ""
 	p.Approves = p.ApprovalKey != ""
 	if p.TestHost != "" {
@@ -180,10 +185,10 @@ func (s *Store) CreateMobilePairing(ctx context.Context, p MobilePairing, notifi
 		p.State = MobilePending
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO mobile_pairings (`+mobilePairingColumns+`, notification_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.UserID, p.TenantID, p.Platform, p.Format, p.Name, p.Model, p.PublicKey, p.PushToken, p.PushEnv,
 		p.AppVersion, p.CodeHash, p.Failures, p.State, p.CreatedAt, p.ExpiresAt, p.ConfirmedAt, p.SeenAt, p.ApprovalKey,
-		p.GroupID, p.TestHost, p.TestClosed, sealed)
+		p.GroupID, p.TestHost, p.TestClosed, boolInt(p.RelayAnswers), sealed)
 	if err != nil {
 		return fmt.Errorf("store: create pairing: %w", err)
 	}
@@ -306,9 +311,11 @@ func (s *Store) RemoveMobilePairing(ctx context.Context, id string) error {
 	return nil
 }
 
-// SetMobilePushToken records the device's fresh push token.
-func (s *Store) SetMobilePushToken(ctx context.Context, id, token, env string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET push_token = ?, push_env = ? WHERE id = ?`, token, env, id)
+// SetMobilePushToken records the device's fresh push token, and whether its
+// app answers a sign-in through the push relay too.
+func (s *Store) SetMobilePushToken(ctx context.Context, id, token, env string, relay bool) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE mobile_pairings SET push_token = ?, push_env = ?, relay_answers = ? WHERE id = ?`,
+		token, env, boolInt(relay), id)
 	if err != nil {
 		return fmt.Errorf("store: set push token: %w", err)
 	}
@@ -497,4 +504,12 @@ func (s *Store) CloseMobileTestHost(ctx context.Context, host string, at int64) 
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
+}
+
+// boolInt is a flag as the pairing columns keep it, 0 or 1.
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
 }

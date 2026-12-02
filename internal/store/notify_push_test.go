@@ -163,7 +163,7 @@ func TestAWithdrawalCancelsWhatWaitsAndWithdrawsWhatShowed(t *testing.T) {
 
 func TestADeadTokenIsDroppedOnlyIfStillTheOne(t *testing.T) {
 	st, ctx := pushFixture(t)
-	_ = st.SetMobilePushToken(ctx, "p1", "tok-fresh", "production")
+	_ = st.SetMobilePushToken(ctx, "p1", "tok-fresh", "production", false)
 	_ = st.DropPushToken(ctx, "p1", "tok-bob-1")
 	if p, _ := st.GetMobilePairing(ctx, "p1"); p.PushToken != "tok-fresh" {
 		t.Fatalf("a token renewed meanwhile is kept, got %q", p.PushToken)
