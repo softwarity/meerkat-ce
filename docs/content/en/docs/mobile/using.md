@@ -36,7 +36,9 @@ On a computer, signed in to the gateway:
    passkey, a code sent by mail, your password, or a new sign-in at an authority
    already linked to your account (see
    [Confirm it is you](/docs/auth/flow-pages#confirm-it-is-you)). An account with
-   none of these cannot pair a device: the page says so.
+   none of these cannot pair a device: the page says so. Right after signing in
+   with your second factor (in the last five minutes), that sign-in is the proof:
+   the page shows the QR code at once.
 3. **Scan the QR code** the page then shows, with the app (**Scan**) or with the
    phone's camera, which opens the app, or offers the stores when it is not
    installed. The code is valid for two minutes and renews itself.
@@ -159,7 +161,9 @@ inside a company network offers it too.
 phone**:
 
 1. Install **Meerkat Companion**, free: the page links to the stores.
-2. **Confirm it is you**: the page then shows a QR code.
+2. The page shows a QR code. When your account already has a second factor (an
+   authenticator app, a passkey, a phone that approves), it first asks for it:
+   a phone added there is a way around that factor.
 3. Scan it with the app. The page names the phone that scanned, its name and
    model.
 4. Type on the page the six-digit code the app shows.

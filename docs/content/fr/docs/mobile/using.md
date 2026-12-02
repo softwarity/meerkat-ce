@@ -41,7 +41,9 @@ Sur un ordinateur, connecté à la gateway :
    déjà liée à votre compte (voir
    [Confirmer que c'est bien vous](/docs/auth/flow-pages#confirmer-que-cest-bien-vous)).
    Un compte qui n'a aucun de ces moyens ne peut pas appairer d'appareil : la
-   page le dit.
+   page le dit. Juste après une connexion avec votre second facteur (dans les
+   cinq dernières minutes), cette connexion tient lieu de preuve : la page
+   affiche le QR code aussitôt.
 3. **Scannez le QR code** que la page affiche alors, avec l'application
    (**Scanner**) ou avec l'appareil photo du téléphone, qui ouvre l'application,
    ou propose les stores quand elle n'est pas installée. Le code vaut deux
@@ -174,7 +176,9 @@ dans le réseau d'une entreprise le propose aussi.
 mobile** :
 
 1. Installez **Meerkat Companion**, gratuite : la page renvoie vers les stores.
-2. **Confirmez que c'est vous** : la page affiche alors un QR code.
+2. La page affiche un QR code. Quand votre compte a déjà un second facteur (une
+   application d'authentification, une passkey, un téléphone qui approuve), elle
+   le demande d'abord : un téléphone ajouté là est un moyen de passer ce facteur.
 3. Scannez-le avec l'application. La page nomme le téléphone qui a scanné, son nom
    et son modèle.
 4. Saisissez sur la page le code à six chiffres qu'affiche l'application.

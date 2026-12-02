@@ -99,13 +99,13 @@ func (c *Core) newQR(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The QR adds a way into the account: it is drawn only once the person
-	// proved it is them again (the code is confirmed with that same proof).
-	if c.pages != nil {
-		if proved, _ := c.pages.StepUpProved(r, auth.StepUpPair); !proved {
-			writeJSON(w, http.StatusForbidden, map[string]any{
-				"error":  "confirm it is you first, at the address in stepUp",
-				"stepUp": auth.StepUpPath(auth.StepUpPair, ProfilePage)})
+	// The QR adds a way around the account's second factor when it has one:
+	// it is drawn only once that factor was given again (the code is
+	// confirmed with that same proof). A first second factor asks nothing
+	// more than the session, as a first authenticator does.
+	if c.proofNeeded(r) {
+		if proved, _ := c.pages.StepUpProved(r, auth.StepUpFactor); !proved {
+			c.askFactor(w)
 			return
 		}
 	}
@@ -446,4 +446,18 @@ func (c *Core) awaitConfirmed(ctx context.Context, id string, until time.Time) s
 		}
 		sub.Close()
 	}
+}
+
+// proofNeeded says adding a phone asks for the account's second factor: it
+// has one already (an authenticator, a passkey, a phone that approves).
+func (c *Core) proofNeeded(r *http.Request) bool {
+	return c.pages != nil && c.pages.HasSecondFactor(r)
+}
+
+// askFactor refuses without a fresh proof of the second factor, and names
+// the page that asks for it.
+func (c *Core) askFactor(w http.ResponseWriter) {
+	writeJSON(w, http.StatusForbidden, map[string]any{
+		"error":  "give your second factor first, at the address in stepUp: this account has one, and a phone that approves adds a way around it",
+		"stepUp": auth.StepUpPath(auth.StepUpFactor, ProfilePage)})
 }

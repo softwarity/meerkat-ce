@@ -74,6 +74,12 @@ const (
 	StepUpPair = "pair"
 	// stepUpConnect connects an authority from the profile (connect.go).
 	stepUpConnect = "connect"
+	// StepUpFactor adds a phone that approves the account's sign-ins
+	// (internal/phone) to an account that has a second factor already: it
+	// asks for that factor, as replacing an authenticator does (P0-03). A
+	// password or a mailed code would let a session alone add a way around
+	// the factor the account has.
+	StepUpFactor = "factor"
 	// stepUpLink joins an external sign-in to the local account that holds
 	// its address (external.go).
 	stepUpLink = "link"
@@ -193,6 +199,65 @@ func (h *Handler) stepUpWaysFor(ctx context.Context, u store.User, factorOnly bo
 	return w
 }
 
+// factorOnly says a purpose asks for a second factor alone.
+func factorOnly(purpose string) bool { return purpose == stepUpLink || purpose == StepUpFactor }
+
+// HasSecondFactor says whether the account behind r has a second factor (an
+// authenticator, a passkey, a phone that approves): adding a phone that
+// approves then asks for it (StepUpFactor), and a first one asks nothing
+// more than the session, as a first authenticator does.
+func (h *Handler) HasSecondFactor(r *http.Request) bool {
+	sess, err := h.browserSession(r)
+	if err != nil {
+		return false
+	}
+	u, err := h.st.GetUserByID(r.Context(), sess.UserID)
+	if err != nil {
+		return true
+	}
+	return h.hasSecondFactor(r.Context(), u)
+}
+
+// RecentStrongSignIn says the session behind r was opened less than within
+// ago, in this browser, by a sign-in that gave a second factor (or a passkey,
+// both at once). Such a sign-in is a fresh proof already: pairing the app
+// right after it asks nothing more.
+func (h *Handler) RecentStrongSignIn(r *http.Request, within time.Duration) bool {
+	sess, err := h.browserSession(r)
+	if err != nil || sess.Pending != "" || sess.CreatedAt == 0 || time.Since(time.Unix(sess.CreatedAt, 0)) > within {
+		return false
+	}
+	token := browserTokenOf(r)
+	if token == "" {
+		return false
+	}
+	events, err := h.st.ListLoginEvents(r.Context(), sess.UserID)
+	if err != nil {
+		return false
+	}
+	hash := hashTrust(token)
+	for _, e := range events {
+		if e.Method == store.LoginMethodTenant || e.BrowserHash != hash {
+			continue
+		}
+		// The sign-in that opened this session: the newest of this browser,
+		// not older than the session.
+		return e.At >= sess.CreatedAt-60 && strongSignIn(e.Method)
+	}
+	return false
+}
+
+// strongSignIn says a sign-in's method gave a second factor.
+func strongSignIn(method string) bool {
+	switch method {
+	case loginMethodTOTP, loginMethodExternalTOTP, loginMethodPasskeyTOTP, loginMethodEmailCodeTOTP,
+		loginMethodPhone, loginMethodExternalPhone, loginMethodPasskeyPhone, loginMethodEmailCodePhone,
+		loginMethodPasskey:
+		return true
+	}
+	return false
+}
+
 // hasSecondFactor says the account has a factor a step-up can ask for: what
 // decides whether joining an external sign-in asks for one.
 func (h *Handler) hasSecondFactor(ctx context.Context, u store.User) bool {
@@ -295,9 +360,9 @@ func (h *Handler) stepUpContext(w http.ResponseWriter, r *http.Request) (store.S
 	s, ok := h.loadStepUp(r.Context(), hash, u.ID)
 	// A signed-in person asking from a page that names its purpose (the
 	// phone pairing): a fresh request supersedes whatever was there.
-	if sess.Pending == "" && r.Method == http.MethodGet && r.URL.Query().Get("for") == StepUpPair &&
-		(!ok || s.For != StepUpPair || !s.Proved) {
-		s = stepUp{For: StepUpPair, Back: safeNext(r.URL.Query().Get("back"))}
+	if want := r.URL.Query().Get("for"); sess.Pending == "" && r.Method == http.MethodGet &&
+		(want == StepUpPair || want == StepUpFactor) && (!ok || s.For != want || !s.Proved) {
+		s = stepUp{For: want, Back: safeNext(r.URL.Query().Get("back"))}
 		if err := h.saveStepUp(r.Context(), hash, u.ID, s); err != nil {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return sess, u, s, false
@@ -332,7 +397,7 @@ func (h *Handler) showStepUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) renderStepUp(w http.ResponseWriter, r *http.Request, u store.User, s stepUp, way, errMsg string, status int) {
-	ways := h.stepUpWaysFor(r.Context(), u, s.For == stepUpLink)
+	ways := h.stepUpWaysFor(r.Context(), u, factorOnly(s.For))
 	data := stepUpData{
 		flowChrome: h.flowData(r, "titleStepUp"), Error: errMsg, Ways: ways,
 		Many: ways.count() > 1, None: ways.count() == 0, Link: s.For == stepUpLink,
@@ -378,7 +443,7 @@ func (h *Handler) doStepUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	ways := h.stepUpWaysFor(ctx, u, s.For == stepUpLink)
+	ways := h.stepUpWaysFor(ctx, u, factorOnly(s.For))
 	way := r.PostFormValue("way")
 	refuse := func(key string, status int) {
 		h.securityOf(r, secStepUpRefused, u.ID, s.For+" "+way)
@@ -519,7 +584,7 @@ func (h *Handler) stepUpPasskeyStart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.stepUpWaysFor(r.Context(), u, s.For == stepUpLink).Passkey {
+	if !h.stepUpWaysFor(r.Context(), u, factorOnly(s.For)).Passkey {
 		http.Error(w, "this account has no passkey to confirm with", http.StatusForbidden)
 		return
 	}
@@ -639,7 +704,7 @@ func (h *Handler) stepUpProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("provider")
-	ways := h.stepUpWaysFor(r.Context(), u, s.For == stepUpLink)
+	ways := h.stepUpWaysFor(r.Context(), u, factorOnly(s.For))
 	if !slices.ContainsFunc(ways.Providers, func(p externalProvider) bool { return p.ID == id }) {
 		h.renderStepUp(w, r, u, s, "", "", http.StatusNotFound)
 		return

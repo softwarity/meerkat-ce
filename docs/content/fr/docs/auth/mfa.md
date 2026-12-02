@@ -176,11 +176,11 @@ reachable, checked at* suivi de l'heure, ou qu'il est injoignable, avec la raiso
 
 1. Connecté, ouvrez votre profil (`/profile`), **Sécurité**, puis **Approbation sur mobile**. La page est `/profile/phone`.
 2. Installez **Meerkat Companion** depuis les liens des stores de la page.
-3. **Confirmez que c'est vous** (voir [Confirmer que c'est bien vous](/docs/auth/flow-pages#confirmer-que-cest-bien-vous)) : la page affiche alors un QR code.
+3. La page affiche un QR code. Un premier second facteur ne demande rien de plus que d'être connecté, comme une première application d'authentification. Quand le compte en a déjà un (une application d'authentification, une passkey, un téléphone qui approuve), la page le demande d'abord (voir [Confirmer que c'est bien vous](/docs/auth/flow-pages#confirmer-que-cest-bien-vous)) : un mot de passe ou un code par e-mail n'en tiennent pas lieu, puisqu'un téléphone ajouté là est un moyen de passer ce facteur.
 4. Scannez-le avec l'application. La page nomme le téléphone qui a scanné, son nom et son modèle.
 5. Saisissez sur la page le code à six chiffres qu'affiche l'application.
 
-![La page Approbation sur mobile du profil après Confirmez que c'est vous : les liens des stores, les téléphones qui approuvent le compte (aucun encore), et le QR code à scanner avec Meerkat Companion, qui ne porte aucune adresse de la gateway](img/console/phone-profile.webp)
+![La page Approbation sur mobile du profil pour un premier téléphone : les liens des stores, les téléphones qui approuvent le compte (aucun encore), et le QR code à scanner avec Meerkat Companion, qui ne porte aucune adresse de la gateway](img/console/phone-profile.webp)
 
 La même page liste les téléphones qui approuvent le compte, chacun avec **Retirer**. Un
 tel téléphone appartient au **compte**, pas à un tenant : le second facteur vient avant

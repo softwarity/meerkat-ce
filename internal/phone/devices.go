@@ -79,11 +79,13 @@ func (c *Core) confirm(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusNotFound, "no such phone among yours")
 		return
 	}
-	if c.pages != nil {
-		if proved, _ := c.pages.StepUpProved(r, auth.StepUpPair); !proved {
-			writeJSON(w, http.StatusForbidden, map[string]any{
-				"error":  "confirm it is you first, at the address in stepUp",
-				"stepUp": auth.StepUpPath(auth.StepUpPair, ProfilePage)})
+	// Asked before the code, so a missing proof spends none of its tries.
+	// The phone now waiting is not a factor yet: whether the account has
+	// one is read without it.
+	needed := c.proofNeeded(r)
+	if needed {
+		if proved, _ := c.pages.StepUpProved(r, auth.StepUpFactor); !proved {
+			c.askFactor(w)
 			return
 		}
 	}
@@ -109,10 +111,8 @@ func (c *Core) confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The proof is spent with the phone it allowed: the next one asks again.
-	if c.pages != nil && !c.pages.SpendStepUp(r, auth.StepUpPair) {
-		writeJSON(w, http.StatusForbidden, map[string]any{
-			"error":  "confirm it is you first, at the address in stepUp",
-			"stepUp": auth.StepUpPath(auth.StepUpPair, ProfilePage)})
+	if needed && !c.pages.SpendStepUp(r, auth.StepUpFactor) {
+		c.askFactor(w)
 		return
 	}
 	if err := c.st.ConfirmMobilePairing(ctx, pr.ID, "", c.now().Unix()); err != nil {

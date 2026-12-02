@@ -172,11 +172,11 @@ checked at* and the time, or that it is unreachable, with the reason.
 
 1. Signed in, open your profile (`/profile`), **Security**, then **Approve sign-ins on a phone**. The page is `/profile/phone`.
 2. Install **Meerkat Companion** from the store links on the page.
-3. **Confirm it is you** (see [Confirm it is you](/docs/auth/flow-pages#confirm-it-is-you)): the page then shows a QR code.
+3. The page shows a QR code. A first second factor asks nothing more than being signed in, as a first authenticator app does. When the account already has one (an authenticator app, a passkey, a phone that approves), the page first asks for it (see [Confirm it is you](/docs/auth/flow-pages#confirm-it-is-you)): a password or a mailed code does not stand for it, since a phone added there is a way around that factor.
 4. Scan it with the app. The page names the phone that scanned, its name and model.
 5. Type on the page the six-digit code the app shows.
 
-![The profile's Approve sign-ins on a phone page after Confirm it is you: the store links, the phones that approve the account (none yet), and the QR code to scan with Meerkat Companion, which carries no address of the gateway](img/console/phone-profile.webp)
+![The profile's Approve sign-ins on a phone page, for a first phone: the store links, the phones that approve the account (none yet), and the QR code to scan with Meerkat Companion, which carries no address of the gateway](img/console/phone-profile.webp)
 
 The same page lists the phones that approve the account, each with **Remove**.
 Such a phone belongs to the **account**, not to a tenant: the second factor

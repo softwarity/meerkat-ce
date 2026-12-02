@@ -45,8 +45,15 @@ func (c *Core) profilePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := profileData{FlowChrome: c.pages.FlowData(r, "phoneProfileTitle"), AppStore: appStoreURL,
-		PlayStore: playStoreURL, Base: ProfilePage, StepUp: auth.StepUpPath(auth.StepUpPair, ProfilePage)}
-	data.Proved, data.Possible = c.pages.StepUpProved(r, auth.StepUpPair)
+		PlayStore: playStoreURL, Base: ProfilePage, StepUp: auth.StepUpPath(auth.StepUpFactor, ProfilePage)}
+	// A first second factor asks nothing more than the session, as a first
+	// authenticator does; a phone added to an account that has one asks for
+	// it (proofNeeded).
+	if c.proofNeeded(r) {
+		data.Proved, data.Possible = c.pages.StepUpProved(r, auth.StepUpFactor)
+	} else {
+		data.Proved, data.Possible = true, true
+	}
 	auth.WriteFlow(w, profileTemplate, data, http.StatusOK)
 }
 

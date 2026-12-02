@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -456,13 +457,14 @@ func TestAPhonePairsThroughTheRelayWithoutEverReachingTheGateway(t *testing.T) {
 	}
 }
 
-func TestTheQRWaitsForAFreshProofAndServesOnce(t *testing.T) {
+func TestTheQRAsksTheSecondFactorTheAccountHasAndServesOnce(t *testing.T) {
 	f := setup(t)
-	if c, out := f.call(t, "POST", ProfilePage+"/qr", ""); c != http.StatusForbidden || out["stepUp"] == nil {
-		t.Fatalf("no QR before a fresh proof: %d %v", c, out)
+	// A first second factor asks nothing more than the session, as a first
+	// authenticator does.
+	c, qr := f.call(t, "POST", ProfilePage+"/qr", "")
+	if c != http.StatusOK {
+		t.Fatalf("the first phone: %d %v", c, qr)
 	}
-	f.prove(t)
-	_, qr := f.call(t, "POST", ProfilePage+"/qr", "")
 	q := qrFields(t, qr["url"].(string))
 	if q.Get("v") != "2" || !strings.HasPrefix(qr["link"].(string), "meerkat://approve?") || strings.Contains(qr["url"].(string), f.srv.URL) {
 		t.Fatalf("the QR names the relay, never the gateway: %v", qr)
@@ -474,6 +476,14 @@ func TestTheQRWaitsForAFreshProofAndServesOnce(t *testing.T) {
 	}
 	if list, _ := f.st.ListMobilePairings(context.Background(), "bob", time.Now().Unix()); len(list) != 0 {
 		t.Fatalf("nothing kept for another token: %+v", list)
+	}
+	// Once a phone approves, another one adds a way around it: the factor
+	// the account has is asked, and a password does not stand for it.
+	f.pair(t, newApp(t))
+	f.prove(t)
+	c, out := f.call(t, "POST", ProfilePage+"/qr", "")
+	if c != http.StatusForbidden || !strings.Contains(fmt.Sprint(out["stepUp"]), "for=factor") {
+		t.Fatalf("a second phone without the factor: %d %v", c, out)
 	}
 }
 

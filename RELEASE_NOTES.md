@@ -15,6 +15,12 @@
 - **Open on my phone** (Enterprise): a phone icon in the portal bar, or an entry of the
   account button without a portal bar, opens the page in front of you in the Meerkat
   Companion app, pairing the phone first when it is not yet.
+- **Pairing a phone asks for the proof it needs, and no more.** A first phone that
+  approves sign-ins asks nothing more than being signed in, as a first authenticator app
+  does; when the account already has a second factor, adding a phone asks for that factor
+  (a password or a mailed code no longer stands for it), since the phone is a way around
+  it. Pairing the companion app right after a sign-in with a second factor (five minutes)
+  asks no further proof.
 - **The Mobile app page warns before a phone scans an address known on this network only**
   (a local name, a name that does not resolve, or private addresses only): a phone pairs
   there on that network or through a VPN, and approving sign-ins from Security needs no
