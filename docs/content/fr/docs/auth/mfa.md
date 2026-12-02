@@ -190,7 +190,7 @@ Dans l'édition Enterprise, une application appairée pour
 ### Par le relais de push
 
 L'appairage et les réponses passent par le relais de push de Softwarity,
-`push.softwarity.io`, scellés de bout en bout : le relais ne lit rien et ne peut pas
+`push.softwarity.io`, qui tourne sur Cloudflare, scellés de bout en bout : le relais ne lit rien et ne peut pas
 forger une approbation. Le téléphone ne joint jamais la gateway, et le QR code ne porte
 aucune adresse de celle-ci. Une gateway sur un portable, dans le réseau d'une
 entreprise ou connue seulement par un nom interne propose l'approbation, du moment

@@ -518,5 +518,7 @@
   "phonePairExpired": "Dieser Code ist abgelaufen oder wurde bereits verwendet: Zeigen Sie ihn in Ihrem Profil erneut an.",
   "phonePairOff": "Das Bestätigen von Anmeldungen am Telefon ist auf diesem Gateway ausgeschaltet.",
   "openOnPhone": "Auf meinem Telefon öffnen",
-  "openOnPhoneHint": "Mit Meerkat Companion gescannt, öffnet dieser Code die Seite, von der Sie kommen."
+  "openOnPhoneHint": "Mit Meerkat Companion gescannt, öffnet dieser Code die Seite, von der Sie kommen.",
+  "mobileLocalOnly": "%s ist nur in diesem Netz bekannt: Ein Telefon wird hier nur in diesem Netz oder über Ihr VPN gekoppelt, und die App öffnet Ihre Anwendungen nur dort.",
+  "mobileLocalApprove": "Um Anmeldungen von überall zu bestätigen, fügen Sie das Telefon stattdessen unter Sicherheit hinzu."
 }

@@ -518,5 +518,7 @@
   "phonePairExpired": "Este código ha caducado o ya se ha usado: muéstrelo de nuevo en su perfil.",
   "phonePairOff": "La aprobación de inicios de sesión en un teléfono está desactivada en esta pasarela.",
   "openOnPhone": "Abrir en mi teléfono",
-  "openOnPhoneHint": "Escaneado con Meerkat Companion, este código abre la página de la que viene."
+  "openOnPhoneHint": "Escaneado con Meerkat Companion, este código abre la página de la que viene.",
+  "mobileLocalOnly": "%s solo se conoce en esta red: un teléfono se vincula aquí solo en esta red o por su VPN, y la aplicación abre sus aplicaciones solo allí.",
+  "mobileLocalApprove": "Para aprobar sus inicios de sesión desde cualquier lugar, añada el teléfono en Seguridad."
 }

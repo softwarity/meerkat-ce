@@ -518,5 +518,7 @@
   "phonePairExpired": "Deze code is verlopen of al gebruikt: toon hem opnieuw in uw profiel.",
   "phonePairOff": "Aanmeldingen goedkeuren op een telefoon staat uit op deze gateway.",
   "openOnPhone": "Openen op mijn telefoon",
-  "openOnPhoneHint": "Gescand met Meerkat Companion opent deze code de pagina waar u vandaan komt."
+  "openOnPhoneHint": "Gescand met Meerkat Companion opent deze code de pagina waar u vandaan komt.",
+  "mobileLocalOnly": "%s is alleen op dit netwerk bekend: een telefoon koppelt hier alleen op dit netwerk of via uw VPN, en de app opent uw toepassingen alleen daar.",
+  "mobileLocalApprove": "Om uw aanmeldingen overal goed te keuren, voegt u de telefoon toe onder Beveiliging."
 }

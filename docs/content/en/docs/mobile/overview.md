@@ -74,6 +74,12 @@ And around them:
 - **Every act of the phone goes through the same checks as a sign-in**: the
   account, its membership, the tenant and the working hours. Removed from the
   profile or the console, a phone opens nothing more and receives nothing more.
+- **A relay, said plainly.** Notifications and sign-in approvals reach the
+  phone through a relay Softwarity runs on Cloudflare, `push.softwarity.io`: it
+  hands them to Apple and Google, the only ones that can wake a phone. What it
+  carries is sealed end to end, for the phone or for the gateway: it reads
+  none of it, keeps a pairing or an answer a few minutes and a phone's message
+  to its gateway seven days at most, and logs only counts.
 - **The gateway needs** the Enterprise edition, HTTPS, its own host name, and an
   outbound HTTPS way to Softwarity's push relay for the notifications that reach
   a closed app. Sign-in approval alone needs only that way out to the relay.

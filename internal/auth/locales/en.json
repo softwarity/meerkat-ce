@@ -518,5 +518,7 @@
   "phonePairExpired": "This code has expired or was already used: show it again on your profile.",
   "phonePairOff": "Approving sign-ins on a phone is off on this gateway.",
   "openOnPhone": "Open on my phone",
-  "openOnPhoneHint": "Scanned with Meerkat Companion, this code opens the page you came from."
+  "openOnPhoneHint": "Scanned with Meerkat Companion, this code opens the page you came from.",
+  "mobileLocalOnly": "%s is known on this network only: a phone pairs here on this network or through your VPN, and the app opens your applications only there.",
+  "mobileLocalApprove": "To approve your sign-ins from anywhere, add the phone in Security instead."
 }

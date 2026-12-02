@@ -82,6 +82,13 @@ Et autour :
 - **Chaque acte du téléphone passe par les mêmes contrôles qu'une connexion** :
   le compte, son appartenance, le tenant et les horaires. Retiré depuis le
   profil ou la console, un téléphone n'ouvre plus rien et ne reçoit plus rien.
+- **Un relais, dit clairement.** Les notifications et les approbations de
+  connexion atteignent le téléphone par un relais que Softwarity fait tourner
+  sur Cloudflare, `push.softwarity.io` : il les remet à Apple et à Google, les
+  seuls à pouvoir réveiller un téléphone. Ce qu'il transporte est scellé de
+  bout en bout, pour le téléphone ou pour la gateway : il n'en lit rien, garde
+  un appairage ou une réponse quelques minutes et le message d'un téléphone à
+  sa gateway sept jours au plus, et ne journalise que des comptes.
 - **La gateway a besoin** de l'édition Enterprise, de HTTPS, de son propre nom
   d'hôte, et d'une sortie HTTPS vers le relais de push de Softwarity pour les
   notifications qui atteignent une application fermée. L'approbation des

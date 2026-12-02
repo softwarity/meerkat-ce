@@ -518,5 +518,7 @@
   "phonePairExpired": "Acest cod a expirat sau a fost deja folosit: afișează-l din nou în profil.",
   "phonePairOff": "Aprobarea autentificărilor pe telefon este dezactivată pe acest gateway.",
   "openOnPhone": "Deschide pe telefonul meu",
-  "openOnPhoneHint": "Scanat cu Meerkat Companion, acest cod deschide pagina de unde vii."
+  "openOnPhoneHint": "Scanat cu Meerkat Companion, acest cod deschide pagina de unde vii.",
+  "mobileLocalOnly": "%s este cunoscut doar în această rețea: un telefon se asociază aici doar în această rețea sau prin VPN, iar aplicația îți deschide aplicațiile doar acolo.",
+  "mobileLocalApprove": "Pentru a-ți aproba autentificările de oriunde, adaugă telefonul în Securitate."
 }

@@ -518,5 +518,7 @@
   "phonePairExpired": "Questo codice è scaduto o è già stato usato: mostralo di nuovo nel tuo profilo.",
   "phonePairOff": "L'approvazione degli accessi su un telefono è disattivata su questo gateway.",
   "openOnPhone": "Apri sul mio telefono",
-  "openOnPhoneHint": "Scansionato con Meerkat Companion, questo codice apre la pagina da cui provieni."
+  "openOnPhoneHint": "Scansionato con Meerkat Companion, questo codice apre la pagina da cui provieni.",
+  "mobileLocalOnly": "%s è noto solo su questa rete: un telefono si associa qui solo su questa rete o tramite la VPN, e l'app apre le tue applicazioni solo lì.",
+  "mobileLocalApprove": "Per approvare gli accessi ovunque, aggiungi invece il telefono in Sicurezza."
 }

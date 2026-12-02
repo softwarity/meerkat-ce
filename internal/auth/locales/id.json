@@ -518,5 +518,7 @@
   "phonePairExpired": "Kode ini sudah kedaluwarsa atau sudah dipakai: tampilkan lagi di profil Anda.",
   "phonePairOff": "Persetujuan masuk di ponsel dimatikan di gateway ini.",
   "openOnPhone": "Buka di ponsel saya",
-  "openOnPhoneHint": "Dipindai dengan Meerkat Companion, kode ini membuka halaman asal Anda."
+  "openOnPhoneHint": "Dipindai dengan Meerkat Companion, kode ini membuka halaman asal Anda.",
+  "mobileLocalOnly": "%s hanya dikenal di jaringan ini: ponsel hanya dapat dipasangkan di sini lewat jaringan ini atau VPN Anda, dan aplikasi hanya membuka aplikasi Anda di sana.",
+  "mobileLocalApprove": "Untuk menyetujui proses masuk dari mana saja, tambahkan ponsel di Keamanan."
 }

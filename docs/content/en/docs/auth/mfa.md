@@ -186,7 +186,7 @@ sign-ins*, with no menu. In the Enterprise edition, an app paired for
 ### Through the push relay
 
 The pairing and the answers go through Softwarity's push relay,
-`push.softwarity.io`, sealed end to end: the relay reads nothing and cannot
+`push.softwarity.io`, which runs on Cloudflare, sealed end to end: the relay reads nothing and cannot
 forge an approval. The phone never reaches the gateway, and the QR code carries
 no address of it. A gateway on a laptop, inside a company network or known only
 by an internal name offers the approval, as long as it reaches

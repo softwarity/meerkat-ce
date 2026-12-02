@@ -518,5 +518,7 @@
   "phonePairExpired": "Ce code a expiré ou a déjà servi : affichez-le à nouveau dans votre profil.",
   "phonePairOff": "La validation des connexions sur un téléphone est désactivée sur cette passerelle.",
   "openOnPhone": "Ouvrir sur mon téléphone",
-  "openOnPhoneHint": "Scanné avec Meerkat Companion, ce code ouvre la page d'où vous venez."
+  "openOnPhoneHint": "Scanné avec Meerkat Companion, ce code ouvre la page d'où vous venez.",
+  "mobileLocalOnly": "%s n'est connue que sur ce réseau : un téléphone ne s'appaire ici que sur ce réseau ou par votre VPN, et l'appli n'ouvre vos applications que là.",
+  "mobileLocalApprove": "Pour valider vos connexions de partout, ajoutez plutôt le téléphone dans Sécurité."
 }
