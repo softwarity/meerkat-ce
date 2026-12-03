@@ -19,6 +19,58 @@
       } @else if (!member()) {
         <loading-indicator withContainer />
       } @else {
+      @let m = member()!;
+      <!-- Who this is: what a tenant's administrator may know of the account,
+           which it cannot open. -->
+      <section>
+        <h3 i18n="@@Account">Account</h3>
+        <dl class="facts">
+          <dt i18n="@@Username">Username</dt>
+          <dd class="mono">{{ m.username }}</dd>
+          <dt i18n="@@Full_name">Full name</dt>
+          <dd>{{ m.fullname || '-' }}</dd>
+          <dt i18n="@@Email">Email</dt>
+          <dd>{{ m.email || '-' }}</dd>
+          <dt i18n="@@Membership">Membership</dt>
+          <dd>
+            {{ m.type === 'ADMIN' ? adminLabel : memberLabel }}
+            @if (!m.enabled) {
+              <span class="muted" i18n="@@disabled_paren">(disabled)</span>
+            }
+          </dd>
+          <dt i18n="@@Member_since">Member since</dt>
+          <dd>{{ m.createdAt ? (m.createdAt | zoned: zone()) : '-' }}</dd>
+          <dt i18n="@@Last_connection">Last connection</dt>
+          <dd>{{ m.lastConnectionAt ? (m.lastConnectionAt | zoned: zone()) : '-' }}</dd>
+        </dl>
+      </section>
+
+      <!-- The values of the fields the tenant defines for its members, sent
+           under tenant:<name> by every route that forwards the identity. -->
+      @if (memberFields().length) {
+        <section class="member-fields">
+          <h3 i18n="@@Member_fields">Member fields</h3>
+          <p class="hint" i18n="@@Member_fields_values_hint">
+            This member's values in this tenant, sent by every route that forwards the identity.
+          </p>
+          <app-user-fields-form
+            [withWindow]="false"
+            [given]="memberFields()"
+            prefix="member:"
+            [fields]="values()"
+            (fieldsChange)="values.set($event)"
+          />
+          @if (fieldsError()) {
+            <p class="error">{{ fieldsError() }}</p>
+          }
+          <div class="actions">
+            <button matButton="filled" [disabled]="!valuesDirty() || saving()" (click)="saveFields()" i18n="@@Save">
+              Save
+            </button>
+          </div>
+        </section>
+      }
+
       <!-- The member's own hours in this organisation (TENANT-04): set, they
            replace every other window for this person here; inherited, the
            account's own apply, else the organisation's, else the gateway's.

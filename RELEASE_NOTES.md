@@ -2,6 +2,65 @@
 
 ## NEXT RELEASE
 
+- **A tenant defines fields of its own** (Enterprise, several tenants): on its *General*
+  screen, its administrators add fields (text, number, date, yes or no, a choice, several
+  choices, a list) and fill them, up to 20. Every route that forwards the identity sends
+  them, without naming them: `Tenant-<name>` in a header, `tenant:<name>` in a JWT, several
+  values as an array. That prefix keeps them apart from the application's tenant fields,
+  which root and the app admins still set alone: a service knows which word it reads. What
+  a client sends under `Tenant-` (or `Member-`) never reaches the service.
+- **A tenant defines fields for its members** (Enterprise, several tenants): a second
+  section of *General* lists them, and each member's values are filled in its drawer. They
+  belong to the membership, so the same person has a value per tenant, and they travel
+  under their own prefix, `Member-<name>` in a header and `member:<name>` in a JWT, so a
+  service tells the tenant's word about itself from its word about one person. The 20
+  count both lists. Under each field it defines, the screen shows the exact name a service
+  reads it under. Schema 117 adds four columns, filled in on its own.
+- **A member's row opens its drawer.** On *Members*, a click on the row (not on its badges,
+  boxes or buttons) shows the account, its member fields, its working hours and its paired
+  phones on one page; the clock button is gone. A member missing a value for one of the
+  member fields shows a mark beside its name.
+- **The name a service reads, everywhere.** Every field definition, the application's on
+  *Infra > Model* included, says how it travels, and every value form (account, tenant,
+  member) writes under each value the name a service reads it under, `tenant:` or
+  `member:` prefix included.
+- **An agent reaches every custom field.** `get_field_model` and `save_field_model` read and
+  change the application's fields, `save_tenant_fields` a tenant's own fields, its member
+  fields and the values of the application's tenant fields, and `save_user` and
+  `save_member` take values. `list_users`, `list_tenants` and `list_members` show them, with
+  the exact name a service reads each one under and the member fields a member has no value
+  for. A field name no definition holds is refused instead of being dropped.
+- **Fixed: a header a client sent under a custom field's name could reach the service.** On
+  a route forwarding the identity in headers, a custom field sent under its own name (not
+  renamed) was not removed from the incoming request, so when the caller's value was empty
+  (no value set, no tenant, or no session) the client's header arrived instead. Every name
+  the route writes is now removed first.
+- **A route's User button section says when the portal overrides it.** With the portal on,
+  its bar carries the user menu and the color-scheme switch on every application page, so
+  the section's settings do not apply; the section now says so.
+- **A route says whether Meerkat drives its application's light and dark.** The *Color
+  scheme* section of a UI route starts with one question. **Driven by Meerkat**: the
+  visitor's choice is applied to the page through the mechanism, and the switch is always
+  offered, in the user button or the portal bar. **Left to the application** (it handles its
+  look itself, or has only one): the page is not touched, no switch is offered, and the
+  route says what the user button and the portal bar wear, the visitor's system, light or
+  dark. *Offer the color-scheme switch* and *The button wears* leave the *User button*
+  section, and *always light* and *always dark* leave the mechanism list.
+- **What happens to existing routes.** Nothing to do: the former settings are read and
+  translated. A route that drove its application stays driven, and if it hid the switch, it
+  now offers it. A route set to *always light* or *always dark* is left to the application
+  with its chrome in that look. A route that has no light and dark settings at all (only
+  possible through the API or an import) is left to the application, its chrome following
+  the visitor's system: the portal bar no longer offers a switch over it.
+- **API changes.** A route's `ui.scheme` carries `driven` and `chrome` (empty, `light` or
+  `dark`); `select`, `button` and the `none` mechanism are gone. The former form is still
+  accepted on every write and import, and translated; it is no longer exported, so a
+  configuration kept in a git repository shows the new form after its next push.
+- **API changes.** A tenant (`/api/tenants`) carries `ownFields`, `ownValues` and
+  `memberFields`, a membership (`/api/tenants/{id}/members`) carries `fields`; a save that
+  leaves them out keeps them. An application field (account or tenant) can no longer
+  be named `tenant-...` or `member-...`.
+
 ---
 
 ## 1.30.0

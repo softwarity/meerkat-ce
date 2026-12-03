@@ -349,14 +349,18 @@ export const USER_BUTTON_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'b
 // reflects the choice on CSS color-scheme; on top, an attribute (name +
 // light/dark values) or a class pair can be driven.
 export interface SchemeConfig {
-  select: boolean;
-  // 'none' = this UI has no colour scheme at all (no switch offered).
-  mechanism?: '' | 'none' | 'attribute' | 'add-attribute' | 'class' | 'script';
+  // The gateway applies the visitor's choice to the page (through the
+  // mechanism) and offers the switch. Off, the page is left alone and the
+  // account button and the portal bar wear `chrome`.
+  driven?: boolean;
+  // '' follows the visitor's system. Read only when not driven.
+  chrome?: '' | 'light' | 'dark';
+  // How a driven page takes the choice: '' is the CSS color-scheme alone.
+  mechanism?: '' | 'attribute' | 'add-attribute' | 'class' | 'script';
   tag?: string;
   attribute?: string;
   light?: string;
   dark?: string;
-  button?: '' | 'light' | 'dark';
   // The localStorage key the application remembers its own theme under; the
   // gateway clears it so the app cannot restore it over the chosen scheme.
   // Master switch: without it the gateway leaves the app's storage alone.
@@ -1345,6 +1349,13 @@ export interface Tenant {
   // The organisation's own fields' values (MODEL-03), by name. Written by root
   // or an app-admin only: the services behind the gateway trust them.
   fields?: Record<string, string>;
+  // The fields this tenant defines for itself, and their values: written by
+  // its own administrators, sent on every route that forwards the identity
+  // (Enterprise, several tenants). Left out of a save, they are kept.
+  ownFields?: UserFieldDef[];
+  ownValues?: Record<string, string>;
+  // The fields it defines for each member, filled on the membership.
+  memberFields?: UserFieldDef[];
   // Audit: who created the tenant (id + display names, the latter GET-only).
   createdBy: string;
   // The current owner (TENANT-02): always set, transferable in the Danger zone,
@@ -1368,6 +1379,10 @@ export interface Membership {
   enabled: boolean;
   businessAccess: BusinessAccess;
   sessionTTL: string;
+  // Values of the tenant's memberFields; left out, a save keeps them.
+  fields?: Record<string, string>;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface Member extends Membership {

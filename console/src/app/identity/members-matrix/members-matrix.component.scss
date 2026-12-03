@@ -153,3 +153,17 @@ mat-cell.mat-column-lastConn {
 mat-cell.open .name {
   color: var(--mat-sys-primary);
 }
+
+/* A member's row opens its drawer. */
+mat-row.clickable {
+  cursor: pointer;
+}
+/* Some of the tenant's member fields have no value for this member. */
+mat-icon.missing {
+  flex: none;
+  margin-left: 6px;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--mat-sys-error);
+}

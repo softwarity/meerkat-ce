@@ -77,7 +77,7 @@ func (h *Handler) schemeJS(w http.ResponseWriter, r *http.Request) {
 	body := ""
 	if id := r.URL.Query().Get("r"); id != "" {
 		if rt, err := h.st.GetRoute(r.Context(), id); err == nil && rt.IsUI && rt.UI != nil {
-			if s := rt.UI.Scheme; s != nil && s.Mechanism == store.SchemeScript {
+			if s := rt.UI.Scheme; s != nil && s.Driven && s.Mechanism == store.SchemeScript {
 				body = s.Script
 			}
 		}

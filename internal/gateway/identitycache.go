@@ -102,6 +102,10 @@ func (d identityData) clone() identityData {
 	d.Capabilities = slices.Clone(d.Capabilities)
 	d.Fields = maps.Clone(d.Fields)
 	d.TenantFields = maps.Clone(d.TenantFields)
+	d.OwnFields = maps.Clone(d.OwnFields)
+	d.OwnArrays = maps.Clone(d.OwnArrays)
+	d.MemberFields = maps.Clone(d.MemberFields)
+	d.MemberArrays = maps.Clone(d.MemberArrays)
 	d.Arrays = maps.Clone(d.Arrays)
 	return d
 }

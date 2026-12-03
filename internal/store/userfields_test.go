@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -344,5 +345,50 @@ func TestTheCurrencyFollowsTheBrowser(t *testing.T) {
 		if got := CurrencyOfLanguages(header); got != want {
 			t.Errorf("Accept-Language %q: currency %q, want %q", header, got, want)
 		}
+	}
+}
+
+// The fields a tenant defines for itself are kept with their values, and a
+// save that carries none writes none.
+func TestATenantKeepsTheFieldsItDefined(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	tn := Tenant{ID: "t1", Name: "acme", Enabled: true, BusinessAccess: BusinessAccess{Inherited: true},
+		OwnFields: []UserField{{Name: "langs", Kind: FieldMultiChoice, Choices: []string{"FR", "ES"}}},
+		OwnValues: map[string]string{"langs": "FR,ES"}}
+	if err := s.SaveTenant(ctx, tn); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetTenant(ctx, "t1")
+	if err != nil || len(got.OwnFields) != 1 || got.OwnFields[0].Choices[1] != "ES" || got.OwnValues["langs"] != "FR,ES" {
+		t.Fatalf("GetTenant: %+v %+v, %v", got.OwnFields, got.OwnValues, err)
+	}
+	got.OwnFields, got.OwnValues = nil, nil
+	if err := s.SaveTenant(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetTenant(ctx, "t1"); got.OwnFields != nil || got.OwnValues != nil {
+		t.Fatalf("emptied, still: %+v %+v", got.OwnFields, got.OwnValues)
+	}
+}
+
+// A tenant's own field travels as Tenant-<name>: the application's fields
+// cannot take that prefix, and a tenant cannot define more than the ceiling.
+func TestTheTenantPrefixAndCeiling(t *testing.T) {
+	if _, err := SanitizeUserFields([]UserField{{Name: "Tenant-plan", Kind: FieldText}}); err == nil || !strings.Contains(err.Error(), "tenant-") {
+		t.Fatalf("an application field took the tenants' prefix: %v", err)
+	}
+	if _, err := SanitizeUserFields([]UserField{{Name: "tenantPlan", Kind: FieldText}}); err != nil {
+		t.Fatalf("a name merely starting with tenant was refused: %v", err)
+	}
+	many := make([]UserField, MaxTenantOwnFields+1)
+	for i := range many {
+		many[i] = UserField{Name: fmt.Sprintf("f%d", i), Kind: FieldText}
+	}
+	if _, _, err := SanitizeTenantOwnFields(many, nil); err == nil || !strings.Contains(err.Error(), "at most") {
+		t.Fatalf("the ceiling did not hold: %v", err)
+	}
+	if _, _, err := SanitizeTenantOwnFields(many[:MaxTenantOwnFields], nil); err != nil {
+		t.Fatalf("the ceiling itself was refused: %v", err)
 	}
 }

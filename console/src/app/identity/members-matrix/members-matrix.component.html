@@ -21,6 +21,10 @@
               <span class="desc">{{ u.fullname }}</span>
             }
           </div>
+          <!-- A member some of the tenant's member fields have no value for. -->
+          @if (missingFields(u.id); as missing) {
+            <mat-icon class="missing" [matTooltip]="missingTooltip(missing)">edit_note</mat-icon>
+          }
         </mat-cell>
       </ng-container>
 
@@ -122,19 +126,7 @@
             {{ u.lastConnectionAt ? (u.lastConnectionAt | zoned: zone()) : '-' }}
           </span>
           <span rowActions="tonal">
-            <!-- The member drawer, opened on the page each button names. -->
-            <button
-              matIconButton
-              ee-feature="business-hours"
-              [disabled]="!isMember(u.id)"
-              (click)="openMember(u, 'member')"
-              i18n-matTooltip="@@Working_hours"
-              matTooltip="Working hours"
-              i18n-aria-label="@@Working_hours"
-              aria-label="Working hours"
-            >
-              <mat-icon>schedule</mat-icon>
-            </button>
+            <!-- The row opens the member; this opens its sign-in history. -->
             <button
               matIconButton
               [disabled]="!isMember(u.id)"
@@ -163,7 +155,11 @@
 
       <mat-header-row *matHeaderRowDef="displayedColumns(); sticky: true"></mat-header-row>
       <mat-header-row class="bulk-row" *matHeaderRowDef="bulkColumns(); sticky: true"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: displayedColumns()"></mat-row>
+      <mat-row
+        *matRowDef="let row; columns: displayedColumns()"
+        [class.clickable]="isMember(row.id)"
+        (click)="rowClick(row, $event)"
+      ></mat-row>
     </mat-table>
   </div>
 

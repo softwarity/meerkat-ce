@@ -423,16 +423,24 @@
       "SchemeConfig": {
         "type": "object",
         "properties": {
-          "select": {
+          "driven": {
             "type": "boolean",
-            "description": "Offer the light/dark switch in the account button."
+            "description": "The gateway applies the visitor's light/dark choice to the page, through `mechanism`, and offers the switch. Off: the page is left alone and the chrome wears `chrome`."
+          },
+          "chrome": {
+            "type": "string",
+            "description": "What the account button and the portal bar wear when `driven` is off: empty follows the visitor's system, or light, or dark.",
+            "enum": [
+              "",
+              "light",
+              "dark"
+            ]
           },
           "mechanism": {
             "type": "string",
-            "description": "Empty: CSS color-scheme only. `none`: no scheme. `attribute`: an attribute set to light or dark. `add-attribute`, `class`: an attribute or class added. `script`: calls `script`.",
+            "description": "When `driven`: empty is the CSS color-scheme only. `attribute`: an attribute set to light or dark. `add-attribute`, `class`: an attribute or class added. `script`: calls `script`.",
             "enum": [
               "",
-              "none",
               "attribute",
               "add-attribute",
               "class",
@@ -454,15 +462,6 @@
           "dark": {
             "type": "string",
             "description": "Value, attribute name or class for dark."
-          },
-          "button": {
-            "type": "string",
-            "description": "Account button scheme when `select` is off: follow the visitor, light or dark.",
-            "enum": [
-              "",
-              "light",
-              "dark"
-            ]
           },
           "storageOverride": {
             "type": "boolean",
@@ -493,10 +492,7 @@
             "description": "Body of function(colorScheme), called with light, dark or auto. 4000 characters at most."
           }
         },
-        "required": [
-          "select"
-        ],
-        "description": "How the application receives the colour scheme."
+        "description": "Whether the gateway drives the application's colour scheme, and how. The form before 1.31 (`select`, `button`, mechanism `none`) is still read and translated."
       },
       "RolesConfig": {
         "type": "object",
@@ -3236,6 +3232,27 @@
             },
             "description": "Custom field values by name. Root or app-admin only."
           },
+          "ownFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelField"
+            },
+            "description": "Fields the tenant defines for itself (Enterprise, several tenants, 20 at most), written by its administrators. Sent on every route that forwards the identity: tenant:<name> in a JWT, Tenant-<name> in a header. Omitted keeps them"
+          },
+          "ownValues": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of ownFields by name, checked against them. Omitted keeps them"
+          },
+          "memberFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelField"
+            },
+            "description": "Fields the tenant defines for each of its members (Enterprise, several tenants), filled on each membership. They count with ownFields toward the 20. Omitted keeps them"
+          },
           "createdBy": {
             "type": "string",
             "description": "Creator's account id",
@@ -3320,6 +3337,13 @@
             "type": "string",
             "description": "Session lifetime for this member; empty inherits the tenant's"
           },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "This member's values for the tenant's memberFields, by name, checked against them. Sent on every route that forwards the identity, as member:<name> in a JWT or Member-<name> in a header. Omitted keeps them"
+          },
           "createdAt": {
             "type": "integer",
             "description": "Unix seconds",
@@ -3375,6 +3399,13 @@
           "sessionTTL": {
             "type": "string",
             "description": "Session lifetime for this member; empty inherits the tenant's"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "This member's values for the tenant's memberFields, by name, checked against them. Sent on every route that forwards the identity, as member:<name> in a JWT or Member-<name> in a header. Omitted keeps them"
           },
           "createdAt": {
             "type": "integer",

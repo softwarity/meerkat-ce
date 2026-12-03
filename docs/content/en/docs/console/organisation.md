@@ -83,11 +83,18 @@ top.
   to this tenant: a link mailed to the member to choose a new one (root alone may
   show a temporary password instead). Without a mail relay, or an address on
   the account, the reset is refused: the button is greyed out and says why.
-- Two buttons on a member's row open **its drawer**, each on its own page: the
-  clock on its **working hours** in this tenant (Enterprise), its own or
-  inherited, and the dates its access runs between, which hold either way; the
-  history on its **sign-in history** into this tenant and no other: switching
-  into it from another tenant shows there too.
+- A click on a member's row, anywhere but on its badges, boxes and buttons, opens
+  **its drawer**: the account (username, name, email, membership, since when, last
+  connection), its **member fields** when the tenant defines some (Enterprise,
+  several tenants), its **working hours** in this tenant (Enterprise), its own or
+  inherited, and the dates its access runs between, which hold either way. The
+  history button opens it on its **sign-in history** into this tenant and no
+  other: switching into it from another tenant shows there too.
+- A member with no value for some of the tenant's member fields shows a mark
+  beside its name, naming them.
+
+![A member's drawer: the account, then its member fields, Warehouse and Badge number, each with the name a service reads it under](img/console/member-fields.webp)
+
 - On the drawer's first page, **Paired phones** (Enterprise) lists the phones the
   member paired with this tenant through the Meerkat app, with **Remove**, which
   unpairs one and ends the web session its app had opened. A tenant administrator

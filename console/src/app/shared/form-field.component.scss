@@ -55,6 +55,6 @@ mat-form-field {
 
 /* The fixed part around what is typed: read, not typed. */
 .affix {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--mat-sys-outline);
   white-space: nowrap;
 }

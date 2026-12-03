@@ -31,7 +31,7 @@ of them.
 An administrator of a tenant manages its members, groups and group rules
 from the console, and nothing outside it.
 
-![A tenant in the console: its General page with its name, its owner and its working hours, and its Groups, Members, Group rules and Danger zone sections](img/console/tenants.webp)
+![A tenant in the console: its General page with its name, its owner and its fields, and its Groups, Members, Group rules and Danger zone sections](img/console/tenants.webp)
 
 ## Turning several tenants on
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/store"
@@ -85,37 +86,7 @@ func (a *API) getUserFields(w http.ResponseWriter, r *http.Request, _ store.User
 }
 
 func (a *API) putUserFields(w http.ResponseWriter, r *http.Request, actor store.User) {
-	var body struct {
-		Fields []store.UserField `json:"fields"`
-	}
-	if err := decodeStrict(r, &body); err != nil {
-		writeErr(w, bodyStatus(err), "malformed model: "+err.Error())
-		return
-	}
-	fields, err := store.SanitizeUserFields(body.Fields)
-	if err != nil {
-		// 422 and the sentence as written: this is read by somebody typing
-		// into a form, and the refusal is the only teacher they get.
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	if err := store.DisjointFields(fields, a.fieldDefs(r.Context(), store.SettingTenantFields)); err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	before := a.userFields(r)
-	if err := a.st.SetSetting(r.Context(), store.SettingUserFields, fields); err != nil {
-		a.internal(w, err)
-		return
-	}
-	a.auditUpdate(r.Context(), actor, "model.user-fields", "settings", "", "", "",
-		map[string]any{"fields": before}, map[string]any{"fields": fields})
-	routes, err := a.followModel(r.Context(), actor, before, fields)
-	if err != nil {
-		a.internal(w, fmt.Errorf("model saved, but the routes were not brought along: %w", err))
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"fields": fields, "routes": routes})
+	a.putFieldModel(w, r, actor, store.SettingUserFields)
 }
 
 // getTenantFields is readable by any signed-in caller for the reason
@@ -126,6 +97,10 @@ func (a *API) getTenantFields(w http.ResponseWriter, r *http.Request, _ store.Us
 }
 
 func (a *API) putTenantFields(w http.ResponseWriter, r *http.Request, actor store.User) {
+	a.putFieldModel(w, r, actor, store.SettingTenantFields)
+}
+
+func (a *API) putFieldModel(w http.ResponseWriter, r *http.Request, actor store.User, setting string) {
 	var body struct {
 		Fields []store.UserField `json:"fields"`
 	}
@@ -133,38 +108,61 @@ func (a *API) putTenantFields(w http.ResponseWriter, r *http.Request, actor stor
 		writeErr(w, bodyStatus(err), "malformed model: "+err.Error())
 		return
 	}
+	fields, routes, status, err := a.saveFieldModel(r.Context(), actor, setting, body.Fields)
+	if err != nil {
+		if status == http.StatusInternalServerError {
+			a.internal(w, err)
+			return
+		}
+		// The sentence as written: this is read by somebody typing into a
+		// form, and the refusal is the only teacher they get.
+		writeErr(w, status, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"fields": fields, "routes": routes})
+}
+
+// saveFieldModel replaces one of the application's lists of definitions, the
+// accounts' (SettingUserFields) or the tenants' (SettingTenantFields), and
+// brings the routes along. The console and an agent (save_field_model) share
+// it, so the two cannot disagree on what a model accepts. The status is the
+// one to answer when err is set.
+func (a *API) saveFieldModel(ctx context.Context, actor store.User, setting string, given []store.UserField) ([]store.UserField, []string, int, error) {
 	// Several organisations are the Enterprise mode, and a field on the one a
 	// community image serves would describe the installation, not an
 	// organisation - which is what the gateway's own settings are for.
 	// Emptying the list asks for nothing: a model is always allowed to shrink.
-	if len(body.Fields) > 0 {
+	if setting == store.SettingTenantFields && len(given) > 0 {
 		if err := edition.Require("tenant fields"); err != nil {
-			writeErr(w, http.StatusForbidden, err.Error())
-			return
+			return nil, nil, http.StatusForbidden, err
 		}
 	}
-	fields, err := store.SanitizeUserFields(body.Fields)
+	fields, err := store.SanitizeUserFields(given)
 	if err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
+		return nil, nil, http.StatusUnprocessableEntity, err
 	}
-	if err := store.DisjointFields(a.userFields(r), fields); err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
+	users, tenants := fields, a.fieldDefs(ctx, store.SettingTenantFields)
+	if setting == store.SettingTenantFields {
+		users, tenants = a.fieldDefs(ctx, store.SettingUserFields), fields
 	}
-	before := a.fieldDefs(r.Context(), store.SettingTenantFields)
-	if err := a.st.SetSetting(r.Context(), store.SettingTenantFields, fields); err != nil {
-		a.internal(w, err)
-		return
+	if err := store.DisjointFields(users, tenants); err != nil {
+		return nil, nil, http.StatusUnprocessableEntity, err
 	}
-	a.auditUpdate(r.Context(), actor, "model.tenant-fields", "settings", "", "", "",
+	before := a.fieldDefs(ctx, setting)
+	if err := a.st.SetSetting(ctx, setting, fields); err != nil {
+		return nil, nil, http.StatusInternalServerError, err
+	}
+	kind := "model.user-fields"
+	if setting == store.SettingTenantFields {
+		kind = "model.tenant-fields"
+	}
+	a.auditUpdate(ctx, actor, kind, "settings", "", "", "",
 		map[string]any{"fields": before}, map[string]any{"fields": fields})
-	routes, err := a.followModel(r.Context(), actor, before, fields)
+	routes, err := a.followModel(ctx, actor, before, fields)
 	if err != nil {
-		a.internal(w, fmt.Errorf("model saved, but the routes were not brought along: %w", err))
-		return
+		return nil, nil, http.StatusInternalServerError, fmt.Errorf("model saved, but the routes were not brought along: %w", err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"fields": fields, "routes": routes})
+	return fields, routes, 0, nil
 }
 
 // followModel brings the routes along when a list of fields changes, and
@@ -334,4 +332,63 @@ func tenantFieldsWrite(actor store.User, before, after map[string]string) error 
 		return nil
 	}
 	return errors.New("a tenant's fields are set by root or an app-admin: the services behind this gateway trust them, so a tenant does not fill its own")
+}
+
+// checkedOwnFields settles the fields a tenant defines for itself on a save
+// (store's userfields.go, "A tenant's own fields"). existing is the stored
+// tenant, nil on a creation: what the payload leaves out (nil) is kept.
+//
+// Unlike the application's fields, the tenant's administrators write these:
+// they are the tenant's word about itself, and travel under a name that says
+// so. The status is the one to answer when err is set.
+func (a *API) checkedOwnFields(ctx context.Context, t *store.Tenant, existing *store.Tenant) (int, error) {
+	if existing != nil {
+		if t.OwnFields == nil {
+			t.OwnFields = existing.OwnFields
+		}
+		if t.OwnValues == nil {
+			t.OwnValues = existing.OwnValues
+		}
+		if t.MemberFields == nil {
+			t.MemberFields = existing.MemberFields
+		}
+	}
+	var before, beforeMember []store.UserField
+	if existing != nil {
+		before, beforeMember = existing.OwnFields, existing.MemberFields
+	}
+	defs, memberDefs, err := store.SanitizeTenantOwnFields(t.OwnFields, t.MemberFields)
+	if err != nil {
+		return http.StatusUnprocessableEntity, err
+	}
+	// A new definition is the Enterprise's and the multi-tenant's; taking
+	// them away, or saving them unchanged, is always allowed.
+	added := len(defs) > 0 && !slices.EqualFunc(defs, before, sameFieldDef)
+	added = added || len(memberDefs) > 0 && !slices.EqualFunc(memberDefs, beforeMember, sameFieldDef)
+	if added {
+		if err := edition.Require("a tenant's own fields"); err != nil {
+			return http.StatusForbidden, err
+		}
+		if a.st.Tenancy(ctx) == store.TenancySingle {
+			return http.StatusConflict, errors.New("a tenant defines fields of its own only when this gateway serves several tenants: " +
+				"with a single tenant, the fields under Infra > Model are the tenant's")
+		}
+	}
+	values, err := store.ValidateUserValues(defs, t.OwnValues)
+	if err != nil {
+		return http.StatusUnprocessableEntity, err
+	}
+	if len(defs) == 0 {
+		defs = nil
+	}
+	if len(memberDefs) == 0 {
+		memberDefs = nil
+	}
+	t.OwnFields, t.OwnValues, t.MemberFields = defs, values, memberDefs
+	return 0, nil
+}
+
+// sameFieldDef compares two definitions, choices included.
+func sameFieldDef(a, b store.UserField) bool {
+	return a.Name == b.Name && a.Label == b.Label && a.Kind == b.Kind && slices.Equal(a.Choices, b.Choices)
 }

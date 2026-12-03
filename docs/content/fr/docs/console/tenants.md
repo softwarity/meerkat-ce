@@ -27,14 +27,14 @@ Root, ou un compte doté de la capacité *tenant creator*.
 
 ## Les sections
 
-![La section General d'un tenant : son nom, s'il est actif, sa description et ses heures ouvrées](img/console/tenants.webp)
+![La section General d'un tenant : son nom, s'il est actif, sa description, l'offre que lui donne l'application, et les champs qu'il se définit](img/console/tenants.webp)
 
 Chaque section est une route à part entière : vous pouvez donc créer un lien direct
 vers l'une d'elles.
 
 | Section | Ce qu'elle contient |
 |---|---|
-| **General** | Le nom, la description, l'interrupteur d'activation et les horaires de travail |
+| **General** | Le nom, la description, l'interrupteur d'activation, les champs du tenant et les horaires de travail |
 | **Groups** | La matrice des rôles par groupe, et le mode de groupe |
 | **Members** | Qui fait partie de ce tenant, et de quels groupes |
 | **Group rules** | Ce que déclare une autorité, traduit ici en appartenances |
@@ -56,11 +56,32 @@ tenant et que personne ne le nomme.
   puisque ce seraient eux qui le réactiveraient.
 - Sous le nom, une ligne indique quand le tenant a été créé, par qui, et qui en
   est le propriétaire.
+- **Extra fields** - les champs de tenant que l'application définit dans
+  **Infra > Model**, comme une offre ou une région. Root et les app admins les
+  remplissent ; les administrateurs du tenant les voient grisés, parce que les
+  services derrière la gateway leur font confiance.
+- **Tenant's own fields** - les champs que le tenant se définit lui-même, avec
+  les mêmes types (valeurs multiples comprises), définis et remplis par ses
+  administrateurs. Toute route qui transmet l'identité les envoie, sans les
+  nommer un par un : `Tenant-<nom>` en en-tête, `tenant:<nom>` dans un JWT, une
+  liste de valeurs sous forme de tableau. Un service les distingue de ceux de
+  l'application à ce préfixe : c'est la parole du tenant sur lui-même.
+- **Member fields** - les champs que le tenant définit pour chacun de ses membres,
+  remplis dans le tiroir de chaque membre sur l'écran Members : une même personne
+  a une valeur par tenant. Toute route qui transmet l'identité les envoie, sous leur
+  propre préfixe : `Member-<nom>` en en-tête, `member:<nom>` dans un JWT. Un service
+  distingue ainsi ce que le tenant dit de lui-même de ce qu'il dit d'une personne.
+  20 champs au plus, les deux listes ensemble.
+- Sous chaque définition, l'écran affiche le nom exact sous lequel un service la
+  lit, et sous chaque valeur ce même nom, préfixe compris.
+
+![Les champs propres du tenant et ses champs de membre : tenant:territory et sa valeur, member:warehouse et member:badgeNumber, chacun avec les noms d'en-tête et de JWT que lit un service](img/console/tenant-fields.webp)
+
 - **Working hours** - la plage d'accès propre à ce tenant ou, s'il n'en
   définit pas, celle de l'application. Le formulaire indique de quoi il hérite.
 
 > [!NOTE]
-> Édition Enterprise : les horaires de travail.
+> Édition Enterprise : les horaires de travail, les champs de tenant, les champs propres au tenant et les champs de membre.
 
 ## Danger zone
 
@@ -81,5 +102,9 @@ tenant et que personne ne le nomme.
 - **Repasser la gateway en mode mono-tenant ne sert plus que le plus ancien.**
   Les autres ne sont pas supprimés, et l'écran **License** indique combien ne sont
   plus servis.
+- **Un champ propre au tenant, ou un champ de membre, n'est pas un champ de l'application.** Une route
+  ne peut ni le renommer ni l'écarter, et un service ne devrait pas ouvrir un
+  accès sur lui : ce sont les administrateurs du tenant qui le posent. Ce qu'un
+  client envoie sous `Tenant-` ou `Member-` est retiré avant d'atteindre le service.
 - **Un membre n'est pas un compte.** Créez d'abord le compte sur l'écran
   [Users](/docs/console/users) ; ici, vous le rattachez au tenant.

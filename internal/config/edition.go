@@ -71,6 +71,11 @@ func notOnCommunity(doc *Document) []string {
 			doc.Tenants[i].Fields = nil
 			tenantFields = true
 		}
+		// And those a tenant defined for itself, the same way.
+		if len(doc.Tenants[i].OwnFields) > 0 || len(doc.Tenants[i].OwnValues) > 0 || len(doc.Tenants[i].MemberFields) > 0 {
+			doc.Tenants[i].OwnFields, doc.Tenants[i].OwnValues, doc.Tenants[i].MemberFields = nil, nil, nil
+			tenantFields = true
+		}
 	}
 	if tenantFields {
 		out = append(out, "tenants' fields (Enterprise)")

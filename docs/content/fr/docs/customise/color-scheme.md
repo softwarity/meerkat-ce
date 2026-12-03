@@ -10,8 +10,8 @@ summary: Comment dire à la gateway ce que votre application sait faire d'un mod
 Un visiteur choisit une fois le clair ou le sombre, dans le bouton utilisateur ou dans la barre
 du portail, et s'attend à ce que tout suive : les pages de Meerkat **et** l'application qui est
 derrière. Les pages, c'est à nous de les peindre. L'application est la vôtre, et il n'y en a pas
-deux qui lisent un mode de la même façon - c'est pourquoi le mécanisme se déclare **sur la
-route** au lieu d'être deviné.
+deux qui lisent un mode de la même façon - c'est pourquoi la route dit **si** Meerkat la
+pilote, et **comment**, au lieu de laisser deviner.
 
 Cette page s'adresse à la personne qui intègre une application. Pour les pages que Meerkat
 sert lui-même, voir [les pages intégrées](/docs/customise/built-in-pages).
@@ -27,24 +27,24 @@ personne n'a choisi.
 
 ## Où cela se règle
 
-Deux sections de l'éditeur de routes (**Infra, Routes**, ouvrez une route ; les deux demandent
-que la case **UI** de la route soit cochée) :
+Dans l'éditeur de routes (**Infra, Routes**, ouvrez une route dont la case **UI** est cochée),
+la section **Color scheme** commence par une question, **Light and dark** :
 
-| Section | Ce que vous y décidez |
-|---|---|
-| **Color scheme** | comment l'application reçoit le clair et le sombre : le **Mechanism**, sa balise et ses valeurs, **This application has a system mode**, et **Override localStorage** |
-| **User button** | si le bouton propose la bascule : **Offer the color-scheme switch**. Sans bascule, **The button wears** force le bouton seul en clair ou en sombre |
+| Réponse | Ce qui se passe | Ce que vous réglez ensuite |
+|---|---|---|
+| **driven by Meerkat** | le choix du visiteur est appliqué à la page, et la bascule est proposée | le **Mechanism**, sa balise et ses valeurs, **This application has a system mode**, et **Override localStorage** |
+| **left to the application** | la page n'est pas touchée, et aucune bascule n'est proposée | ce que portent le bouton utilisateur et la barre du portail : **the visitor's system**, **light** ou **dark** |
 
-Quand le [portail](/docs/customise/portal) est actif, la bascule est dans la barre du portail au
-lieu du bouton utilisateur, et la section **Color scheme** de la route dit toujours comment son
-application la reçoit.
+La bascule d'une route pilotée est dans la barre du portail quand le
+[portail](/docs/customise/portal) est actif, sinon dans le bouton utilisateur. Aucun réglage ne
+la cache : une page qui suit un choix doit laisser le visiteur le faire là.
 
-![La section Color scheme d'une route : le mécanisme class sur html, une valeur claire et une valeur sombre, This application has a system mode, et la surcharge du localStorage](img/console/route-editor-color-scheme.webp)
+![La section Color scheme d'une route : Light and dark piloté par Meerkat, le mécanisme class sur html, une valeur claire et une valeur sombre, This application has a system mode, et la surcharge du localStorage](img/console/route-editor-color-scheme.webp)
 
-## Ce que la gateway fait toujours
+## Ce que la gateway fait sur une page pilotée
 
-Sur chaque route UI, la gateway injecte un petit agent, `/meerkat/page.js`. Sauf si la route est
-**always light** ou **always dark**, quand un mode est choisi, il pose sur `<html>` :
+Sur chaque route UI, la gateway injecte un petit agent, `/meerkat/page.js`. Sur une route qui
+pilote son application, quand un mode est choisi, il pose sur `<html>` :
 
 - la propriété CSS `color-scheme`, pour que les contrôles de formulaire, les barres de
  défilement et le fond par défaut suivent ;
@@ -62,8 +62,6 @@ La liste **Mechanism**, telle que la console l'affiche, avec la valeur enregistr
 
 | Mechanism | Enregistré comme | Ce qu'écrit la gateway | Balisage typique |
 |---|---|---|---|
-| **always light** | `none`, le bouton en `light` | rien sur la page ; pas de bascule ; le bouton et la barre du portail sont en clair | une application qui n'a qu'une apparence claire |
-| **always dark** | `none`, le bouton en `dark` | la même chose, en sombre | une application qui n'a qu'une apparence sombre |
 | **color-scheme only** | vide | la propriété CSS `color-scheme` seulement | votre CSS lit `prefers-color-scheme` ou `light-dark()` |
 | **set attribute** | `attribute` | **un** attribut, nommé par vous, toujours écrit, avec la valeur claire ou la valeur sombre | `<html data-theme="dark">` |
 | **add attribute** | `add-attribute` | les deux valeurs **sont** des noms d'attributs, ajoutés nus et retirés comme des classes | `<body dark-theme>` |
@@ -120,29 +118,29 @@ Le corps est servi comme un fichier à part, de même origine, `/meerkat/scheme.
 Content-Security-Policy d'une application (`script-src 'self'`) le laisse s'exécuter. Il est
 limité à 4000 caractères : quelques lignes qui vont chercher l'application, pas un bundle.
 
-## Ce que sont "always light" et "always dark"
+## Laissé à l'application
 
-Tous deux disent que cette interface n'a **pas de mode de couleur à elle** : le clair et le
-sombre n'y veulent rien dire. Ce n'est pas **color-scheme only**, qui prend la propriété CSS
-`color-scheme` et rien de plus.
+Choisissez **left to the application** pour deux sortes d'applications, qui reviennent au même
+pour Meerkat :
 
-La bascule n'est alors pas proposée dans le bouton utilisateur, et l'agent laisse le document
-tranquille. L'apparence choisie est celle que portent le bouton utilisateur et la barre du
-portail, qui s'accordent ainsi avec la page au lieu de flotter en clair sur une application
-sombre.
+- celle qui **gère son apparence elle-même**, avec sa propre bascule, que Meerkat ne peut pas ou
+ ne doit pas piloter ;
+- celle qui n'a **qu'une apparence**, toujours claire ou toujours sombre.
 
-## Proposer la bascule, et habiller le bouton
+L'agent laisse alors le document tranquille et aucune bascule n'est proposée sur cette route.
+**Button and portal bar wear** dit l'apparence du chrome de Meerkat au-dessus de cette page :
 
-Deux choses qui voyageaient ensemble et qui sont désormais séparées :
+- **the visitor's system**, par défaut : le chrome suit le clair ou le sombre du système ;
+- **light** ou **dark** : le chrome porte cette apparence, pour aller avec une page toujours sombre
+ au lieu d'y flotter en clair. Le `color-scheme` du document prend la même valeur, dont la barre
+ du portail hérite.
 
-- **proposer la bascule** revient au bouton utilisateur : section **User button**, **Offer the
- color-scheme switch**. Sous un portail, c'est la barre qui la propose.
-- **la façon dont l'application reçoit un mode** revient à la section **Color scheme** de la
- route, et vaut quel que soit celui qui propose la bascule.
-
-Quand une route ne propose **pas** la bascule, **The button wears** dit ce que porte le bouton
-injecté lui-même : **what the visitor chose**, **light** ou **dark**. Cela n'habille que le
-bouton ; la page n'est jamais touchée.
+> [!NOTE]
+> Avant la 1.31, ce réglage était partagé entre un **Mechanism** à **always light** ou **always
+> dark** et, dans la section **User button**, **Offer the color-scheme switch** et **The button
+> wears**. Une route enregistrée sous cette forme, et une configuration exportée ainsi, restent
+> lues : une route qui pilotait son application le reste et propose désormais la bascule, et une
+> route qui ne la pilotait pas garde l'apparence que portait son bouton.
 
 ## Les applications qui gardent leur propre thème
 
@@ -193,6 +191,7 @@ Les styles de l'application basculent sur `<body class="dark-theme">`, et rien e
 
 | Champ | Valeur |
 |---|---|
+| Light and dark | **driven by Meerkat** |
 | Mechanism | **class** |
 | Tag name | `body` |
 | Light value | *(vide)* |
@@ -211,6 +210,7 @@ L'application range `light` ou `dark` sous la clé `vuetify:theme`, et la lit au
 
 | Champ | Valeur |
 |---|---|
+| Light and dark | **driven by Meerkat** |
 | Mechanism | **color-scheme only** |
 | This application has a system mode | décochée |
 | Override the application's stored theme | cochée |
@@ -245,9 +245,10 @@ HTML servi dit ce que la gateway pense qu'on lui a demandé.
  data-scheme-storage-auto="system"></script>
 ```
 
-`data-scheme="select"` dit que la route propose la bascule, `data-scheme-no-auto="1"` que
-l'application n'a pas de mode système, et `data-scheme-wear` l'apparence que porte une route
-**always light** ou **always dark**. Avec **script**, la balise porte
+`data-scheme="select"` dit que la route pilote son application et propose la bascule,
+`data-scheme-no-auto="1"` que l'application n'a pas de mode système, et `data-scheme-wear`
+l'apparence qu'une route **left to the application** donne au chrome, quand c'est clair ou
+sombre. Avec **script**, la balise porte
 `data-scheme-mechanism="script"` et est précédée de `<script defer src="/meerkat/scheme.js?...">`.
 
 Si un champ que vous avez rempli en est absent, la route ne l'a pas enregistré. S'il est présent et

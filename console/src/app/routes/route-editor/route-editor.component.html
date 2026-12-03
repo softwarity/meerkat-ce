@@ -885,28 +885,51 @@
       @case ('scheme') {
         <h3 class="sub" i18n="@@Color_scheme">Color scheme</h3>
         <p class="section-hint" i18n="@@Scheme_section_hint">
-          How this application switches between light and dark. The CSS color-scheme and a data-meerkat-scheme attribute are always set; pick the application's own mechanism if it has one.
+          Whether Meerkat drives this application's light and dark. Driven, the visitor's choice is
+          applied to the page and the switch is offered, in the portal bar when the portal is on,
+          otherwise in the user button.
         </p>
-        <p class="section-hint" i18n="@@Scheme_who_offers">
-          The switch is in the portal bar when the portal is on, otherwise in the User button.
-        </p>
+        <!-- The one question (SchemeConfig): either the gateway drives the
+             page, or it leaves it alone and only dresses its own chrome. An
+             application with its own switch and one with a single look are the
+             same answer here: nothing to do to the page. -->
+        <div class="btn-row">
+          <mat-form-field class="position-field">
+            <mat-label i18n="@@Light_and_dark">Light and dark</mat-label>
+            <mat-select [value]="draft().schemeDriven" (selectionChange)="setFlag('schemeDriven', $event.value)">
+              <mat-option [value]="true" i18n="@@scheme_driven">driven by Meerkat</mat-option>
+              <mat-option [value]="false" i18n="@@scheme_not_driven">left to the application</mat-option>
+            </mat-select>
+          </mat-form-field>
+          @if (!draft().schemeDriven) {
+            <mat-form-field class="position-field">
+              <mat-label i18n="@@Chrome_wears">Button and portal bar wear</mat-label>
+              <mat-select [value]="draft().schemeChrome" (selectionChange)="patch('schemeChrome', $event.value)">
+                <mat-option value="" i18n="@@chrome_system">the visitor's system</mat-option>
+                <mat-option value="light" i18n="@@chrome_light">light</mat-option>
+                <mat-option value="dark" i18n="@@chrome_dark">dark</mat-option>
+              </mat-select>
+            </mat-form-field>
+          }
+        </div>
+        @if (!draft().schemeDriven) {
+          <p class="section-hint" i18n="@@Scheme_not_driven_hint">
+            The page is not touched and no switch is offered: the application handles its own look, or
+            has only one.
+          </p>
+        }
         @if (imposedScheme(); as imposed) {
           <p class="section-hint warn" i18n="@@Scheme_switch_unavailable">
             The built-in pages only offer {{ imposed }}: nothing to switch.
             <a routerLink="/application/theme">Change that in Theme</a>.
           </p>
         }
-        <!-- How the APPLICATION consumes a scheme. Not tied to the switch being
-             offered here: with a portal, the bar offers it and this route still
-             has to say how its application takes it. -->
+        <!-- How a driven APPLICATION takes the choice. -->
+        @if (draft().schemeDriven) {
         <div class="btn-row">
             <mat-form-field class="position-field">
               <mat-label i18n="@@Mechanism">Mechanism</mat-label>
-              <mat-select [value]="schemeChoice()" (selectionChange)="setSchemeMechanism($event.value)">
-                <!-- One look, and which: nothing to switch, and the page, the
-                     button and the portal bar all wear it. -->
-                <mat-option value="fixed:light" i18n="@@scheme_always_light">always light</mat-option>
-                <mat-option value="fixed:dark" i18n="@@scheme_always_dark">always dark</mat-option>
+              <mat-select [value]="draft().schemeMechanism" (selectionChange)="setSchemeMechanism($event.value)">
                 <mat-option value="" i18n="@@scheme_none">color-scheme only</mat-option>
                 <mat-option value="attribute" i18n="@@scheme_attribute">set attribute</mat-option>
                 <mat-option value="add-attribute" i18n="@@scheme_add_attribute">add attribute</mat-option>
@@ -938,8 +961,7 @@
              the one that named this. The visitor's "auto" then has to be
              resolved before it reaches them, and the switch has to stop
              offering a third position. -->
-        @if (draft().schemeMechanism !== 'none') {
-          <div class="flags">
+        <div class="flags">
             <mat-checkbox [checked]="!draft().schemeNoAuto" (change)="setFlag('schemeNoAuto', !$event.checked)">
               <ng-container i18n="@@Has_a_system_mode">This application has a system mode</ng-container>
             </mat-checkbox>
@@ -949,7 +971,6 @@
               "Follow my system" is turned into light or dark before reaching the application, and the switch offers two choices instead of three.
             </p>
           }
-        }
 
         <!-- The escape hatch. Every mechanism above writes ONE thing on ONE
              element, and the next application always consumes light and dark
@@ -984,11 +1005,8 @@
         <!-- The application's own memory of the choice. It reads this key at
              boot and dresses itself from it, so writing the visitor's choice
              here is how a theme that owns its color-scheme follows along.
-             Behind the mechanism, like everything else here: an application
-             declared to have NO colour scheme has no stored theme to override,
-             and a checkbox that stays clickable there is a setting nothing
-             reads. -->
-        @if (draft().schemeMechanism !== 'none') {
+             Only for a driven page, like everything else here: a page the
+             gateway leaves alone keeps its own memory. -->
         <h3 class="sub" i18n="@@Override_localstorage">Override localStorage</h3>
         <p class="section-hint" i18n="@@Override_localstorage_hint">
           If the application stores its theme in localStorage, give the key and the value for each mode. The visitor's choice is written there before the page's scripts run; an empty value removes the entry.
@@ -1023,29 +1041,16 @@
           Adds the user button to the pages: profile, tenant switch, language, color scheme,
           sign out.
         </p>
+        @if (portalBar()) {
+          <p class="section-hint warn" i18n="@@User_button_portal_on">
+            The portal is on: its bar carries the user menu on every application page, color-scheme
+            switch included, so nothing in this section applies. It applies again if the portal is
+            turned off.
+          </p>
+        }
         <mat-checkbox [checked]="draft().btnEnabled" (change)="setFlag('btnEnabled', $event.checked)">
           <ng-container i18n="@@Inject_the_user_button">Inject the user button</ng-container>
         </mat-checkbox>
-        <!-- OFFERING the light/dark switch is chrome, so it lives with the
-             button that draws it. What the switch then does to the page is the
-             route's Color scheme section - and a UI with none has nothing to
-             switch between. -->
-        <div class="flags">
-          <mat-checkbox
-            [checked]="draft().schemeSelect && !imposedScheme() && draft().schemeMechanism !== 'none'"
-            [disabled]="!!imposedScheme() || draft().schemeMechanism === 'none' || !draft().btnEnabled"
-            (change)="setFlag('schemeSelect', $event.checked)"
-          >
-            <ng-container i18n="@@Offer_scheme_switch">
-              Offer the color-scheme switch
-            </ng-container>
-          </mat-checkbox>
-        </div>
-        @if (draft().schemeMechanism === 'none') {
-          <p class="section-hint" i18n="@@Scheme_one_look_no_switch">
-            This application has one look (Color scheme section): nothing to switch.
-          </p>
-        }
         @if (draft().btnEnabled) {
           <!-- A framed page is a portal, and a portal has its own avatar and
                its own way out. The button stays out of it unless the frame
@@ -1149,7 +1154,7 @@
                 <span class="gl w70 strong"></span>
                 <span class="gl w50"></span>
                 <span class="gl w80"></span>
-                @if (draft().schemeSelect) {
+                @if (draft().schemeDriven) {
                   <span class="gl w60"></span>
                 }
                 <span class="gl sep"></span>
@@ -1160,21 +1165,6 @@
         }
 
 
-        @if (!draft().schemeSelect && draft().schemeMechanism !== 'none') {
-          <p class="section-hint" i18n="@@Button_scheme_hint">
-            Without a switch, the button follows the visitor's choice. Force it light or dark here; the page itself does not change.
-          </p>
-          <div class="btn-row">
-            <mat-form-field class="position-field">
-              <mat-label i18n="@@The_button_wears">The button wears</mat-label>
-              <mat-select [value]="draft().schemeButton" (selectionChange)="patch('schemeButton', $event.value)">
-                <mat-option value="" i18n="@@button_wears_choice">what the visitor chose</mat-option>
-                <mat-option value="light" i18n="@@button_wears_light">light</mat-option>
-                <mat-option value="dark" i18n="@@button_wears_dark">dark</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-        }
       }
       @case ('locales') {
         <!-- Two blocks, and only the first one scrolls: with twenty-two languages

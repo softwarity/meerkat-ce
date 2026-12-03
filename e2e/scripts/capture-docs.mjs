@@ -143,7 +143,7 @@ const ROUTES = [
         { kind: 'css', code: ':root { --acme-brand: #0b5cad; }\n.app-header { background: var(--acme-brand); }', position: 'head-end' },
       ],
       scheme: {
-        select: true, mechanism: 'class', tag: 'html',
+        driven: true, mechanism: 'class', tag: 'html',
         light: 'acme-light', dark: 'acme-dark',
         storageOverride: true, storage: 'acme:theme',
         storageAuto: 'system', storageDark: 'dark', storageLight: 'light',
@@ -409,15 +409,41 @@ async function seedEverythingElse(api) {
     if (body) users[u.username] = body.user.id;
     if (body) oneTime[u.username] = body.password;
   }
+  // Custom fields at every level: the application's for accounts and for
+  // tenants, laid down before any route so no route's facts change. The
+  // Model screen, a tenant's General and a member's drawer show them filled.
+  await soft('account fields', () => api.put('/api/model/user-fields', { data: { fields: [
+    { name: 'costCenter', label: 'Cost centre', kind: 'choice', choices: ['A100', 'B200', 'C300'] },
+    { name: 'employeeNumber', label: 'Employee number', kind: 'text' },
+  ] } }));
+  await soft('tenant fields', () => api.put('/api/model/tenant-fields', { data: { fields: [
+    { name: 'plan', label: 'Plan', kind: 'choice', choices: ['standard', 'premium'] },
+  ] } }));
   const tenant = await json(await soft('tenant', () => api.post('/api/tenants', { data: { name: 'Acme Logistics' } })));
   TENANT = tenant?.id ?? '';
   if (TENANT) {
+    const held = await json(await soft('tenant read', () => api.get(`/api/tenants/${TENANT}`)));
+    if (held) {
+      await soft('tenant own fields', () => api.put(`/api/tenants/${TENANT}`, { data: {
+        ...held,
+        fields: { plan: 'premium' },
+        ownFields: [{ name: 'territory', label: 'Territory', kind: 'choice', choices: ['North', 'South', 'West'] }],
+        ownValues: { territory: 'North' },
+        memberFields: [
+          { name: 'warehouse', label: 'Warehouse', kind: 'choice', choices: ['Lyon', 'Lille', 'Nantes'] },
+          { name: 'badgeNumber', label: 'Badge number', kind: 'text' },
+        ],
+      } }));
+    }
+    // Bob lacks a badge number: his row carries the mark that says so.
+    const memberFields = { alice: { warehouse: 'Lyon', badgeNumber: 'B-0142' }, bob: { warehouse: 'Lille' } };
     for (const [name, type] of [['alice', 'ADMIN'], ['bob', 'USER'], ['carla', 'USER']]) {
       const userId = users[name];
       if (!userId) continue;
       await soft(`member ${name}`, () =>
         api.put(`/api/tenants/${TENANT}/members/${userId}`, {
-          data: { userId, tenantId: TENANT, type, enabled: true, businessAccess: { inherited: true }, sessionTTL: '' },
+          data: { userId, tenantId: TENANT, type, enabled: true, businessAccess: { inherited: true }, sessionTTL: '',
+            fields: memberFields[name] },
         }),
       );
     }
@@ -1535,6 +1561,25 @@ const SHOTS = [
   { file: 'tenants', path: '/tenants' },
   { file: 'groups', path: () => TENANT && `/tenants/${TENANT}/groups` },
   { file: 'members', path: () => TENANT && `/tenants/${TENANT}/members` },
+  // General, scrolled to the fields the tenant defines for itself and for its
+  // members, each with the name a service reads it under.
+  {
+    file: 'tenant-fields', path: () => TENANT && `/tenants/${TENANT}/general`, settle: 1200,
+    act: async (page) => {
+      await page.getByText("Tenant's own fields").first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(600);
+    },
+  },
+  // A member's drawer: the account, then the values of the member fields.
+  {
+    file: 'member-fields', path: () => TENANT && `/tenants/${TENANT}/members`, settle: 1200,
+    act: async (page) => {
+      await page.getByText('Alice Martin').first().click();
+      await page.locator('mat-drawer').getByText('Warehouse').first().waitFor();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(900);
+    },
+  },
   { file: 'group-rules', path: () => TENANT && RULE && `/tenants/${TENANT}/rules/${RULE}`, settle: 1600 },
   // ── Vault ──
   { file: 'vault', path: '/vault' },
@@ -1945,7 +1990,7 @@ async function seedOrdersApp(page) {
       ...ORDERS_UI,
       ui: {
         userButton: { enabled: true },
-        scheme: { select: true, mechanism: 'class', tag: 'html', light: 'orders-light', dark: 'orders-dark' },
+        scheme: { driven: true, mechanism: 'class', tag: 'html', light: 'orders-light', dark: 'orders-dark' },
       },
       locales: { speaks: ['en', 'fr', 'de'] },
     },

@@ -52,7 +52,7 @@ import { errorText } from '../shared/http-error';
           />
         </div>
       }
-      <app-field-defs [(fields)]="userFields" />
+      <app-field-defs [(value)]="userFields" />
 
       <!-- Only where there are organisations to tell apart: a single one
            would carry facts about the installation, which is what the
@@ -64,7 +64,7 @@ import { errorText } from '../shared/http-error';
           tenant's General screen; routes can forward them with the account fields. A field
           name can be used in only one of the two lists.
         </p>
-        <app-field-defs [(fields)]="tenantFields" />
+        <app-field-defs [(value)]="tenantFields" />
       }
 
       @if (loadError()) {

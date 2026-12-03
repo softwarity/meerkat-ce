@@ -275,15 +275,19 @@ func (a *API) tools() []mcp.Tool {
 		},
 		{
 			Name: "list_users", Allow: administersIdentity, Title: "List the accounts", ReadOnly: true,
-			Description: "The local accounts: username, full name, e-mail, whether enabled, and the " +
-				"administrative capabilities each one holds.",
+			Description: "The local accounts: username, full name, e-mail, whether enabled, the " +
+				"administrative capabilities each one holds, and the values of the application's account " +
+				"fields (get_field_model defines them, save_user sets them).",
 			Schema: noArgs(),
 			Call:   a.toolListUsers,
 		},
 		{
 			Name: "list_tenants", Allow: administersIdentity, Title: "List the tenants", ReadOnly: true,
 			Description: "The tenants and their owner. In single-tenant mode there " +
-				"is one, and the others are held back rather than deleted.",
+				"is one, and the others are held back rather than deleted. Each carries its custom fields: " +
+				"the values of the application's tenant fields, its own fields (sent as tenant:<name> / " +
+				"Tenant-<name>) and the definitions of its member fields (sent as member:<name> / Member-<name>, " +
+				"values in list_members). save_tenant_fields writes them.",
 			Schema: noArgs(),
 			Call:   a.toolListTenants,
 		},
@@ -368,6 +372,7 @@ func (a *API) tools() []mcp.Tool {
 	read = append(read, a.apiTools()...)
 	read = append(read, a.grantTools()...)
 	read = append(read, a.accountTools()...)
+	read = append(read, a.fieldTools()...)
 	read = append(read, a.gitTools()...)
 	read = append(read, a.callTools()...)
 	return append(read, a.lookWriteTools()...)
@@ -483,12 +488,13 @@ func (a *API) toolListUsers(ctx context.Context, _ json.RawMessage) (any, error)
 		return nil, err
 	}
 	type line struct {
-		ID           string   `json:"id"`
-		Username     string   `json:"username"`
-		Fullname     string   `json:"fullname,omitempty"`
-		Email        string   `json:"email,omitempty"`
-		Enabled      bool     `json:"enabled"`
-		Capabilities []string `json:"capabilities,omitempty"`
+		ID           string            `json:"id"`
+		Username     string            `json:"username"`
+		Fullname     string            `json:"fullname,omitempty"`
+		Email        string            `json:"email,omitempty"`
+		Enabled      bool              `json:"enabled"`
+		Capabilities []string          `json:"capabilities,omitempty"`
+		Fields       map[string]string `json:"fields,omitempty"`
 	}
 	out := make([]line, 0, len(users))
 	for _, u := range users {
@@ -506,7 +512,7 @@ func (a *API) toolListUsers(ctx context.Context, _ json.RawMessage) (any, error)
 		}
 		out = append(out, line{
 			ID: u.ID, Username: u.Username, Fullname: u.Fullname, Email: u.Email,
-			Enabled: u.Enabled, Capabilities: caps,
+			Enabled: u.Enabled, Capabilities: caps, Fields: u.Fields,
 		})
 	}
 	return map[string]any{"users": out}, nil
@@ -523,6 +529,7 @@ func (a *API) toolListTenants(ctx context.Context, _ json.RawMessage) (any, erro
 		Description string `json:"description,omitempty"`
 		Enabled     bool   `json:"enabled"`
 		Owner       string `json:"owner,omitempty"`
+		Fields      any    `json:"fields,omitempty"`
 	}
 	out := make([]line, 0, len(tenants))
 	for _, t := range tenants {
@@ -530,9 +537,11 @@ func (a *API) toolListTenants(ctx context.Context, _ json.RawMessage) (any, erro
 		if u, err := a.st.GetUserByID(ctx, t.OwnerID); err == nil {
 			owner = u.Username
 		}
-		out = append(out, line{
-			ID: t.ID, Name: t.Name, Description: t.Description, Enabled: t.Enabled, Owner: owner,
-		})
+		l := line{ID: t.ID, Name: t.Name, Description: t.Description, Enabled: t.Enabled, Owner: owner}
+		if f := tenantFieldsView(t); len(f) > 0 {
+			l.Fields = f
+		}
+		out = append(out, l)
 	}
 	return map[string]any{"tenancy": a.st.Tenancy(ctx), "tenants": out}, nil
 }

@@ -513,6 +513,22 @@ func importTenants(ctx context.Context, st *store.Store, doc *Document, plan *Pl
 				t.OwnerID, t.CreatedBy = fallback, fallback
 			}
 		}
+		// The fields a tenant defined for itself become header names on the
+		// way out: a file is held to what the screen accepts.
+		defs, memberDefs, err := store.SanitizeTenantOwnFields(t.OwnFields, t.MemberFields)
+		if err != nil {
+			return fmt.Errorf("config: tenant %q: %w", t.Name, err)
+		}
+		if t.OwnValues, err = store.ValidateUserValues(defs, t.OwnValues); err != nil {
+			return fmt.Errorf("config: tenant %q: %w", t.Name, err)
+		}
+		if len(defs) == 0 {
+			defs = nil
+		}
+		if len(memberDefs) == 0 {
+			memberDefs = nil
+		}
+		t.OwnFields, t.MemberFields = defs, memberDefs
 		action := decide(had, exportedTenant(before), exportedTenant(t))
 		plan.Changes = append(plan.Changes, Change{
 			Kind: "tenant", ID: t.ID, Label: t.Name, Action: action,

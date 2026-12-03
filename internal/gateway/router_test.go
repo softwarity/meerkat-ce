@@ -1587,7 +1587,7 @@ func TestPageAgentRunsWithoutTheButton(t *testing.T) {
 	r := pathRoute("ui", "ui", 1, "/app/**", "http://up")
 	r.IsUI = true
 	r.UI = &store.RouteUI{
-		Scheme: &store.SchemeConfig{Select: true, Mechanism: "class", Light: "lt", Dark: "dk"},
+		Scheme: &store.SchemeConfig{Driven: true, Mechanism: "class", Light: "lt", Dark: "dk"},
 	}
 	// No user button on this route.
 	if got := userButtonFragment(r, []string{"en", "fr"}); got != "" {
@@ -2051,13 +2051,13 @@ func TestSchemeSaysWhichTagCarriesIt(t *testing.T) {
 	// Unsaid is <html>, which is where it was applied before and where a
 	// color scheme is read from: the same page, not a new default.
 	got := pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: "class", Light: "lt", Dark: "dk"}), nil)
+		Driven: true, Mechanism: "class", Light: "lt", Dark: "dk"}), nil)
 	if !strings.Contains(got, `data-scheme-tag="html"`) {
 		t.Errorf("the default tag is not the one it always applied to:\n%s", got)
 	}
 
 	got = pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: "class", Tag: "body", Light: "lt", Dark: "dk"}), nil)
+		Driven: true, Mechanism: "class", Tag: "body", Light: "lt", Dark: "dk"}), nil)
 	if !strings.Contains(got, `data-scheme-tag="body"`) {
 		t.Errorf("the route named a tag and the page was not told:\n%s", got)
 	}
@@ -2068,7 +2068,7 @@ func TestSchemeSaysWhichTagCarriesIt(t *testing.T) {
 	// add-attribute spells its two names out the way class does - they ARE the
 	// attributes - so it has no attribute name of its own to carry.
 	got = pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: "add-attribute", Dark: "dark-theme"}), nil)
+		Driven: true, Mechanism: "add-attribute", Dark: "dark-theme"}), nil)
 	for _, want := range []string{
 		`data-scheme-mechanism="add-attribute"`, `data-scheme-light=""`,
 		`data-scheme-dark="dark-theme"`,
@@ -2083,17 +2083,17 @@ func TestSchemeSaysWhichTagCarriesIt(t *testing.T) {
 
 	// And what is refused says what is allowed - the new mechanism included,
 	// so the list cannot go stale while the switch above accepts it.
-	if err := Validate(route(&store.SchemeConfig{Select: true, Mechanism: "attr"})); err == nil {
+	if err := Validate(route(&store.SchemeConfig{Driven: true, Mechanism: "attr"})); err == nil {
 		t.Error("an unknown mechanism was accepted")
 	} else if !strings.Contains(err.Error(), "add-attribute") {
 		t.Errorf("the refusal does not list the mechanisms: %v", err)
 	}
 	if err := Validate(route(&store.SchemeConfig{
-		Select: true, Mechanism: "class", Tag: "body > div"})); err == nil {
+		Driven: true, Mechanism: "class", Tag: "body > div"})); err == nil {
 		t.Error("a tag name that is a selector was accepted")
 	}
 	if err := Validate(route(&store.SchemeConfig{
-		Select: true, Mechanism: "add-attribute", Tag: "body", Dark: "dark-theme"})); err != nil {
+		Driven: true, Mechanism: "add-attribute", Tag: "body", Dark: "dark-theme"})); err != nil {
 		t.Errorf("a sound add-attribute route was refused: %v", err)
 	}
 }
@@ -2115,7 +2115,7 @@ func TestSchemeScriptIsServedNotEvaluated(t *testing.T) {
 
 	body := `document.querySelectorAll("link[media*=dark]").forEach(l => l.media = colorScheme === "dark" ? "all" : "not all");`
 	got := pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: store.SchemeScript, Script: body}), nil)
+		Driven: true, Mechanism: store.SchemeScript, Script: body}), nil)
 	if !strings.Contains(got, `data-scheme-mechanism="script"`) {
 		t.Errorf("the script mechanism was not named:\n%s", got)
 	}
@@ -2127,7 +2127,7 @@ func TestSchemeScriptIsServedNotEvaluated(t *testing.T) {
 	}
 	// The hash busts a cached answer when the body changes, and only then.
 	other := pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: store.SchemeScript, Script: body + " // and one more thing"}), nil)
+		Driven: true, Mechanism: store.SchemeScript, Script: body + " // and one more thing"}), nil)
 	ver := func(frag string) string {
 		i := strings.Index(frag, "&amp;v=")
 		return frag[i : i+15]
@@ -2138,7 +2138,7 @@ func TestSchemeScriptIsServedNotEvaluated(t *testing.T) {
 	// The shapes that write on an element carry a tag and two values. This one
 	// writes on nothing: carrying them would be exporting settings nothing reads.
 	got = pageAgentFragment(route(&store.SchemeConfig{
-		Select: true, Mechanism: store.SchemeScript, Script: "void 0;", Tag: "body", Light: "lt", Dark: "dk"}), nil)
+		Driven: true, Mechanism: store.SchemeScript, Script: "void 0;", Tag: "body", Light: "lt", Dark: "dk"}), nil)
 	for _, unwanted := range []string{"data-scheme-tag", "data-scheme-light", "data-scheme-dark", "data-scheme-attribute"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("the script mechanism carried %s:\n%s", unwanted, got)
@@ -2147,7 +2147,7 @@ func TestSchemeScriptIsServedNotEvaluated(t *testing.T) {
 
 	// A mechanism that runs a body needs one, and the refusal says what the body
 	// is: the alternative was a route that saves, injects, and does nothing.
-	err := Validate(route(&store.SchemeConfig{Select: true, Mechanism: store.SchemeScript}))
+	err := Validate(route(&store.SchemeConfig{Driven: true, Mechanism: store.SchemeScript}))
 	if err == nil {
 		t.Fatal("the script mechanism was accepted with no script")
 	}
@@ -2155,11 +2155,11 @@ func TestSchemeScriptIsServedNotEvaluated(t *testing.T) {
 		t.Errorf("the refusal does not say what the body is called with: %v", err)
 	}
 	if err := Validate(route(&store.SchemeConfig{
-		Select: true, Mechanism: store.SchemeScript, Script: strings.Repeat("x", store.SchemeScriptMax+1)})); err == nil {
+		Driven: true, Mechanism: store.SchemeScript, Script: strings.Repeat("x", store.SchemeScriptMax+1)})); err == nil {
 		t.Error("a body past the limit was accepted")
 	}
 	if err := Validate(route(&store.SchemeConfig{
-		Select: true, Mechanism: store.SchemeScript, Script: "void 0;"})); err != nil {
+		Driven: true, Mechanism: store.SchemeScript, Script: "void 0;"})); err != nil {
 		t.Errorf("a sound script route was refused: %v", err)
 	}
 }
@@ -2175,14 +2175,20 @@ func TestButtonWearsWhatTheRouteSaysWhenThereIsNoSwitch(t *testing.T) {
 		return r
 	}
 
-	got := userButtonFragment(route(&store.SchemeConfig{Button: "dark"}), nil)
+	got := userButtonFragment(route(&store.SchemeConfig{Chrome: "dark"}), nil)
 	if !strings.Contains(got, `scheme-wear="dark"`) {
 		t.Errorf("the button was not dressed:\n%s", got)
 	}
+	// Nothing said, or no scheme block at all: the visitor's system.
+	for _, s := range []*store.SchemeConfig{{}, nil} {
+		if got := userButtonFragment(route(s), nil); !strings.Contains(got, `scheme-wear="system"`) || strings.Contains(got, `scheme="select"`) {
+			t.Errorf("a page the route does not drive must follow the system, with no switch:\n%s", got)
+		}
+	}
 
-	// Offering the switch settles it: the button must SHOW the choice, or the
+	// Driving the page settles it: the button must SHOW the choice, or the
 	// switch in its own menu would say one thing and the chrome another.
-	got = userButtonFragment(route(&store.SchemeConfig{Select: true, Button: "dark"}), nil)
+	got = userButtonFragment(route(&store.SchemeConfig{Driven: true, Chrome: "dark"}), nil)
 	if strings.Contains(got, "scheme-wear") {
 		t.Errorf("a button that offers the switch was dressed anyway:\n%s", got)
 	}
@@ -2190,8 +2196,8 @@ func TestButtonWearsWhatTheRouteSaysWhenThereIsNoSwitch(t *testing.T) {
 		t.Errorf("the switch stopped being offered:\n%s", got)
 	}
 
-	if err := Validate(route(&store.SchemeConfig{Button: "sombre"})); err == nil {
-		t.Error("an unknown button scheme was accepted")
+	if err := Validate(route(&store.SchemeConfig{Chrome: "sombre"})); err == nil {
+		t.Error("an unknown chrome was accepted")
 	} else if !strings.Contains(err.Error(), "light, dark") {
 		t.Errorf("the refusal does not say what is allowed: %v", err)
 	}
@@ -2279,8 +2285,8 @@ func TestNoAutoTravelsToThePageAndTheButton(t *testing.T) {
 		r.UI = &store.RouteUI{Scheme: s, UserButton: store.UserButton{Enabled: true}}
 		return r
 	}
-	with := route(&store.SchemeConfig{Select: true, Mechanism: "class", Light: "lt", Dark: "dk", NoAuto: true})
-	without := route(&store.SchemeConfig{Select: true, Mechanism: "class", Light: "lt", Dark: "dk"})
+	with := route(&store.SchemeConfig{Driven: true, Mechanism: "class", Light: "lt", Dark: "dk", NoAuto: true})
+	without := route(&store.SchemeConfig{Driven: true, Mechanism: "class", Light: "lt", Dark: "dk"})
 
 	if got := pageAgentFragment(with, nil); !strings.Contains(got, `data-scheme-no-auto="1"`) {
 		t.Errorf("the agent was not told:\n%s", got)
@@ -2372,17 +2378,17 @@ func TestAOneLookApplicationDressesItsDocument(t *testing.T) {
 		r.UI = &store.RouteUI{Scheme: s}
 		return r
 	}
-	dark := route(&store.SchemeConfig{Mechanism: store.SchemeNone, Button: "dark"})
+	dark := route(&store.SchemeConfig{Chrome: "dark"})
 	if got := pageAgentFragment(dark, nil); !strings.Contains(got, `data-scheme-wear="dark"`) {
 		t.Errorf("the page was not told its application is dark:\n%s", got)
 	}
-	light := route(&store.SchemeConfig{Mechanism: store.SchemeNone, Button: "light"})
+	light := route(&store.SchemeConfig{Chrome: "light"})
 	if got := pageAgentFragment(light, nil); !strings.Contains(got, `data-scheme-wear="light"`) {
 		t.Errorf("the page was not told its application is light:\n%s", got)
 	}
 	// An application that TAKES a choice is never pinned: its look is the
 	// visitor's to make.
-	switchable := route(&store.SchemeConfig{Select: true, Mechanism: "class", Light: "lt", Dark: "dk", Button: "dark"})
+	switchable := route(&store.SchemeConfig{Driven: true, Mechanism: "class", Light: "lt", Dark: "dk", Chrome: "dark"})
 	if got := pageAgentFragment(switchable, nil); strings.Contains(got, "scheme-wear") {
 		t.Errorf("a route whose application switches was pinned to one look:\n%s", got)
 	}
@@ -2532,5 +2538,118 @@ func TestTheCurrencyFollowsTheBrowserUntilChosen(t *testing.T) {
 	rt.ForgetIdentities()
 	if got := call("de-CH"); got != "JPY" {
 		t.Fatalf("a chosen currency gave way to the browser: %q", got)
+	}
+}
+
+// The fields a tenant defined for itself travel on every route that forwards
+// the identity, without the route naming them: Tenant-<name> in a header,
+// tenant:<name> in a token (an array for several values). What a client sends
+// under that prefix never reaches the service, nor a custom field's own name
+// when the caller's value is empty.
+func TestATenantsOwnFieldsTravelWithoutBeingNamed(t *testing.T) {
+	st, err := store.OpenAt(t.TempDir(), dbtest.URL(t))
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+	if err := st.CreateUser(ctx, store.User{ID: "u1", Username: "neo", Enabled: true, PasswordHash: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveMembership(ctx, store.Membership{UserID: "u1", TenantID: store.DefaultTenantID,
+		Type: store.MemberUser, Enabled: true, BusinessAccess: store.BusinessAccess{Inherited: true}}); err != nil {
+		t.Fatal(err)
+	}
+	tn, err := st.GetTenant(ctx, store.DefaultTenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tn.OwnFields = []store.UserField{{Name: "region", Kind: store.FieldText},
+		{Name: "langs", Kind: store.FieldMultiChoice, Choices: []string{"FR", "ES"}}}
+	tn.OwnValues = map[string]string{"region": "emea", "langs": "FR,ES"}
+	// And the ones it defines for its members, filled on the membership.
+	tn.MemberFields = []store.UserField{{Name: "operator", Kind: store.FieldChoice, Choices: []string{"ABC", "XYZ"}},
+		{Name: "quals", Kind: store.FieldList}}
+	if err := st.SaveTenant(ctx, tn); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveMembership(ctx, store.Membership{UserID: "u1", TenantID: store.DefaultTenantID,
+		Type: store.MemberUser, Enabled: true, BusinessAccess: store.BusinessAccess{Inherited: true},
+		Fields: map[string]string{"operator": "ABC", "quals": "A320,B737", "stale": "x"}}); err != nil {
+		t.Fatal(err)
+	}
+	// A save that does not state them, a group rule's, keeps them.
+	if err := st.SaveMembership(ctx, store.Membership{UserID: "u1", TenantID: store.DefaultTenantID,
+		Type: store.MemberUser, Enabled: true, BusinessAccess: store.BusinessAccess{Inherited: true}}); err != nil {
+		t.Fatal(err)
+	}
+	sm := session.NewManager(st)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "region="+r.Header.Get("Tenant-Region")+";langs="+r.Header.Get("Tenant-Langs")+
+			";op="+r.Header.Get("Member-Operator")+";stale="+r.Header.Get("Member-Stale")+
+			";evil="+r.Header.Get("Tenant-Evil")+";cc="+r.Header.Get("costCenter"))
+	}))
+	t.Cleanup(upstream.Close)
+	route := store.Route{ID: "r", Name: "r", Enabled: true, Upstream: upstream.URL,
+		Predicates: []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []any{"/**"}}}},
+		Identity:   &store.IdentityForward{Mechanism: "headers", Attributes: []store.IdentityAttr{{Field: "costCenter"}}}}
+	if err := st.SaveRoute(ctx, route); err != nil {
+		t.Fatal(err)
+	}
+	rt := New(st, sm)
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(rt)
+	t.Cleanup(srv.Close)
+	rec := httptest.NewRecorder()
+	if _, err := sm.Issue(ctx, rec, httptest.NewRequest("POST", "/login", nil), "u1"); err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	call := func(withSession bool) string {
+		req, _ := http.NewRequest("GET", srv.URL+"/get", nil)
+		req.Header.Set("Tenant-Evil", "x")
+		req.Header.Set("Tenant-Region", "spoofed")
+		req.Header.Set("Member-Operator", "spoofed")
+		req.Header.Set("costCenter", "spoofed")
+		if withSession {
+			req.AddCookie(rec.Result().Cookies()[0])
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		return string(body)
+	}
+	// The account has no cost centre: the client's must not pass for it.
+	// A value whose definition is gone does not travel.
+	if got := call(true); got != "region=emea;langs=FR,ES;op=ABC;stale=;evil=;cc=" {
+		t.Fatalf("signed in: %q", got)
+	}
+	if got := call(false); got != "region=;langs=;op=;stale=;evil=;cc=" {
+		t.Fatalf("anonymous: %q", got)
+	}
+
+	member, arrays := memberFieldValues(ctx, st, tn, "u1")
+	d := identityData{UserID: "u1", OwnFields: tn.OwnValues, OwnArrays: store.ArrayFields(tn.OwnFields),
+		MemberFields: member, MemberArrays: arrays}
+	claims := identityClaims(store.IdentityForward{Mechanism: "jwt"}, "r", "iss", d)
+	if claims["tenant:region"] != "emea" || claims["member:operator"] != "ABC" || claims["tenant:operator"] != nil {
+		t.Fatalf("tenant:region = %#v, member:operator = %#v, tenant:operator = %#v",
+			claims["tenant:region"], claims["member:operator"], claims["tenant:operator"])
+	}
+	if l, ok := claims["tenant:langs"].([]string); !ok || len(l) != 2 || l[1] != "ES" {
+		t.Fatalf("tenant:langs = %#v", claims["tenant:langs"])
+	}
+	if l, ok := claims["member:quals"].([]string); !ok || len(l) != 2 || l[0] != "A320" {
+		t.Fatalf("member:quals = %#v", claims["member:quals"])
+	}
+	// A claim the route named itself keeps its value.
+	claims = identityClaims(store.IdentityForward{Mechanism: "jwt", Attributes: []store.IdentityAttr{{Field: "username", As: "tenant:region"}}},
+		"r", "iss", identityData{Username: "neo", OwnFields: tn.OwnValues})
+	if claims["tenant:region"] != "neo" {
+		t.Fatalf("the route's own claim was overwritten: %#v", claims["tenant:region"])
 	}
 }

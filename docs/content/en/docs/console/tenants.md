@@ -27,13 +27,13 @@ Root, or an account with the *tenant creator* capability.
 
 ## The sections
 
-![A tenant's General section: its name, whether it is enabled, its description and its working hours](img/console/tenants.webp)
+![A tenant's General section: its name, whether it is enabled, its description, the plan the application gives it, and the fields it defines for itself](img/console/tenants.webp)
 
 Each is a route of its own, so deep links work.
 
 | Section | What it holds |
 |---|---|
-| **General** | The name, the description, the enabled switch, and the working hours |
+| **General** | The name, the description, the enabled switch, the tenant's fields, and the working hours |
 | **Groups** | The roles-to-groups matrix, and the group mode |
 | **Members** | Who is in this tenant and in which groups |
 | **Group rules** | What an authority says, turned into membership here |
@@ -53,11 +53,32 @@ tenant and nobody names it.
   root and app admins switch a tenant on or off: for its own administrators the
   switch is greyed out, since they would be the ones to switch it back on.
 - Under the name, the line says when it was created and by whom, and who owns it.
+- **Extra fields** - the tenant fields the application defines under
+  **Infra > Model**, such as a plan or a region. Root and app admins fill them;
+  the tenant's own administrators see them greyed out, because the services
+  behind the gateway trust them.
+- **Tenant's own fields** - fields the tenant defines for itself, with the same
+  types (several values included), defined and filled by its administrators. Every
+  route that forwards the identity sends them, without naming them one by one:
+  `Tenant-<name>` in a header, `tenant:<name>` in a JWT, a list of values as an
+  array. A service tells them apart from the application's by that prefix: they
+  are the tenant's word about itself.
+- **Member fields** - fields the tenant defines for each of its members, filled
+  in each member's drawer on the Members screen: the same person has a value per
+  tenant. Every route that forwards the identity sends them, under their own
+  prefix: `Member-<name>` in a header, `member:<name>` in a JWT, so a service
+  tells the tenant's word about itself from its word about one person. 20 fields
+  at most, both lists together.
+- Under each definition, the screen shows the exact name a service reads it
+  under, and under each value the same name, prefix included.
+
+![The tenant's own fields and its member fields: tenant:territory and its value, member:warehouse and member:badgeNumber, each with the header and JWT names a service reads](img/console/tenant-fields.webp)
+
 - **Working hours** - this tenant's own access window, or the application's
   if it defines none. The form says what it is inheriting.
 
 > [!NOTE]
-> Enterprise edition: working hours.
+> Enterprise edition: working hours, the tenant fields, the tenant's own fields and the member fields.
 
 ## Danger zone
 
@@ -77,5 +98,9 @@ tenant and nobody names it.
 - **Switching the gateway back to a single tenant serves the oldest one
   only.** The others are not deleted, and the **License** screen says how many
   are not being served.
+- **A tenant's own field, or a member field, is not a field of the application.** A route cannot
+  rename it or leave it out, and a service should not grant access on it: the
+  tenant's administrators set it themselves. What a client sends under
+  `Tenant-` or `Member-` is removed before it reaches the service.
 - **A member is not an account.** Create the account on
   [Users](/docs/console/users) first; here you place it.

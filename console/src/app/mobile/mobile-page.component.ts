@@ -119,7 +119,7 @@ export class MobilePageComponent {
     return this.uiRoutes().filter((r) => ids.has(r.id) && r.enabled !== false);
   });
   protected readonly schemeOffered = computed(() =>
-    this.apps().some((r) => r.ui?.scheme?.select && r.ui.scheme.mechanism !== 'none'),
+    this.apps().some((r) => r.ui?.scheme?.driven),
   );
   protected readonly languages = computed(() => {
     const seen = new Map<string, string>();

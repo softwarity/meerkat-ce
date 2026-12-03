@@ -9,7 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
 import { catchError, concatMap, forkJoin, from, Observable, of, tap } from 'rxjs';
-import { ApiService, Group, Member, User } from '../../api.service';
+import { ApiService, Group, Member, User, UserFieldDef } from '../../api.service';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
 import { resetAccess, resetLockReason } from '../reset-access';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -64,6 +64,9 @@ export class MembersMatrixComponent {
   readonly ownerId = input('');
   // Username/fullname search - typed in the drawer's right-zone header.
   readonly filter = input('');
+  // The fields the tenant defines for its members: a row that misses a
+  // value says so.
+  readonly memberFields = input<UserFieldDef[]>([]);
   readonly changed = output<void>();
 
   private readonly api = inject(ApiService);
@@ -122,10 +125,32 @@ export class MembersMatrixComponent {
   // The drawer of the page hosting this matrix.
   protected readonly drawer = inject(IdentityDrawer);
 
-  // Only a member has a drawer: hours and history are the membership's. Each
-  // of the row's two buttons opens it on the page it names.
+  // Only a member has a drawer: what it shows is the membership's. The row
+  // opens it on the member, the history button on its sign-ins.
   protected openMember(u: UserRow, view: MemberEditorView): void {
     if (this.isMember(u.id)) this.drawer.openMember(u.id, view);
+  }
+
+  // A click on the row, but not on what the row lets one act on: a badge, a
+  // box, a button each do their own thing.
+  protected rowClick(u: UserRow, e: MouseEvent): void {
+    if ((e.target as HTMLElement).closest('button, a, input, label, mat-checkbox, .type-badge')) return;
+    this.openMember(u, 'member');
+  }
+
+  // The member fields this member has no value for, null when none is missing
+  // (or this is not a member).
+  protected missingFields(userId: string): string[] | null {
+    const m = this.memberships().get(userId);
+    if (!m) return null;
+    const missing = this.memberFields()
+      .filter((f) => !m.fields?.[f.name])
+      .map((f) => f.label || f.name);
+    return missing.length ? missing : null;
+  }
+
+  protected missingTooltip(missing: string[]): string {
+    return $localize`:@@Member_fields_missing:No value for: ${missing.join(', ')}:fields:`;
   }
 
   protected readonly unread = signal('');

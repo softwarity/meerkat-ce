@@ -1097,6 +1097,10 @@ func (a *API) createTenant(w http.ResponseWriter, r *http.Request, actor store.U
 		writeErr(w, http.StatusForbidden, err.Error())
 		return
 	}
+	if status, err := a.checkedOwnFields(r.Context(), &t, nil); err != nil {
+		writeErr(w, status, err.Error())
+		return
+	}
 	t.ID = newID()
 	t.CreatedBy = actor.ID // audit: stamped once, never changed
 	// Every tenant has an owner from birth (the creator, root included) -
@@ -1225,6 +1229,10 @@ func (a *API) updateTenant(w http.ResponseWriter, r *http.Request, actor store.U
 		writeErr(w, http.StatusForbidden, err.Error())
 		return
 	}
+	if status, err := a.checkedOwnFields(r.Context(), &t, &existing); err != nil {
+		writeErr(w, status, err.Error())
+		return
+	}
 	if err := a.st.SaveTenant(r.Context(), t); err != nil {
 		if conflict(w, err) {
 			return
@@ -1331,6 +1339,20 @@ func (a *API) putMember(w http.ResponseWriter, r *http.Request, actor store.User
 	if !m.BusinessAccess.Inherited && !businessAccessEqual(old.BusinessAccess, m.BusinessAccess) {
 		if err := edition.Require("access hours"); err != nil {
 			writeErr(w, http.StatusForbidden, err.Error())
+			return
+		}
+	}
+	// The values of the fields this tenant defines for its members, held to
+	// those definitions. Left out (nil), the stored ones stay: the groups
+	// tick and the access hours save a membership without knowing them.
+	if m.Fields != nil {
+		t, err := a.st.GetTenant(r.Context(), tenantID)
+		if err != nil {
+			writeErr(w, http.StatusNotFound, "tenant not found")
+			return
+		}
+		if m.Fields, err = store.ValidateUserValues(t.MemberFields, m.Fields); err != nil {
+			writeErr(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 	}

@@ -1519,11 +1519,15 @@ func validateRouteType(r store.Route) error {
 		return nil
 	}
 	if s := r.UI.Scheme; s != nil {
+		if s.Chrome != "" && !slices.Contains(store.SchemeChromes, s.Chrome) {
+			return fmt.Errorf("scheme chrome %q is not allowed: allowed are \"\" (the visitor's system), %s",
+				s.Chrome, strings.Join(store.SchemeChromes, ", "))
+		}
 		if s.Mechanism != "" && !slices.Contains(store.SchemeMechanisms, s.Mechanism) {
 			return fmt.Errorf("scheme mechanism %q is not allowed: allowed mechanisms are \"\" (color-scheme only), %s",
 				s.Mechanism, strings.Join(store.SchemeMechanisms, ", "))
 		}
-		if s.Mechanism == store.SchemeScript && strings.TrimSpace(s.Script) == "" {
+		if s.Driven && s.Mechanism == store.SchemeScript && strings.TrimSpace(s.Script) == "" {
 			return fmt.Errorf("the script mechanism needs a script: it is the body of a function " +
 				"called as function(colorScheme) with \"light\", \"dark\" or \"auto\"")
 		}
@@ -1536,9 +1540,6 @@ func validateRouteType(r store.Route) error {
 		}
 		if s.Tag != "" && !tagNameOK.MatchString(s.Tag) {
 			return fmt.Errorf("scheme tag %q is not allowed: a tag name starts with a letter, then letters, digits and -", s.Tag)
-		}
-		if s.Button != "" && s.Button != "light" && s.Button != "dark" {
-			return fmt.Errorf("button scheme %q is not allowed: allowed schemes are \"\" (follow the visitor), light, dark", s.Button)
 		}
 		for _, v := range []string{s.Light, s.Dark} {
 			if v != "" && !schemeTokenOK.MatchString(v) {
@@ -1696,6 +1697,18 @@ type identityData struct {
 	// another row; the model keeps the two lists' names disjoint, so a field
 	// name finds at most one of them.
 	TenantFields map[string]string
+	// OwnFields are the fields the session's tenant defined for itself, and
+	// OwnArrays those holding several values (store's userfields.go, "A
+	// tenant's own fields"). Never looked up by name like the others: they
+	// all travel, under tenant:<name> or Tenant-<name>, on every route that
+	// forwards the identity.
+	OwnFields map[string]string
+	OwnArrays map[string]bool
+	// MemberFields are this member's values for the fields its tenant
+	// defines for its members, and MemberArrays those holding several values:
+	// they all travel too, under member:<name> or Member-<name>.
+	MemberFields map[string]string
+	MemberArrays map[string]bool
 	// Arrays names the custom fields holding several values (a multiple
 	// choice or a list): their value is one line, "FR,ES", in a header or on
 	// a page, and an array in a JWT or an OIDC claim. Read with the values,
@@ -1808,6 +1821,8 @@ func (rt *Router) readIdentity(req *http.Request, sess store.Session) (identityE
 		if t, err := rt.st.GetTenant(req.Context(), tenantID); err == nil {
 			d.Tenant = t.Name
 			d.TenantFields = t.Fields
+			d.OwnFields, d.OwnArrays = t.OwnValues, store.ArrayFields(t.OwnFields)
+			d.MemberFields, d.MemberArrays = memberFieldValues(req.Context(), rt.st, t, u.ID)
 			admin = t.OwnerID == u.ID
 		}
 		for _, m := range ms {
@@ -1838,6 +1853,30 @@ func (rt *Router) readIdentity(req *http.Request, sess store.Session) (identityE
 	}
 	owner := store.User{ID: u.ID, Enabled: u.Enabled, ValidFrom: u.ValidFrom, ValidUntil: u.ValidUntil}
 	return identityEntry{data: d, owner: owner}, true
+}
+
+// memberFieldValues is what travels under member:<name> for this caller: its
+// values for the fields the tenant defines for its members. A value whose
+// definition was taken away since it was written stays in the row and
+// travels no more.
+func memberFieldValues(ctx context.Context, st *store.Store, t store.Tenant, userID string) (map[string]string, map[string]bool) {
+	if len(t.MemberFields) == 0 {
+		return nil, nil
+	}
+	m, err := st.GetMembership(ctx, userID, t.ID)
+	if err != nil || !m.Enabled {
+		return nil, nil
+	}
+	var out map[string]string
+	for _, f := range t.MemberFields {
+		if v := m.Fields[f.Name]; v != "" {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[f.Name] = v
+		}
+	}
+	return out, store.ArrayFields(t.MemberFields)
 }
 
 // roleTags returns the catalogue as role name -> tags, from a short-lived
@@ -2886,11 +2925,17 @@ func (rt *Router) identityForwardFilter(cfg store.IdentityForward, routeName str
 		// The catalogue and the remote user names are purged on every route
 		// already (buildProxy); a mapped name is this route's own.
 		purgeIdentityHeaders(pr.Out.Header)
+		// Every name this route writes in, a custom field's own name included:
+		// left alone, a client's "plan: premium" reached the service whenever
+		// the caller's real value was empty.
 		for _, a := range cfg.Attributes {
 			if a.As != "" {
 				pr.Out.Header.Del(a.As)
+			} else {
+				pr.Out.Header.Del(a.Field)
 			}
 		}
+		purgeTenantHeaders(pr.Out.Header)
 		ctx, endForward := tracing.Step(pr.In.Context(), "identity forward",
 			tracing.String("meerkat.identity.mechanism", "headers"),
 			tracing.Int64("meerkat.identity.attributes", int64(len(cfg.Attributes))))
@@ -2945,6 +2990,34 @@ func purgeIdentityHeaders(h http.Header) {
 	}
 }
 
+// purgeTenantOwnHeaders drops every Tenant-<name> a caller sent: the names a
+// tenant's own fields travel under change from one tenant to the next, so
+// the whole prefix is the gateway's on a route that forwards the identity.
+func purgeTenantHeaders(h http.Header) {
+	for k := range h {
+		for _, p := range []string{store.TenantOwnHeader, store.MemberHeader} {
+			if len(k) > len(p) && strings.EqualFold(k[:len(p)], p) {
+				h.Del(k)
+			}
+		}
+	}
+}
+
+// ownFieldNames lists the fields of values holding a value, sorted: the
+// order they travel in, the same on every request.
+func ownFieldNames(values map[string]string) []string {
+	names := make([]string, 0, len(values))
+	for n, v := range values {
+		// Checked on every save and import; a name that could not be a
+		// header's would fail the whole request, so it is checked again.
+		if v != "" && store.ValidFieldName(n) {
+			names = append(names, n)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
 // identityHeaderPairs renders the headers cfg emits for the caller d, in
 // attribute order: each selected fact under its mapped name, roles as a JSON
 // array or a comma-separated string. Shared by the forwarding filter and the
@@ -2992,7 +3065,38 @@ func identityHeaderPairs(cfg store.IdentityForward, d identityData) []IdentityHe
 			out = append(out, IdentityHeader{Name: name, Value: v})
 		}
 	}
+	// The tenant's own fields, all of them, whatever the route selected. A
+	// header the route named itself keeps its value, as in a token.
+	named := map[string]bool{}
+	for _, h := range out {
+		named[http.CanonicalHeaderKey(h.Name)] = true
+	}
+	for _, n := range ownFieldNames(d.OwnFields) {
+		if name := store.TenantOwnHeader + n; !named[http.CanonicalHeaderKey(name)] {
+			out = append(out, IdentityHeader{Name: name, Value: d.OwnFields[n]})
+		}
+	}
+	for _, n := range ownFieldNames(d.MemberFields) {
+		if name := store.MemberHeader + n; !named[http.CanonicalHeaderKey(name)] {
+			out = append(out, IdentityHeader{Name: name, Value: d.MemberFields[n]})
+		}
+	}
 	return out
+}
+
+// addOwnClaims puts each value under prefix+name, an array when it holds
+// several, unless the route already named that claim.
+func addOwnClaims(claims map[string]any, prefix string, values map[string]string, arrays map[string]bool) {
+	for _, n := range ownFieldNames(values) {
+		if _, taken := claims[prefix+n]; taken {
+			continue
+		}
+		if arrays[n] {
+			claims[prefix+n] = strings.Split(values[n], ",")
+		} else {
+			claims[prefix+n] = values[n]
+		}
+	}
 }
 
 // renderRoles shapes the caller's roles the way this route asks. A broken
@@ -3021,6 +3125,11 @@ var sampleIdentity = identityData{
 	Email: "jdoe@example.com", Timezone: "Europe/Paris", Currency: "EUR",
 	TenantID: "tnt_123", Tenant: "acme", Roles: []string{"role-a", "role-b"},
 	Capabilities: []string{"tenantAdmin"},
+	// One field the tenant defined for itself, so the preview shows that
+	// they all travel without the route naming them.
+	OwnFields: map[string]string{"region": "emea"},
+	// And one it defines for its members.
+	MemberFields: map[string]string{"operator": "ABC"},
 }
 
 // PreviewHeaders renders the headers cfg would send for the sample caller.
@@ -3075,6 +3184,11 @@ func identityClaims(cfg store.IdentityForward, routeName, issuer string, d ident
 			claims[name] = v
 		}
 	}
+	// The tenant's own fields, all of them, in their own namespace. A claim
+	// the route named itself keeps its value: the route is the application's
+	// word, the tenant's fields are the tenant's.
+	addOwnClaims(claims, store.TenantOwnClaim, d.OwnFields, d.OwnArrays)
+	addOwnClaims(claims, store.MemberClaim, d.MemberFields, d.MemberArrays)
 	// The attributes FIRST, the registered claims after: an attribute named
 	// "exp" or "sub" (refused at validation, but a route saved before that
 	// rule still carries it) must never stretch a token's life or change whom
@@ -3152,27 +3266,20 @@ func pageAgentFragment(r store.Route, localeCodes []string) string {
 		scheme = r.UI.Scheme
 	}
 	attrs := ""
-	// Two different things, and they used to ride together (see SchemeConfig):
-	//
-	//   - OFFERING the switch is chrome. It belongs to the user button - and
-	//     with a portal there is no per-route button to hang it on.
-	//   - HOW the application consumes a scheme (its mechanism, its tag, its
-	//     stored key) is the ROUTE's, true whoever offers the switch.
-	//
-	// So the mechanism is written whenever the route describes one, and
-	// data-scheme="select" says only whether this route offers the switch.
-	// An application with ONE look (no mechanism, and the route says which):
-	// the page is told what it wears, so the document carries that color-scheme
-	// and everything that inherits it - the portal bar first, whose colours are
-	// the document's - matches the application instead of the visitor's choice,
-	// which this application does not take anyway.
-	if s := scheme; s != nil && s.Mechanism == store.SchemeNone && (s.Button == "light" || s.Button == "dark") {
-		attrs += fmt.Sprintf(` data-scheme-wear="%s"`, s.Button)
+	// The route either DRIVES its application's light and dark or leaves the
+	// page alone (see SchemeConfig). Driven, the agent applies the visitor's
+	// choice through the mechanism, and data-scheme="select" says the switch
+	// is offered - always, since a driven page follows a choice that has to be
+	// makeable on it. Not driven, the page is not touched; a chrome settled on
+	// light or dark is said, so the document carries that color-scheme and
+	// everything that inherits it - the portal bar first, whose colours are
+	// the document's - matches the application instead of the visitor's
+	// choice, which this application does not take anyway.
+	if s := scheme; s != nil && !s.Driven && (s.Chrome == "light" || s.Chrome == "dark") {
+		attrs += fmt.Sprintf(` data-scheme-wear="%s"`, s.Chrome)
 	}
-	if s := scheme; s != nil && s.Mechanism != store.SchemeNone {
-		if s.Select {
-			attrs += ` data-scheme="select"`
-		}
+	if s := scheme; s != nil && s.Driven {
+		attrs += ` data-scheme="select"`
 		// The application has no follow-the-system state, so the agent resolves
 		// the visitor's auto before applying it - see SchemeConfig.NoAuto.
 		if s.NoAuto {
@@ -3226,7 +3333,7 @@ func pageAgentFragment(r store.Route, localeCodes []string) string {
 	// The route's own scheme script, before the agent so it is defined by the
 	// time the agent's catch-up calls it. The body's hash is in the URL: the
 	// answer is cacheable, and an edit reaches a browser holding the last one.
-	if s := scheme; s != nil && s.Mechanism == store.SchemeScript && s.Script != "" {
+	if s := scheme; s != nil && s.Driven && s.Mechanism == store.SchemeScript && s.Script != "" {
 		sum := sha256.Sum256([]byte(s.Script))
 		agent = fmt.Sprintf(`<script defer src="/meerkat/scheme.js?r=%s&amp;v=%x"></script>`,
 			url.QueryEscape(r.ID), sum[:4]) + agent
@@ -3245,7 +3352,7 @@ func pageAgentFragment(r store.Route, localeCodes []string) string {
 	// Inline and not deferred, so it lands before the app's own boot script. Only
 	// when a scheme was actually chosen; with none, the app keeps its own memory
 	// and follows the system, which is what "auto" means.
-	if s := scheme; s != nil && s.StorageOverride && s.Storage != "" && s.Mechanism != store.SchemeNone {
+	if s := scheme; s != nil && s.Driven && s.StorageOverride && s.Storage != "" {
 		light, dark := orDefault(s.StorageLight, "light"), orDefault(s.StorageDark, "dark")
 		// An empty value is a choice of its own: remove the entry and let the
 		// application fall back to whatever it does with nothing stored.
@@ -3279,22 +3386,25 @@ func userButtonFragment(r store.Route, localeCodes []string) string {
 	if btn.InFrame {
 		attrs += ` in-frame`
 	}
-	// Whether the menu SHOWS the light/dark switch. What the switch then does
-	// to the page is the agent's, and its configuration travels there.
-	// A UI with no colour scheme of its own has nothing to switch between, so
-	// the menu does not draw the switch whatever Select says.
-	if s := r.UI.Scheme; s != nil && s.Select && s.Mechanism != store.SchemeNone {
+	// Whether the menu SHOWS the light/dark switch: on a page the route
+	// drives, always. What the switch then does to the page is the agent's,
+	// and its configuration travels there.
+	if s := r.UI.Scheme; s != nil && s.Driven {
 		attrs += ` scheme="select"`
 		// Two states instead of three: an application that knows only light and
 		// dark must not be offered a switch with a position it cannot hold.
 		if s.NoAuto {
 			attrs += ` no-auto`
 		}
-	} else if s != nil && (s.Button == "light" || s.Button == "dark") {
+	} else {
 		// No switch here, so nothing for the button to follow: the route says
-		// what it wears. An application with one look otherwise gets a button
-		// following the visitor's system, light on a page that is always dark.
-		attrs += fmt.Sprintf(` scheme-wear="%s"`, s.Button)
+		// what it wears - light, dark, or the visitor's system. An application
+		// with one look otherwise gets a button light on a page always dark.
+		wear := "system"
+		if s != nil && s.Chrome != "" {
+			wear = s.Chrome
+		}
+		attrs += fmt.Sprintf(` scheme-wear="%s"`, wear)
 	}
 	// The ROUTE's locale offer feeds the button's language submenu (codes are
 	// validated BCP 47, HTML-safe; the component renders the endonyms).

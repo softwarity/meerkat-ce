@@ -73,7 +73,9 @@ func (a *API) grantTools() []mcp.Tool {
 			Name: "list_members", Allow: a.administersATenant, Title: "List who is in a tenant", ReadOnly: true,
 			Description: "The people in one tenant: their username, whether the membership is " +
 				"enabled, whether they administer it, and the groups they hold there - which is what " +
-				"decides the roles they carry INSIDE that tenant and nowhere else.",
+				"decides the roles they carry INSIDE that tenant and nowhere else - and the values of the " +
+				"tenant's member fields, which a service reads as member:<name> in a JWT and Member-<name> in a " +
+				"header. memberFields lists the definitions, and missing which of them a member has no value for.",
 			Schema: object(map[string]any{
 				"tenant": str("The tenant, by name or id."),
 			}),
@@ -94,6 +96,7 @@ func (a *API) grantTools() []mcp.Tool {
 					"description": "The groups they hold there, by name. Replaces what they held; an empty list takes them all away and keeps the membership."},
 				"admin":   map[string]any{"type": "boolean", "description": "They administer this tenant. Left out, an existing membership keeps what it had and a new one is an ordinary member."},
 				"enabled": map[string]any{"type": "boolean", "description": "The membership itself. Left out, a new one is enabled."},
+				"fields":  fieldValuesSchema("The values of the tenant's member fields for this person (list_tenants names them); a service reads them as member:<name> in a JWT and Member-<name> in a header."),
 			}, "username"),
 			Call: a.toolSaveMember,
 		},
@@ -352,11 +355,13 @@ func (a *API) toolListMembers(ctx context.Context, args json.RawMessage) (any, e
 		return nil, err
 	}
 	type line struct {
-		Username string   `json:"username"`
-		Fullname string   `json:"fullname,omitempty"`
-		Enabled  bool     `json:"enabled"`
-		Admin    bool     `json:"admin,omitempty"`
-		Groups   []string `json:"groups"`
+		Username string            `json:"username"`
+		Fullname string            `json:"fullname,omitempty"`
+		Enabled  bool              `json:"enabled"`
+		Admin    bool              `json:"admin,omitempty"`
+		Groups   []string          `json:"groups"`
+		Fields   map[string]string `json:"fields,omitempty"`
+		Missing  []string          `json:"missing,omitempty"`
 	}
 	out := make([]line, 0, len(members))
 	for _, m := range members {
@@ -369,13 +374,30 @@ func (a *API) toolListMembers(ctx context.Context, args json.RawMessage) (any, e
 			names = append(names, g.Name)
 		}
 		sort.Strings(names)
+		// Only what a definition still claims: a value whose field was
+		// removed no longer travels, so it is not shown as if it did.
+		values, _ := store.ValidateUserValues(tenant.MemberFields, m.Fields)
+		var missing []string
+		for _, f := range tenant.MemberFields {
+			if values[f.Name] == "" {
+				missing = append(missing, f.Name)
+			}
+		}
+		if len(values) == 0 {
+			values = nil
+		}
 		out = append(out, line{
 			Username: m.Username, Fullname: m.Fullname, Enabled: m.Enabled,
-			Admin: m.Type == store.MemberAdmin, Groups: names,
+			Admin: m.Type == store.MemberAdmin, Groups: names, Fields: values, Missing: missing,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Username < out[j].Username })
-	return map[string]any{"tenant": tenant.Name, "members": out}, nil
+	answer := map[string]any{"tenant": tenant.Name, "members": out}
+	if len(tenant.MemberFields) > 0 {
+		answer["memberFields"] = tenant.MemberFields
+		answer["sentAs"] = sentAs(tenant.MemberFields, store.MemberClaim, store.MemberHeader)
+	}
+	return answer, nil
 }
 
 func (a *API) toolSaveMember(ctx context.Context, args json.RawMessage) (any, error) {
@@ -384,11 +406,12 @@ func (a *API) toolSaveMember(ctx context.Context, args json.RawMessage) (any, er
 		return nil, fmt.Errorf("this is not a membership: %w", err)
 	}
 	var in struct {
-		Tenant   string   `json:"tenant"`
-		Username string   `json:"username"`
-		Groups   []string `json:"groups"`
-		Admin    bool     `json:"admin"`
-		Enabled  bool     `json:"enabled"`
+		Tenant   string            `json:"tenant"`
+		Username string            `json:"username"`
+		Groups   []string          `json:"groups"`
+		Admin    bool              `json:"admin"`
+		Enabled  bool              `json:"enabled"`
+		Fields   map[string]string `json:"fields"`
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -418,6 +441,17 @@ func (a *API) toolSaveMember(ctx context.Context, args json.RawMessage) (any, er
 	}
 	if _, ok := given["enabled"]; ok {
 		m.Enabled = in.Enabled
+	}
+	// The values before anything is saved, so that a refusal saves nothing.
+	if in.Fields != nil {
+		values, err := store.ValidateUserValues(tenant.MemberFields, mergeValues(m.Fields, in.Fields))
+		if err != nil {
+			return nil, fmt.Errorf("%w - nothing was saved; list_tenants names %s's member fields", err, tenant.Name)
+		}
+		if err := knownFields(tenant.MemberFields, in.Fields, tenant.Name+"'s member fields"); err != nil {
+			return nil, err
+		}
+		m.Fields = values
 	}
 	if err := a.st.SaveMembership(ctx, m); err != nil {
 		return nil, err
@@ -473,7 +507,7 @@ func (a *API) toolSaveMember(ctx context.Context, args json.RawMessage) (any, er
 		"saved": true, "joined": joined,
 		"tenant": tenant.Name, "username": user.Username,
 		"admin": m.Type == store.MemberAdmin, "enabled": m.Enabled,
-		"groups": names, "roles": effective,
+		"groups": names, "roles": effective, "fields": m.Fields,
 	}, nil
 }
 
@@ -521,6 +555,7 @@ func (a *API) accountTools() []mcp.Tool {
 				"locale":   str("The language their pages are served in, e.g. fr."),
 				"enabled":  map[string]any{"type": "boolean", "description": "A disabled account cannot sign in. New accounts are enabled."},
 				"password": str("Only value: \"temporary\" - a new password, to be changed at the next sign-in (root), or a reset link mailed to the person (anybody else). A new account always gets a password."),
+				"fields":   fieldValuesSchema("The values of the application's account fields (get_field_model names them); a service reads them under their own name, when a route picks them."),
 			}, "username"),
 			Call: a.toolSaveUser,
 		},
@@ -533,12 +568,13 @@ func (a *API) toolSaveUser(ctx context.Context, args json.RawMessage) (any, erro
 		return nil, fmt.Errorf("this is not an account: %w", err)
 	}
 	var in struct {
-		Username string `json:"username"`
-		Fullname string `json:"fullname"`
-		Email    string `json:"email"`
-		Locale   string `json:"locale"`
-		Enabled  bool   `json:"enabled"`
-		Password string `json:"password"`
+		Username string            `json:"username"`
+		Fullname string            `json:"fullname"`
+		Email    string            `json:"email"`
+		Locale   string            `json:"locale"`
+		Enabled  bool              `json:"enabled"`
+		Password string            `json:"password"`
+		Fields   map[string]string `json:"fields"`
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -573,6 +609,19 @@ func (a *API) toolSaveUser(ctx context.Context, args json.RawMessage) (any, erro
 	if _, ok := given["enabled"]; ok {
 		user.Enabled = in.Enabled
 	}
+	// The custom fields against the definitions, as the console's save does:
+	// what no definition claims is dropped, a value off its list refused.
+	if in.Fields != nil {
+		if err := knownFields(a.fieldDefs(ctx, store.SettingUserFields), in.Fields, "the account fields"); err != nil {
+			return nil, err
+		}
+		user.Fields = mergeValues(user.Fields, in.Fields)
+	}
+	fields, err := a.checkedFields(ctx, user.Fields)
+	if err != nil {
+		return nil, fmt.Errorf("%w - nothing was saved", err)
+	}
+	user.Fields = fields
 	// A new password for an EXISTING account is root's to hand out, as in the
 	// console: for anybody else the reset is the link mailed to the person,
 	// checked here so that a refusal saves nothing.

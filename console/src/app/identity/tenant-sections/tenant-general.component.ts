@@ -7,10 +7,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ApiService, BusinessAccess, Settings } from '../../api.service';
+import { ApiService, BusinessAccess, Settings, UserFieldDef } from '../../api.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { UserFieldsFormComponent } from '../user-fields-form.component';
+import { FieldDefsComponent } from '../../model/field-defs.component';
 import { MeService } from '../../me.service';
 import { TenantScope } from '../tenant-scope';
 import { TenantsService } from '../../shared/tenants.service';
@@ -35,6 +36,7 @@ import { errorText } from '../../shared/http-error';
     FormFieldComponent,
     BusinessAccessFormComponent,
     UserFieldsFormComponent,
+    FieldDefsComponent,
   ],
   styleUrl: './tenant-general.component.scss',
   templateUrl: './tenant-general.component.html',
@@ -49,6 +51,8 @@ export class TenantGeneralComponent {
   private readonly me = inject(MeService);
   protected readonly zone = this.me.timezone;
   protected readonly fieldsReadonly = computed(() => !this.me.isAppAdmin());
+  // A tenant defines fields of its own only where there are several.
+  protected readonly multiTenant = this.me.multiTenant;
   // Switching the tenant on or off is the application's decision (root, app
   // admin): its own administrators would be the ones to switch it back on.
   protected readonly enabledLock = computed(() =>
@@ -66,6 +70,12 @@ export class TenantGeneralComponent {
   protected readonly description = signal('');
   protected readonly businessAccess = signal<BusinessAccess>({ inherited: true });
   protected readonly fields = signal<Record<string, string>>({});
+  protected readonly ownFields = signal<UserFieldDef[]>([]);
+  protected readonly ownValues = signal<Record<string, string>>({});
+  protected readonly memberFields = signal<UserFieldDef[]>([]);
+  // The values form draws a field once it has a name: one being typed has
+  // nothing to fill yet.
+  protected readonly namedOwnFields = computed(() => this.ownFields().filter((f) => f.name.trim() !== ''));
   // '' in the store means "default cumulative"; the select surfaces it as MULTIPLE.
   // Not edited here any more - the group mode moved to the Groups screen,
   // which is what it describes. It is still carried so a save round-trips the
@@ -85,7 +95,10 @@ export class TenantGeneralComponent {
       this.description().trim() !== t.description ||
       this.groupMode() !== (t.groupMode || 'MULTIPLE') ||
       JSON.stringify(this.businessAccess()) !== JSON.stringify(t.businessAccess) ||
-      JSON.stringify(sorted(this.fields())) !== JSON.stringify(sorted(t.fields ?? {}))
+      JSON.stringify(sorted(this.fields())) !== JSON.stringify(sorted(t.fields ?? {})) ||
+      JSON.stringify(this.ownFields()) !== JSON.stringify(t.ownFields ?? []) ||
+      JSON.stringify(sorted(this.ownValues())) !== JSON.stringify(sorted(t.ownValues ?? {})) ||
+      JSON.stringify(this.memberFields()) !== JSON.stringify(t.memberFields ?? [])
     );
   });
 
@@ -99,6 +112,9 @@ export class TenantGeneralComponent {
       this.groupMode.set(t.groupMode || 'MULTIPLE');
       this.businessAccess.set(t.businessAccess);
       this.fields.set(t.fields ?? {});
+      this.ownFields.set(t.ownFields ?? []);
+      this.ownValues.set(t.ownValues ?? {});
+      this.memberFields.set(t.memberFields ?? []);
     });
     this.api.settings().subscribe({ next: (s) => this.settings.set(s) });
   }
@@ -116,6 +132,9 @@ export class TenantGeneralComponent {
         groupMode: this.groupMode(),
         businessAccess: this.businessAccess(),
         fields: this.fields(),
+        ownFields: this.ownFields(),
+        ownValues: this.ownValues(),
+        memberFields: this.memberFields(),
       })
       .subscribe({
         next: (saved) => {

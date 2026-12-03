@@ -27,7 +27,7 @@ func consoleRoutes() []store.Route {
 		ID: "plug", Name: "plug", Order: 1, Enabled: true, IsUI: true, Upstream: "http://plug.invalid",
 		Predicates: path("/plug/**"), Filters: []routing.Spec{{Type: "strip-prefix"}},
 		UI: &store.RouteUI{
-			Scheme:     &store.SchemeConfig{Mechanism: "none", Button: "dark"},
+			Scheme:     &store.SchemeConfig{Chrome: "dark"},
 			Roles:      &store.RolesConfig{Mechanism: "class", Tag: "body"},
 			UserInfo:   &store.UserInfoConfig{Mechanism: "attribute", Tag: "body", Fields: map[string]string{}},
 			UserButton: off,

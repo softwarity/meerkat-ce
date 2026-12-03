@@ -129,10 +129,16 @@ What this installation knows about a person that the product could not have
 guessed: an employee number, a cost centre, a contract reference.
 
 Each definition has a **Name** (the key a route forwards), a **Label** (what the
-account screen shows) and a **Type**: text, number, date, choice or yes/no. A
+account screen shows) and a **Type**: text, number, date, choice, multiple choice, list or yes/no. A
 **choice** field also takes its list, comma separated - and the list is what earns
 the type: it turns a cost centre into data rather than three spellings of the same
-thing.
+thing. A **multiple choice** picks several values from its list, and a **list**
+holds several free values: both travel as an array in a JWT and as one line
+separated by commas in a header.
+
+Under each definition, a line says how a service finds it: only through a route
+that picks it, under its own name unless the route renames it. On the account
+screen, the same name is written under each value.
 
 From then on a field travels like any other fact about the caller: pick it in a
 route's identity forwarding to send it to a service, or in its user info to stamp

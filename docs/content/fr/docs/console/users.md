@@ -137,10 +137,17 @@ Ce que cette installation sait d'une personne et que le produit ne pouvait pas
 deviner : un matricule, un centre de coût, une référence de contrat.
 
 Chaque définition comporte un **Name** (la clé que transmet une route), un **Label**
-(ce qu'affiche l'écran du compte) et un **Type** : texte, nombre, date, choix ou
-oui/non. Un champ de type **choix** reçoit aussi sa liste de valeurs, séparées par des
-virgules, et c'est cette liste qui fait l'intérêt du type : elle fait d'un centre de
-coût une donnée, au lieu de trois orthographes de la même chose.
+(ce qu'affiche l'écran du compte) et un **Type** : texte, nombre, date, choix, choix
+multiples, liste ou oui/non. Un champ de type **choix** reçoit aussi sa liste de valeurs,
+séparées par des virgules, et c'est cette liste qui fait l'intérêt du type : elle fait
+d'un centre de coût une donnée, au lieu de trois orthographes de la même chose. Un
+**choix multiple** prend plusieurs valeurs dans sa liste, et une **liste** porte
+plusieurs valeurs libres : les deux voyagent en tableau dans un JWT et en une ligne
+séparée par des virgules dans un en-tête.
+
+Sous chaque définition, une ligne dit comment un service la trouve : seulement par
+une route qui la choisit, sous son propre nom sauf si la route la renomme. Sur l'écran
+du compte, ce même nom est écrit sous chaque valeur.
 
 Dès lors, un champ circule comme n'importe quelle autre information sur l'appelant :
 sélectionnez-le dans la transmission d'identité d'une route pour l'envoyer à un

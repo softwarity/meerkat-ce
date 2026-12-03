@@ -1,18 +1,20 @@
-import { Component, computed, effect, inject, input, linkedSignal, model, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, model, signal, WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { forkJoin } from 'rxjs';
-import { ApiService, BusinessAccess, Member, Membership } from '../../api.service';
+import { ApiService, BusinessAccess, Member, Membership, UserFieldDef } from '../../api.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { LoginHistoryComponent } from '../login-history.component';
 import { PairedPhonesComponent } from '../paired-phones.component';
+import { UserFieldsFormComponent } from '../user-fields-form.component';
 import { MeService } from '../../me.service';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
 import { errorText, isRefusal } from '../../shared/http-error';
 import { LoadFailedComponent } from '../../shared/load-failed.component';
+import { ZonedDatePipe } from '../../shared/zoned-date.pipe';
 
 // One member of an organisation, in the right drawer of the page that hosts
 // the members matrix. Two pages, each opened by its own button on the
@@ -29,9 +31,30 @@ import { LoadFailedComponent } from '../../shared/load-failed.component';
     EeLockComponent,
     LoginHistoryComponent,
     PairedPhonesComponent,
+    UserFieldsFormComponent,
+    ZonedDatePipe,
   ],
   templateUrl: './member-editor.component.html',
   styleUrl: '../user-editor/user-editor.component.scss',
+  styles: [
+    `
+      dl.facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 6px 16px;
+        margin: 0;
+      }
+      dl.facts dt {
+        color: var(--mat-sys-on-surface-variant);
+      }
+      dl.facts dd {
+        margin: 0;
+      }
+      section.member-fields {
+        align-items: stretch;
+      }
+    `,
+  ],
 })
 export class MemberEditorComponent {
   readonly tenantId = input.required<string>();
@@ -43,13 +66,27 @@ export class MemberEditorComponent {
   private readonly api = inject(ApiService);
   protected readonly drawer = inject(IdentityDrawer);
   protected readonly enterprise = inject(MeService).enterprise;
+  protected readonly zone = inject(MeService).timezone;
+  protected readonly adminLabel = $localize`:@@Administrator:Administrator`;
+  protected readonly memberLabel = $localize`:@@Member:Member`;
 
   protected readonly member = signal<Member | null>(null);
 
-  protected readonly heading = computed(() =>
-    this.view() === 'history'
-      ? $localize`:@@Sign_in_history:Sign-in history`
-      : $localize`:@@Working_hours:Working hours`,
+  protected readonly heading = computed(() => {
+    switch (this.view()) {
+      case 'history':
+        return $localize`:@@Sign_in_history:Sign-in history`;
+      default:
+        return $localize`:@@Member:Member`;
+    }
+  });
+
+  // The fields the tenant defines for its members, and this member's values,
+  // saved on the button like the hours.
+  protected readonly memberFields = signal<UserFieldDef[]>([]);
+  protected readonly values = linkedSignal<Record<string, string>>(() => this.member()?.fields ?? {});
+  protected readonly valuesDirty = computed(
+    () => JSON.stringify(sorted(this.values())) !== JSON.stringify(sorted(this.member()?.fields ?? {})),
   );
 
   // The member's own hours, saved on the button: the grid emits on every
@@ -102,10 +139,12 @@ export class MemberEditorComponent {
   private readAbove(tenantId: string): void {
     this.aboveError.set('');
     forkJoin([this.api.getTenant(tenantId), this.api.settings()]).subscribe({
-      next: ([t, s]) =>
+      next: ([t, s]) => {
+        this.memberFields.set(t.memberFields ?? []);
         this.organisation.set(
           t.businessAccess?.inherited === false ? t.businessAccess : (s.businessAccess ?? { inherited: false }),
-        ),
+        );
+      },
       error: (e) => {
         if (!isRefusal(e)) this.aboveError.set($localize`:@@Inherited_hours_unread:Could not read the inherited hours: ${errorText(e)}:reason:`);
       },
@@ -117,13 +156,24 @@ export class MemberEditorComponent {
     if (this.aboveError()) this.readAbove(this.tenantId());
   }
 
+  // Each form says its own refusal, under itself.
+  protected readonly fieldsError = signal('');
+
   protected saveHours(): void {
+    this.put({ businessAccess: this.hours() }, this.error);
+  }
+
+  protected saveFields(): void {
+    this.put({ fields: this.values() }, this.fieldsError);
+  }
+
+  private put(change: Partial<Membership>, error: WritableSignal<string>): void {
     const m = this.member();
     if (!m || this.loadError()) return;
     const { username, fullname, email, lastConnectionAt, accountHours, ...membership } = m;
-    const next: Membership = { ...membership, businessAccess: this.hours() };
+    const next: Membership = { ...membership, ...change };
     this.saving.set(true);
-    this.error.set('');
+    error.set('');
     this.api.putMember(next).subscribe({
       next: () => {
         this.saving.set(false);
@@ -131,8 +181,13 @@ export class MemberEditorComponent {
       },
       error: (e) => {
         this.saving.set(false);
-        this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
+        error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
       },
     });
   }
+}
+
+// Key order is not a change.
+function sorted(o: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 }

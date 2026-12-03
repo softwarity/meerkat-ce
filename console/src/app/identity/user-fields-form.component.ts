@@ -53,7 +53,9 @@ import { FormFieldComponent } from '../shared/form-field.component';
          installation's own, and somebody reading the form has to know which
          list they came from (Infra > Model) to know who can change it. -->
     @if (defs().length) {
-      <h4 i18n="@@Extra_fields">Extra fields</h4>
+      @if (!given()) {
+        <h4 i18n="@@Extra_fields">Extra fields</h4>
+      }
       <div class="grid">
         @for (f of defs(); track f.name) {
           @switch (f.kind) {
@@ -69,6 +71,7 @@ import { FormFieldComponent } from '../shared/form-field.component';
                     <mat-option [value]="c">{{ c }}</mat-option>
                   }
                 </mat-select>
+                <mat-hint align="end">{{ key(f) }}</mat-hint>
               </mat-form-field>
             }
             <!-- Several of the list. No "Not set" line: an empty selection
@@ -87,6 +90,7 @@ import { FormFieldComponent } from '../shared/form-field.component';
                     <mat-option [value]="c">{{ c }}</mat-option>
                   }
                 </mat-select>
+                <mat-hint align="end">{{ key(f) }}</mat-hint>
               </mat-form-field>
             }
             <!-- Values typed freely, one chip each: Enter or a comma closes
@@ -110,19 +114,23 @@ import { FormFieldComponent } from '../shared/form-field.component';
                     (matChipInputTokenEnd)="push(f.name, $event)"
                   />
                 </mat-chip-grid>
+                <mat-hint align="end">{{ key(f) }}</mat-hint>
               </mat-form-field>
             }
             @case ('bool') {
-              <mat-checkbox
-                [checked]="value(f.name) === 'true'"
-                [disabled]="readonly()"
-                (change)="set(f.name, $event.checked ? 'true' : 'false')"
-              >
-                {{ label(f) }}
-              </mat-checkbox>
+              <div class="bool">
+                <mat-checkbox
+                  [checked]="value(f.name) === 'true'"
+                  [disabled]="readonly()"
+                  (change)="set(f.name, $event.checked ? 'true' : 'false')"
+                >
+                  {{ label(f) }}
+                </mat-checkbox>
+                <span class="key">{{ key(f) }}</span>
+              </div>
             }
             @default {
-              <app-form-field [label]="label(f)">
+              <app-form-field [label]="label(f)" [hint]="key(f)">
                 <input
                   matInput
                   [type]="f.kind === 'date' ? 'date' : f.kind === 'number' ? 'number' : 'text'"
@@ -163,6 +171,16 @@ import { FormFieldComponent } from '../shared/form-field.component';
       flex-basis: 100%;
       max-width: 640px;
     }
+    /* The name the service reads, under a checkbox as under a field's hint. */
+    .bool {
+      display: flex;
+      flex-direction: column;
+    }
+    .key {
+      align-self: flex-end;
+      font-size: 0.75rem;
+      color: var(--mat-sys-on-surface-variant);
+    }
     .hint {
       color: var(--mat-sys-on-surface-variant);
       font-size: 0.82rem;
@@ -185,13 +203,27 @@ export class UserFieldsFormComponent {
   // Shown and not editable: an organisation's administrators read its fields,
   // root and the app-admins write them.
   readonly readonly = input(false);
+  // Definitions handed in rather than read from Infra > Model: the fields a
+  // tenant defines for itself, edited on the same screen. The page around
+  // names them, so the form does not.
+  readonly given = input<UserFieldDef[] | undefined>(undefined);
+  // What the claim a service reads starts with: tenant: for a tenant's own
+  // fields, member: for its members', nothing for the application's - which
+  // travel under their own name. Shown under each field, with its name.
+  readonly prefix = input('');
 
   private readonly defsRes = httpResource<{ fields: UserFieldDef[] }>(() =>
-    this.of() === 'tenant' ? '/api/model/tenant-fields' : '/api/model/user-fields',
+    this.given() ? undefined : this.of() === 'tenant' ? '/api/model/tenant-fields' : '/api/model/user-fields',
   );
-  protected readonly defs = computed(() =>
-    this.defsRes.hasValue() ? (this.defsRes.value().fields ?? []) : [],
+  protected readonly defs = computed(
+    () => this.given() ?? (this.defsRes.hasValue() ? (this.defsRes.value().fields ?? []) : []),
   );
+
+  // The attribute the service receives, in a JWT: what the person filling the
+  // form needs to tell a support call which value they mean.
+  protected key(f: UserFieldDef): string {
+    return this.prefix() + f.name;
+  }
 
   protected label(f: UserFieldDef): string {
     return f.label || f.name;

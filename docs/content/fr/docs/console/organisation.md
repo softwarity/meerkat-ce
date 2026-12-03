@@ -88,11 +88,19 @@ colonnes.
   au membre pour en choisir un nouveau (seul root peut afficher un mot de passe
   temporaire à la place). Sans relais de messagerie, ou sans adresse sur le
   compte, la réinitialisation est refusée : le bouton est grisé et dit pourquoi.
-- Deux boutons sur la ligne d'un membre ouvrent **son tiroir**, chacun sur sa page :
-  l'horloge sur ses **heures ouvrées** dans ce tenant (Enterprise), propres
-  ou héritées, et les dates entre lesquelles son accès court, valables dans les deux
-  cas ; l'historique sur son **historique de connexion** dans ce tenant et aucun
-  autre : passer dans ce tenant depuis un autre y figure aussi.
+- Un clic sur la ligne d'un membre, ailleurs que sur ses badges, cases et boutons,
+  ouvre **son tiroir** : le compte (identifiant, nom, courriel, appartenance, depuis
+  quand, dernière connexion), ses **champs de membre** quand le tenant en définit
+  (Enterprise, plusieurs tenants), ses **heures ouvrées** dans ce tenant
+  (Enterprise), propres ou héritées, et les dates entre lesquelles son accès court,
+  valables dans les deux cas. Le bouton d'historique l'ouvre sur son **historique
+  de connexion** dans ce tenant et aucun autre : passer dans ce tenant depuis un
+  autre y figure aussi.
+- Un membre à qui il manque une valeur pour un champ de membre du tenant porte une
+  marque à côté de son nom, qui nomme les champs.
+
+![Le tiroir d'un membre : le compte, puis ses champs de membre, Warehouse et Badge number, chacun avec le nom sous lequel un service le lit](img/console/member-fields.webp)
+
 - Sur la première page du tiroir, **Paired phones** (Enterprise) liste les téléphones
   que le membre a appairés avec ce tenant par l'application Meerkat, avec **Remove**,
   qui désappaire l'appareil et met fin à la session web que son application avait

@@ -147,6 +147,7 @@ func (rt *Router) WithAgentCaller(ctx context.Context, user string, roles []stri
 		if t, err := rt.st.GetTenant(ctx, tenantID); err == nil {
 			d.Tenant = t.Name
 			d.TenantFields = t.Fields
+			d.OwnFields, d.OwnArrays = t.OwnValues, store.ArrayFields(t.OwnFields)
 		}
 	}
 	via := "mcp"

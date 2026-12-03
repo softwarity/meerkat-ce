@@ -294,7 +294,7 @@ func (h *Handler) BehindPortal(r *http.Request, c FlowChrome) FlowChrome {
 		` data-languages="` + template.HTMLEscapeString(strings.Join(langs, ",")) + `"></script>` +
 		`<style>:root:has(> body.mk-scheme-light) { color-scheme: light; } :root:has(> body.mk-scheme-dark) { color-scheme: dark; }</style>` +
 		PortalRoomCSS
-	c.BodyStart = template.HTML(agent + portalBar.Fragment(store.Route{IsUI: true}, langs)) //nolint:gosec // constants, and language codes validated and escaped
+	c.BodyStart = template.HTML(agent + portalBar.Fragment(store.Route{IsUI: true, UI: &store.RouteUI{Scheme: &store.SchemeConfig{Driven: true}}}, langs)) //nolint:gosec // constants, and language codes validated and escaped
 	c.SchemeSwitch = false
 	c.Langs = nil
 	return c

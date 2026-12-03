@@ -10,7 +10,7 @@ summary: How to tell the gateway what your application can do with a colour sche
 A visitor picks light or dark once, in the user button or in the portal bar, and expects the
 whole thing to follow: Meerkat's own pages **and** the application behind them. The pages are
 ours to paint. The application is yours, and no two of them read a scheme the same way - which is
-why the mechanism is declared **on the route** rather than guessed.
+why the route says **whether** Meerkat drives it, and **how**, rather than leaving it to a guess.
 
 This page is written for the person integrating an application. For the pages Meerkat serves
 itself, see [the built-in pages](/docs/customise/built-in-pages).
@@ -25,23 +25,24 @@ has never seen them.
 
 ## Where it is set
 
-Two sections of the route editor (**Infra, Routes**, open a route; both need the route's **UI**
-box ticked):
+In the route editor (**Infra, Routes**, open a route, with its **UI** box ticked), the **Color
+scheme** section starts with one question, **Light and dark**:
 
-| Section | What you decide there |
-|---|---|
-| **Color scheme** | how the application takes light and dark: the **Mechanism**, its tag and values, **This application has a system mode**, and **Override localStorage** |
-| **User button** | whether the button offers the switch: **Offer the color-scheme switch**. Without a switch, **The button wears** forces the button alone light or dark |
+| Answer | What happens | What you set next |
+|---|---|---|
+| **driven by Meerkat** | the visitor's choice is applied to the page, and the switch is offered | the **Mechanism**, its tag and values, **This application has a system mode**, and **Override localStorage** |
+| **left to the application** | the page is not touched, and no switch is offered | what the user button and the portal bar wear: **the visitor's system**, **light** or **dark** |
 
-When the [portal](/docs/customise/portal) is on, the switch is in the portal bar instead of the
-user button, and the route's **Color scheme** section still says how its application takes it.
+A driven route's switch is in the portal bar when the [portal](/docs/customise/portal) is on,
+otherwise in the user button. There is no setting to hide it: a page that follows a choice must
+let the visitor make it there.
 
-![The Color scheme section of a route: the class mechanism on html, a light and a dark value, This application has a system mode, and the localStorage override](img/console/route-editor-color-scheme.webp)
+![The Color scheme section of a route: Light and dark driven by Meerkat, the class mechanism on html, a light and a dark value, This application has a system mode, and the localStorage override](img/console/route-editor-color-scheme.webp)
 
-## What the gateway always does
+## What the gateway does on a driven page
 
-On every UI route the gateway injects a small agent, `/meerkat/page.js`. Unless the route is
-**always light** or **always dark**, when a scheme is chosen it sets on `<html>`:
+On every UI route the gateway injects a small agent, `/meerkat/page.js`. On a route that drives
+its application, when a scheme is chosen it sets on `<html>`:
 
 - the CSS `color-scheme` property, so form controls, scrollbars and the default canvas follow;
 - `data-meerkat-scheme="light"` or `"dark"`, for an application that would rather read an attribute
@@ -58,8 +59,6 @@ The **Mechanism** list, as the console shows it, with the value stored on the ro
 
 | Mechanism | Stored as | What the gateway writes | Typical markup |
 |---|---|---|---|
-| **always light** | `none`, the button wearing `light` | nothing on the page; no switch; the button and the portal bar wear light | an application with one light look |
-| **always dark** | `none`, the button wearing `dark` | the same, in dark | an application with one dark look |
 | **color-scheme only** | empty | the CSS `color-scheme` only | your CSS reads `prefers-color-scheme` or `light-dark()` |
 | **set attribute** | `attribute` | **one** attribute, named by you, always written, to the light value or the dark one | `<html data-theme="dark">` |
 | **add attribute** | `add-attribute` | the two values **are** attribute names, added bare and removed like classes | `<body dark-theme>` |
@@ -113,27 +112,28 @@ The body is served as its own same-origin file, `/meerkat/scheme.js`, so an appl
 Content-Security-Policy (`script-src 'self'`) lets it run. It is limited to 4000 characters: a few
 lines reaching into the application, not a bundle.
 
-## What "always light" and "always dark" are
+## Left to the application
 
-Both say this UI has **no colour scheme of its own**: light and dark mean nothing here. It is not
-**color-scheme only**, which takes the CSS `color-scheme` and nothing more.
+Choose **left to the application** for two kinds of application, which are the same to Meerkat:
 
-The switch is then not offered in the user button, and the agent leaves the document alone. The
-look you chose is what the user button and the portal bar wear, so they match the page instead of
-floating light on a dark application.
+- one that **handles its look itself**, with its own switch, that Meerkat cannot or should not
+ drive;
+- one that has **only one look**, always light or always dark.
 
-## Offering the switch, and dressing the button
+The agent then leaves the document alone and no switch is offered on this route. **Button and
+portal bar wear** says what Meerkat's own chrome looks like over that page:
 
-Two things that used to travel together and are now separate:
+- **the visitor's system**, the default: the chrome follows the system's light or dark;
+- **light** or **dark**: the chrome wears that, so it matches a page that is always dark instead of
+ floating light over it. The document's `color-scheme` is set to the same look, which the portal
+ bar inherits.
 
-- **offering the switch** belongs to the user button: **User button** section, **Offer the
- color-scheme switch**. Under a portal, the bar offers it.
-- **how the application consumes a scheme** belongs to the route's **Color scheme** section, and
- holds whoever offers the switch.
-
-When a route does **not** offer the switch, **The button wears** says what the injected button
-itself wears: **what the visitor chose**, **light** or **dark**. It dresses the button alone; the
-page is never touched.
+> [!NOTE]
+> Before 1.31 this was split between a **Mechanism** set to **always light** or **always dark**
+> and, in the **User button** section, **Offer the color-scheme switch** and **The button wears**.
+> A route saved in that form, and a configuration exported in it, are still read: a route that
+> drove its application stays driven and now offers the switch, and one that did not keeps the look
+> its button wore.
 
 ## Applications that keep their own theme
 
@@ -182,6 +182,7 @@ The application's styles switch on `<body class="dark-theme">`, and nothing in l
 
 | Field | Value |
 |---|---|
+| Light and dark | **driven by Meerkat** |
 | Mechanism | **class** |
 | Tag name | `body` |
 | Light value | *(empty)* |
@@ -200,6 +201,7 @@ The application stores `light` or `dark` under the key `vuetify:theme`, and read
 
 | Field | Value |
 |---|---|
+| Light and dark | **driven by Meerkat** |
 | Mechanism | **color-scheme only** |
 | This application has a system mode | unticked |
 | Override the application's stored theme | ticked |
@@ -234,9 +236,9 @@ what the gateway thinks it was told:
  data-scheme-storage-auto="system"></script>
 ```
 
-`data-scheme="select"` says the route offers the switch, `data-scheme-no-auto="1"` that the
-application has no system mode, and `data-scheme-wear` which look an **always light** or **always
-dark** route wears. With **script**, the tag carries `data-scheme-mechanism="script"` and is
+`data-scheme="select"` says the route drives its application and offers the switch,
+`data-scheme-no-auto="1"` that the application has no system mode, and `data-scheme-wear` which
+look a route **left to the application** gives the chrome, when it is light or dark. With **script**, the tag carries `data-scheme-mechanism="script"` and is
 preceded by `<script defer src="/meerkat/scheme.js?...">`.
 
 If a field you filled in is absent there, the route did not save it. If it is present and nothing

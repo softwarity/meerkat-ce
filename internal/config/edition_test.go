@@ -164,3 +164,21 @@ func TestADocumentCannotBringATenantPastTheLicense(t *testing.T) {
 		t.Fatalf("no license, no ceiling: %v", err)
 	}
 }
+
+// The fields a tenant defined for itself are the Enterprise's too: the
+// community image takes them out of a document, definitions and values.
+func TestTheCommunityImageDropsATenantsOwnFields(t *testing.T) {
+	if edition.Enterprise {
+		t.Skip("the community image's behaviour")
+	}
+	doc := Document{Tenants: []store.Tenant{{ID: "t1", Name: "acme",
+		OwnFields: []store.UserField{{Name: "region", Kind: store.FieldText}},
+		OwnValues: map[string]string{"region": "emea"}}}}
+	taken := notOnCommunity(&doc)
+	if doc.Tenants[0].OwnFields != nil || doc.Tenants[0].OwnValues != nil {
+		t.Fatalf("kept: %+v", doc.Tenants[0])
+	}
+	if !slices.Contains(taken, "tenants' fields (Enterprise)") {
+		t.Fatalf("not reported: %v", taken)
+	}
+}

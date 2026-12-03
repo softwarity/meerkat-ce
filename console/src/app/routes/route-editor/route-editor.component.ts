@@ -429,7 +429,8 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     specPath: r?.api?.spec?.path ?? "",
     specFilename: r?.api?.spec?.filename ?? "",
     // UI section
-    schemeSelect: r?.ui?.scheme?.select ?? false,
+    schemeDriven: r?.ui?.scheme?.driven ?? false,
+    schemeChrome: r?.ui?.scheme?.chrome ?? "",
     schemeMechanism: r?.ui?.scheme?.mechanism ?? "",
     schemeTag: r?.ui?.scheme?.tag || "html",
     schemeAttribute: r?.ui?.scheme?.attribute ?? "",
@@ -437,7 +438,6 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     schemeNoAuto: r?.ui?.scheme?.noAuto ?? false,
     schemeLight: r?.ui?.scheme?.light ?? "",
     schemeDark: r?.ui?.scheme?.dark ?? "",
-    schemeButton: r?.ui?.scheme?.button ?? "",
     schemeStorageOverride: r?.ui?.scheme?.storageOverride ?? false,
     schemeStorage: r?.ui?.scheme?.storage ?? "",
     schemeStorageLight: r?.ui?.scheme?.storageLight ?? "",
@@ -879,6 +879,11 @@ export class RouteEditorComponent {
   // application's pages while its own sign-in page has none would promise
   // something the gateway will not honour.
   protected readonly imposedScheme = signal<"" | "light" | "dark">("");
+  // The portal in bar mode replaces the user button on EVERY application
+  // page (router.go, portalOn): the bar mounts its own, with the scheme
+  // switch always offered. The User button section then decides nothing,
+  // and says so rather than letting somebody tune a button nobody sees.
+  protected readonly portalBar = signal(false);
   // Roles, users and organisations feed the Security section's access editor.
   // All three are app-scoped, so a pure infra-admin may get empty lists
   // (tolerated: the rule can still be set to a level that names nothing).
@@ -970,6 +975,7 @@ export class RouteEditorComponent {
     this.api.settings().subscribe({
       next: (s) => {
         this.imposedScheme.set(s.pagesScheme ?? "");
+        this.portalBar.set(s.portal?.mode === "portal");
       },
     });
     // What the built-in pages can be rendered in. Silent on failure: a route
@@ -1538,7 +1544,7 @@ export class RouteEditorComponent {
   protected setFlag(
     flag:
       | "enabled"
-      | "schemeSelect"
+      | "schemeDriven"
       | "schemeNoAuto"
       | "schemeStorageOverride"
       | "rolesEnabled"
@@ -1758,9 +1764,8 @@ export class RouteEditorComponent {
   }
 
   // The mechanisms that WRITE on an element, and so have a tag and two values
-  // to name. Asked as a list rather than as "is there a mechanism", because
-  // "none" is a mechanism - it is this UI saying it has no colour scheme at all
-  // - and a truthiness test let it keep showing three fields nothing reads.
+  // to name. Asked as a list rather than as "is there a mechanism": the empty
+  // one (the CSS color-scheme alone) writes nothing of the kind.
   protected schemeWritesOnTag(): boolean {
     return ["attribute", "add-attribute", "class"].includes(
       this.draft().schemeMechanism,
@@ -1774,35 +1779,13 @@ export class RouteEditorComponent {
   // called "true", which is what shipped to a live Grafana. Between the two
   // name mechanisms nothing moves: a class name and a bare attribute name are
   // the same word, and someone switching between them wants it kept.
-  // What the Mechanism list shows. An application with ONE look is stored as
-  // "no mechanism, and the button wears this" - two fields that were two
-  // controls in two sections, the second one hidden in User button. It is one
-  // choice for whoever describes the application: it is always light, or
-  // always dark.
-  protected readonly schemeChoice = computed(() => {
-    const d = this.draft();
-    if (d.schemeMechanism !== "none") return d.schemeMechanism;
-    return d.schemeButton === "light" || d.schemeButton === "dark" ? `fixed:${d.schemeButton}` : "";
-  });
-
   protected setSchemeMechanism(value: string): void {
-    if (value.startsWith("fixed:")) {
-      const look = value.slice("fixed:".length) as "light" | "dark";
-      this.draft.update((d) => ({
-        ...d,
-        schemeMechanism: "none",
-        schemeButton: look,
-        schemeLight: "",
-        schemeDark: "",
-      }));
-      return;
-    }
     this.draft.update((d) => {
       const names = (m: string) => m === "class" || m === "add-attribute";
       const kept = names(d.schemeMechanism) === names(value);
       return {
         ...d,
-        schemeMechanism: value as "" | "none" | "attribute" | "add-attribute" | "class" | "script",
+        schemeMechanism: value as "" | "attribute" | "add-attribute" | "class" | "script",
         schemeLight: kept ? d.schemeLight : "",
         schemeDark: kept ? d.schemeDark : "",
       };
@@ -2236,7 +2219,7 @@ export class RouteEditorComponent {
       | "schemeScript"
       | "schemeLight"
       | "schemeDark"
-      | "schemeButton"
+      | "schemeChrome"
       | "schemeStorage"
       | "schemeStorageLight"
       | "schemeStorageDark"
@@ -2449,7 +2432,11 @@ export class RouteEditorComponent {
       );
       route.ui = {
         scheme: {
-          select: d.schemeSelect,
+          // Driven or not is the one question (see SchemeConfig): the
+          // mechanism and its settings are read only when driven, the
+          // chrome only when not.
+          driven: d.schemeDriven,
+          chrome: d.schemeDriven ? "" : (d.schemeChrome as "" | "light" | "dark"),
           storageOverride: d.schemeStorageOverride,
           storage: d.schemeStorage.trim(),
           storageLight: d.schemeStorageLight.trim(),
@@ -2457,7 +2444,7 @@ export class RouteEditorComponent {
           // Nothing to store for a state this application does not have.
           storageAuto: d.schemeNoAuto ? "" : d.schemeStorageAuto.trim(),
           mechanism: d.schemeMechanism as
-            "" | "none" | "attribute" | "add-attribute" | "class" | "script",
+            "" | "attribute" | "add-attribute" | "class" | "script",
           // Same rule as the attribute below: a tag left over from a mechanism
           // the route no longer uses is a value nothing reads and everything
           // exports.
@@ -2473,15 +2460,10 @@ export class RouteEditorComponent {
           script: d.schemeMechanism === "script" ? d.schemeScript.trim() : "",
           // An application with no system mode: the agent resolves the
           // visitor's auto before applying it, and the switch offers two
-          // positions. Meaningless where the route has no scheme at all.
-          noAuto: d.schemeMechanism === "none" ? false : d.schemeNoAuto,
+          // positions. Meaningless where the route does not drive the page.
+          noAuto: d.schemeDriven && d.schemeNoAuto,
           light: writesOnTag ? d.schemeLight.trim() : "",
           dark: writesOnTag ? d.schemeDark.trim() : "",
-          // Only read when the switch is off - a button that offers it has to
-          // show the choice - so it is not saved when the switch is on.
-          button: d.schemeSelect
-            ? ""
-            : (d.schemeButton as "" | "light" | "dark"),
         },
         roles: {
           enabled: d.rolesEnabled,

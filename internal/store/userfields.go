@@ -127,6 +127,14 @@ func SanitizeUserFields(fields []UserField) ([]UserField, error) {
 			return nil, fmt.Errorf("field name %q is not allowed: an audit event carries it as user.%s or tenant.%s, which already exist; not %s",
 				f.Name, f.Name, f.Name, strings.Join(auditOwnedNames, ", "))
 		}
+		// A tenant's own field leaves as the header Tenant-<name>: a field of
+		// the application's named tenant-<something> would be the same header
+		// with two meanings, so the prefix is the tenants'.
+		// Member-<name> is the same for the fields a tenant defines for its
+		// members.
+		if strings.HasPrefix(strings.ToLower(f.Name), "tenant-") || strings.HasPrefix(strings.ToLower(f.Name), "member-") {
+			return nil, fmt.Errorf("field name %q is not allowed: names starting with tenant- or member- are kept for the fields a tenant defines itself", f.Name)
+		}
 		if seen[strings.ToLower(f.Name)] {
 			// Lower-cased: these become header names, and a header name is
 			// case-insensitive. Two fields differing only in case would be one
@@ -285,6 +293,75 @@ func listValue(v string) []string {
 		}
 	}
 	return out
+}
+
+// A tenant's own fields: what a tenant's administrator defines for the
+// tenant, beside the application's (SettingTenantFields), and fills himself.
+//
+// The application's fields are trusted upstream because only root or an
+// app-admin writes them. These are the tenant's word about itself, so they
+// live in their own namespace and can never pass for the application's:
+// tenant:<name> in a JWT, Tenant-<name> in a header. They travel on every
+// route that forwards the identity, without being chosen one by one: their
+// names change from one tenant to the next, and no route could name them.
+
+// MaxTenantOwnFields bounds what a tenant defines: every one of them travels
+// on every route that forwards the identity, in every token.
+const MaxTenantOwnFields = 20
+
+// TenantOwnClaim and TenantOwnHeader are where a tenant's own field travels,
+// MemberClaim and MemberHeader where a field it defines for its members does:
+// the tenant's word about itself and its word about one person are two
+// things, and a service reads which one it gets from the name.
+const (
+	TenantOwnClaim  = "tenant:"
+	TenantOwnHeader = "Tenant-"
+	MemberClaim     = "member:"
+	MemberHeader    = "Member-"
+)
+
+// SanitizeTenantOwnFields checks the definitions a tenant gives itself, for
+// itself (own) and for each of its members (member): the application's
+// rules, and one ceiling for both. A name may be in both lists: they travel
+// under two prefixes.
+func SanitizeTenantOwnFields(own, member []UserField) ([]UserField, []UserField, error) {
+	if n := len(own) + len(member); n > MaxTenantOwnFields {
+		return nil, nil, fmt.Errorf("a tenant defines %d fields at most, for itself and its members together, not %d: each one travels on every route that forwards the identity",
+			MaxTenantOwnFields, n)
+	}
+	own, err := SanitizeUserFields(own)
+	if err != nil {
+		return nil, nil, err
+	}
+	member, err = SanitizeUserFields(member)
+	if err != nil {
+		return nil, nil, fmt.Errorf("member fields: %w", err)
+	}
+	return own, member, nil
+}
+
+// encodeFieldDefs and decodeFieldDefs are the own_fields column's two
+// directions, like encodeFields for the values.
+func encodeFieldDefs(l []UserField) string {
+	if len(l) == 0 {
+		return "[]"
+	}
+	b, err := json.Marshal(l)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func decodeFieldDefs(s string) []UserField {
+	if s == "" || s == "[]" {
+		return nil
+	}
+	var l []UserField
+	if err := json.Unmarshal([]byte(s), &l); err != nil {
+		return nil
+	}
+	return l
 }
 
 // ArrayFields names the fields that hold several values - a multiple choice

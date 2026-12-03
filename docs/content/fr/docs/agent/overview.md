@@ -157,9 +157,11 @@ choix.
 
 | Outil | Ce à quoi il répond |
 |---|---|
-| `list_users`, `save_user` | Les comptes ; ajouter un compte local, ou changer son nom, son e-mail, sa langue ou son activation. |
-| `list_tenants` | Les tenants. |
-| `list_members`, `save_member` | Les personnes d'un tenant ; faire entrer quelqu'un dans un tenant et fixer les groupes de rôles qu'il y détient. |
+| `list_users`, `save_user` | Les comptes ; ajouter un compte local, ou changer son nom, son e-mail, sa langue, son activation ou les valeurs de ses champs personnalisés. |
+| `list_tenants` | Les tenants, avec leurs champs personnalisés et le nom exact sous lequel un service lit chacun. |
+| `save_tenant_fields` | Les champs d'un tenant : ses champs propres et leurs valeurs, la définition de ses champs de membre, et les valeurs des champs de tenant de l'application. |
+| `list_members`, `save_member` | Les personnes d'un tenant ; faire entrer quelqu'un dans un tenant, fixer les groupes de rôles qu'il y détient et les valeurs de ses champs de membre. La liste dit à quel membre il manque une valeur. |
+| `get_field_model`, `save_field_model` | Les champs personnalisés que l'application définit pour tous les comptes et tous les tenants. |
 | `list_groups`, `save_group`, `delete_group` | Les groupes de rôles d'un tenant et les rôles que chacun accorde. |
 | `list_roles`, `save_role`, `delete_role` | Le catalogue des rôles. Un rôle encore nommé par une règle ne peut pas être retiré. |
 | `list_role_references` | Toutes les règles qui nomment un rôle : routes, politiques par endpoint, correspondances de rôles, appels planifiés. |

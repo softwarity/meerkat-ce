@@ -35,8 +35,13 @@ var agentCovers = map[string][]string{
 	// groups - three links, none of which was reachable, so an application
 	// could arrive with its roles and nobody could be given them. "Who gets
 	// what is a decision" confused deciding with typing it in four screens.
-	"users":    {"list_users"},
-	"tenants":  {"list_tenants", "list_groups", "save_group", "delete_group", "list_members", "save_member"},
+	"users": {"list_users", "save_user"},
+	"tenants": {"list_tenants", "list_groups", "save_group", "delete_group", "list_members", "save_member",
+		"save_tenant_fields"},
+	// Custom fields (Infra > Model): the application's definitions. Their
+	// values are written where they belong - save_user, save_tenant_fields,
+	// save_member - and each answer says the name a service reads them under.
+	"model":    {"get_field_model", "save_field_model"},
 	"audit":    {"read_audit"},
 	"edition":  {"describe_gateway"},
 	"config":   {"export_configuration", "import_configuration"},
@@ -385,6 +390,7 @@ func TestTheToolSetIsWhatWeThinkItIs(t *testing.T) {
 		"describe_schedule",
 		"export_configuration",
 		"get_branding",
+		"get_field_model",
 		"get_route",
 		"get_settings",
 		"get_signing_keys",
@@ -422,6 +428,7 @@ func TestTheToolSetIsWhatWeThinkItIs(t *testing.T) {
 		"run_schedule",
 		"save_branding",
 		"save_configuration",
+		"save_field_model",
 		"save_git_location",
 		"save_group",
 		"save_member",
@@ -429,6 +436,7 @@ func TestTheToolSetIsWhatWeThinkItIs(t *testing.T) {
 		"save_portal",
 		"save_role",
 		"save_route",
+		"save_tenant_fields",
 		"save_user",
 		"set_issuer",
 		"test_routing",
@@ -443,5 +451,22 @@ func TestTheToolSetIsWhatWeThinkItIs(t *testing.T) {
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("the tool set changed:\n  have %v\n  want %v\n\nIf this is deliberate, update the list - and remember a renamed tool breaks the prompts people wrote around it.", got, want)
+	}
+}
+
+// A dedicated tool speaks for a section, and says which: a tool no section
+// names is one the next audit of "can an agent do this" will not find. The
+// generic tools are the exception, being every section at once.
+func TestEveryDedicatedToolIsNamedBySection(t *testing.T) {
+	named := map[string]bool{"list_admin_api": true, "read_admin_api": true, "call_admin_api": true}
+	for _, tools := range agentCovers {
+		for _, n := range tools {
+			named[n] = true
+		}
+	}
+	for _, tool := range (&API{}).tools() {
+		if !named[tool.Name] {
+			t.Errorf("the tool %q is named by no section in agentCovers: add it to the section it speaks for", tool.Name)
+		}
 	}
 }

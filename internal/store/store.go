@@ -489,6 +489,12 @@ CREATE TABLE IF NOT EXISTS tenants (
   -- not have guessed (MODEL-03, see userfields.go): the same JSON object as
   -- users.fields, keyed by the names the tenant_fields setting defines.
   fields          TEXT NOT NULL DEFAULT '{}',
+  -- The fields the tenant's administrator defines for the tenant itself (a
+  -- JSON list of definitions) and their values (userfields.go, "A tenant's
+  -- own fields").
+  own_fields      TEXT NOT NULL DEFAULT '[]',
+  own_values      TEXT NOT NULL DEFAULT '{}',
+  member_fields   TEXT NOT NULL DEFAULT '[]',
   created_at      BIGINT NOT NULL DEFAULT 0,
   updated_at      BIGINT NOT NULL DEFAULT 0,
   -- The revision this row is on, raised by every write. See ErrStale: a save
@@ -507,6 +513,7 @@ CREATE TABLE IF NOT EXISTS memberships (
   enabled         BOOLEAN NOT NULL DEFAULT TRUE,
   business_access TEXT NOT NULL DEFAULT '{"inherited":true}',
   session_ttl     TEXT NOT NULL DEFAULT '',
+  fields          TEXT NOT NULL DEFAULT '{}',
   created_at      BIGINT NOT NULL DEFAULT 0,
   updated_at      BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, tenant_id)
@@ -1724,7 +1731,10 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // additive pass, 0 - no app said it answers through the relay before.
 // 116 carries no step: mobile_pairings.kind is filled in by the additive
 // pass, 'app' - every pairing before it was the companion app's.
-const schemaVersion = 116
+// 117 carries no step: tenants.own_fields, own_values and member_fields, and
+// memberships.fields, are filled in by the additive pass, empty - no tenant
+// defined a field of its own before.
+const schemaVersion = 117
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
@@ -2237,13 +2247,23 @@ var UserButtonPositions = []string{
 	"top-left", "top-right", "bottom-left", "bottom-right",
 }
 
-// SchemeConfig describes whether and HOW the target application consumes a
-// color scheme: the user button always reflects the choice on the CSS
-// color-scheme of <html>; on top of it, one of three mechanisms can drive the
-// application's own switch, on a tag of the route's choosing.
+// SchemeConfig answers one question first: does the gateway DRIVE this
+// application's light and dark?
 //
-// One of them names an attribute and gives it two values; the other two name
-// the two things themselves and put whichever is current on the tag:
+//   - Driven: the gateway applies the visitor's choice to the page, through
+//     the mechanism below, and the switch is offered wherever it is drawn -
+//     the user button, the portal bar, the phone. A route that drives its
+//     application and hides the switch would follow a choice nobody can make
+//     on it, which is why there is no setting for that.
+//   - Not driven: the page is left alone. Either the application handles its
+//     look itself (its own switch), or it has only one. The gateway then only
+//     dresses its own chrome - the user button and the portal bar - in Chrome:
+//     light, dark, or the visitor's system.
+//
+// When driven, the mechanism says how. The empty one is the CSS color-scheme
+// alone; the others put the choice on a tag of the route's choosing. One of
+// them names an attribute and gives it two values; the other two name the two
+// things themselves and put whichever is current on the tag:
 //
 //   - attribute: ONE attribute, named in Attribute, always written - to Light
 //     or to Dark. <body data-theme="dark">
@@ -2254,20 +2274,24 @@ var UserButtonPositions = []string{
 //
 // Which makes an empty value mean something in the last two - nothing on the
 // tag in that state, the common shape: nothing in light, dark in dark.
+//
+// The form before 1.31 (select, button and a "none" mechanism) is still READ,
+// and translated (UnmarshalJSON): an export in a git repository, a saved
+// configuration and a restore point all carry it, and refusing them would
+// turn an upgrade into a hand edit of every one. It is never written.
 type SchemeConfig struct {
-	Select    bool   `json:"select"`              // offer the switch in the user button
-	Mechanism string `json:"mechanism,omitempty"` // "" (color-scheme only) | attribute | add-attribute | class
+	// Driven: the gateway applies the visitor's choice to the page, and offers
+	// the switch. Everything below but Chrome is read only when it is set.
+	Driven bool `json:"driven,omitempty"`
+	// Chrome is what the user button and the portal bar wear on a page the
+	// gateway does not drive: "" follows the visitor's system, or light, or
+	// dark. Read only when Driven is off: a driven page wears the choice.
+	Chrome    string `json:"chrome,omitempty"`
+	Mechanism string `json:"mechanism,omitempty"` // "" (color-scheme only) | attribute | add-attribute | class | script
 	Tag       string `json:"tag,omitempty"`       // target tag, default html
 	Attribute string `json:"attribute,omitempty"` // the attribute written (mechanism=attribute)
 	Light     string `json:"light,omitempty"`     // value, attribute name or class for light
 	Dark      string `json:"dark,omitempty"`      // value, attribute name or class for dark
-	// Button is what the INJECTED BUTTON wears on this route - "" (follow the
-	// visitor), light or dark. Only read when Select is off: a button that
-	// offers the switch has to show the choice, or the switch would lie. It is
-	// there for the application that has one look and no switch, where the
-	// button otherwise follows the visitor's system and floats light on a dark
-	// page. It dresses the chrome alone; the page is never touched.
-	Button string `json:"button,omitempty"`
 	// Storage is the localStorage key the application remembers ITS OWN choice
 	// under ("theme", "color-mode", "vuetify:theme"...). An application that
 	// keeps one restores it on load, over what the gateway just applied - the
@@ -2329,17 +2353,49 @@ type SchemeConfig struct {
 	Script string `json:"script,omitempty"`
 }
 
-// SchemeMechanisms are the ways an application's own light/dark switch is
-// driven, "" (the CSS color-scheme alone) aside.
-var SchemeMechanisms = []string{SchemeNone, "attribute", "add-attribute", "class", SchemeScript}
+// SchemeMechanisms are the ways a driven application's own light/dark switch
+// is worked, "" (the CSS color-scheme alone) aside.
+var SchemeMechanisms = []string{"attribute", "add-attribute", "class", SchemeScript}
 
-// SchemeNone says this UI has NO colour scheme of its own: not that it takes
-// the CSS color-scheme and nothing more (that is the empty mechanism), but that
-// light and dark mean nothing to it. The switch is then not offered in the user
-// button, and the agent leaves the document alone. Under a portal the bar still
-// carries the switch - what it offers there is the data plane's own light/dark,
-// which is Theme's business, not this route's.
-const SchemeNone = "none"
+// SchemeChromes are what the chrome may wear on a page the gateway does not
+// drive, "" (the visitor's system) aside.
+var SchemeChromes = []string{"light", "dark"}
+
+// UnmarshalJSON reads both forms: this one, and the one before 1.31 - select
+// (offer the switch), button (what the button wore without one) and a "none"
+// mechanism (an application with one look). Unknown fields are refused as
+// everywhere else: a typo in a hand-written file must not pass as a setting.
+func (c *SchemeConfig) UnmarshalJSON(data []byte) error {
+	type plain SchemeConfig
+	var in struct {
+		plain
+		Select *bool  `json:"select"`
+		Button string `json:"button"`
+	}
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		return err
+	}
+	*c = SchemeConfig(in.plain)
+	legacy := in.Select != nil || in.Button != "" || c.Mechanism == "none"
+	if !legacy || c.Driven || c.Chrome != "" {
+		return nil
+	}
+	// The old form drove the page when it offered the switch, named a
+	// mechanism other than none, or wrote the application's stored key; the
+	// button then wore the visitor's choice. Otherwise the page was left
+	// alone and the button wore what "button" said.
+	switch {
+	case c.Mechanism == "none":
+		c.Mechanism, c.Chrome = "", in.Button
+	case (in.Select != nil && *in.Select) || c.Mechanism != "" || (c.StorageOverride && c.Storage != ""):
+		c.Driven = true
+	default:
+		c.Chrome = in.Button
+	}
+	return nil
+}
 
 // SchemeScript is the escape hatch: the integrator writes the body of the
 // function that dresses their application, and the agent calls it. See

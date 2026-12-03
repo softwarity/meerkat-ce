@@ -344,9 +344,7 @@ func trimUI(ui *store.RouteUI) {
 			b.PadY = 0
 		}
 	}
-	if ui.Scheme != nil && !ui.Scheme.Select && ui.Scheme.Mechanism == "" &&
-		ui.Scheme.Light == "" && ui.Scheme.Dark == "" && ui.Scheme.Attribute == "" &&
-		ui.Scheme.Tag == "" && ui.Scheme.Button == "" {
+	if ui.Scheme != nil && !ui.Scheme.Driven && ui.Scheme.Chrome == "" {
 		ui.Scheme = nil
 	}
 	if ui.Roles != nil && !ui.Roles.Enabled {

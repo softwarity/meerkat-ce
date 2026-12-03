@@ -31,7 +31,7 @@ seul d'entre eux.
 Un administrateur de tenant gère ses membres, ses groupes et ses règles de
 groupe depuis la console, et rien en dehors.
 
-![Un tenant dans la console : sa page General avec son nom, son propriétaire et ses heures d'accès, et ses sections Groups, Members, Group rules et Danger zone](img/console/tenants.webp)
+![Un tenant dans la console : sa page General avec son nom, son propriétaire et ses champs, et ses sections Groups, Members, Group rules et Danger zone](img/console/tenants.webp)
 
 ## Activer plusieurs tenants
 

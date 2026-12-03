@@ -81,6 +81,17 @@ type Tenant struct {
 	// defined in the tenant_fields setting, written by root or an app-admin
 	// only, and forwarded on a route like any other fact about the caller.
 	Fields map[string]string `json:"fields,omitempty"`
+	// OwnFields are the fields the tenant's administrator defines for the
+	// tenant itself, and OwnValues their values (userfields.go, "A tenant's
+	// own fields"). On a save, nil keeps what is stored: a client that does
+	// not know them does not erase them.
+	OwnFields []UserField       `json:"ownFields,omitempty"`
+	OwnValues map[string]string `json:"ownValues,omitempty"`
+	// MemberFields are the fields the same administrator defines for each
+	// member: the definitions live here, the values on each membership
+	// (Membership.Fields), since one person has a value per tenant. nil on a
+	// save keeps what is stored, as above.
+	MemberFields []UserField `json:"memberFields,omitempty"`
 	// CreatedBy is the id of the user who created the tenant (audit), set once
 	// and never changed. OwnerID is the current owner (TENANT-02): always set,
 	// the creator by default, transferable in the Danger zone, and INDEPENDENT
@@ -152,8 +163,14 @@ type Membership struct {
 	Enabled        bool           `json:"enabled"`
 	BusinessAccess BusinessAccess `json:"businessAccess"`
 	SessionTTL     string         `json:"sessionTTL"`
-	CreatedAt      int64          `json:"createdAt"`
-	UpdatedAt      int64          `json:"updatedAt"`
+	// Fields are this member's values for the fields its tenant defines for
+	// its members (Tenant.MemberFields): carried by the membership, since the
+	// same person has a value per tenant. nil on a save keeps what is stored:
+	// a group rule, an import or an agent that does not know them does not
+	// erase them.
+	Fields    map[string]string `json:"fields,omitempty"`
+	CreatedAt int64             `json:"createdAt"`
+	UpdatedAt int64             `json:"updatedAt"`
 }
 
 // Member is a membership joined with the user's identity - what the tenant
@@ -198,14 +215,16 @@ func (s *Store) SaveTenant(ctx context.Context, t Tenant) error {
 	// the tenant (it is stamped once at creation). owner_id IS updatable (the
 	// caller carries it forward on a plain update, or changes it on transfer).
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO tenants (id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, created_at, updated_at, rev)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+		`INSERT INTO tenants (id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 		 ON CONFLICT(id) DO UPDATE SET
 		   name = excluded.name, description = excluded.description, enabled = excluded.enabled,
 		   business_access = excluded.business_access, session_ttl = excluded.session_ttl,
 		   group_mode = excluded.group_mode, owner_id = excluded.owner_id, fields = excluded.fields,
+		   own_fields = excluded.own_fields, own_values = excluded.own_values,
+		   member_fields = excluded.member_fields,
 		   updated_at = excluded.updated_at, rev = tenants.rev + 1`,
-		t.ID, t.Name, t.Description, t.Enabled, string(ba), t.SessionTTL, t.GroupMode, t.CreatedBy, t.OwnerID, encodeFields(t.Fields), now, now)
+		t.ID, t.Name, t.Description, t.Enabled, string(ba), t.SessionTTL, t.GroupMode, t.CreatedBy, t.OwnerID, encodeFields(t.Fields), encodeFieldDefs(t.OwnFields), encodeFields(t.OwnValues), encodeFieldDefs(t.MemberFields), now, now)
 	if err != nil {
 		return fmt.Errorf("store: save tenant %q: %w", t.Name, err)
 	}
@@ -215,11 +234,11 @@ func (s *Store) SaveTenant(ctx context.Context, t Tenant) error {
 // GetTenant returns one tenant by ID, or an error wrapping sql.ErrNoRows.
 func (s *Store) GetTenant(ctx context.Context, id string) (Tenant, error) {
 	var t Tenant
-	var ba, fields string
+	var ba, fields, ownFields, ownValues, memberFields string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
 		 FROM tenants WHERE id = ?`, id).
-		Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &t.CreatedAt, &t.UpdatedAt, &t.Rev)
+		Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.CreatedAt, &t.UpdatedAt, &t.Rev)
 	if err != nil {
 		return Tenant{}, fmt.Errorf("store: get tenant %q: %w", id, err)
 	}
@@ -227,13 +246,15 @@ func (s *Store) GetTenant(ctx context.Context, id string) (Tenant, error) {
 		return Tenant{}, fmt.Errorf("store: tenant %q: bad business access: %w", id, err)
 	}
 	t.Fields = decodeFields(fields)
+	t.OwnFields, t.OwnValues = decodeFieldDefs(ownFields), decodeFields(ownValues)
+	t.MemberFields = decodeFieldDefs(memberFields)
 	return t, nil
 }
 
 // ListTenants returns every tenant ordered by name.
 func (s *Store) ListTenants(ctx context.Context) ([]Tenant, error) {
 	return s.listTenants(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
 		 FROM tenants ORDER BY name ASC`)
 }
 
@@ -242,7 +263,7 @@ func (s *Store) ListTenants(ctx context.Context) ([]Tenant, error) {
 // sees exactly these; root uses ListTenants instead.
 func (s *Store) ListTenantsAdministeredBy(ctx context.Context, userID string) ([]Tenant, error) {
 	return s.listTenants(ctx,
-		`SELECT t.id, t.name, t.description, t.enabled, t.business_access, t.session_ttl, t.group_mode, t.created_by, t.owner_id, t.fields, t.created_at, t.updated_at, t.rev
+		`SELECT t.id, t.name, t.description, t.enabled, t.business_access, t.session_ttl, t.group_mode, t.created_by, t.owner_id, t.fields, t.own_fields, t.own_values, t.member_fields, t.created_at, t.updated_at, t.rev
 		 FROM tenants t
 		 LEFT JOIN memberships m ON m.tenant_id = t.id AND m.user_id = ?
 		 WHERE t.owner_id = ? OR (m.type = 'ADMIN' AND m.enabled = ?)
@@ -258,14 +279,16 @@ func (s *Store) listTenants(ctx context.Context, query string, args ...any) ([]T
 	var tenants []Tenant
 	for rows.Next() {
 		var t Tenant
-		var ba, fields string
-		if err := rows.Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &t.CreatedAt, &t.UpdatedAt, &t.Rev); err != nil {
+		var ba, fields, ownFields, ownValues, memberFields string
+		if err := rows.Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.CreatedAt, &t.UpdatedAt, &t.Rev); err != nil {
 			return nil, fmt.Errorf("store: scan tenant: %w", err)
 		}
 		if err := json.Unmarshal([]byte(ba), &t.BusinessAccess); err != nil {
 			return nil, fmt.Errorf("store: tenant %q: bad business access: %w", t.ID, err)
 		}
 		t.Fields = decodeFields(fields)
+		t.OwnFields, t.OwnValues = decodeFieldDefs(ownFields), decodeFields(ownValues)
+		t.MemberFields = decodeFieldDefs(memberFields)
 		tenants = append(tenants, t)
 	}
 	if err := rows.Err(); err != nil {
@@ -379,14 +402,19 @@ func (s *Store) SaveMembership(ctx context.Context, m Membership) error {
 		return fmt.Errorf("store: membership %s@%s: encode business access: %w", m.UserID, m.TenantID, err)
 	}
 	now := time.Now().Unix()
+	// The values are rewritten only by a caller that states them.
+	keepFields := ""
+	if m.Fields != nil {
+		keepFields = ", fields = excluded.fields"
+	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO memberships (user_id, tenant_id, type, enabled, business_access, session_ttl, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO memberships (user_id, tenant_id, type, enabled, business_access, session_ttl, fields, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id, tenant_id) DO UPDATE SET
 		   type = excluded.type, enabled = excluded.enabled,
 		   business_access = excluded.business_access, session_ttl = excluded.session_ttl,
-		   updated_at = excluded.updated_at`,
-		m.UserID, m.TenantID, m.Type, m.Enabled, string(ba), m.SessionTTL, now, now)
+		   updated_at = excluded.updated_at`+keepFields,
+		m.UserID, m.TenantID, m.Type, m.Enabled, string(ba), m.SessionTTL, encodeFields(m.Fields), now, now)
 	if err != nil {
 		return fmt.Errorf("store: save membership %s@%s: %w", m.UserID, m.TenantID, err)
 	}
@@ -425,17 +453,18 @@ func (s *Store) DeleteMembership(ctx context.Context, userID, tenantID string) (
 // GetMembership returns the relation or an error wrapping sql.ErrNoRows.
 func (s *Store) GetMembership(ctx context.Context, userID, tenantID string) (Membership, error) {
 	var m Membership
-	var ba string
+	var ba, fields string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT user_id, tenant_id, type, enabled, business_access, session_ttl, created_at, updated_at
+		`SELECT user_id, tenant_id, type, enabled, business_access, session_ttl, fields, created_at, updated_at
 		 FROM memberships WHERE user_id = ? AND tenant_id = ?`, userID, tenantID).
-		Scan(&m.UserID, &m.TenantID, &m.Type, &m.Enabled, &ba, &m.SessionTTL, &m.CreatedAt, &m.UpdatedAt)
+		Scan(&m.UserID, &m.TenantID, &m.Type, &m.Enabled, &ba, &m.SessionTTL, &fields, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return Membership{}, fmt.Errorf("store: get membership %s@%s: %w", userID, tenantID, err)
 	}
 	if err := json.Unmarshal([]byte(ba), &m.BusinessAccess); err != nil {
 		return Membership{}, fmt.Errorf("store: membership %s@%s: bad business access: %w", userID, tenantID, err)
 	}
+	m.Fields = decodeFields(fields)
 	return m, nil
 }
 
@@ -444,7 +473,7 @@ func (s *Store) GetMembership(ctx context.Context, userID, tenantID string) (Mem
 // membership type (Tenant.OwnerID) - an owner appears here only if also a member.
 func (s *Store) ListMembers(ctx context.Context, tenantID string) ([]Member, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.user_id, m.tenant_id, m.type, m.enabled, m.business_access, m.session_ttl,
+		`SELECT m.user_id, m.tenant_id, m.type, m.enabled, m.business_access, m.session_ttl, m.fields,
 		        m.created_at, m.updated_at, u.username, u.fullname, u.email, u.last_connection_at,
 		        u.business_access
 		 FROM memberships m
@@ -459,8 +488,8 @@ func (s *Store) ListMembers(ctx context.Context, tenantID string) ([]Member, err
 	var members []Member
 	for rows.Next() {
 		var m Member
-		var ba, own string
-		if err := rows.Scan(&m.UserID, &m.TenantID, &m.Type, &m.Enabled, &ba, &m.SessionTTL,
+		var ba, own, fields string
+		if err := rows.Scan(&m.UserID, &m.TenantID, &m.Type, &m.Enabled, &ba, &m.SessionTTL, &fields,
 			&m.CreatedAt, &m.UpdatedAt, &m.Username, &m.Fullname, &m.Email, &m.LastConnectionAt, &own); err != nil {
 			return nil, fmt.Errorf("store: scan member: %w", err)
 		}
@@ -468,6 +497,7 @@ func (s *Store) ListMembers(ctx context.Context, tenantID string) ([]Member, err
 			return nil, fmt.Errorf("store: member %s@%s: bad business access: %w", m.UserID, tenantID, err)
 		}
 		m.AccountHours = decodeBusinessAccess(own)
+		m.Fields = decodeFields(fields)
 		members = append(members, m)
 	}
 	if err := rows.Err(); err != nil {
@@ -743,7 +773,7 @@ func (s *Store) SetTenancy(ctx context.Context, mode string) error {
 // would mean more.
 func (s *Store) PrimaryTenant(ctx context.Context) (Tenant, error) {
 	list, err := s.listTenants(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
 		 FROM tenants
 		 ORDER BY created_at ASC, CASE WHEN id = ? THEN 0 ELSE 1 END, id ASC LIMIT 1`, DefaultTenantID)
 	if err != nil {

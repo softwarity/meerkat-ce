@@ -41,6 +41,51 @@
   (fieldsChange)="fields.set($event)"
 />
 
+<!-- The tenant's own fields: defined and filled by its administrators, and
+     sent by every route that forwards the identity under a name that says
+     they are the tenant's word, not the application's. -->
+@if (multiTenant()) {
+  <h3 class="sub">
+    <ng-container i18n="@@Tenant_own_fields">Tenant's own fields</ng-container>
+    <app-ee-lock
+      feature="tenant-own-fields"
+      i18n-why="@@Tenant_own_fields_ee_why"
+      why="Fields a tenant defines for itself, sent to its applications."
+    />
+  </h3>
+  <div ee-feature="tenant-own-fields">
+    <p class="hint" i18n="@@Tenant_own_fields_hint">
+      Defined and filled by this tenant's administrators.
+    </p>
+    <app-field-defs travel="tenant" [(value)]="ownFields" />
+    <app-user-fields-form
+      class="fields"
+      [withWindow]="false"
+      [given]="namedOwnFields()"
+      prefix="tenant:"
+      [fields]="ownValues()"
+      (fieldsChange)="ownValues.set($event)"
+    />
+  </div>
+
+  <!-- The fields it defines for each of its members: the definitions here,
+       the values on each member, from the Members list. -->
+  <h3 class="sub">
+    <ng-container i18n="@@Member_fields">Member fields</ng-container>
+    <app-ee-lock
+      feature="tenant-own-fields"
+      i18n-why="@@Member_fields_ee_why"
+      why="Fields a tenant defines for each of its members, sent to its applications."
+    />
+  </h3>
+  <div ee-feature="tenant-own-fields">
+    <p class="hint" i18n="@@Member_fields_hint">
+      Defined here, filled for each member from the Members list.
+    </p>
+    <app-field-defs travel="member" [(value)]="memberFields" />
+  </div>
+}
+
 <h3 class="sub">
   <ng-container i18n="@@Working_hours">Working hours</ng-container>
   <app-ee-lock

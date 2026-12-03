@@ -56,6 +56,12 @@ export const EE_FEATURES: Record<string, EeFeatureCopy> = {
     where: '/infra/model',
     whereLabel: $localize`:@@Model:Model`,
   },
+  'MODEL-05': {
+    label: $localize`:@@EE_MODEL_05:Tenant's own fields`,
+    what: $localize`:@@EE_MODEL_05_what:Fields each tenant defines and fills for itself, sent to its applications by every route that forwards the identity.`,
+    where: '/tenants',
+    whereLabel: $localize`:@@Tenants:Tenants`,
+  },
   'TENANT-04': {
     label: $localize`:@@EE_TENANT_04:Working hours`,
     what: $localize`:@@EE_TENANT_04_what:Refuse access outside set hours, for the whole gateway, a tenant, a user or a group. Sessions end at closing time.`,

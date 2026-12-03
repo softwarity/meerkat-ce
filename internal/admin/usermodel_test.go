@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -263,5 +264,137 @@ func TestAnAccountCurrencyIsAnISOCode(t *testing.T) {
 	}
 	if code, body := f.call(t, "POST", "/api/users", `{"username":"ann","enabled":true,"currency":"EUR"}`, f.rootC); code != http.StatusCreated && code != http.StatusOK {
 		t.Fatalf("EUR: %d %s", code, body)
+	}
+}
+
+// A tenant's administrator defines fields for the tenant and fills them: they
+// are the tenant's word about itself, not the application's. The community
+// image refuses a definition, a single-tenant gateway too, and a client that
+// leaves them out of a save does not erase them.
+func TestATenantDefinesItsOwnFields(t *testing.T) {
+	f := setupBare(t)
+	ctx := t.Context()
+	if code, body := f.call(t, "PUT", "/api/tenants/default/members/bob",
+		`{"type":"ADMIN","enabled":true,"businessAccess":{"inherited":true}}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("make bob an admin: %d %s", code, body)
+	}
+	put := func(extra string) (int, string) {
+		return f.call(t, "PUT", "/api/tenants/default",
+			`{"name":"Default","enabled":true,"businessAccess":{"inherited":true}`+extra+`}`, f.plainC)
+	}
+	defs := `,"ownFields":[{"name":"langs","label":"Languages","kind":"multichoice","choices":["FR","ES"]}]`
+	if !edition.Enterprise {
+		if code, body := put(defs); code != http.StatusForbidden || !strings.Contains(body, "Enterprise") {
+			t.Fatalf("the community image let a tenant define a field: %d %s", code, body)
+		}
+		return
+	}
+	if code, body := put(defs + `,"ownValues":{"langs":"IT"}`); code != http.StatusUnprocessableEntity || !strings.Contains(body, "FR") {
+		t.Fatalf("a value outside the list was not refused with the list: %d %s", code, body)
+	}
+	if code, body := put(defs + `,"ownValues":{"langs":"ES,FR","gone":"x"}`); code != http.StatusOK {
+		t.Fatalf("a tenant admin could not define its fields: %d %s", code, body)
+	}
+	got, _ := f.api.st.GetTenant(ctx, "default")
+	if len(got.OwnFields) != 1 || got.OwnValues["langs"] != "FR,ES" || got.OwnValues["gone"] != "" {
+		t.Fatalf("stored: %+v %+v", got.OwnFields, got.OwnValues)
+	}
+	// A client that does not know them leaves them as they are.
+	if code, body := put(""); code != http.StatusOK {
+		t.Fatalf("a save without them: %d %s", code, body)
+	}
+	if got, _ := f.api.st.GetTenant(ctx, "default"); got.OwnValues["langs"] != "FR,ES" {
+		t.Fatalf("a save without them erased them: %+v", got.OwnValues)
+	}
+	// The application's prefix is not the tenant's to take, and back.
+	if code, body := put(`,"ownFields":[{"name":"tenant-x","kind":"text"}]`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a tenant field took the reserved prefix: %d %s", code, body)
+	}
+	// Emptied, they are gone.
+	if code, body := put(`,"ownFields":[],"ownValues":{}`); code != http.StatusOK {
+		t.Fatalf("emptying: %d %s", code, body)
+	}
+	if got, _ := f.api.st.GetTenant(ctx, "default"); got.OwnFields != nil || got.OwnValues != nil {
+		t.Fatalf("emptied, still: %+v %+v", got.OwnFields, got.OwnValues)
+	}
+	// One tenant: the application's fields are the tenant's.
+	if err := f.api.st.SetTenancy(ctx, store.TenancySingle); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := put(defs); code != http.StatusConflict || !strings.Contains(body, "several tenants") {
+		t.Fatalf("a single-tenant gateway let a tenant define a field: %d %s", code, body)
+	}
+}
+
+func TestATenantDefinesItsMembersFields(t *testing.T) {
+	f := setupBare(t)
+	ctx := t.Context()
+	member := func(extra string, c *http.Cookie) (int, string) {
+		return f.call(t, "PUT", "/api/tenants/default/members/bob",
+			`{"type":"ADMIN","enabled":true,"businessAccess":{"inherited":true}`+extra+`}`, c)
+	}
+	if code, body := member("", f.rootC); code != http.StatusOK {
+		t.Fatalf("make bob an admin: %d %s", code, body)
+	}
+	put := func(extra string) (int, string) {
+		return f.call(t, "PUT", "/api/tenants/default",
+			`{"name":"Default","enabled":true,"businessAccess":{"inherited":true}`+extra+`}`, f.plainC)
+	}
+	defs := `,"memberFields":[{"name":"operator","kind":"choice","choices":["ABC","XYZ"]},{"name":"quals","kind":"list"}]`
+	if !edition.Enterprise {
+		if code, body := put(defs); code != http.StatusForbidden || !strings.Contains(body, "Enterprise") {
+			t.Fatalf("the community image let a tenant define a member field: %d %s", code, body)
+		}
+		return
+	}
+	// The application's prefixes are not the tenant's to take.
+	if code, body := put(`,"memberFields":[{"name":"member-x","kind":"text"}]`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a member field took the reserved prefix: %d %s", code, body)
+	}
+	// One ceiling for both lists.
+	var many []string
+	for i := range store.MaxTenantOwnFields - 1 {
+		many = append(many, fmt.Sprintf(`{"name":"f%d","kind":"text"}`, i))
+	}
+	if code, body := put(defs + `,"ownFields":[` + strings.Join(many, ",") + `]`); code != http.StatusUnprocessableEntity || !strings.Contains(body, "together") {
+		t.Fatalf("the ceiling did not count both lists: %d %s", code, body)
+	}
+	if code, body := put(defs); code != http.StatusOK {
+		t.Fatalf("a tenant admin could not define its members' fields: %d %s", code, body)
+	}
+	// The values: checked against the definitions, written by the tenant's admin.
+	if code, body := member(`,"fields":{"operator":"QQQ"}`, f.plainC); code != http.StatusUnprocessableEntity || !strings.Contains(body, "ABC") {
+		t.Fatalf("a value outside the list was not refused with the list: %d %s", code, body)
+	}
+	if code, body := member(`,"fields":{"operator":"ABC","quals":"A320, B737","gone":"x"}`, f.plainC); code != http.StatusOK {
+		t.Fatalf("a tenant admin could not fill a member's fields: %d %s", code, body)
+	}
+	m, _ := f.api.st.GetMembership(ctx, "bob", "default")
+	if m.Fields["operator"] != "ABC" || m.Fields["quals"] != "A320,B737" || m.Fields["gone"] != "" {
+		t.Fatalf("stored: %+v", m.Fields)
+	}
+	// Saving the membership or the tenant without them leaves them as they are.
+	if code, body := member("", f.plainC); code != http.StatusOK {
+		t.Fatalf("a save without them: %d %s", code, body)
+	}
+	if code, body := put(""); code != http.StatusOK {
+		t.Fatalf("a tenant save without them: %d %s", code, body)
+	}
+	if m, _ := f.api.st.GetMembership(ctx, "bob", "default"); m.Fields["operator"] != "ABC" {
+		t.Fatalf("a save without them erased them: %+v", m.Fields)
+	}
+	if tn, _ := f.api.st.GetTenant(ctx, "default"); len(tn.MemberFields) != 2 {
+		t.Fatalf("a tenant save without them erased the definitions: %+v", tn.MemberFields)
+	}
+	// The list of members carries them, for the screen.
+	if code, body := f.call(t, "GET", "/api/tenants/default/members", "", f.plainC); code != http.StatusOK || !strings.Contains(body, `"operator":"ABC"`) {
+		t.Fatalf("members: %d %s", code, body)
+	}
+	// Emptied, they are gone.
+	if code, body := member(`,"fields":{}`, f.plainC); code != http.StatusOK {
+		t.Fatalf("emptying: %d %s", code, body)
+	}
+	if m, _ := f.api.st.GetMembership(ctx, "bob", "default"); m.Fields != nil {
+		t.Fatalf("emptied, still: %+v", m.Fields)
 	}
 }

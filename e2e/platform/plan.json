@@ -703,6 +703,20 @@
    "fr": "Devise activée : sans choix, l'amont reçoit celle du navigateur (de-CH donne CHF), puis celle choisie sur le profil ; désactivée, la route ne l'envoie plus, ni le fuseau."
   },
   {
+   "id": "MODEL-05",
+   "priority": "P3",
+   "feasibility": "easy",
+   "targets": [
+    "U",
+    "I"
+   ],
+   "editions": [
+    "EE"
+   ],
+   "en": "A field a tenant admin defines and fills on the General screen reaches the upstream of a route that forwards the identity without naming it, as Tenant-<name> in a header and tenant:<name> in a JWT; a Tenant- header sent by the client never arrives. A member field defined there and filled in the member's drawer reaches the upstream as Member-<name> in a header and member:<name> in a JWT, for that member only.",
+   "fr": "Un champ qu'un administrateur du tenant définit et remplit sur l'écran General arrive à l'amont d'une route qui transmet l'identité sans le nommer, en Tenant-<nom> en en-tête et tenant:<nom> dans un JWT ; un en-tête Tenant- envoyé par le client n'arrive jamais. Un champ de membre défini là et rempli dans le tiroir du membre arrive en Member-<nom> en en-tête et member:<nom> dans un JWT, pour ce membre seulement."
+  },
+  {
    "id": "TENANT-01",
    "priority": "P1",
    "feasibility": "easy",

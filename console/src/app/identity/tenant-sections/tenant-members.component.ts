@@ -23,7 +23,12 @@ import { TenantScope } from '../tenant-scope';
   ],
   template: `
     @if (scope.tenant(); as t) {
-      <app-members-matrix [tenantId]="t.id" [ownerId]="t.ownerId" [filter]="scope.filter()" />
+      <app-members-matrix
+        [tenantId]="t.id"
+        [ownerId]="t.ownerId"
+        [filter]="scope.filter()"
+        [memberFields]="t.memberFields ?? []"
+      />
     }
   `,
 })

@@ -158,9 +158,11 @@ a route's access rule takes part in choosing it.
 
 | Tool | What it answers |
 |---|---|
-| `list_users`, `save_user` | The accounts; add a local account or change its name, e-mail, language or whether it is enabled. |
-| `list_tenants` | The tenants. |
-| `list_members`, `save_member` | The people in one tenant; join somebody to a tenant and set the role groups they hold there. |
+| `list_users`, `save_user` | The accounts; add a local account or change its name, e-mail, language, whether it is enabled, or the values of its custom fields. |
+| `list_tenants` | The tenants, with their custom fields and the exact name a service reads each one under. |
+| `save_tenant_fields` | A tenant's fields: its own fields and their values, the definitions of its member fields, and the values of the application's tenant fields. |
+| `list_members`, `save_member` | The people in one tenant; join somebody to a tenant, set the role groups they hold there and the values of its member fields. The list says which member fields a member has no value for. |
+| `get_field_model`, `save_field_model` | The custom fields the application defines for every account and every tenant. |
 | `list_groups`, `save_group`, `delete_group` | The role groups of one tenant and the roles each one grants. |
 | `list_roles`, `save_role`, `delete_role` | The role catalogue. A role still named by a rule cannot be removed. |
 | `list_role_references` | Every rule that names a role: routes, per-endpoint policies, role maps, scheduled calls. |
