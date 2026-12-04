@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/softwarity/meerkat/internal/session"
 	"github.com/softwarity/meerkat/internal/store"
@@ -103,13 +104,17 @@ func TestTheRelayIsBounded(t *testing.T) {
 
 	mux := telemetryMux(&Handler{})
 	refused := 0
+	// The budget is per wall-clock second, so a loop that straddles one (a
+	// slow runner does) is owed five for each second it touched.
+	first := time.Now().Unix()
 	for i := 0; i < 200; i++ {
 		if post(mux, `{"resourceSpans":[]}`).Code != http.StatusNoContent {
 			refused++
 		}
 	}
-	if forwarded.Load() > 5 {
-		t.Errorf("%d batches forwarded under a budget of 5", forwarded.Load())
+	budget := 5 * (time.Now().Unix() - first + 1)
+	if forwarded.Load() > budget {
+		t.Errorf("%d batches forwarded under a budget of 5 a second (%d over the seconds the loop took)", forwarded.Load(), budget)
 	}
 	if refused == 0 {
 		t.Error("two hundred batches went through a budget of five without one refusal")
