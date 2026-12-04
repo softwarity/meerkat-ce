@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.31.0
+
+<!-- release: built=2026-12-04T00:18:59Z migrates=true -->
+- **This version migrates the database** (schema 116 to 117). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **A tenant defines fields of its own** (Enterprise, several tenants): on its *General*
   screen, its administrators add fields (text, number, date, yes or no, a choice, several
   choices, a list) and fill them, up to 20. Every route that forwards the identity sends
