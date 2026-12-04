@@ -287,9 +287,12 @@ jobs:
         run: go test -tags ee ./ee/changebus/ ./internal/cluster/ ./internal/store/ -count=1
       # The WHOLE tree on PostgreSQL - the promise that the same suite runs
       # twice, once on each storage. No -race here: the point is the dialect,
-      # and the unit job already runs ee/ under the detector.
+      # and the unit job already runs ee/ under the detector. A package here
+      # takes several times what it takes on SQLite (auth over eight minutes,
+      # admin over ten): go test's own ten-minute default is not the limit,
+      # the job's is.
       - name: The suite, on the other storage
-        run: go test -tags ee ./... -count=1
+        run: go test -tags ee ./... -count=1 -timeout 20m
 
   # The authorities, against the real thing. test/ldap brings up OpenLDAP, an
   # Active Directory and Dex; without them these tests SKIP, and a skip is
