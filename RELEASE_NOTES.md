@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.32.0
+
+<!-- release: built=2026-12-05T14:12:28Z migrates=false -->
+
 - **plug 2.34.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A front end reads the role names its API reads.** A route's role mapping (the names its
   application gives its roles, tied to catalogue roles) now has its own section, **Role
