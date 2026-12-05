@@ -13,7 +13,7 @@ ARG NODE_VERSION=24
 # A RELEASE, pinned. The bare `hosted` tag is moved by plug's CI on every push
 # to its main branch, so an image built from it carries whatever plug was
 # being worked on that morning. Bump this line when plug publishes a release.
-ARG PLUG_VERSION=2.34.0-hosted
+ARG PLUG_VERSION=2.34.1-hosted
 # The tunnel the phone test address runs (MOBILE-08): Cloudflare's own image,
 # a RELEASE, pinned like plug's. cloudflared_test.go refuses anything but a
 # YYYY.M.P version here, and the CI checks the image answers exactly this one.
