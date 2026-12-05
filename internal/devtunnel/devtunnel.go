@@ -86,6 +86,10 @@ type Registry struct {
 	// cluster wiring sets it, which is also the single-node case.
 	publish func([]Served)
 	now     func() time.Time
+	// changed is told when the list a page would read moved: a name served or
+	// dropped here, or another node's set changing. The gateway's target check
+	// hangs off it - a name served from a laptop is not a host to connect to.
+	changed func()
 
 	// The plug runs this node's agent holds a part of (DEV-13), by id, and what
 	// the other nodes say they hold. See sessions.go.
@@ -124,13 +128,55 @@ func (r *Registry) Relay(publish func([]Served)) {
 	r.mu.Unlock()
 }
 
+// OnChange sets what is told when the served names change. Called once, at
+// wiring; nil turns it off.
+func (r *Registry) OnChange(fn func()) {
+	r.mu.Lock()
+	r.changed = fn
+	r.mu.Unlock()
+}
+
+// notify tells the listener, outside the lock.
+func (r *Registry) notify() {
+	r.mu.RLock()
+	fn := r.changed
+	r.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // Report records what one OTHER node says it serves. The whole list every
 // time, not a delta: a receiver replaces that node's set, so a message lost is
 // a message the next one repairs and there is no order to preserve.
+//
+// The listener hears only of a set that changed: the other nodes repeat
+// theirs every few seconds, and a repetition is not news.
 func (r *Registry) Report(node string, names []Served, at time.Time) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	before := r.remote[node].names
 	r.remote[node] = remoteNames{names: names, at: at}
+	r.mu.Unlock()
+	if !sameNames(before, names) {
+		r.notify()
+	}
+}
+
+// sameNames says two lists name the same names, served by the same people.
+func sameNames(a, b []Served) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[string]string, len(a))
+	for _, s := range a {
+		seen[s.Name] = s.Who
+	}
+	for _, s := range b {
+		if who, ok := seen[s.Name]; !ok || who != s.Who {
+			return false
+		}
+	}
+	return true
 }
 
 // Mine is this node's own list, which is what travels.
@@ -196,6 +242,7 @@ func (r *Registry) Set(s Served) {
 	slog.Info("a name is served from a developer's machine", "name", s.Name, "who", s.Who, "parked", s.Parked)
 	r.hub.Publish(events.TopicAll, events.Message{Type: EventServed, Data: s})
 	r.tell()
+	r.notify()
 	r.auditServe("plug.serve", s)
 }
 
@@ -217,6 +264,7 @@ func (r *Registry) Drop(name string) {
 	// Told at once, and told even when the list is now empty: waiting for it
 	// to expire would leave a name on four intervals' worth of screens.
 	r.tell()
+	r.notify()
 }
 
 // List is what a page asks for at load, before the channel has anything to
@@ -256,11 +304,18 @@ func (r *Registry) List() []Served {
 // Forget drops the nodes that have gone quiet. List already ignores them; this
 // is what keeps the map from holding a name for every node that ever ran.
 func (r *Registry) Forget() {
+	gone := false
+	defer func() {
+		if gone {
+			r.notify()
+		}
+	}()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	cutoff := r.now().Add(-r.StaleAfter)
 	for id, rn := range r.remote {
 		if rn.at.Before(cutoff) {
+			gone = gone || len(rn.names) > 0
 			delete(r.remote, id)
 		}
 	}

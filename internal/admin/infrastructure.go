@@ -74,6 +74,9 @@ type infraService struct {
 	// Ready and Wanted are the runtime's replica count, when it counts them.
 	Ready  int `json:"ready,omitempty"`
 	Wanted int `json:"wanted,omitempty"`
+	// Served says a developer's machine answers for it (plug): who, and since
+	// when. Drawn as such, not as a host that answers.
+	Served *gateway.ServedBy `json:"served,omitempty"`
 }
 
 type infraRoute struct {
@@ -126,7 +129,7 @@ func (a *API) services(ctx context.Context) []infraService {
 		}
 		if stateRank[state] < stateRank[svc.State] || svc.State == "unknown" && state != "unknown" {
 			svc.State, svc.Why, svc.At = state, why, at
-			svc.Ready, svc.Wanted = 0, 0
+			svc.Ready, svc.Wanted, svc.Served = 0, 0, h.Served
 			if h.Replicas != nil {
 				svc.Ready, svc.Wanted = h.Replicas.Ready, h.Replicas.Wanted
 			}

@@ -51,6 +51,10 @@ mat-row.clickable {
 .heart.down {
   color: var(--mat-sys-error);
 }
+/* A developer's machine answers for the service (plug). */
+.heart.served {
+  color: var(--mat-sys-tertiary);
+}
 /* "2/3", under the heart: how many of the replicas the runtime counts are
    ready. */
 .replicas {

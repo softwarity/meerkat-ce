@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -32,9 +33,15 @@ import (
 //   - anything else - an external host, a service the runtime does not count,
 //     a runtime that could not be asked - gets a TCP connect with a short
 //     timeout, every TargetInterval: nothing announces an external host going
-//     away. A connect and nothing more: no HTTP request, so no authentication,
-//     no rate limit and no line in the upstream's access log is spent on
-//     finding out. A gateway with no such target runs no timer at all.
+//     away. No HTTP request, so no authentication, no rate limit and no line
+//     in the upstream's access log is spent on finding out. On an https route
+//     the connect goes on to the TLS handshake before it is closed: a bare
+//     connect on a TLS port is a client that said nothing, and many servers
+//     log it as a failed handshake every round. A gateway with no such target
+//     runs no timer at all.
+//   - a name served from a developer's machine (plug, DEV-04) is neither: the
+//     gateway's own agent answers for it, and a connect would only travel the
+//     tunnel to knock on the developer's port. Its verdict is who serves it.
 //
 // Never on the request path, never blocking it: rounds run in the background,
 // their results kept in memory and read by Health.
@@ -86,6 +93,23 @@ type TargetCheck struct {
 	// Changed receives when the runtime's answer changed: a new round. Nil
 	// means the runtime is not watched.
 	Changed <-chan struct{}
+	// Served lists the names served from a developer's machine right now (the
+	// developer tunnel, Enterprise). Nil, or empty, in the community image.
+	Served func() []ServedName
+}
+
+// ServedName is a cluster name a developer's machine answers for.
+type ServedName struct {
+	Name  string
+	Who   string
+	Since time.Time
+}
+
+// ServedBy is who answers for a route's target, when a developer's machine
+// does: the console draws it as such rather than as a host that answers.
+type ServedBy struct {
+	Who   string `json:"who,omitempty"`
+	Since int64  `json:"since,omitempty"`
 }
 
 // DefaultTargetCheck reads the watched runtime and dials the real network.
@@ -111,6 +135,8 @@ type targetState struct {
 	At    int64
 	// Replicas is set for a counted service, nil for anything dialled.
 	Replicas *Replicas
+	// Served is set while a developer's machine answers for the target.
+	Served *ServedBy
 }
 
 // Replicas is a counted service's replicas, as the routes screen shows them.
@@ -124,7 +150,10 @@ type Replicas struct {
 // same says two verdicts would draw the same: the console is woken when the
 // state, a count or an image moves, and not when only the time does.
 func (a targetState) same(b targetState) bool {
-	if a.State != b.State || (a.Replicas == nil) != (b.Replicas == nil) {
+	if a.State != b.State || (a.Replicas == nil) != (b.Replicas == nil) || (a.Served == nil) != (b.Served == nil) {
+		return false
+	}
+	if a.Served != nil && *a.Served != *b.Served {
 		return false
 	}
 	if a.Replicas == nil {
@@ -192,6 +221,16 @@ func (rt *Router) WatchTargets(ctx context.Context, tc TargetCheck) {
 	}
 }
 
+// RecheckTargets asks for a round now, without waiting for the timer or the
+// runtime: the names served from developers' machines changed. Never blocks;
+// a round already asked for is enough.
+func (rt *Router) RecheckTargets() {
+	select {
+	case rt.reloaded <- struct{}{}:
+	default:
+	}
+}
+
 // targetPlan is what one route needs found out.
 type targetPlan struct {
 	id string
@@ -201,6 +240,18 @@ type targetPlan struct {
 	dial    string
 	// viaProxy says the address is a proxy's, which the verdict names.
 	viaProxy bool
+	// tls is an https target reached directly: the connect goes on to the
+	// handshake, sent with serverName.
+	tls        bool
+	serverName string
+}
+
+// key is what one connect answers for: the same address asked the same way.
+func (p targetPlan) key() string {
+	if p.tls {
+		return "tls|" + p.serverName + "|" + p.dial
+	}
+	return p.dial
 }
 
 // CheckTargets runs one round and reports whether anything flipped. Exported
@@ -236,31 +287,35 @@ func (rt *Router) checkTargets(ctx context.Context, tc TargetCheck) (bool, bool)
 	for _, c := range routes {
 		byID[c.id] = c
 	}
-	dials := map[string]struct{}{}
+	var served []ServedName
+	if len(plans) > 0 && tc.Served != nil {
+		served = tc.Served()
+	}
+	dials := map[string]targetPlan{}
 	for i := range plans {
-		plans[i] = planTarget(plans[i].id, byID[plans[i].id].upstream, services, source, tc.Proxy, now)
+		plans[i] = planTarget(plans[i].id, byID[plans[i].id].upstream, services, source, served, tc.Proxy, now)
 		if plans[i].verdict == nil {
-			dials[plans[i].dial] = struct{}{}
+			dials[plans[i].key()] = plans[i]
 		}
 	}
 
 	// One connect per address, however many routes point at it, at most
 	// targetDials at a time.
-	dialed := map[string]error{}
+	dialed := map[string]dialResult{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, targetDials)
-	for addr := range dials {
+	for key, p := range dials {
 		wg.Add(1)
-		go func(addr string) {
+		go func(key string, p targetPlan) {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			err := dialOnce(ctx, tc.Dial, addr)
+			res := dialOnce(ctx, tc.Dial, p)
 			mu.Lock()
-			dialed[addr] = err
+			dialed[key] = res
 			mu.Unlock()
-		}(addr)
+		}(key, p)
 	}
 	wg.Wait()
 
@@ -268,13 +323,13 @@ func (rt *Router) checkTargets(ctx context.Context, tc TargetCheck) (bool, bool)
 	for _, p := range plans {
 		v := p.verdict
 		if v == nil {
-			v = dialVerdict(dialed[p.dial], p.viaProxy, now)
+			v = dialVerdict(dialed[p.key()], p.viaProxy, now)
 		}
 		// The breaker has the last word: traffic that fails is a target that
 		// fails, whatever a connect or a replica count says.
 		c := byID[p.id]
 		if h := rt.breakers.of(p.id).health(c.breaker, now); h.State != circuitClosed {
-			v = &targetState{State: TargetDown, Why: "not answering (circuit open)", At: now.Unix(), Replicas: v.Replicas}
+			v = &targetState{State: TargetDown, Why: "not answering (circuit open)", At: now.Unix(), Replicas: v.Replicas, Served: v.Served}
 		}
 		next[p.id] = *v
 	}
@@ -295,13 +350,27 @@ func (rt *Router) checkTargets(ctx context.Context, tc TargetCheck) (bool, bool)
 }
 
 // planTarget decides how one route's target is found out.
-func planTarget(id, upstream string, services []discovery.Service, source string,
+func planTarget(id, upstream string, services []discovery.Service, source string, served []ServedName,
 	proxy func(*http.Request) (*url.URL, error), now time.Time) targetPlan {
 	u, err := url.Parse(upstream)
 	if err != nil || u.Hostname() == "" {
 		return targetPlan{id: id, verdict: &targetState{State: TargetDown, Why: "the upstream cannot be read", At: now.Unix()}}
 	}
 	host := u.Hostname()
+	// Served from a developer's machine: the gateway's own agent answers for
+	// the name, and that is the verdict. Asked before the runtime, which
+	// counts the Service's replicas while plug has parked them out of it.
+	if s, ok := servedFor(host, served); ok {
+		v := &targetState{State: TargetUp, Why: "served from a developer's machine", At: now.Unix(),
+			Served: &ServedBy{Who: s.Who}}
+		if s.Who != "" {
+			v.Why = "served from " + s.Who + "'s machine"
+		}
+		if !s.Since.IsZero() {
+			v.Served.Since = s.Since.Unix()
+		}
+		return targetPlan{id: id, verdict: v}
+	}
 	// A service the runtime counted: its replicas are the answer. One it did
 	// not count (a Kubernetes service without a selector, or whose pods this
 	// gateway may not read) is dialled like any other host.
@@ -315,7 +384,7 @@ func planTarget(id, upstream string, services []discovery.Service, source string
 			port = "443"
 		}
 	}
-	plan := targetPlan{id: id, dial: net.JoinHostPort(host, port)}
+	plan := targetPlan{id: id, dial: net.JoinHostPort(host, port), tls: u.Scheme == "https", serverName: host}
 	// The transports honour HTTP_PROXY and friends, and they ask with the
 	// request's http(s) scheme - an h2c target travels as http.
 	if proxy != nil {
@@ -331,7 +400,9 @@ func planTarget(id, upstream string, services []discovery.Service, source string
 					pport = "443"
 				}
 			}
-			plan.dial, plan.viaProxy = net.JoinHostPort(p.Hostname(), pport), true
+			// A proxy is spoken to in its own terms: a connect, not a handshake
+			// meant for the target behind it.
+			plan.dial, plan.viaProxy, plan.tls = net.JoinHostPort(p.Hostname(), pport), true, false
 		}
 	}
 	return plan
@@ -393,23 +464,70 @@ func sourceName(source string) string {
 	return source
 }
 
-func dialOnce(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), addr string) error {
+// servedFor finds the name a developer's machine serves under host, whichever
+// way the route writes it: name, name.namespace, name.namespace.svc, with or
+// without the cluster domain. A served name with no namespace matches the
+// first label only.
+func servedFor(host string, served []ServedName) (ServedName, bool) {
+	h := strings.TrimSuffix(strings.ToLower(host), ".")
+	h = strings.TrimSuffix(h, ".cluster.local")
+	h = strings.TrimSuffix(h, ".svc")
+	for _, s := range served {
+		n := strings.TrimSuffix(strings.ToLower(s.Name), ".")
+		n = strings.TrimSuffix(n, ".cluster.local")
+		n = strings.TrimSuffix(n, ".svc")
+		if n == "" {
+			continue
+		}
+		if h == n || (!strings.Contains(n, ".") && strings.HasPrefix(h, n+".")) {
+			return s, true
+		}
+	}
+	return ServedName{}, false
+}
+
+// dialResult is one connect: whether it was accepted, and for an https
+// target whether the handshake went through.
+type dialResult struct {
+	err    error
+	tlsErr error
+}
+
+func dialOnce(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), p targetPlan) dialResult {
 	ctx, cancel := context.WithTimeout(ctx, targetDialTimeout)
 	defer cancel()
-	conn, err := dial(ctx, "tcp", addr)
+	conn, err := dial(ctx, "tcp", p.dial)
 	if err != nil {
-		return err
+		return dialResult{err: err}
 	}
-	_ = conn.Close()
-	return nil
+	defer func() { _ = conn.Close() }()
+	if !p.tls {
+		return dialResult{}
+	}
+	// The handshake only: whether something speaks TLS there. Verifying the
+	// certificate is the transport's job on every real request, with the
+	// route's own trust; a check that refused an untrusted one here would
+	// call down a target the traffic reaches.
+	tc := tls.Client(conn, &tls.Config{ServerName: p.serverName, InsecureSkipVerify: true}) //nolint:gosec // reachability only, see above
+	if err := tc.HandshakeContext(ctx); err != nil {
+		return dialResult{tlsErr: err}
+	}
+	_ = tc.Close()
+	return dialResult{}
 }
 
 // dialVerdict turns a connect into words an operator reads in a tooltip.
-func dialVerdict(err error, viaProxy bool, now time.Time) *targetState {
+func dialVerdict(res dialResult, viaProxy bool, now time.Time) *targetState {
+	err := res.err
 	if err == nil {
 		why := "answers"
-		if viaProxy {
+		switch {
+		case viaProxy:
 			why = "proxy answers"
+		case res.tlsErr != nil:
+			// It accepts connections, so it is there; but not in TLS, which
+			// is what the route speaks to it. The traffic will say the rest.
+			why = "answers, but not in TLS: " + dialError(res.tlsErr)
 		}
 		return &targetState{State: TargetUp, Why: why, At: now.Unix()}
 	}

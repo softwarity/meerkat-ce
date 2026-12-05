@@ -1121,6 +1121,14 @@ export interface RouteHealth {
   // The runtime's count and the images its replicas run, for a service it
   // counts. Never for an external host.
   replicas?: Replicas;
+  // A developer's machine answers for the target (plug): who, and since when
+  // (unix seconds). It is then not connected to at all.
+  served?: ServedBy;
+}
+
+export interface ServedBy {
+  who?: string;
+  since?: number;
 }
 
 export interface Replicas {
@@ -1646,6 +1654,8 @@ export interface InfraService {
   at?: number;
   ready?: number;
   wanted?: number;
+  // A developer's machine answers for it (plug).
+  served?: ServedBy;
 }
 
 export interface Infrastructure {

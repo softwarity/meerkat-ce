@@ -155,20 +155,25 @@ export class RoutesTableComponent {
 
   // The heart beside a route's name, or null when there is nothing to say:
   // unknown yet, no upstream, or the route is off. Three colours for a
-  // service the runtime counts: all replicas ready, some, none.
-  protected heart(r: Route): { state: 'up' | 'degraded' | 'down'; tip: string } | null {
+  // service the runtime counts: all replicas ready, some, none. A laptop in
+  // its place while a developer's machine answers for the service (plug):
+  // nothing was connected to, and the tooltip says whose machine.
+  protected heart(r: Route): { state: 'up' | 'degraded' | 'down' | 'served'; icon: string; tip: string } | null {
     const h = this.health()[r.id];
     if (!r.enabled || !h?.target) return null;
     const why = h.targetWhy ?? '';
+    if (h.served && h.target !== 'down') {
+      return { state: 'served', icon: 'laptop_mac', tip: $localize`:@@Target_served_tip:Plugged: ${why}:WHY:` };
+    }
     const images = (h.replicas?.images ?? []).map((i) => `${i.ref}${i.digest ? ' @' + i.digest : ''} (${i.ready}/${i.count})`);
     const tail = images.length ? '\n' + images.join('\n') : '';
     switch (h.target) {
       case 'up':
-        return { state: 'up', tip: $localize`:@@Target_up_tip:Up: ${why}:WHY:` + tail };
+        return { state: 'up', icon: 'favorite', tip: $localize`:@@Target_up_tip:Up: ${why}:WHY:` + tail };
       case 'degraded':
-        return { state: 'degraded', tip: $localize`:@@Target_degraded_tip:Degraded: ${why}:WHY:` + tail };
+        return { state: 'degraded', icon: 'favorite', tip: $localize`:@@Target_degraded_tip:Degraded: ${why}:WHY:` + tail };
       default:
-        return { state: 'down', tip: $localize`:@@Target_down_tip:Down: ${why}:WHY:` + tail };
+        return { state: 'down', icon: 'heart_broken', tip: $localize`:@@Target_down_tip:Down: ${why}:WHY:` + tail };
     }
   }
 

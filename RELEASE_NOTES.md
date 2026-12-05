@@ -2,6 +2,9 @@
 
 ## NEXT RELEASE
 
+- **A plugged service is shown as such, and left alone.** While a developer's machine answers for a service, the routes list shows a laptop in place of its heart and the Topology a plugged badge, with whose machine and since when. The gateway no longer connects to it to check it is there: that connect travelled the tunnel to the developer's port, every round.
+- **The check of an https target speaks TLS.** On an `https://` route, the gateway's background check goes on to the TLS handshake before it closes the connection. A TLS server no longer logs a failed handshake every 30 seconds, and a target that accepts connections without speaking TLS says so in its tooltip.
+
 ---
 
 ## 1.32.0

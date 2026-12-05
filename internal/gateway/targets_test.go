@@ -2,9 +2,12 @@ package gateway
 
 import (
 	"context"
+	"crypto/tls"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -15,12 +18,25 @@ import (
 	"github.com/softwarity/meerkat/internal/store"
 )
 
-// fakeNet answers connects by address, and counts them.
+// fakeNet answers connects by address, and counts them. An address on port
+// 443 speaks TLS, unless it is listed in plain: an https target the check
+// must take through the handshake.
 type fakeNet struct {
 	mu     sync.Mutex
 	errs   map[string]error
+	plain  map[string]bool
 	dialed map[string]int
 }
+
+// serverTLS is a server side for the fake TLS targets: httptest's own
+// certificate, taken once.
+var serverTLS = sync.OnceValue(func() *tls.Config {
+	srv := httptest.NewUnstartedServer(nil)
+	srv.StartTLS()
+	cfg := srv.TLS.Clone()
+	srv.Close()
+	return cfg
+})
 
 func (f *fakeNet) dial(_ context.Context, _, addr string) (net.Conn, error) {
 	f.mu.Lock()
@@ -33,6 +49,14 @@ func (f *fakeNet) dial(_ context.Context, _, addr string) (net.Conn, error) {
 		return nil, err
 	}
 	c, s := net.Pipe()
+	if strings.HasSuffix(addr, ":443") && !f.plain[addr] {
+		go func() {
+			ts := tls.Server(s, serverTLS())
+			_ = ts.Handshake()
+			_ = ts.Close()
+		}()
+		return c, nil
+	}
 	_ = s.Close()
 	return c, nil
 }
@@ -311,5 +335,74 @@ func TestRoundsFollowEventsWithoutATimer(t *testing.T) {
 	case <-rounds:
 		t.Error("a round ran with no event and nothing to dial")
 	case <-time.After(300 * time.Millisecond):
+	}
+}
+
+// An https target is taken through the TLS handshake: a bare connect on a TLS
+// port is a client that said nothing, which the server logs as a failed
+// handshake every round. One that accepts the connection but does not speak
+// TLS is there, and the words say what is wrong with it.
+func TestAnHttpsTargetIsAskedForAHandshake(t *testing.T) {
+	rt := newRouter(t,
+		pathRoute("tls", "tls", 1, "/a/**", "https://billing.acme.example"),
+		pathRoute("plain", "plain", 2, "/b/**", "https://legacy.acme.example"),
+	)
+	fn := &fakeNet{plain: map[string]bool{"legacy.acme.example:443": true}}
+	rt.CheckTargets(context.Background(), TargetCheck{Dial: fn.dial, Proxy: noProxy})
+	h := rt.Health()
+	if h["tls"].Target != TargetUp || h["tls"].TargetWhy != "answers" {
+		t.Errorf("a TLS target reads %+v", h["tls"])
+	}
+	if h["plain"].Target != TargetUp || !strings.HasPrefix(h["plain"].TargetWhy, "answers, but not in TLS") {
+		t.Errorf("a target that does not speak TLS reads %+v", h["plain"])
+	}
+}
+
+// A name served from a developer's machine is not connected to: the
+// connect would travel the tunnel and knock on the developer's port. Its
+// state is who serves it - even while the runtime still counts replicas.
+func TestANameServedFromADevelopersMachineIsNotDialled(t *testing.T) {
+	rt := newRouter(t,
+		pathRoute("plugged", "plugged", 1, "/a/**", "https://flight-doc.canopy.svc:8443"),
+		pathRoute("other", "other", 2, "/b/**", "https://flight-doc-ui.canopy.svc:8443"),
+	)
+	fn := &fakeNet{}
+	since := time.Unix(1_800_000_000, 0)
+	rt.CheckTargets(context.Background(), TargetCheck{
+		Discover: func(context.Context) discovery.Result {
+			return discovery.Result{Source: "kubernetes", Services: []discovery.Service{
+				{Name: "flight-doc", Names: []string{"flight-doc", "flight-doc.canopy.svc"}, Ready: 1, Wanted: 1, Reachable: true, Counted: true},
+			}}
+		},
+		Dial: fn.dial, Proxy: noProxy,
+		Served: func() []ServedName { return []ServedName{{Name: "flight-doc", Who: "admin", Since: since}} },
+	})
+	h := rt.Health()["plugged"]
+	if fn.dialed["flight-doc.canopy.svc:8443"] != 0 {
+		t.Errorf("the served name was dialled: %v", fn.dialed)
+	}
+	if h.Target != TargetUp || h.TargetWhy != "served from admin's machine" || h.Served == nil ||
+		h.Served.Who != "admin" || h.Served.Since != since.Unix() || h.Replicas != nil {
+		t.Errorf("the served name reads %+v (served %+v)", h, h.Served)
+	}
+	if o := rt.Health()["other"]; o.Served != nil || fn.dialed["flight-doc-ui.canopy.svc:8443"] != 1 {
+		t.Errorf("a name that only starts like it was taken for it: %+v, dialled %v", o, fn.dialed)
+	}
+}
+
+// The route writes the name its own way; the served name may carry its
+// namespace or not.
+func TestServedForMatchesEveryWayOfWritingTheName(t *testing.T) {
+	served := []ServedName{{Name: "checkout"}, {Name: "api.shop"}}
+	for host, want := range map[string]string{
+		"checkout": "checkout", "checkout.canopy": "checkout", "checkout.canopy.svc": "checkout",
+		"checkout.canopy.svc.cluster.local": "checkout", "CHECKOUT.canopy.svc.": "checkout",
+		"api.shop.svc": "api.shop", "api.shop": "api.shop", "api.other.svc": "",
+		"checkout-ui.canopy.svc": "", "checkouts": "",
+	} {
+		s, ok := servedFor(host, served)
+		if (want == "") == ok || s.Name != want && want != "" {
+			t.Errorf("%s: got %q %v, want %q", host, s.Name, ok, want)
+		}
 	}
 }

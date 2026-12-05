@@ -96,6 +96,7 @@ Each route in the Routes list carries a **heart**, and the reason in its tooltip
 | Green | every replica of the service is ready, or an external host accepts a connection |
 | Orange | some replicas are ready, not all: the service answers, on less than it was given |
 | Red, broken | none is ready, none is wanted (scaled to zero), the host refuses, or the circuit is open |
+| Laptop | a developer's machine answers for the service ([plug](/docs/operations/plug)): nothing is connected to, and the tooltip says whose machine |
 
 For a service the runtime runs, the row also says **how many replicas are ready**
 (`2/3`, beside the name) and **which image they run** (after the upstream: the tag,
@@ -119,11 +120,19 @@ The gateway does not ask the runtime on a schedule: it **listens** to it.
   happened meanwhile is missed.
 
 What no event can tell is an **external host** going away. Those are checked with a
-plain TCP connect every 30 seconds, with a 2 second timeout: a connect and nothing
-more, no HTTP request, so nothing lands in the service's logs or counts against its
-limits. Behind an `HTTP_PROXY`, the proxy is what gets dialled. A gateway with no
-external target runs no timer at all. An external service never shows replicas or
-images: they are not the gateway's business.
+TCP connect every 30 seconds, with a 2 second timeout, and no HTTP request: nothing
+lands in the service's access log or counts against its limits. On an `https://`
+route the connect goes on to the **TLS handshake** before it is closed, so a TLS
+server does not log a client that connected and said nothing. A host that accepts the
+connection but does not speak TLS is still there, and its tooltip says
+`answers, but not in TLS`. Behind an `HTTP_PROXY`, the proxy is what gets dialled.
+A gateway with no external target runs no timer at all. An external service never
+shows replicas or images: they are not the gateway's business.
+
+A name **served from a developer's machine** ([plug](/docs/operations/plug)) is not checked at
+all: the gateway's own agent answers for it, and a connect would only travel the tunnel
+to the developer's port. The route shows a laptop, and the Topology a **plugged**
+badge, with whose machine and since when.
 
 An open circuit is a target down, whatever the runtime or the connect said: real
 traffic wins.

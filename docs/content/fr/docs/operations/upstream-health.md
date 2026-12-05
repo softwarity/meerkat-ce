@@ -101,6 +101,7 @@ Dans la liste Routes, chaque route porte un **cœur**, avec la raison dans son i
 | Vert | toutes les répliques du service sont prêtes, ou un hôte externe accepte une connexion |
 | Orange | une partie des répliques est prête, pas toutes : le service répond, avec moins que ce qu'on lui a donné |
 | Rouge, brisé | aucune n'est prête, aucune n'est demandée (mis à zéro), l'hôte refuse, ou le circuit est ouvert |
+| Ordinateur portable | la machine d'un développeur répond pour le service ([plug](/docs/operations/plug)) : rien n'est contacté, et l'infobulle dit sur quelle machine |
 
 Pour un service que le runtime exécute, la ligne indique aussi **combien de répliques
 sont prêtes** (`2/3`, à côté du nom) et **quelle image elles exécutent** (après
@@ -125,12 +126,20 @@ La gateway n'interroge pas le runtime à intervalle régulier : elle l'**écoute
   s'est passé entre-temps n'est perdu.
 
 Ce qu'aucun événement ne peut dire, c'est qu'un **hôte externe** a disparu. Ceux-là sont
-vérifiés par une simple connexion TCP toutes les 30 secondes, avec un timeout de
-2 secondes : une connexion et rien d'autre, aucune requête HTTP, donc rien n'apparaît
-dans les journaux du service ni ne compte dans ses limites. Derrière un `HTTP_PROXY`,
-c'est le proxy qui est contacté. Une gateway sans cible externe ne fait tourner aucun
-minuteur. Un service externe n'affiche jamais de répliques ni d'images : ce n'est pas
-l'affaire de la gateway.
+vérifiés par une connexion TCP toutes les 30 secondes, avec un timeout de 2 secondes, et
+sans requête HTTP : rien n'apparaît dans le journal d'accès du service ni ne compte dans
+ses limites. Sur une route `https://`, la connexion va jusqu'à la **poignée de main TLS**
+avant d'être fermée : un serveur TLS ne journalise donc pas un client qui se serait
+connecté sans rien dire. Un hôte qui accepte la connexion sans parler TLS est bien là, et
+son infobulle dit `answers, but not in TLS`. Derrière un `HTTP_PROXY`, c'est le proxy qui
+est contacté. Une gateway sans cible externe ne fait tourner aucun minuteur. Un service
+externe n'affiche jamais de répliques ni d'images : ce n'est pas l'affaire de la gateway.
+
+Un nom **servi depuis la machine d'un développeur** ([plug](/docs/operations/plug)) n'est pas
+vérifié du tout : c'est l'agent de la gateway qui répond pour lui, et une connexion ne
+ferait que traverser le tunnel jusqu'au port du développeur. La route montre un
+ordinateur portable, et la Topologie un badge **plugged**, avec la machine et depuis
+quand.
 
 Un circuit ouvert équivaut à une cible indisponible, quoi qu'aient dit le runtime ou la
 connexion : le trafic réel l'emporte.

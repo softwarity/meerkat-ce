@@ -24,7 +24,7 @@
                they colour, and the image they run under the name. -->
           <span class="heart-slot">
             @if (heart(r); as h) {
-              <mat-icon class="heart" [class]="h.state" [matTooltip]="h.tip" matTooltipClass="tooltip-lines">{{ h.state === 'down' ? 'heart_broken' : 'favorite' }}</mat-icon>
+              <mat-icon class="heart" [class]="h.state" [matTooltip]="h.tip" matTooltipClass="tooltip-lines">{{ h.icon }}</mat-icon>
             }
             @if (replicas(r); as n) {<span class="replicas mono">{{ n }}</span>}
           </span>

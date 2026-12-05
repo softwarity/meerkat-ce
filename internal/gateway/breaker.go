@@ -254,7 +254,7 @@ func (rt *Router) Health() map[string]RouteHealth {
 		}
 		rh := out[c.id]
 		if t, ok := rt.targets.get(c.id); ok {
-			rh.Target, rh.TargetWhy, rh.TargetAt, rh.Replicas = t.State, t.Why, t.At, t.Replicas
+			rh.Target, rh.TargetWhy, rh.TargetAt, rh.Replicas, rh.Served = t.State, t.Why, t.At, t.Replicas, t.Served
 		}
 		// Read on the spot rather than waiting for the next round: a circuit
 		// that just opened is news now.
@@ -341,4 +341,7 @@ type RouteHealth struct {
 	// anything found out by a connect - an external host above all, whose
 	// replicas are nobody's business here.
 	Replicas *Replicas `json:"replicas,omitempty"`
+	// Served says a developer's machine answers for the target (plug): who,
+	// and since when. The target is then not connected to at all.
+	Served *ServedBy `json:"served,omitempty"`
 }

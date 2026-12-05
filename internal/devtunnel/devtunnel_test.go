@@ -321,3 +321,30 @@ func TestTheRecordedPlugAddressWins(t *testing.T) {
 		t.Fatalf("nothing recorded, no runtime: %s:%d", host, port)
 	}
 }
+
+// The gateway's target check hears when the served names change, and only
+// then: another node repeating its list every few seconds is not news.
+func TestTheServedNamesTellWhenTheyChange(t *testing.T) {
+	reg := NewRegistry(events.NewHub())
+	var told atomic.Int32
+	reg.OnChange(func() { told.Add(1) })
+	reg.Set(Served{Name: "checkout", Who: "ada"})
+	if told.Load() != 1 {
+		t.Fatalf("serving a name told %d times", told.Load())
+	}
+	reg.Drop("checkout")
+	reg.Drop("checkout") // already gone: nothing to say
+	if told.Load() != 2 {
+		t.Fatalf("dropping a name told %d times", told.Load())
+	}
+	now := time.Now()
+	reg.Report("node-b", []Served{{Name: "orders", Who: "bob"}}, now)
+	reg.Report("node-b", []Served{{Name: "orders", Who: "bob"}}, now.Add(5*time.Second))
+	if told.Load() != 3 {
+		t.Fatalf("a repeated report was told: %d", told.Load())
+	}
+	reg.Report("node-b", nil, now.Add(10*time.Second))
+	if told.Load() != 4 {
+		t.Fatalf("a node that stopped serving was not told: %d", told.Load())
+	}
+}

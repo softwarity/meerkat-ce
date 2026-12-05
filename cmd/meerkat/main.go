@@ -805,7 +805,19 @@ func run(o options) error {
 	// what say a target lost a replica or changed image.
 	runtime := discovery.NewWatcher()
 	go runtime.Run(ctx)
-	go router.WatchTargets(ctx, gateway.DefaultTargetCheck(runtime, routeHealth.Flipped))
+	targetCheck := gateway.DefaultTargetCheck(runtime, routeHealth.Flipped)
+	// A name served from a developer's machine is not connected to: who
+	// serves it is the target's state. Its change is a new round at once.
+	targetCheck.Served = func() []gateway.ServedName {
+		live := served.List()
+		out := make([]gateway.ServedName, 0, len(live))
+		for _, s := range live {
+			out = append(out, gateway.ServedName{Name: s.Name, Who: s.Who, Since: s.Since})
+		}
+		return out
+	}
+	served.OnChange(router.RecheckTargets)
+	go router.WatchTargets(ctx, targetCheck)
 	// The routing plane's readers and the application's: who the endpoints
 	// behind these topics answer.
 	routing := func(p live.Perimeter) bool { return p.Traffic }

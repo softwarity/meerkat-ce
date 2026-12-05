@@ -226,7 +226,14 @@ const LANE_CLEAR = 6;
           <mat-icon [class]="'kind ' + v.state" aria-hidden="true">{{ v.ui ? 'web' : 'api' }}</mat-icon>
           <span class="name" [title]="routeNames(v)">{{ routeNames(v) }}</span>
         </span>
-        <span [class]="'ratio ' + v.state" [matTooltip]="stateTip(v)">{{ ratio(v) }}</span>
+        @if (v.served) {
+          <span class="ratio served" [matTooltip]="stateTip(v)">
+            <mat-icon aria-hidden="true">laptop_mac</mat-icon>
+            <span i18n="@@Plugged">plugged</span>
+          </span>
+        } @else {
+          <span [class]="'ratio ' + v.state" [matTooltip]="stateTip(v)">{{ ratio(v) }}</span>
+        }
       </span>
       <span class="row addr">
         <span class="mono label line2" [title]="v.address">{{ v.address }}</span>
@@ -410,6 +417,18 @@ const LANE_CLEAR = 6;
       }
       .ratio.down {
         --c: var(--mat-sys-error);
+      }
+      /* A developer's machine answers for it (plug): nothing is connected to. */
+      .ratio.served {
+        --c: var(--mat-sys-tertiary);
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .ratio.served mat-icon {
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
       }
       .node.extra {
         border: 2px dashed var(--mat-sys-tertiary);
@@ -645,6 +664,11 @@ export class TopologyPageComponent {
   // The words behind the mark: the state, and for one that does not answer,
   // why and since when.
   protected stateTip(v: InfraService): string {
+    if (v.served && v.state !== 'down') {
+      const why = v.why || $localize`:@@Served_from_a_developer_machine:served from a developer's machine`;
+      const since = v.served.since ? zoned(v.served.since, this.zone(), 'long') : '';
+      return since ? $localize`:@@Infra_served_since:Plugged: ${why}:why: since ${since}:since:` : $localize`:@@Infra_served:Plugged: ${why}:why:`;
+    }
     const label = this.stateLabel(v);
     return v.state === 'down' ? `${label}: ${this.detail(v)}` : label;
   }
