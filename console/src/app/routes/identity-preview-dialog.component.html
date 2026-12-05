@@ -60,6 +60,24 @@
         </mat-expansion-panel>
       }
     }
+
+    @if (d.page; as p) {
+      <!-- The page beside the token: what the application's own scripts read,
+           under the same names its server gets. -->
+      <h3 class="page-title" i18n="@@Identity_preview_page">On the page</h3>
+      <table class="hdrs">
+        <tr>
+          <td class="k" i18n="@@Roles">Roles</td>
+          <td class="v">{{ p.roles.join(' ') }}</td>
+        </tr>
+        @for (f of p.fields; track f.field) {
+          <tr>
+            <td class="k">{{ f.name }}</td>
+            <td class="v">{{ f.value }}</td>
+          </tr>
+        }
+      </table>
+    }
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">

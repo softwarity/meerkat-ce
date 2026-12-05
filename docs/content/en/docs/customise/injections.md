@@ -43,7 +43,7 @@ under a prefix would then resolve every URL from the root.
 ### Add a block
 
 1. Open **Infra, Routes**, open the route, and make sure its **UI** box is ticked.
-2. Open the **Custom** section. Under **Injections**, click **Add** and choose **CSS, written
+2. Open the **Page** section. Under **Injections**, click **Add** and choose **CSS, written
    here**, **CSS file**, **JavaScript, written here** or **JavaScript file**.
 3. Write the code (**Write it**), or upload the file.
 4. Choose **Where**: **Start of the head**, **End of the head** or **End of the body**. For
@@ -52,12 +52,12 @@ under a prefix would then resolve every URL from the root.
 6. Check: open the application through the gateway, View source, and find your block at its
    place. A file is linked from the gateway's own path.
 
-On a UI route, the **Custom** section holds an ordered list of blocks. Each is CSS or JavaScript,
+On a UI route, the **Page** section holds an ordered list of blocks. Each is CSS or JavaScript,
 written there or uploaded as a file, and placed at the start of the head, at its end, or at the end of
 the body; the list is the order within each place. Written CSS rides a `<style>` tag, written
 JavaScript a `<script>` tag, both verbatim; a file is linked from the gateway's own path.
 
-![The Custom section of a route: a CSS block written here and a JavaScript file, each with its place, its toggle and its bin](img/console/route-editor-custom.webp)
+![The Page section of a route: the roles and the user info stamped on body, the facts Identity declares, then a CSS block written here and a JavaScript file, each with its place, its toggle and its bin](img/console/route-editor-custom.webp)
 
 Each block has a **toggle** on its line. Off, the block stays on the route - its code or its file
 kept - and leaves the page, and its file is no longer served; on again, it is back where it was.
@@ -88,8 +88,8 @@ The session's **effective roles** can be stamped onto the served HTML, **server-
 client JavaScript, no call home. Your CSS can then hide or show elements by role with nothing but
 a selector.
 
-It is set in the route's **User info** section: tick **Inject the user's roles**, and choose
-**As**:
+It is set in the route's **Page** section, under **Roles on the page**: tick **Inject the user's
+roles**, and choose **As**:
 
 | As | Default name | Result for a person holding `BILLING` and `OPS` |
 |---|---|---|
@@ -104,12 +104,36 @@ With roles as classes on `body`, this hides the refund button from whoever does 
 body:not(.BILLING_ADMIN) .refund { display: none; }
 ```
 
-The same section stamps the user's own facts, with **Inject the user info**, as **attributes on
-a tag** or **meta tags**: `username`, `userid`, `fullname`, `email`, `tenant`, `tenantid`,
-`timezone`, `currency` and `locale`, plus the custom fields your installation declares. Each is
-written under a name you choose, by default the field itself: `tenantid="acme"`. A fact the
-person does not have is left out: no time zone chosen on the profile, no time zone attribute, and
-the page uses the browser's.
+### Under the application's names
+
+Without a role mapping the page carries the catalogue's names. A route with a **Role mapping**
+carries its application's instead, the ones its token carries for the same person: someone holding
+`orders-admin`, mapped from `ROLE_ADMIN`, gets `<body class="ROLE_ADMIN">`. A front end then tests
+the same names as the API behind it, whatever the catalogue calls them. Only the mapped roles are
+written, as in the token.
+
+A front end with no OpenAPI spec of its own names its roles in its own **Role mapping** section:
+tick a catalogue role, and give it the name the application tests. See [the roles the application declares](/docs/access/endpoint-security#the-roles-the-application-declares).
+
+### The user's facts
+
+The same section stamps the user's own facts, under **User info on the page**, with **Inject the
+user info**, as **attributes on a tag** or **meta tags**. Which facts, and under which names, is
+the route's **Identity** section: the facts ticked there (`username`, `userid`, `fullname`,
+`email`, `tenant`, `tenantid`, `timezone`, `currency`, `locale`, and the custom fields your
+installation declares), each under the name Identity gives it, by default the field itself:
+`tenantid="acme"`. The page and the service behind it read one vocabulary. A name a page cannot
+carry as an attribute, a claim named by a URL, falls back to the field's own. A fact the person
+does not have is left out: no time zone chosen on the profile, no time zone attribute, and the page
+uses the browser's.
+
+**Preview the page**, in the same section, shows what a page carries for a sample user: its
+roles and its facts, under their names.
+
+> [!NOTE]
+> Before 1.32 the page had its own list of facts, each under its own name. A route saved or
+> exported that way is still read: on a route whose Identity declared nothing, the list becomes
+> its Identity; otherwise Identity speaks for the page, and the old list is dropped.
 
 A CSS rule that hides an element is a convenience, not a protection: whoever opens the page can
 show it again. What a person may do is decided by the route's security and by the application.

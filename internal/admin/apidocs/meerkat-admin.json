@@ -415,7 +415,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Each role the spec declares (e.g. ROLE_ADMIN) to the role that grants it here."
+            "description": "The application's role names (e.g. ROLE_ADMIN, from its spec or typed by hand) to the catalogue role that grants each. The token's .Declared and the pages of a UI route both read the application's names through it. Allowed on a route without a spec."
           }
         },
         "description": "The route's OpenAPI spec and its operation rules."
@@ -542,19 +542,12 @@
           "tag": {
             "type": "string",
             "description": "Target tag, default body."
-          },
-          "fields": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Field to attribute or meta name (empty: the field name). Fields: username, userid, fullname, email, tenant, tenantid, timezone, locale, or a custom field."
           }
         },
         "required": [
           "enabled"
         ],
-        "description": "Puts facts about the signed-in user on the page."
+        "description": "Puts facts about the signed-in user on the page: the ones the route's identity declares, under their names there."
       },
       "UserButton": {
         "type": "object",
@@ -1368,10 +1361,41 @@
           "mechanism": {
             "type": "string",
             "enum": [
+              "",
               "headers",
               "jwt",
-              "signed-jwt"
+              "signed-jwt",
+              "oidc"
             ]
+          },
+          "page": {
+            "type": "object",
+            "description": "With page true: what a UI route's pages would carry, the role names and the facts under their names.",
+            "properties": {
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           },
           "headers": {
             "type": "array",
@@ -16727,6 +16751,17 @@
                   },
                   "identity": {
                     "$ref": "#/components/schemas/IdentityForward"
+                  },
+                  "page": {
+                    "type": "boolean",
+                    "description": "Also show what the route's pages would carry."
+                  },
+                  "roleMap": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "The route's role mapping, read for the page's role names."
                   }
                 }
               }

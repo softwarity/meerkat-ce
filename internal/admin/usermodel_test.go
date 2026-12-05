@@ -212,13 +212,15 @@ func TestTheRoutesFollowTheModel(t *testing.T) {
 	}
 }
 
-// The page stamp loses a removed field too, and keeps the others.
+// The page stamp loses a removed field too, and keeps the others: a page reads
+// what Identity declares, so a route that forwards nothing and only stamps its
+// pages follows the model the same way.
 func TestARemovedFieldLeavesThePage(t *testing.T) {
-	r := store.Route{UI: &store.RouteUI{UserInfo: &store.UserInfoConfig{Enabled: true,
-		Fields: map[string]string{"username": "", "costCenter": "data-cc"}}}}
+	r := store.Route{UI: &store.RouteUI{UserInfo: &store.UserInfoConfig{Enabled: true}},
+		Identity: &store.IdentityForward{Attributes: []store.IdentityAttr{{Field: "username"}, {Field: "costCenter", As: "data-cc"}}}}
 	got, moved := followedRoute(r, nil, map[string]bool{"costCenter": true})
-	if !moved || len(got.UI.UserInfo.Fields) != 1 || r.UI.UserInfo.Fields["costCenter"] == "" {
-		t.Fatalf("moved=%v, fields=%v, original=%v", moved, got.UI.UserInfo.Fields, r.UI.UserInfo.Fields)
+	if !moved || len(got.Identity.Attributes) != 1 || len(r.Identity.Attributes) != 2 {
+		t.Fatalf("moved=%v, attributes=%v, original=%v", moved, got.Identity.Attributes, r.Identity.Attributes)
 	}
 }
 

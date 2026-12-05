@@ -254,26 +254,6 @@ func followedRoute(r store.Route, added []string, gone map[string]bool) (store.R
 		id.Attributes = attrs
 		r.Identity = &id
 	}
-	if r.UI != nil && r.UI.UserInfo != nil {
-		var kept map[string]string
-		for field, name := range r.UI.UserInfo.Fields {
-			if gone[field] {
-				moved = true
-				continue
-			}
-			if kept == nil {
-				kept = map[string]string{}
-			}
-			kept[field] = name
-		}
-		if moved {
-			ui := *r.UI
-			info := *ui.UserInfo
-			info.Fields = kept
-			ui.UserInfo = &info
-			r.UI = &ui
-		}
-	}
 	return r, moved
 }
 

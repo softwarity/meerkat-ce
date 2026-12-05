@@ -181,10 +181,12 @@ cadenas pour une exigence bearer mais jamais ses rôles.
 **Declared roles**, dans l'en-tête de l'écran, liste tous les rôles que la spec
 nomme et rattache chacun au catalogue :
 
-- **New role** : créé dans le catalogue avec un préfixe (le nom de la route et un
-  tiret par défaut, `orders-ROLE_ADMIN`) et une étiquette (le nom de la route par
-  défaut) ;
-- **un rôle existant** : qui le détient détient le rôle de l'application ;
+- **un rôle existant** : qui le détient détient le rôle de l'application. Un rôle
+  déclaré part sur le rôle du catalogue du même nom, quand il existe ;
+- **un rôle créé depuis sa ligne** : le bouton **+** à côté ouvre une fenêtre qui
+  crée un rôle du catalogue au nom que vous voulez, le préfixe de la route
+  (`orders-`) et son étiquette (`orders`) préremplis, avec une description. Une
+  fois créé, la ligne y est rattachée, et toutes les autres peuvent le choisir ;
 - **Not mapped** : jamais transmis.
 
 ![Les rôles que l'application déclare, chacun rattaché à un rôle du catalogue](img/console/endpoint-declared-roles.webp)
@@ -199,3 +201,22 @@ les autres rôles du catalogue restent à la maison. L'expression des rôles
 derrière est `{{.Roles | .Declared | join ","}}` ; `.Declared` se compose avec les
 autres verbes, donc `{{.Roles | .Declared | json}}` envoie les mêmes rôles en
 tableau JSON.
+
+### Les mêmes noms sur les pages
+
+La table est le vocabulaire de l'application, et la route le parle partout : une
+route UI qui inscrit les rôles sur ses pages (voir
+[styler selon les rôles du visiteur](/docs/customise/injections)) écrit les noms
+rattachés que la personne détient, `<body class="ROLE_ADMIN">`, ceux que porte son
+jeton. Un front teste le même `ROLE_ADMIN` que l'API derrière lui.
+
+La même table se règle dans la section **Role mapping** de la route, sous
+Identity, sur toute route, avec ou sans spec : les rôles du catalogue, une case
+pour cocher ceux que l'application connaît et le nom qu'elle donne à chacun, avec
+un filtre pour les trouver dans un long catalogue. Un front, qui n'a en général
+pas de spec à lui, y coche le rôle du catalogue que son API rattache et le nomme
+`ROLE_ADMIN` : le front et son API lisent alors le même nom pour la même
+personne. Un nom que la spec déclare et que personne ne porte encore est proposé
+à la saisie.
+
+![La section Role mapping d'un front : deux rôles du catalogue cochés, BILLING en ROLE_USER et BILLING_ADMIN en ROLE_ADMIN, avec le filtre et les tags au-dessus](img/console/route-editor-rolemap.webp)

@@ -120,7 +120,7 @@ Trois mécanismes traduisent, chacun à sa place :
 | Où | Ce qu'il traduit | Pour aller plus loin |
 |---|---|---|
 | Une autorité (LDAP, OIDC, SAML) | les groupes avec lesquels une personne arrive, en rôles du catalogue | [Authentification](/docs/auth/overview) |
-| La spec OpenAPI d'une route | les rôles que l'application déclare, vers des rôles du catalogue (`roleMap`) | [Sécurité par endpoint](/docs/access/endpoint-security#les-rles-que-lapplication-dclare) |
+| Le **Role mapping** d'une route | les noms que l'application donne à ses rôles (de sa spec OpenAPI ou saisis), vers des rôles du catalogue (`roleMap`), pour son jeton et ses pages | [Sécurité par endpoint](/docs/access/endpoint-security#les-rles-que-lapplication-dclare) |
 | L'Identity d'une route, attribut `roles` | ce qui est envoyé : filtré, renommé, joint, ou réduit à une seule valeur | [La forme des rôles](/docs/auth/service-jwt#la-forme-des-rles) |
 
 Le troisième est une expression, lue comme un pipeline : `.Keep`, `.Drop` et

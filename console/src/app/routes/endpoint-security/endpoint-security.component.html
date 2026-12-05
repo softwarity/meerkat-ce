@@ -327,6 +327,7 @@
             [roles]="roles()"
             [rolesReadable]="rolesReadable()"
             (saved)="mappingSaved($event)"
+            (roleCreated)="roles.update((rs) => [...rs, $event])"
           />
         </section>
       </div>

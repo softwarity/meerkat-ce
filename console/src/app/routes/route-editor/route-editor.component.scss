@@ -228,26 +228,20 @@ app-form-field.height-field {
   font-size: 0.88rem;
   max-width: 560px;
 }
-/* user-info per-field rows: checkbox + its attribute/meta name. A grid, so
-   the names line up behind the LONGEST fact (employeeNumber) instead of a
-   fixed width it overflows; the row gap clears the outlined label floating
-   above each field. */
-.field-rows {
-  display: grid;
-  grid-template-columns: max-content 220px;
-  column-gap: 14px;
-  row-gap: 12px;
+/* The facts a page carries, under their names: chosen in Identity, listed
+   here so the Page section says what lands without opening it. */
+.page-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 4px 0 8px;
 }
-.field-row {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-.field-row mat-form-field,
-.field-row app-form-field {
-  grid-area: 1 / 2;
-  width: 220px;
+.page-fact {
+  font-family: var(--mk-mono);
+  font-size: 0.82rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--mat-sys-surface-container-high);
 }
 .id-hint {
   margin-top: 12px;
@@ -519,13 +513,7 @@ mat-selection-list .ui-toggle {
   border-radius: 6px;
   padding: 0 6px;
 }
-/* On the field, in the same cell: the grid stacks them. */
-.field-row app-ee-lock {
-  grid-area: 1 / 2;
-  justify-self: center;
-  justify-content: center;
-  z-index: 1;
-}
+
 
 // The Locales section owns the panel's height so that ONE thing scrolls: the
 // list of languages. Full or not, it takes the whole area above the forwarding
@@ -782,4 +770,46 @@ mat-slide-toggle.switch {
 }
 .strays {
   font-size: 0.9rem;
+}
+
+/* Role mapping: the catalogue role and the name the application gives it, a
+   two-column table like Identity's, so the names line up behind the longest
+   role. */
+.rolemap-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rolemap-pane > :not(.role-rows) {
+  flex: none;
+}
+.role-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding-inline-end: 4px;
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: max-content 272px;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+}
+.role-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.role-filter {
+  width: 272px;
+}
+.role-gone {
+  color: var(--mat-sys-error);
+}
+/* Its panel opens in the overlay: the element itself must not take a cell of
+   the two-column grid, or every row after the first shifts by one. */
+.role-rows mat-autocomplete {
+  display: none;
 }

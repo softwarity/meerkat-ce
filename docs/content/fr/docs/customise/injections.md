@@ -45,7 +45,7 @@ URL depuis la racine.
 ### Ajouter un bloc
 
 1. Ouvrez **Infra, Routes**, ouvrez la route, et vérifiez que sa case **UI** est cochée.
-2. Ouvrez la section **Custom**. Sous **Injections**, cliquez sur **Add** et choisissez
+2. Ouvrez la section **Page**. Sous **Injections**, cliquez sur **Add** et choisissez
    **CSS, written here**, **CSS file**, **JavaScript, written here** ou **JavaScript file**.
 3. Écrivez le code (**Write it**), ou téléversez le fichier.
 4. Choisissez **Where** : **Start of the head**, **End of the head** ou **End of the body**. Pour
@@ -54,14 +54,14 @@ URL depuis la racine.
 6. Vérifiez : ouvrez l'application à travers la gateway, affichez la source, et trouvez votre
    bloc à sa place. Un fichier est lié depuis le chemin propre de la gateway.
 
-Sur une route UI, la section **Custom** contient une liste ordonnée de blocs. Chacun est du
+Sur une route UI, la section **Page** contient une liste ordonnée de blocs. Chacun est du
 CSS ou du JavaScript, écrit sur place ou téléversé en fichier, et placé au début de l'en-tête,
 à sa fin, ou à la fin du corps ; la liste fait l'ordre à l'intérieur de chaque place. Le CSS
 écrit est transporté dans une balise `<style>`, le JavaScript écrit dans une balise
 `<script>`, l'un et l'autre tels quels ; un fichier est lié depuis le chemin propre de la
 gateway.
 
-![La section Custom d'une route : un bloc CSS écrit sur place et un fichier JavaScript, chacun avec sa place, son interrupteur et sa corbeille](img/console/route-editor-custom.webp)
+![La section Page d'une route : les rôles et les infos de l'utilisateur posés sur body, les faits que déclare Identity, puis un bloc CSS écrit sur place et un fichier JavaScript, chacun avec sa place, son interrupteur et sa corbeille](img/console/route-editor-custom.webp)
 
 Chaque bloc a un **interrupteur** sur sa ligne. Éteint, le bloc reste sur la route - son
 code ou son fichier gardé - et sort de la page, et son fichier n'est plus servi ; rallumé,
@@ -94,8 +94,8 @@ Les **rôles effectifs** de la session peuvent être inscrits dans le HTML servi
 serveur**. Aucun JavaScript côté client, aucun appel de retour vers la gateway. Votre CSS peut
 alors masquer ou afficher des éléments selon le rôle, avec un simple sélecteur.
 
-Cela se règle dans la section **User info** de la route : cochez **Inject the user's roles**, et
-choisissez **As** :
+Cela se règle dans la section **Page** de la route, sous **Roles on the page** : cochez **Inject
+the user's roles**, et choisissez **As** :
 
 | As | Nom par défaut | Résultat pour une personne qui détient `BILLING` et `OPS` |
 |---|---|---|
@@ -110,12 +110,37 @@ détient pas `BILLING_ADMIN` :
 body:not(.BILLING_ADMIN) .refund { display: none; }
 ```
 
-La même section inscrit les informations propres à l'utilisateur, avec **Inject the user
-info**, en **attributes on a tag** ou en **meta tags** : `username`, `userid`, `fullname`,
-`email`, `tenant`, `tenantid`, `timezone`, `currency` et `locale`, plus les champs personnalisés
-que déclare votre installation. Chacune s'écrit sous un nom de votre choix, par défaut le champ
-lui-même : `tenantid="acme"`. Une information que la personne n'a pas est omise : sans fuseau
-choisi sur son profil, pas d'attribut de fuseau, et la page prend celui du navigateur.
+### Sous les noms de l'application
+
+Sans table de correspondance, la page porte les noms du catalogue. Une route qui a un **Role
+mapping** porte ceux de son application, ceux que son jeton porte pour la même personne : qui
+détient `orders-admin`, rattaché à `ROLE_ADMIN`, reçoit `<body class="ROLE_ADMIN">`. Un front teste
+alors les mêmes noms que l'API derrière lui, quel que soit leur nom dans le catalogue. Seuls les
+rôles rattachés sont écrits, comme dans le jeton.
+
+Un front sans spec OpenAPI à lui nomme ses rôles dans sa propre section **Role mapping** :
+cochez un rôle du catalogue, et donnez-lui le nom que l'application teste. Voir [les rôles que l'application déclare](/docs/access/endpoint-security#les-rles-que-lapplication-dclare).
+
+### Les informations de l'utilisateur
+
+La même section inscrit les informations propres à l'utilisateur, sous **User info on the page**,
+avec **Inject the user info**, en **attributes on a tag** ou en **meta tags**. Lesquelles, et sous
+quels noms, c'est la section **Identity** de la route : les informations cochées là (`username`,
+`userid`, `fullname`, `email`, `tenant`, `tenantid`, `timezone`, `currency`, `locale`, et les
+champs personnalisés que déclare votre installation), chacune sous le nom qu'Identity lui donne,
+par défaut le champ lui-même : `tenantid="acme"`. La page et le service derrière lisent un seul
+vocabulaire. Un nom qu'une page ne peut pas porter en attribut, un claim nommé par une URL, revient
+au nom du champ. Une information que la personne n'a pas est omise : sans fuseau choisi sur son
+profil, pas d'attribut de fuseau, et la page prend celui du navigateur.
+
+**Preview the page**, dans la même section, montre ce que porte une page pour un utilisateur
+fictif : ses rôles et ses informations, sous leurs noms.
+
+> [!NOTE]
+> Avant la 1.32, la page avait sa propre liste d'informations, chacune sous son propre nom. Une
+> route enregistrée ou exportée ainsi est toujours lue : sur une route dont l'Identity ne déclarait
+> rien, la liste devient son Identity ; sinon Identity parle pour la page, et l'ancienne liste est
+> abandonnée.
 
 Une règle CSS qui masque un élément est une commodité, pas une protection : quiconque ouvre la
 page peut l'afficher de nouveau. Ce qu'une personne a le droit de faire se décide dans la

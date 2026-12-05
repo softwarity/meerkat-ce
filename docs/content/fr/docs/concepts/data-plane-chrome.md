@@ -26,7 +26,7 @@ personne n'ouvre ses sources.
 | Bouton utilisateur | un Web Component `meerkat-user-button` : qui vous êtes, le tenant, la langue, la déconnexion | un interrupteur sur la route |
 | Portail de navigation | une barre `meerkat-portal-nav` qui liste les applications que cette personne peut ouvrir | le catalogue global en mode `portal` (Enterprise) ; elle remplace le bouton seul sur chaque page d'application, avec son propre menu et son sélecteur de thème : la section **User button** d'une route ne s'applique plus |
 | Marquage d'identité | les rôles et les champs de l'utilisateur écrits dans le balisage même de la page, côté serveur | un interrupteur sur la route, champ par champ |
-| CSS et JS personnalisés | les blocs de la section Custom de la route, écrits là ou téléversés en fichiers | au moins un bloc |
+| CSS et JS personnalisés | les blocs de la section Page de la route, écrits là ou téléversés en fichiers | au moins un bloc |
 | Point d'accroche de langue | une fonction que la gateway appelle quand le visiteur change de langue | une route dont la langue est transmise par script |
 
 Le bouton utilisateur donne aussi accès à ce que la gateway détient pour
@@ -141,11 +141,11 @@ ses utilisateurs, par Meerkat comme fournisseur OpenID : voir
 
 ## Votre propre CSS et JavaScript
 
-La section **Custom** de la route tient une liste de blocs. Chacun est du **CSS
+La section **Page** de la route tient une liste de blocs. Chacun est du **CSS
 ou du JavaScript**, **écrit dans la console** ou **téléversé en fichier**, et se
 place à l'un de trois endroits :
 
-![La section Custom de Billing : une feuille de style écrite dans la console en fin de head, et un script téléversé en fichier, différé en fin de body](img/console/route-editor-custom.webp)
+![La section Page de Billing : les rôles et les infos de l'utilisateur posés sur body, une feuille de style écrite dans la console en fin de head, et un script téléversé en fichier, différé en fin de body](img/console/route-editor-custom.webp)
 
 | Endroit | Où | À quoi il sert |
 |---|---|---|

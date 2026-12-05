@@ -58,12 +58,14 @@ import {
   RateLimit,
   Role,
   Route,
+  RouteOperations,
   RouteStray,
   SigningKeys,
   Tenant,
   User,
   USER_BUTTON_POSITIONS,
 } from "../../api.service";
+
 import {
   MaintenanceFilterComponent,
   RedirectFilterComponent,
@@ -192,11 +194,11 @@ type Section =
   | "modout"
   | "limits"
   | "identity"
+  | "rolemap"
   | "authforward"
   | "scheme"
   | "button"
   | "locales"
-  | "userinfo"
   | "tracing"
   | "custom";
 
@@ -210,6 +212,7 @@ const SECTIONS: Section[] = [
   "limits",
   "target",
   "identity",
+  "rolemap",
   "tracing",
   "modin",
   "modout",
@@ -217,13 +220,12 @@ const SECTIONS: Section[] = [
   "scheme",
   "button",
   "locales",
-  "userinfo",
   "custom",
 ];
 
 // Sections that only make sense for one route type - they show disabled (not
 // hidden) when the other type is selected.
-const UI_SECTIONS: Section[] = ["locales", "scheme", "button", "userinfo", "custom"];
+const UI_SECTIONS: Section[] = ["locales", "scheme", "button", "custom"];
 
 // Sections a route that answers BY ITSELF has no use for. This is not a
 // tidying preference: CompileFilters drops every request filter when the route
@@ -231,7 +233,7 @@ const UI_SECTIONS: Section[] = ["locales", "scheme", "button", "userinfo", "cust
 // itself, nothing is proxied") and identity forwarding compiles down to one.
 // Editing them on a redirect wrote settings the gateway throws away without
 // telling anyone but its log.
-const PROXY_SECTIONS: Section[] = ["modin", "identity", "authforward"];
+const PROXY_SECTIONS: Section[] = ["modin", "identity", "rolemap", "authforward"];
 
 // What the drawer calls each section, for the list of what is missing: a gap
 // has to say WHERE, and "predicates" is not what the reader sees on the left.
@@ -244,13 +246,13 @@ const SECTION_LABEL: Record<Section, string> = {
   modin: $localize`:@@Incoming:Incoming`,
   modout: $localize`:@@Outgoing:Outgoing`,
   identity: $localize`:@@Section_identity:Identity`,
+  rolemap: $localize`:@@Section_role_mapping:Role mapping`,
   authforward: $localize`:@@Section_auth_forward:Auth forward`,
   scheme: $localize`:@@Section_color_scheme:Color scheme`,
   button: $localize`:@@Section_user_button:User button`,
   locales: $localize`:@@Section_locales:Locales`,
-  userinfo: $localize`:@@Section_user_info:User info`,
   tracing: $localize`:@@Section_tracing:OpenTelemetry`,
-  custom: $localize`:@@Section_custom:Custom`,
+  custom: $localize`:@@Section_page:Page`,
 };
 
 // Where a brick's gap is edited, from the phase the catalogue gives it.
@@ -428,6 +430,10 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     specSource: r?.api?.spec?.type ?? "",
     specPath: r?.api?.spec?.path ?? "",
     specFilename: r?.api?.spec?.filename ?? "",
+    // The role mapping turned the way this screen shows it: per catalogue
+    // role, the names the application gives it (stored the other way round,
+    // application name to catalogue role). Only the ticked roles are here.
+    roleAs: roleAsOf(r?.api?.roleMap),
     // UI section
     schemeDriven: r?.ui?.scheme?.driven ?? false,
     schemeChrome: r?.ui?.scheme?.chrome ?? "",
@@ -457,17 +463,6 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     userInfoMode: (r?.ui?.userInfo?.mechanism || "attribute") as
       "attribute" | "meta",
     userInfoTag: r?.ui?.userInfo?.tag || "body",
-    // One row per stampable fact, ALL exposed by default on a fresh route.
-    // The name defaults to what Identity calls the fact, and to the field
-    // itself when Identity renames nothing - username stamps as username.
-    userInfoFields: Object.fromEntries(
-      [...PAGE_USER_FIELDS, ...custom].map((f) => {
-        const stored = r?.ui?.userInfo?.fields;
-        const enabled = stored ? f in stored : true;
-        const as = r?.identity?.attributes?.find((a) => a.field === f)?.as;
-        return [f, { enabled, name: stored?.[f] || as || f }];
-      }),
-    ) as Record<string, { enabled: boolean; name: string }>,
     btnEnabled: r?.ui?.userButton?.enabled ?? false,
     btnHeight: r?.ui?.userButton?.height ?? 24,
     btnPosition: r?.ui?.userButton?.position ?? "top-right",
@@ -520,6 +515,32 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     ) as Record<string, { selected: boolean; as: string; expr: string }>,
   };
 }
+
+// The stored mapping (application name to catalogue role) per catalogue role:
+// a role the application calls by two names shows both, comma separated.
+function roleAsOf(map: Record<string, string> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [app, role] of Object.entries(map ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    out[role] = out[role] ? `${out[role]}, ${app}` : app;
+  }
+  return out;
+}
+
+// And back: every name typed for a ticked role points at it.
+function roleMapOf(roleAs: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [role, names] of Object.entries(roleAs)) {
+    for (const app of splitRoleNames(names)) out[app] = role;
+  }
+  return out;
+}
+
+function splitRoleNames(names: string): string[] {
+  return names.split(",").map((n) => n.trim()).filter(Boolean);
+}
+
+// What an application may call a role: the gateway's declaredRoleOK.
+const APP_ROLE_OK = /^[A-Za-z0-9_.:/-]+$/;
 
 // Route editor - a side-drawer inspector (not a modal). Sections down the left,
 // one panel each. One signal form over the whole draft: scalars bind field by
@@ -745,6 +766,8 @@ export class RouteEditorComponent {
       let s = (
         previous && previous.source.ini === src.ini ? previous.value : src.ini
       ) as Section;
+      // User info was folded into Page: an old link lands where it went.
+      if ((s as string) === "userinfo") s = "custom";
       if (!SECTIONS.includes(s)) s = "target";
       if (!src.ui && UI_SECTIONS.includes(s)) s = "target";
       // Same reason as the UI ones: switching to a mode that answers by itself
@@ -871,9 +894,21 @@ export class RouteEditorComponent {
   // expression, which writes a header.
   protected readonly pageUserFields = computed(() => {
     const declared = this.draft().identityAttrs;
-    return [...PAGE_USER_FIELDS, ...this.customFields()].filter(
-      (f) => f !== "roles" && declared[f]?.selected && !this.prefsOff().has(f),
-    );
+    return [...PAGE_USER_FIELDS, ...this.customFields()]
+      .filter(
+        (f) =>
+          f !== "roles" &&
+          declared[f]?.selected &&
+          !this.frozen(f) &&
+          !this.prefsOff().has(f),
+      )
+      .map((field) => {
+        // The name Identity gives the fact, as the gateway reads it
+        // (gateway.PageFields): one a page cannot carry as an attribute - a
+        // claim named by a URL - falls back to the field's own.
+        const as = declared[field].as.trim();
+        return { field, name: as && /^[A-Za-z0-9_-]+$/.test(as) ? as : field };
+      });
   });
   // The scheme the built-in pages impose, if any: offering a switch on the
   // application's pages while its own sign-in page has none would promise
@@ -985,7 +1020,12 @@ export class RouteEditorComponent {
       next: (l) => this.builtInLocales.set(l.map((x) => x.code)),
       error: () => {},
     });
-    this.api.listRoles().subscribe({ next: (r) => this.roles.set(r) });
+    this.api.listRoles().subscribe({
+      next: (r) => this.roles.set(r),
+      // Without the right to read the catalogue, the role mapping can only
+      // create roles, and says so.
+      error: () => this.rolesReadable.set(false),
+    });
     this.api
       .listUsers()
       .subscribe({
@@ -1198,7 +1238,71 @@ export class RouteEditorComponent {
   // A route that maps the roles its spec declares (Endpoint security) sends,
   // by default, those of them the person holds, under the application's own
   // names: the gateway switches its default the same way.
-  protected readonly roleMap = computed(() => this.route()?.api?.roleMap);
+  // From the draft: what Role mapping shows is what the token's default and
+  // the previews read, before it is saved.
+  protected readonly roleMap = computed(() => {
+    const m = roleMapOf(this.draft().roleAs);
+    return Object.keys(m).length ? m : undefined;
+  });
+  protected readonly rolesReadable = signal(true);
+  // The roles the route's OpenAPI spec declares, offered first in the Role
+  // mapping section. Read only when there is a spec and the section is open:
+  // reading it fetches the spec from the upstream.
+  private readonly operationsRes = httpResource<RouteOperations>(() => {
+    const r = this.route();
+    return r?.id && r.api?.spec && this.section() === "rolemap"
+      ? `/api/routes/${encodeURIComponent(r.id)}/operations`
+      : undefined;
+  });
+  protected readonly declaredRoles = computed(() =>
+    this.operationsRes.hasValue() ? (this.operationsRes.value().declaredRoles ?? []) : [],
+  );
+  // The Role mapping list: the catalogue, plus a mapped role it no longer
+  // holds (shown, so a save does not drop it silently), narrowed by the
+  // filter. In the catalogue's order and nothing else: a row that jumped to
+  // the top when ticked left the reader looking for what they just clicked.
+  protected readonly roleFilter = signal("");
+  // The catalogue's tags, to narrow the list to one application's roles: the
+  // roles created for a route carry its name as a tag.
+  protected readonly roleTagFilter = signal<string[]>([]);
+  protected readonly roleTags = computed(() =>
+    [...new Set(this.roles().flatMap((r) => r.tags ?? []))].sort((a, b) => a.localeCompare(b)),
+  );
+  protected readonly roleRows = computed(() => {
+    const ticked = this.draft().roleAs;
+    const names = new Set([...this.roles().map((r) => r.name), ...Object.keys(ticked)]);
+    const f = this.roleFilter().trim().toLowerCase();
+    const tags = this.roleTagFilter();
+    const tagsOf = new Map(this.roles().map((r) => [r.name, r.tags ?? []]));
+    return [...names]
+      .filter((n) => !f || n.toLowerCase().includes(f) || (ticked[n] ?? "").toLowerCase().includes(f))
+      .filter((n) => !tags.length || (tagsOf.get(n) ?? []).some((t) => tags.includes(t)))
+      .sort((a, b) => a.localeCompare(b));
+  });
+  protected readonly knownRoles = computed(() => new Set(this.roles().map((r) => r.name)));
+  // The spec's roles nobody is given yet: said above the list, offered in
+  // every name field.
+  protected readonly unmappedDeclared = computed(() => {
+    const mapped = new Set(Object.keys(this.roleMap() ?? {}));
+    return this.declaredRoles().filter((d) => !mapped.has(d));
+  });
+  protected toggleRole(role: string, on: boolean): void {
+    this.draft.update((d) => {
+      const roleAs = { ...d.roleAs };
+      if (on) roleAs[role] = this.roleAsDraft.get(role) ?? role;
+      else {
+        this.roleAsDraft.set(role, roleAs[role]);
+        delete roleAs[role];
+      }
+      return { ...d, roleAs };
+    });
+  }
+  // What was typed for a role unticked since, given back if it is ticked
+  // again: a misclick should not cost the name.
+  private readonly roleAsDraft = new Map<string, string>();
+  protected setRoleAs(role: string, as: string): void {
+    this.draft.update((d) => ({ ...d, roleAs: { ...d.roleAs, [role]: as } }));
+  }
   protected readonly mapsDeclared = computed(() => Object.keys(this.roleMap() ?? {}).length > 0);
   protected readonly defaultRoleExpr = computed(() => defaultRoleExprFor(this.roleMap()));
 
@@ -1402,6 +1506,26 @@ export class RouteEditorComponent {
     validate(p.filters, ({ value }) =>
       this.brickGaps(cleanSpecs(value()), (e) => sectionOfPhase(e?.phase)),
     );
+    validate(p.roleAs, ({ value }) => {
+      const seen = new Map<string, string>();
+      for (const [role, names] of Object.entries(value())) {
+        const list = splitRoleNames(names);
+        if (!list.length) {
+          return [gapError("rolemap", $localize`:@@Gap_role_as_empty:a name for the role ${role}:ROLE:`)];
+        }
+        for (const app of list) {
+          if (!APP_ROLE_OK.test(app)) {
+            return [gapError("rolemap", $localize`:@@Gap_role_as_pattern:${app}:NAME: is not a role name: letters, digits and _ - . : / only`)];
+          }
+          const other = seen.get(app);
+          if (other) {
+            return [gapError("rolemap", $localize`:@@Gap_role_as_twice:${app}:NAME: is given to ${other}:A: and ${role}:B:`)];
+          }
+          seen.set(app, role);
+        }
+      }
+      return [];
+    });
     validate(p.identityClaims, () =>
       this.oidcProblems().map((m) => gapError("authforward", m)),
     );
@@ -1740,26 +1864,6 @@ export class RouteEditorComponent {
       localesSpeaks: d.localesSpeaks.filter(
         (c) => c.toLowerCase() !== code.toLowerCase(),
       ),
-    }));
-  }
-
-  protected setUserField(field: string, enabled: boolean): void {
-    this.draft.update((d) => ({
-      ...d,
-      userInfoFields: {
-        ...d.userInfoFields,
-        [field]: { enabled, name: d.userInfoFields[field].name || field },
-      },
-    }));
-  }
-
-  protected setUserFieldName(field: string, name: string): void {
-    this.draft.update((d) => ({
-      ...d,
-      userInfoFields: {
-        ...d.userInfoFields,
-        [field]: { ...d.userInfoFields[field], name },
-      },
     }));
   }
 
@@ -2423,8 +2527,10 @@ export class RouteEditorComponent {
     }
     // The role mapping too: written on Endpoint security, carried over here.
     const roleMap = this.roleMap();
-    if (roleMap && Object.keys(roleMap).length) {
+    if (roleMap) {
       route.api = { ...(route.api ?? {}), roleMap };
+    } else if (route.api?.roleMap) {
+      route.api = { ...route.api, roleMap: undefined };
     }
     if (d.isUi && this.uiPossible()) {
       const writesOnTag = ["attribute", "add-attribute", "class"].includes(
@@ -2475,11 +2581,6 @@ export class RouteEditorComponent {
           enabled: d.userInfoEnabled,
           mechanism: d.userInfoMode,
           tag: d.userInfoTag.trim(),
-          fields: Object.fromEntries(
-            Object.entries(d.userInfoFields)
-              .filter(([f, v]) => v.enabled && !this.frozen(f))
-              .map(([f, v]) => [f, v.name.trim()]),
-          ),
         },
         userButton: {
           enabled: d.btnEnabled,
@@ -2527,7 +2628,10 @@ export class RouteEditorComponent {
   // the preview dialog.
   private buildIdentity(): IdentityForward | null {
     const d = this.draft();
-    if (!d.identityMechanism) return null;
+    // Without a transport nothing goes to the server, but a page stamping its
+    // user info still reads what this section declares: kept then, or a box
+    // unticked here came back ticked on the next opening.
+    if (!d.identityMechanism && !(d.isUi && d.userInfoEnabled)) return null;
     const attributes: IdentityAttr[] = this.identityFields()
       .filter((f) => d.identityAttrs[f]?.selected && !this.frozen(f))
       .map((f) => {
@@ -2567,16 +2671,24 @@ export class RouteEditorComponent {
   }
 
   // Show what the upstream would receive, from the DRAFT config (no save).
-  protected async openIdentityPreview(): Promise<void> {
-    const identity = this.buildIdentity();
+  // From the Page section, what the page carries: shown alone when nothing
+  // goes to the server, beside the token or the headers when something does.
+  protected async openIdentityPreview(page = false): Promise<void> {
+    const identity = this.buildIdentity() ?? (page ? { mechanism: "", attributes: [] } : null);
     if (!identity) return;
     const { IdentityPreviewDialogComponent: Dialog } = await import("../identity-preview-dialog.component");
+    const d = this.draft();
     this.dialog.open<IdentityPreviewDialogComponent, IdentityPreviewData>(
       Dialog,
       {
         width: "700px",
         restoreFocus: true,
-        data: { routeName: this.draft().name.trim(), identity },
+        data: {
+          routeName: d.name.trim(),
+          // The oidc transport has no sample: from the page, only the page.
+          identity: page && identity.mechanism === "oidc" ? { mechanism: "", attributes: identity.attributes } : identity,
+          page: page || (d.isUi && (d.userInfoEnabled || d.rolesEnabled)) ? { roleMap: this.roleMap() } : undefined,
+        },
       },
     );
   }

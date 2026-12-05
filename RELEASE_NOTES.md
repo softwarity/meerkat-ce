@@ -3,6 +3,36 @@
 ## NEXT RELEASE
 
 - **plug 2.34.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
+- **A front end reads the role names its API reads.** A route's role mapping (the names its
+  application gives its roles, tied to catalogue roles) now has its own section, **Role
+  mapping**, under *Identity*, on every route and not only one with an OpenAPI spec: the
+  catalogue's roles with a filter, a box to tick the ones the application knows, and the name
+  it gives each one, the spec's undeclared names offered as you type. A UI route that puts the roles on its pages writes the mapped
+  names the person holds, the ones its token carries: a front end tests `ROLE_ADMIN` like the
+  API behind it, whatever the catalogue calls the role. Only the mapped roles are written, as
+  in the token; a route without a mapping writes the catalogue's names, as before.
+- **A catalogue role is created under the name you choose.** In *Endpoint security*, the
+  declared roles no longer offer a role named `<prefix><declared role>`: the **+** button of a
+  row opens a dialog that creates the role, the route's prefix and tag filled in, with a
+  description, and ties the row to it; every other row can pick it at once. A declared role
+  starts on the catalogue role of the same name when there is one, unmapped otherwise.
+- **One list of facts for the page and the server.** The facts a UI route writes on its pages
+  are the ones its *Identity* section declares, under the names Identity gives them: the page
+  and the service read the same vocabulary, and the page's own list of facts, each with its
+  own name, is gone. Unticking a fact in *Identity* on a route that forwards nothing to its
+  service is now kept on save; it came back ticked before.
+- **The Page section.** *Custom* is now *Page*, and holds what *User info* held: the roles and
+  the facts written on the page, then the addresses and the custom code. **Preview the page**
+  shows what a page carries for a sample user.
+- **Existing routes.** A route saved or exported with its own page list of facts is still
+  read: on a route whose *Identity* declared nothing, the list becomes its *Identity*, names
+  kept; on one whose *Identity* already declares facts, those are what the page now carries,
+  and a page name that differed from *Identity*'s is replaced by it. A UI route that has both
+  pages and an API with a role mapping now writes the application's role names on its pages.
+- **API.** `ui.userInfo.fields` is gone from a route (still read in a configuration file).
+  `POST /api/identity/preview` and the `preview_identity` tool take `page` and `roleMap`, and
+  answer what a page would carry; an identity with no mechanism can be previewed for its page.
+
 ---
 
 ## 1.31.0

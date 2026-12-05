@@ -150,8 +150,8 @@ une route qui la choisit, sous son propre nom sauf si la route la renomme. Sur l
 du compte, ce même nom est écrit sous chaque valeur.
 
 Dès lors, un champ circule comme n'importe quelle autre information sur l'appelant :
-sélectionnez-le dans la transmission d'identité d'une route pour l'envoyer à un
-service, ou dans sa section User info pour l'inscrire sur une page.
+cochez-le dans la section Identity d'une route : son Auth forward l'envoie à un
+service, et sa section Page l'inscrit sur une page, sous le même nom.
 
 > [!NOTE]
 > **Aucun champ n'est jamais obligatoire.** Un champ défini aujourd'hui est vide sur

@@ -112,7 +112,7 @@ translate, each at its own place:
 | Where | What it translates | Read more |
 |---|---|---|
 | An authority (LDAP, OIDC, SAML) | the groups a person arrives with, into catalogue roles | [Authentication](/docs/auth/overview) |
-| A route's OpenAPI spec | the roles the application declares, onto catalogue roles (`roleMap`) | [Per-endpoint security](/docs/access/endpoint-security#the-roles-the-application-declares) |
+| A route's **Role mapping** | the application's role names (from its OpenAPI spec or typed), onto catalogue roles (`roleMap`), for its token and its pages | [Per-endpoint security](/docs/access/endpoint-security#the-roles-the-application-declares) |
 | A route's Identity, attribute `roles` | what is sent: filtered, renamed, joined, or reduced to one value | [The shape of the roles](/docs/auth/service-jwt#the-shape-of-the-roles) |
 
 The third is an expression, read as a pipeline: `.Keep`, `.Drop` and

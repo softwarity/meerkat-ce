@@ -31,6 +31,13 @@
       [disabled]="!proxies()" [matTooltip]="proxies() ? '' : notProxiedTip">
       <span i18n="@@Section_identity">Identity</span>
     </mat-list-option>
+    <!-- ROLE MAPPING, under Identity: the names the application gives its
+         roles, which its token and its pages both speak. The application's
+         vocabulary, like the names Identity gives the facts. -->
+    <mat-list-option value="rolemap" [selected]="section() === 'rolemap'"
+      [disabled]="!proxies()" [matTooltip]="proxies() ? '' : notProxiedTip">
+      <span i18n="@@Section_role_mapping">Role mapping</span>
+    </mat-list-option>
     <!-- Outside the groups too, and on every route: whether this gateway
          reports on what the route answers is not a filter, a modifier or a UI
          extra. Only its second switch - the journey starting in the page - is
@@ -128,9 +135,8 @@
     <mat-list-option value="locales" [selected]="section() === 'locales'" [disabled]="!draft().isUi" i18n="@@Section_locales">Locales</mat-list-option>
     <mat-list-option value="scheme" [selected]="section() === 'scheme'" [disabled]="!draft().isUi" i18n="@@Section_color_scheme">Color scheme</mat-list-option>
     <mat-list-option value="button" [selected]="section() === 'button'" [disabled]="!draft().isUi" i18n="@@Section_user_button">User button</mat-list-option>
-    <mat-list-option value="userinfo" [selected]="section() === 'userinfo'" [disabled]="!draft().isUi" i18n="@@Section_user_info">User info</mat-list-option>
     <mat-list-option value="custom" [selected]="section() === 'custom'" [disabled]="!draft().isUi">
-      <span i18n="@@Section_custom">Custom</span>
+      <span i18n="@@Section_page">Page</span>
       @if (strays().length && !route()?.ui?.rootPaths) {
         <mat-icon class="stray-mark" i18n-matTooltip="@@Route_strays_mark" matTooltip="Its pages ask for addresses outside this route">warning</mat-icon>
       }
@@ -560,6 +566,72 @@
               </div>
             }
           </div>
+      }
+      @case ('rolemap') {
+        <!-- The section owns the panel's height so that ONE thing scrolls, the
+             list of roles: the hints and the filter stay where they are. -->
+        <div class="rolemap-pane">
+        <p class="section-hint" i18n="@@Role_mapping_hint">
+          The roles of the catalogue this application knows, and the name it gives each one. The token and the
+          pages of this route carry the ticked roles the person holds, under those names. A role left unticked is
+          never sent.
+        </p>
+        @if (unmappedDeclared().length) {
+          <p class="section-hint" i18n="@@Role_mapping_declared">
+            Its OpenAPI spec also names: {{ unmappedDeclared().join(', ') }}
+          </p>
+        }
+        @if (!rolesReadable()) {
+          <p class="section-hint" i18n="@@Role_mapping_unreadable">
+            The catalogue is not readable with your rights: only the roles already mapped are listed.
+          </p>
+        }
+        <div class="role-filters">
+          <app-form-field class="role-filter" i18n-label="@@Filter_roles" label="Filter roles">
+            <input matInput spellcheck="false" [value]="roleFilter()" (input)="roleFilter.set($any($event.target).value)" />
+          </app-form-field>
+          @if (roleTags().length) {
+            <mat-form-field class="role-filter">
+              <mat-label i18n="@@Tags">Tags</mat-label>
+              <mat-select multiple [value]="roleTagFilter()" (selectionChange)="roleTagFilter.set($event.value)">
+                @for (t of roleTags(); track t) {
+                  <mat-option [value]="t">{{ t }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        </div>
+        <div class="role-rows">
+          @for (role of roleRows(); track role) {
+            <div class="id-attr" [class.off]="!(role in draft().roleAs)">
+              <span class="id-name">
+                <mat-checkbox [checked]="role in draft().roleAs" (change)="toggleRole(role, $event.checked)">{{ role }}</mat-checkbox>
+                @if (!knownRoles().has(role) && rolesReadable()) {
+                  <mat-icon class="role-gone" i18n-matTooltip="@@Role_mapping_gone" matTooltip="No longer in the catalogue">warning</mat-icon>
+                }
+              </span>
+              <app-form-field class="id-map" subscriptSizing="dynamic" i18n-label="@@As" label="As">
+                <input
+                  matInput
+                  spellcheck="false"
+                  [placeholder]="role"
+                  [disabled]="!(role in draft().roleAs)"
+                  [value]="draft().roleAs[role] ?? role"
+                  [matAutocomplete]="declaredAuto"
+                  [matAutocompleteDisabled]="!unmappedDeclared().length"
+                  (input)="setRoleAs(role, $any($event.target).value)"
+                />
+              </app-form-field>
+              <!-- The spec's names nobody is given yet, one pick away. -->
+              <mat-autocomplete #declaredAuto="matAutocomplete" (optionSelected)="setRoleAs(role, $event.option.value)">
+                @for (d of unmappedDeclared(); track d) {
+                  <mat-option [value]="d">{{ d }}</mat-option>
+                }
+              </mat-autocomplete>
+            </div>
+          }
+        </div>
+        </div>
       }
       @case ('authforward') {
         <p class="section-hint" i18n="@@Auth_forward_hint">
@@ -1304,124 +1376,6 @@
         </div>
         </div>
       }
-      @case ('userinfo') {
-        <h3 class="sub" i18n="@@Roles">Roles</h3>
-        <p class="section-hint" i18n="@@Roles_section_hint">
-          Puts the user's roles on the page (classes, an attribute or a meta tag) so CSS can gate elements on them.
-        </p>
-        <div class="flags">
-          <mat-checkbox [checked]="draft().rolesEnabled" (change)="setFlag('rolesEnabled', $event.checked)">
-            <ng-container i18n="@@Inject_the_users_roles">Inject the user's roles</ng-container>
-          </mat-checkbox>
-        </div>
-        @if (draft().rolesEnabled) {
-          <div class="btn-row">
-            <mat-form-field class="position-field">
-              <mat-label i18n="@@As">As</mat-label>
-              <mat-select [value]="draft().rolesMode" (selectionChange)="setRolesMode($event.value)">
-                <mat-option value="attribute" i18n="@@an_attribute_on_a_tag">an attribute on a tag</mat-option>
-                <mat-option value="class" i18n="@@classes_on_a_tag">classes on a tag</mat-option>
-                <mat-option value="meta" i18n="@@a_meta_tag">a meta tag</mat-option>
-              </mat-select>
-            </mat-form-field>
-            @if (draft().rolesMode !== 'meta') {
-              <app-form-field class="height-field wide" i18n-label="@@Tag_name" label="Tag name">
-                <input
-                  matInput
-                  placeholder="body"
-                  [value]="draft().rolesTag"
-                  (input)="patch('rolesTag', $any($event.target).value)"
-                />
-              </app-form-field>
-            }
-            @if (draft().rolesMode === 'attribute') {
-              <app-form-field class="height-field wide" i18n-label="@@Attribute_name" label="Attribute name">
-                <input
-                  matInput
-                  placeholder="data-roles"
-                  [value]="draft().rolesAttribute"
-                  (input)="patch('rolesAttribute', $any($event.target).value)"
-                />
-              </app-form-field>
-            }
-            @if (draft().rolesMode === 'meta') {
-              <app-form-field class="height-field wide" i18n-label="@@Meta_name" label="Meta name">
-                <input
-                  matInput
-                  placeholder="meerkat-roles"
-                  [value]="draft().rolesAttribute"
-                  (input)="patch('rolesAttribute', $any($event.target).value)"
-                />
-              </app-form-field>
-            }
-          </div>
-        }
-
-        <h3 class="sub" i18n="@@User_info">User info</h3>
-        <p class="section-hint" i18n="@@User_info_hint2">
-          Where the Identity facts land on the page. Every script on the page can read them: untick what should stay private.
-        </p>
-        <div class="flags">
-          <mat-checkbox [checked]="draft().userInfoEnabled" (change)="setFlag('userInfoEnabled', $event.checked)">
-            <ng-container i18n="@@Inject_user_info">Inject the user info</ng-container>
-          </mat-checkbox>
-        </div>
-        @if (draft().userInfoEnabled) {
-          <div class="btn-row">
-            <mat-form-field class="position-field">
-              <mat-label i18n="@@As">As</mat-label>
-              <mat-select [value]="draft().userInfoMode" (selectionChange)="patch('userInfoMode', $event.value)">
-                <mat-option value="attribute" i18n="@@attributes_on_a_tag">attributes on a tag</mat-option>
-                <mat-option value="meta" i18n="@@meta_tags">meta tags</mat-option>
-              </mat-select>
-            </mat-form-field>
-            @if (draft().userInfoMode === 'attribute') {
-              <app-form-field class="height-field wide" i18n-label="@@Tag_name" label="Tag name">
-                <input
-                  matInput
-                  placeholder="body"
-                  [value]="draft().userInfoTag"
-                  (input)="patch('userInfoTag', $any($event.target).value)"
-                />
-              </app-form-field>
-            }
-          </div>
-          @if (!pageUserFields().length) {
-            <p class="section-hint" i18n="@@Identity_declares_nothing">
-              No fact is selected in Identity.
-            </p>
-          }
-          <div class="field-rows">
-          @for (field of pageUserFields(); track field) {
-            <div class="field-row" [attr.ee-feature]="frozen(field) ? 'multi-tenant' : null">
-              <mat-checkbox
-                [checked]="!frozen(field) && draft().userInfoFields[field].enabled"
-                [disabled]="frozen(field)"
-                [matTooltip]="frozen(field) ? frozenTip() : ''"
-                (change)="setUserField(field, $event.checked)"
-              >{{ field }}@if (tenantFields().has(field)) { <span class="field-origin" i18n="@@Tenant_field_tag">tenant</span>}</mat-checkbox>
-              @if (frozen(field)) {
-                <app-ee-lock
-                  feature="multi-tenant"
-                  i18n-why="@@Multi_tenant_ee_why"
-                  why="Isolate tenants, each with its own groups, members and hours."
-                />
-              }
-              <mat-form-field class="height-field wide" subscriptSizing="dynamic">
-                @if (draft().userInfoMode === 'meta') {<mat-label i18n="@@Meta_name">Meta name</mat-label>} @else {<mat-label i18n="@@Attribute_name">Attribute name</mat-label>}
-                <input
-                  matInput
-                  [placeholder]="field"
-                  [disabled]="frozen(field) || !draft().userInfoFields[field].enabled"
-                  [value]="draft().userInfoFields[field].name"
-                  (input)="setUserFieldName(field, $any($event.target).value)"
-                />
-              </mat-form-field>
-            </div>
-          }
-          </div>
-        }
-      }
       @case ('tracing') {
         <!-- Its own section rather than a heading inside Custom: what this
              toggle governs is OUR bundle, and Custom is where an operator's
@@ -1536,8 +1490,115 @@
         }
       }
       @case ('custom') {
-        <!-- Two subjects, each under its own heading: where the application's
-             addresses point (routing/rootpaths.go), then the route's own code. -->
+        <h3 class="sub" i18n="@@Roles_on_the_page">Roles on the page</h3>
+        <p class="section-hint" i18n="@@Roles_section_hint">
+          Puts the user's roles on the page (classes, an attribute or a meta tag) so CSS can gate elements on them.
+          With a role mapping, under the application's names, as its token carries them.
+        </p>
+        <div class="flags">
+          <mat-checkbox [checked]="draft().rolesEnabled" (change)="setFlag('rolesEnabled', $event.checked)">
+            <ng-container i18n="@@Inject_the_users_roles">Inject the user's roles</ng-container>
+          </mat-checkbox>
+        </div>
+        @if (draft().rolesEnabled) {
+          <div class="btn-row">
+            <mat-form-field class="position-field">
+              <mat-label i18n="@@As">As</mat-label>
+              <mat-select [value]="draft().rolesMode" (selectionChange)="setRolesMode($event.value)">
+                <mat-option value="attribute" i18n="@@an_attribute_on_a_tag">an attribute on a tag</mat-option>
+                <mat-option value="class" i18n="@@classes_on_a_tag">classes on a tag</mat-option>
+                <mat-option value="meta" i18n="@@a_meta_tag">a meta tag</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (draft().rolesMode !== 'meta') {
+              <app-form-field class="height-field wide" i18n-label="@@Tag_name" label="Tag name">
+                <input
+                  matInput
+                  placeholder="body"
+                  [value]="draft().rolesTag"
+                  (input)="patch('rolesTag', $any($event.target).value)"
+                />
+              </app-form-field>
+            }
+            @if (draft().rolesMode === 'attribute') {
+              <app-form-field class="height-field wide" i18n-label="@@Attribute_name" label="Attribute name">
+                <input
+                  matInput
+                  placeholder="data-roles"
+                  [value]="draft().rolesAttribute"
+                  (input)="patch('rolesAttribute', $any($event.target).value)"
+                />
+              </app-form-field>
+            }
+            @if (draft().rolesMode === 'meta') {
+              <app-form-field class="height-field wide" i18n-label="@@Meta_name" label="Meta name">
+                <input
+                  matInput
+                  placeholder="meerkat-roles"
+                  [value]="draft().rolesAttribute"
+                  (input)="patch('rolesAttribute', $any($event.target).value)"
+                />
+              </app-form-field>
+            }
+          </div>
+        }
+
+        <h3 class="sub" i18n="@@User_info_on_the_page">User info on the page</h3>
+        <p class="section-hint" i18n="@@User_info_hint2">
+          Where the facts Identity declares land on the page, under the names Identity gives them. Every script on the page can read them: untick in Identity what should stay private.
+        </p>
+        <div class="flags">
+          <mat-checkbox [checked]="draft().userInfoEnabled" (change)="setFlag('userInfoEnabled', $event.checked)">
+            <ng-container i18n="@@Inject_user_info">Inject the user info</ng-container>
+          </mat-checkbox>
+        </div>
+        @if (draft().userInfoEnabled) {
+          <div class="btn-row">
+            <mat-form-field class="position-field">
+              <mat-label i18n="@@As">As</mat-label>
+              <mat-select [value]="draft().userInfoMode" (selectionChange)="patch('userInfoMode', $event.value)">
+                <mat-option value="attribute" i18n="@@attributes_on_a_tag">attributes on a tag</mat-option>
+                <mat-option value="meta" i18n="@@meta_tags">meta tags</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (draft().userInfoMode === 'attribute') {
+              <app-form-field class="height-field wide" i18n-label="@@Tag_name" label="Tag name">
+                <input
+                  matInput
+                  placeholder="body"
+                  [value]="draft().userInfoTag"
+                  (input)="patch('userInfoTag', $any($event.target).value)"
+                />
+              </app-form-field>
+            }
+          </div>
+          @if (!pageUserFields().length) {
+            <p class="section-hint" i18n="@@Identity_declares_nothing">
+              No fact is selected in Identity.
+            </p>
+          } @else {
+            <!-- What lands, and under which name: chosen in Identity, where
+                 the application's server reads the same names. Shown here so
+                 nobody has to open the other section to know. -->
+            <div class="page-facts">
+              @for (f of pageUserFields(); track f.field) {
+                <code class="page-fact">{{ f.name }}</code>
+              }
+            </div>
+          }
+        }
+        @if (draft().rolesEnabled || draft().userInfoEnabled) {
+          <div class="flags">
+            <button matButton="tonal" type="button" (click)="openIdentityPreview(true)">
+              <mat-icon>visibility</mat-icon>
+              <span i18n="@@Preview_the_page">Preview the page</span>
+            </button>
+          </div>
+        }
+
+        <!-- Several subjects, each under its own heading: what the page is
+             told about the person (above), where the application's addresses
+             point (routing/rootpaths.go), then the route's own code. -->
         <h3 class="sub" i18n="@@Section_addresses">Addresses</h3>
         <!-- An application written for the root, under a stripped prefix.
              Disabled rather than hidden where nothing is stripped, so the

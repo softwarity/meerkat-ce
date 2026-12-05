@@ -408,7 +408,6 @@ export interface UserInfoConfig {
   enabled: boolean;
   mechanism?: '' | 'attribute' | 'meta';
   tag?: string;
-  fields?: Record<string, string>;
 }
 
 // How a route carries the language, and how a page of it follows a change.
@@ -620,6 +619,8 @@ export interface IdentityPreview {
   algorithm?: string;
   kid?: string;
   publicPem?: string;
+  // What a UI route's pages would carry, when asked for.
+  page?: { roles: string[]; fields: { field: string; name: string; value: string }[] };
 }
 
 // A vault entry (VAULT-01): a named value the configuration references by
@@ -3527,10 +3528,15 @@ export class ApiService {
 
   // Previews an identity config WITHOUT saving it (the editor's draft). The
   // caller values are the server's fixed sample: only the shape is ours.
-  previewIdentity(routeName: string, identity: IdentityForward): Observable<IdentityPreview> {
+  previewIdentity(
+    routeName: string,
+    identity: IdentityForward,
+    page?: { roleMap?: Record<string, string> },
+  ): Observable<IdentityPreview> {
     return this.http.post<IdentityPreview>('/api/identity/preview', {
       routeName,
       identity,
+      ...(page ? { page: true, roleMap: page.roleMap } : {}),
     });
   }
 

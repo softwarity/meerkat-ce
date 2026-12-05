@@ -682,13 +682,6 @@ func (a *API) knownFields(ctx context.Context, r store.Route) error {
 			}
 		}
 	}
-	if r.UI != nil && r.UI.UserInfo != nil {
-		for field := range r.UI.UserInfo.Fields {
-			if err := known(field, store.PageUserFields); err != nil {
-				return err
-			}
-		}
-	}
 	return nil
 }
 

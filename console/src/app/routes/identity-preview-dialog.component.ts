@@ -16,6 +16,9 @@ import { errorText } from '../shared/http-error';
 export interface IdentityPreviewData {
   routeName: string;
   identity: IdentityForward;
+  // Set on a UI route: the page is previewed too, its role names read
+  // through the route's role mapping.
+  page?: { roleMap?: Record<string, string> };
 }
 
 @Component({
@@ -42,7 +45,7 @@ export class IdentityPreviewDialogComponent {
   protected readonly claimsJson = computed(() => JSON.stringify(this.data()?.claims ?? {}, null, 2));
 
   constructor() {
-    this.api.previewIdentity(this.input.routeName, this.input.identity).subscribe({
+    this.api.previewIdentity(this.input.routeName, this.input.identity, this.input.page).subscribe({
       next: (d) => {
         this.data.set(d);
         this.loading.set(false);

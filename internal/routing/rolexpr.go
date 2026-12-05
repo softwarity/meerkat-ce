@@ -96,12 +96,19 @@ type RoleExprInput struct {
 // list, under the application's name, sorted and once each. It reads catalogue
 // names, so it goes before anything that reshapes them.
 func (in RoleExprInput) Declared(roles []string) []string {
+	return DeclaredRoles(roles, in.declared)
+}
+
+// DeclaredRoles is Declared for a caller outside a role expression: the page a
+// UI route stamps reads the same names the route's token carries. declared is
+// the route's role mapping, the application's name to the catalogue role.
+func DeclaredRoles(roles []string, declared map[string]string) []string {
 	held := make(map[string]bool, len(roles))
 	for _, r := range roles {
 		held[r] = true
 	}
 	out := []string{}
-	for app, role := range in.declared {
+	for app, role := range declared {
 		if held[role] {
 			out = append(out, app)
 		}

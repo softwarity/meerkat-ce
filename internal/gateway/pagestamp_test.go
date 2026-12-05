@@ -77,8 +77,9 @@ func TestPageStampServerSide(t *testing.T) {
 		routing.Spec{Type: "strip-prefix", Args: map[string]any{"parts": 1}})
 	route.IsUI = true
 	route.UI = &store.RouteUI{
-		UserInfo: &store.UserInfoConfig{Enabled: true, Fields: map[string]string{"username": ""}},
+		UserInfo: &store.UserInfoConfig{Enabled: true},
 	}
+	route.Identity = &store.IdentityForward{Attributes: []store.IdentityAttr{{Field: "username"}}}
 
 	st, err := store.OpenAt(t.TempDir(), dbtest.URL(t))
 	if err != nil {
@@ -152,8 +153,9 @@ func TestAStampedPageIsNeverCacheable(t *testing.T) {
 		routing.Spec{Type: "strip-prefix", Args: map[string]any{"parts": 1}})
 	route.IsUI = true
 	route.UI = &store.RouteUI{
-		UserInfo: &store.UserInfoConfig{Enabled: true, Fields: map[string]string{"username": ""}},
+		UserInfo: &store.UserInfoConfig{Enabled: true},
 	}
+	route.Identity = &store.IdentityForward{Attributes: []store.IdentityAttr{{Field: "username"}}}
 
 	st, err := store.OpenAt(t.TempDir(), dbtest.URL(t))
 	if err != nil {

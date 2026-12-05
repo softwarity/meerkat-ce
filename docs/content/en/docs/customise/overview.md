@@ -23,7 +23,7 @@ rather than ours.
 | [The application catalogue](/docs/customise/portal) | **Application, Portal** | global | Links: all. Portal bar: Enterprise |
 | [The offered languages](/docs/customise/built-in-pages#languages) | **Infra, Routes**, a route, **Locales** section | declared per route, the offer is their union | all |
 | [How an application consumes light and dark](/docs/customise/color-scheme) | **Infra, Routes**, a route, **Color scheme** section | per route | all |
-| [Extra CSS and JavaScript](/docs/customise/injections) | **Infra, Routes**, a route, **Custom** section | per route | all |
+| [Extra CSS and JavaScript](/docs/customise/injections) | **Infra, Routes**, a route, **Page** section | per route | all |
 | [The user button, its corner and its menu](/docs/concepts/data-plane-chrome) | **Infra, Routes**, a route, **User button** section | per route | all |
 
 ## Where to start

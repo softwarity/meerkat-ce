@@ -29,7 +29,7 @@ func consoleRoutes() []store.Route {
 		UI: &store.RouteUI{
 			Scheme:     &store.SchemeConfig{Chrome: "dark"},
 			Roles:      &store.RolesConfig{Mechanism: "class", Tag: "body"},
-			UserInfo:   &store.UserInfoConfig{Mechanism: "attribute", Tag: "body", Fields: map[string]string{}},
+			UserInfo:   &store.UserInfoConfig{Mechanism: "attribute", Tag: "body"},
 			UserButton: off,
 		},
 	}, {

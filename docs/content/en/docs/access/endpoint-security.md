@@ -170,9 +170,12 @@ requirement but never its roles.
 **Declared roles**, in the screen's header, lists every role the spec names and
 ties each one to the catalogue:
 
-- **New role**: created in the catalogue under a prefix (the route's name and a
-  hyphen by default, `orders-ROLE_ADMIN`) and a tag (the route's name by default);
-- **an existing role**: whoever holds it holds the application's role;
+- **an existing role**: whoever holds it holds the application's role. A declared
+  role starts on the catalogue role of the same name, when there is one;
+- **a role created from its row**: the **+** button beside it opens a dialog that
+  creates a catalogue role named as you want, the route's prefix (`orders-`) and
+  its tag (`orders`) filled in, with a description. Once created, the row is tied
+  to it, and every other row can pick it too;
 - **Not mapped**: never forwarded.
 
 ![The roles the application declares, each tied to a catalogue role](img/console/endpoint-declared-roles.webp)
@@ -186,3 +189,21 @@ roles the caller holds, **under the application's names**: someone holding
 roles stay home. The roles expression behind it is
 `{{.Roles | .Declared | join ","}}`; `.Declared` composes with the other verbs, so
 `{{.Roles | .Declared | json}}` sends the same roles as a JSON array.
+
+### The same names on the pages
+
+The mapping is the application's vocabulary, and the route speaks it everywhere:
+a UI route that stamps the roles on its pages (see
+[styling on the visitor's roles](/docs/customise/injections#styling-on-the-visitors-roles))
+writes the mapped names the person holds, `<body class="ROLE_ADMIN">`, the ones
+its token carries. A front end tests the same `ROLE_ADMIN` as the API behind it.
+
+The same table is edited in the route's own **Role mapping** section, under
+Identity, on every route, spec or not: the catalogue's roles, a box to tick the
+ones the application knows and the name it gives each one, with a filter to find
+them in a long catalogue. A front end, which usually has no spec of its own,
+ticks there the catalogue role its API maps and names it `ROLE_ADMIN`: the front
+end and its API then read the same name for the same person. A name the spec
+declares and nobody is given yet is offered as you type.
+
+![The Role mapping section of a front end: two catalogue roles ticked, BILLING as ROLE_USER and BILLING_ADMIN as ROLE_ADMIN, with the filter and the tags above](img/console/route-editor-rolemap.webp)

@@ -407,6 +407,7 @@ func Unmarshal(data []byte) (*Document, error) {
 		return nil, err
 	}
 	legacyProviderPolicy(tree)
+	pageFields := legacyPageFields(tree)
 	raw, err := json.Marshal(tree)
 	if err != nil {
 		return nil, fmt.Errorf("config: read: %w", err)
@@ -417,12 +418,53 @@ func Unmarshal(data []byte) (*Document, error) {
 	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("config: %s", readable(err))
 	}
+	for i, fields := range pageFields {
+		if i < len(doc.Routes) {
+			store.LiftPageFields(&doc.Routes[i], fields)
+		}
+	}
 	if doc.Version > Version {
 		return nil, fmt.Errorf("config: this file is version %d, and this Meerkat reads up to %d: "+
 			"upgrade the gateway, or export the configuration again from the older one",
 			doc.Version, Version)
 	}
 	return &doc, nil
+}
+
+// legacyPageFields takes out the page field list a route carried before 1.32
+// (ui.userInfo.fields: which facts a page shows, under which names) and hands
+// it back by route position, for store.LiftPageFields once the document is
+// read. The page now shows what the route's Identity section declares, under
+// its names: a file kept in a repository from an older export still imports,
+// and says the same thing.
+func legacyPageFields(tree any) map[int]map[string]string {
+	root, ok := tree.(map[string]any)
+	if !ok {
+		return nil
+	}
+	list, ok := root["routes"].([]any)
+	if !ok {
+		return nil
+	}
+	out := map[int]map[string]string{}
+	for i, item := range list {
+		route, _ := item.(map[string]any)
+		ui, _ := route["ui"].(map[string]any)
+		info, _ := ui["userInfo"].(map[string]any)
+		raw, had := info["fields"]
+		if !had {
+			continue
+		}
+		delete(info, "fields")
+		fields, _ := raw.(map[string]any)
+		names := map[string]string{}
+		for f, n := range fields {
+			name, _ := n.(string)
+			names[f] = name
+		}
+		out[i] = names
+	}
+	return out
 }
 
 // legacyProviderPolicy reads an authority written before its second-factor

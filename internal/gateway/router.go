@@ -1602,15 +1602,6 @@ func validateRouteType(r store.Route) error {
 		if ui.Tag != "" && !tagNameOK.MatchString(ui.Tag) {
 			return fmt.Errorf("user-info tag %q is not allowed: a tag name starts with a letter, then letters, digits and -", ui.Tag)
 		}
-		for field, name := range ui.Fields {
-			if !slices.Contains(store.PageUserFields, field) && !store.ValidFieldName(field) {
-				return fmt.Errorf("user-info field %q is not allowed: allowed fields are %s",
-					field, strings.Join(store.PageUserFields, ", "))
-			}
-			if name != "" && !schemeTokenOK.MatchString(name) {
-				return fmt.Errorf("user-info name %q for %s is not allowed: letters, digits, - and _ only", name, field)
-			}
-		}
 	}
 	// The custom code travels verbatim inside <style> and <script> tags: a
 	// closing tag would break out of one, and 64 KiB a block is plenty for page
@@ -1951,16 +1942,7 @@ func (rt *Router) pageStamp(r store.Route, localeCodes []string, res *http.Respo
 	filtering.Personal(res.Header)
 	var metas []byte
 	if ui.Roles != nil && ui.Roles.Enabled {
-		tag := orDefault(ui.Roles.Tag, "body")
-		joined := strings.Join(d.Roles, " ")
-		switch orDefault(ui.Roles.Mechanism, "class") {
-		case "class":
-			body = stampClass(body, tag, d.Roles)
-		case "attribute":
-			body = stampAttr(body, tag, orDefault(ui.Roles.Attribute, "data-roles"), joined)
-		case "meta":
-			metas = append(metas, metaTag(orDefault(ui.Roles.Attribute, "meerkat-roles"), joined)...)
-		}
+		body, metas = stampRoles(body, metas, *ui.Roles, pageRoles(r, d.Roles))
 	}
 	if ui.UserInfo != nil && ui.UserInfo.Enabled {
 		// The language the page is being served in, resolved against THIS
@@ -1971,12 +1953,12 @@ func (rt *Router) pageStamp(r store.Route, localeCodes []string, res *http.Respo
 		}
 		tag := orDefault(ui.UserInfo.Tag, "body")
 		asMeta := orDefault(ui.UserInfo.Mechanism, "attribute") == "meta"
-		for field, name := range ui.UserInfo.Fields {
-			value := userFieldValue(d, field)
+		for _, f := range PageFields(r) {
+			value := userFieldValue(d, f.Field)
 			if value == "" {
 				continue
 			}
-			attr := orDefault(name, field)
+			attr := f.Name
 			if asMeta {
 				metas = append(metas, metaTag(attr, value)...)
 			} else {
@@ -1988,6 +1970,67 @@ func (rt *Router) pageStamp(r store.Route, localeCodes []string, res *http.Respo
 		body = insertAfterHead(body, metas)
 	}
 	return body
+}
+
+// stampRoles writes the roles the way the route's Roles block says: classes or
+// one attribute on its tag, or a meta handed back for the head.
+func stampRoles(body, metas []byte, cfg store.RolesConfig, roles []string) ([]byte, []byte) {
+	tag := orDefault(cfg.Tag, "body")
+	joined := strings.Join(roles, " ")
+	switch orDefault(cfg.Mechanism, "class") {
+	case "class":
+		body = stampClass(body, tag, roles)
+	case "attribute":
+		body = stampAttr(body, tag, orDefault(cfg.Attribute, "data-roles"), joined)
+	case "meta":
+		metas = append(metas, metaTag(orDefault(cfg.Attribute, "meerkat-roles"), joined)...)
+	}
+	return body, metas
+}
+
+// pageRoles is what a page is told the caller holds. A route with a role
+// mapping speaks its application's names on the page as in its token: the front
+// end and the API behind it test the same ROLE_ADMIN, whatever the catalogue
+// calls it. Only the mapped ones, as .Declared does: a page that also showed
+// the catalogue's names would be reading two vocabularies again. Without a
+// mapping, the catalogue's names, as they always were.
+func pageRoles(r store.Route, roles []string) []string {
+	if m := r.RoleMap(); len(m) > 0 {
+		return routing.DeclaredRoles(roles, m)
+	}
+	return roles
+}
+
+// PageField is one fact a UI route writes on its pages, under the name the
+// page reads it by.
+type PageField struct {
+	Field string `json:"field"`
+	Name  string `json:"name"`
+}
+
+// PageFields are the facts a UI route's pages carry: the ones its Identity
+// section declares - the one place a route says what it knows about the
+// caller - under the names Identity gives them, so the page and the
+// application's server read one vocabulary. Roles are not among them (they
+// have their own block), nor anything a page has no use for. A name a page
+// cannot carry as an attribute (a claim named by a URL) falls back to the
+// field's own.
+func PageFields(r store.Route) []PageField {
+	if r.Identity == nil {
+		return nil
+	}
+	out := []PageField{}
+	for _, a := range r.Identity.Attributes {
+		if !store.PageField(a.Field) {
+			continue
+		}
+		name := a.Field
+		if a.As != "" && schemeTokenOK.MatchString(a.As) {
+			name = a.As
+		}
+		out = append(out, PageField{Field: a.Field, Name: name})
+	}
+	return out
 }
 
 // userFieldValue maps a PageUserFields key to its resolved value.
@@ -3130,6 +3173,42 @@ var sampleIdentity = identityData{
 	OwnFields: map[string]string{"region": "emea"},
 	// And one it defines for its members.
 	MemberFields: map[string]string{"operator": "ABC"},
+}
+
+// PagePreview is what a UI route's page would carry for the sample caller: its
+// role names and its facts, under the names the page reads them by.
+type PagePreview struct {
+	Roles  []string           `json:"roles"`
+	Fields []PageFieldPreview `json:"fields"`
+}
+
+// PageFieldPreview is one fact of PagePreview.
+type PageFieldPreview struct {
+	Field string `json:"field"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// PreviewPage renders what a page would carry for the sample caller. With a
+// role mapping, the caller is taken to hold every catalogue role it names, so
+// the preview lists each name the application may read: no token is minted
+// here, so there is nothing to forge.
+func PreviewPage(identity *store.IdentityForward, roleMap map[string]string) PagePreview {
+	d := sampleIdentity
+	r := store.Route{Identity: identity}
+	roles := d.Roles
+	if len(roleMap) > 0 {
+		r.API = &store.RouteAPI{RoleMap: roleMap}
+		roles = make([]string, 0, len(roleMap))
+		for _, role := range roleMap {
+			roles = append(roles, role)
+		}
+	}
+	out := PagePreview{Roles: pageRoles(r, roles), Fields: []PageFieldPreview{}}
+	for _, f := range PageFields(r) {
+		out.Fields = append(out.Fields, PageFieldPreview{Field: f.Field, Name: f.Name, Value: userFieldValue(d, f.Field)})
+	}
+	return out
 }
 
 // PreviewHeaders renders the headers cfg would send for the sample caller.

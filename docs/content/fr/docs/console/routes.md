@@ -150,14 +150,17 @@ regroupées ainsi :
 
 | Groupe | Sections |
 |---|---|
-| - | **Target**, **Identity**, **OpenTelemetry** |
+| - | **Target**, **Identity**, **Role mapping**, **OpenTelemetry** |
 | Filters | Security, Predicates, Gates, Rate limits |
 | Modifiers | Incoming, Outgoing, Auth forward |
-| UI | Locales, Color scheme, User button, User info, Custom |
+| UI | Locales, Color scheme, User button, Page |
 
-**Identity** contient ce que la route sait de l'appelant. Deux sections
-l'exploitent : **Auth forward** le transmet au service, **User info** l'affiche
-sur la page. **OpenTelemetry** se lit Traces, Metrics, Audit. Les traces s'y choisissent (voir
+**Identity** contient ce que la route sait de l'appelant, sous les noms que
+l'application lit. Deux sections l'exploitent : **Auth forward** le transmet au
+service, **Page** l'inscrit sur la page. **Role mapping** donne à ses rôles les
+noms de l'application, comme Identity le fait pour les informations : le jeton du
+service et les pages de la route portent le même `ROLE_ADMIN` (voir
+[les rôles que l'application déclare](/docs/access/endpoint-security#les-rles-que-lapplication-dclare)). **OpenTelemetry** se lit Traces, Metrics, Audit. Les traces s'y choisissent (voir
 [les traces](/docs/operations/tracing#choisir-les-routes-traces)) ; les métriques
 les suivent, et l'audit compte les opérations choisies dans **Endpoint audit**, avec la
 valeur que portent ses événements quand la route a un contrat OpenAPI (voir
@@ -200,7 +203,7 @@ est demandée ; tant qu'il en reste, un clic en dehors du tiroir ne le ferme pas
 Une section UI une fois la case cochée : ici Color scheme, qui indique comment
 l'application servie reçoit le choix d'un thème clair ou sombre.
 
-- **Incoming**, **Identity** et **Auth forward** sont désactivées quand la route
+- **Incoming**, **Identity**, **Role mapping** et **Auth forward** sont désactivées quand la route
   répond d'elle-même (redirect, maintenance, respond, files). Ce n'est pas une question
   de présentation : sur une telle route, la gateway écarte tous les filtres de
   requête, et les modifier reviendrait à écrire des réglages qu'elle ignore.

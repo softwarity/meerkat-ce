@@ -140,13 +140,17 @@ The name sits in the header. The left column lists the sections, grouped:
 
 | Group | Sections |
 |---|---|
-| - | **Target**, **Identity**, **OpenTelemetry** |
+| - | **Target**, **Identity**, **Role mapping**, **OpenTelemetry** |
 | Filters | Security, Predicates, Gates, Rate limits |
 | Modifiers | Incoming, Outgoing, Auth forward |
-| UI | Locales, Color scheme, User button, User info, Custom |
+| UI | Locales, Color scheme, User button, Page |
 
-**Identity** is what the route knows about the caller. Two sections spend it:
-**Auth forward** sends it to the service, **User info** puts it on the page.
+**Identity** is what the route knows about the caller, under the names the
+application reads it by. Two sections spend it: **Auth forward** sends it to the
+service, **Page** puts it on the page. **Role mapping** gives the application's
+names to its roles, the way Identity does for the facts: the service's token and
+the route's pages carry the same `ROLE_ADMIN` (see
+[the roles the application declares](/docs/access/endpoint-security#the-roles-the-application-declares)).
 **OpenTelemetry** reads Traces, Metrics, Audit. The traces are chosen there (see
 [traces](/docs/operations/tracing#choosing-which-routes-are-traced)); metrics
 follow them, and the audit counts the operations chosen in **Endpoint audit**,
@@ -188,7 +192,7 @@ close the drawer.
 A UI section once the box is ticked: here Color scheme, which says how the served
 application takes a light or dark choice.
 
-- **Incoming**, **Identity** and **Auth forward** are disabled when the route
+- **Incoming**, **Identity**, **Role mapping** and **Auth forward** are disabled when the route
   answers by itself (redirect, maintenance, respond, files). This is not tidiness: the
   gateway drops every request filter on such a route, so editing them would
   write settings it throws away.

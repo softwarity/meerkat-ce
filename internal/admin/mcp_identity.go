@@ -70,11 +70,18 @@ func (a *API) identityTools() []mcp.Tool {
 				"WITHOUT saving it: the headers, or the JWT with its decoded claims (and the public key that " +
 				"verifies a signed one). Refuses exactly what save_route would refuse, so it is the way to " +
 				"check an identity before writing it. The identity is the shape get_route returns under " +
-				"identity. An oidc identity has no sample: try_oidc_sign_in tries it for a real person.",
+				"identity. An oidc identity has no sample: try_oidc_sign_in tries it for a real person. " +
+				"With page true it also says what a UI route's pages would carry: the role names (the " +
+				"application's own when roleMap is given, as the token's .Declared reads them) and the facts " +
+				"the identity declares, under their names - so the page and the token can be compared.",
 			Schema: object(map[string]any{
 				"routeName": str("The route's name, as the tokens' audience shows it."),
 				"identity": map[string]any{"type": "object",
-					"description": "The identity section: mechanism (headers, jwt, signed-jwt), attributes, algorithm, ttl..."},
+					"description": "The identity section: mechanism (headers, jwt, signed-jwt, or empty for a page only), attributes, algorithm, ttl..."},
+				"page": map[string]any{"type": "boolean",
+					"description": "Also show what the route's pages would carry."},
+				"roleMap": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"},
+					"description": "The route's role mapping (api.roleMap of get_route): the application's role name to the catalogue role."},
 			}, "identity"),
 			Call: func(ctx context.Context, args json.RawMessage) (any, error) {
 				var in identityPreviewRequest

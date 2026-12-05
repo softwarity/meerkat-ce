@@ -2435,14 +2435,71 @@ type RolesConfig struct {
 // promise a casing the browser does not keep.
 var PageUserFields = []string{"username", "userid", "fullname", "email", "tenant", "tenantid", "timezone", "currency", "locale"}
 
-// UserInfoConfig exposes the signed-in user's identity to the page - the
-// SELECTED fields land as attributes on a chosen tag (default body) or as
-// <meta> tags, each under its configured name.
+// UserInfoConfig exposes the signed-in user's identity to the page, as
+// attributes on a chosen tag (default body) or as <meta> tags. WHICH facts,
+// and under which names, is the route's Identity section: the one place a
+// route says what it knows about the caller, so the page and the server behind
+// it read the same names. This only says where they land.
+//
+// Before 1.32 the page had its own list (fields, each with its own name). A
+// route stored or exported that way is still read: the list becomes the
+// Identity section of a route that had none (LiftPageFields), and is dropped
+// otherwise.
 type UserInfoConfig struct {
-	Enabled   bool              `json:"enabled"`
-	Mechanism string            `json:"mechanism,omitempty"` // attribute (default) | meta
-	Tag       string            `json:"tag,omitempty"`       // target tag for attributes, default body
-	Fields    map[string]string `json:"fields,omitempty"`    // field -> attribute/meta name ("" = default)
+	Enabled   bool   `json:"enabled"`
+	Mechanism string `json:"mechanism,omitempty"` // attribute (default) | meta
+	Tag       string `json:"tag,omitempty"`       // target tag for attributes, default body
+}
+
+// PageField says whether a fact may be written on a page: a PageUserFields
+// one, or a custom field. Not roles (their own block) nor capabilities.
+func PageField(field string) bool {
+	return slices.Contains(PageUserFields, field) || !slices.Contains(IdentityFields, field)
+}
+
+// LiftPageFields reads the page field list written before 1.32 (ui.userInfo.
+// fields, field to name) into the route's Identity section, which now says
+// what a page carries. Only on a route whose Identity declares nothing and
+// forwards nothing: there the list is all the route said, and lifting it
+// changes nothing on the wire. Elsewhere Identity already speaks for the page
+// and the old list is dropped.
+func LiftPageFields(r *Route, fields map[string]string) {
+	if len(fields) == 0 {
+		return
+	}
+	if r.Identity != nil && (r.Identity.Mechanism != "" || len(r.Identity.Attributes) > 0) {
+		return
+	}
+	names := make([]string, 0, len(fields))
+	for f := range fields {
+		names = append(names, f)
+	}
+	// The built-in facts in their usual order, then the custom ones by name:
+	// a stable order, so a route read twice is the same route.
+	order := func(f string) int {
+		if i := slices.Index(PageUserFields, f); i >= 0 {
+			return i
+		}
+		return len(PageUserFields)
+	}
+	slices.SortFunc(names, func(a, b string) int {
+		if d := order(a) - order(b); d != 0 {
+			return d
+		}
+		return strings.Compare(a, b)
+	})
+	id := IdentityForward{}
+	if r.Identity != nil {
+		id = *r.Identity
+	}
+	for _, f := range names {
+		a := IdentityAttr{Field: f}
+		if n := fields[f]; n != "" && n != f {
+			a.As = n
+		}
+		id.Attributes = append(id.Attributes, a)
+	}
+	r.Identity = &id
 }
 
 // LocalesConfig says how a route carries the user's language, and how a page
@@ -3009,6 +3066,18 @@ func decodeRouteOptions(r *Route, c routeColumns) error {
 		r.Identity = &IdentityForward{}
 		if err := json.Unmarshal([]byte(identity), r.Identity); err != nil {
 			return fmt.Errorf("bad identity options: %w", err)
+		}
+	}
+	// The page's own field list, written before 1.32: read once more from
+	// the column, now that the struct no longer has it.
+	if ui != "" && ui != "{}" {
+		var legacy struct {
+			UserInfo *struct {
+				Fields map[string]string `json:"fields"`
+			} `json:"userInfo"`
+		}
+		if json.Unmarshal([]byte(ui), &legacy) == nil && legacy.UserInfo != nil {
+			LiftPageFields(r, legacy.UserInfo.Fields)
 		}
 	}
 	if locales != "" && locales != "{}" {

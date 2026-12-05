@@ -33,6 +33,10 @@ func (a *API) registerSigning(mux Mux) {
 type identityPreviewRequest struct {
 	RouteName string                `json:"routeName"`
 	Identity  store.IdentityForward `json:"identity"`
+	// Page asks for what a UI route's pages would carry too, read with
+	// RoleMap, the route's role mapping (api.roleMap).
+	Page    bool              `json:"page,omitempty"`
+	RoleMap map[string]string `json:"roleMap,omitempty"`
 }
 
 // identityPreviewResponse is what the upstream would receive: the headers, or
@@ -46,6 +50,8 @@ type identityPreviewResponse struct {
 	Algorithm string                   `json:"algorithm,omitempty"`
 	Kid       string                   `json:"kid,omitempty"`
 	PublicPem string                   `json:"publicPem,omitempty"`
+	// Page is what the page of a UI route would carry, when asked for.
+	Page *gateway.PagePreview `json:"page,omitempty"`
 }
 
 func (a *API) previewIdentity(w http.ResponseWriter, r *http.Request, _ store.User) {
@@ -89,7 +95,17 @@ func (a *API) identityPreview(ctx context.Context, req identityPreviewRequest) (
 		return identityPreviewResponse{}, invalidErr(err)
 	}
 	res := identityPreviewResponse{Mechanism: cfg.Mechanism}
+	if req.Page {
+		page := gateway.PreviewPage(&cfg, req.RoleMap)
+		res.Page = &page
+	}
 	switch cfg.Mechanism {
+	case "":
+		// Nothing goes to the server: only a page has something to show.
+		if !req.Page {
+			return identityPreviewResponse{}, invalidErr(fmt.Errorf("this identity forwards nothing " +
+				"(no mechanism): ask for the page with page true, or choose headers, jwt or signed-jwt"))
+		}
 	case "headers":
 		res.Headers = gateway.PreviewHeaders(cfg)
 	case "jwt", "signed-jwt":
@@ -125,6 +141,9 @@ func (a *API) identityPreview(ctx context.Context, req identityPreviewRequest) (
 		}
 		res.Token, res.Algorithm, res.Kid, res.PublicPem = tok, alg, set.Kid(alg), pemStr
 	default:
+		if req.Page {
+			break
+		}
 		return identityPreviewResponse{}, invalidErr(fmt.Errorf("identity mechanism %s has nothing to preview "+
 			"with a sample caller: an oidc route is tried for a real person with try_oidc_sign_in", cfg.Mechanism))
 	}

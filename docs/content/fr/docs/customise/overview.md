@@ -23,7 +23,7 @@ autres peuvent prendre l'apparence de votre produit plutôt que celle du nôtre.
 | [Le catalogue des applications](/docs/customise/portal) | **Application, Portal** | globale | Links : toutes. Barre Portal : Enterprise |
 | [Les langues proposées](/docs/customise/built-in-pages#les-langues) | **Infra, Routes**, une route, section **Locales** | déclarées route par route, l'offre est leur réunion | toutes |
 | [La façon dont une application reçoit le clair et le sombre](/docs/customise/color-scheme) | **Infra, Routes**, une route, section **Color scheme** | par route | toutes |
-| [Du CSS et du JavaScript supplémentaires](/docs/customise/injections) | **Infra, Routes**, une route, section **Custom** | par route | toutes |
+| [Du CSS et du JavaScript supplémentaires](/docs/customise/injections) | **Infra, Routes**, une route, section **Page** | par route | toutes |
 | [Le bouton utilisateur, son coin et son menu](/docs/concepts/data-plane-chrome) | **Infra, Routes**, une route, section **User button** | par route | toutes |
 
 ## Par où commencer

@@ -106,7 +106,7 @@ chemin du retour ([Filtres](/docs/filters/overview)).
 ### Dire si des personnes l'ouvrent : UI
 
 La case **UI** se trouve dans la liste de gauche, au-dessus de Locales, Color
-scheme, User button, User info et Custom, qu'elle déverrouille.
+scheme, User button et Page, qu'elle déverrouille.
 
 - **Cochez-la** pour des pages qu'une personne ouvre dans un navigateur.
   L'application de facturation en est une : cochez-la, et la gateway ajoute à

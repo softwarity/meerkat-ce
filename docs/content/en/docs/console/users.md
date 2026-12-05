@@ -140,9 +140,9 @@ Under each definition, a line says how a service finds it: only through a route
 that picks it, under its own name unless the route renames it. On the account
 screen, the same name is written under each value.
 
-From then on a field travels like any other fact about the caller: pick it in a
-route's identity forwarding to send it to a service, or in its user info to stamp
-it on a page.
+From then on a field travels like any other fact about the caller: tick it in a
+route's Identity: its Auth forward sends it to a service, and its Page section
+stamps it on a page, under the same name.
 
 > [!NOTE]
 > **No field is ever mandatory.** A field defined today is empty on every account

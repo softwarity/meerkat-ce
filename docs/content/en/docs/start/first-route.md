@@ -103,7 +103,7 @@ parameters, path, host. **Outgoing** does the same on the way back
 ### Say whether people open it: UI
 
 The **UI** checkbox sits in the left list, above Locales, Color scheme, User
-button, User info and Custom, which it unlocks.
+button and Page, which it unlocks.
 
 - **Tick it** for pages a person opens in a browser. The invoicing application
   is one: tick it, and the gateway adds the user button (who is signed in,

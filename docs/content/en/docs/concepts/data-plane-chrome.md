@@ -24,7 +24,7 @@ language picker without anyone opening its source.
 | User button | a `meerkat-user-button` Web Component: who you are, tenant, language, sign out | a switch on the route |
 | Navigation portal | a `meerkat-portal-nav` bar listing the applications this person may open | the global catalogue in `portal` mode (Enterprise); it replaces the standalone button on every application page, with its own user menu and color-scheme switch, so a route's **User button** section no longer applies |
 | Identity stamp | roles and user fields written into the page's own markup, server-side | a switch on the route, per field |
-| Custom CSS and JS | the blocks of the route's Custom section, written there or uploaded as files | at least one block |
+| Custom CSS and JS | the blocks of the route's Page section, written there or uploaded as files | at least one block |
 | Locale hook | a function the gateway calls when the visitor changes language | a route whose locales travel by script |
 
 The user button also carries the entry points to what the gateway holds for that
@@ -134,11 +134,11 @@ itself, through Meerkat as its OpenID provider: see
 
 ## Your own CSS and JavaScript
 
-The route's **Custom** section holds a list of blocks. Each is **CSS or
+The route's **Page** section holds a list of blocks. Each is **CSS or
 JavaScript**, **written in the console** or **uploaded as a file**, and lands in
 one of three places:
 
-![The Custom section of Billing: a stylesheet written in the console at the end of the head, and a script uploaded as a file, deferred at the end of the body](img/console/route-editor-custom.webp)
+![The Page section of Billing: the roles and the user info stamped on body, a stylesheet written in the console at the end of the head, and a script uploaded as a file, deferred at the end of the body](img/console/route-editor-custom.webp)
 
 | Place | Where | What it is for |
 |---|---|---|

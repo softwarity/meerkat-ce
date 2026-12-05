@@ -135,9 +135,16 @@ const ROUTES = [
       { type: 'set-response-header', args: { name: 'Cache-Control', value: 'no-store' } },
     ],
     limits: [{ per: 'user', requests: 120, window: 'PT1M' }],
+    // What the front end knows of its visitor, and the names it tests its
+    // roles by: the Page section stamps both, the Role mapping section names
+    // the two roles.
+    identity: { attributes: [{ field: 'username' }, { field: 'email' }, { field: 'tenant' }] },
+    api: { roleMap: { ROLE_USER: 'BILLING', ROLE_ADMIN: 'BILLING_ADMIN' } },
     ui: {
       userButton: { enabled: true },
-      // The Custom section's list: a block written here, and a file the seed
+      roles: { enabled: true },
+      userInfo: { enabled: true },
+      // The Page section's list: a block written here, and a file the seed
       // uploads below.
       injections: [
         { kind: 'css', code: ':root { --acme-brand: #0b5cad; }\n.app-header { background: var(--acme-brand); }', position: 'head-end' },
@@ -1276,6 +1283,9 @@ const SHOTS = [
   { file: 'route-editor-filters', path: '/infra/routes/billing/modin' },
   { file: 'route-editor-color-scheme', path: '/infra/routes/billing/scheme' },
   { file: 'route-editor-custom', path: '/infra/routes/billing/custom' },
+  // A front end with no spec names its roles itself: two catalogue roles
+  // ticked, each under the name the application tests.
+  { file: 'route-editor-rolemap', path: '/infra/routes/billing/rolemap', settle: 1600 },
   { file: 'route-editor-files', path: '/infra/routes/fonts/target', prepare: seedFonts, settle: 1600 },
   // Traces chosen here, metrics and audit said where they are decided, and
   // the value the route's audited calls carry, resolved on its service.
