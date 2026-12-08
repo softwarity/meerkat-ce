@@ -80,3 +80,33 @@ func TestTheRelaysAnswerIsRead(t *testing.T) {
 		t.Fatalf("no Message-ID: %s", b)
 	}
 }
+
+// The gateway introduces itself by the sender's domain: a relay that checks
+// the name closes the connection on the library's "localhost".
+func TestTheGatewayNamesItselfToTheRelay(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	said := make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close() }()
+		_, _ = c.Write([]byte("220 ready\r\n"))
+		line, _ := bufio.NewReader(c).ReadString('\n')
+		said <- strings.TrimSpace(line)
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	p, _ := strconv.Atoi(port)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = Send(ctx, Config{Host: host, Port: p, Security: "none", From: "gateway@example.com"},
+		Message{To: []string{"alice@example.com"}, Subject: "x", Text: "x"})
+	if got := <-said; got != "EHLO example.com" {
+		t.Fatalf("the gateway said %q, want EHLO example.com", got)
+	}
+}

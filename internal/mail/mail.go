@@ -200,6 +200,16 @@ func failed(err error, lost bool, format string, args ...any) error {
 // the socket. A variable so a test can wait less than a minute.
 var sendTimeout = 60 * time.Second
 
+// helloName is the name the gateway gives the relay in EHLO: the domain of the
+// sender address, the one name it has that the relay knows. The machine's own
+// name would be a pod name, which no relay can look up.
+func helloName(sender string) string {
+	if i := strings.LastIndexByte(sender, '@'); i >= 0 && i < len(sender)-1 {
+		return sender[i+1:]
+	}
+	return "localhost"
+}
+
 // Send delivers msg through cfg. The whole exchange is bounded (sendTimeout,
 // or the caller's own deadline); every failure names the step so an admin can
 // act on it.
@@ -246,6 +256,12 @@ func Send(ctx context.Context, cfg Config, msg Message) error {
 		return failed(err, false, "mail: SMTP handshake with %s", addr)
 	}
 	defer func() { _ = c.Close() }()
+	// Said before anything else: the library would otherwise introduce the
+	// gateway as "localhost", and a relay that checks the name (Google's
+	// smtp-relay does) closes the connection on it.
+	if err := c.Hello(helloName(from.Address)); err != nil {
+		return failed(err, false, "mail: greeting refused by %s", addr)
+	}
 
 	if cfg.Security == "" || cfg.Security == "starttls" {
 		if ok, _ := c.Extension("STARTTLS"); ok {
