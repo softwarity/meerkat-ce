@@ -27,7 +27,7 @@ import { SnippetComponent } from "../shared/snippet.component";
 import { MeService } from "../me.service";
 import { ZonedDatePipe } from "../shared/zoned-date.pipe";
 import { SchedulerAccessComponent } from "./scheduler-access.component";
-import { SchedulerApiComponent } from "./scheduler-api.component";
+import { devDocsUrl } from "../shared/dev-docs";
 import {
   ScheduleRow,
   ScheduleRun,
@@ -70,7 +70,6 @@ import { LoadFailedComponent } from "../shared/load-failed.component";
     MatTooltipModule,
     RowActionsDirective,
     SchedulerAccessComponent,
-    SchedulerApiComponent,
     SnippetComponent,
     TextFieldModule,
     ZonedDatePipe,
@@ -187,11 +186,11 @@ export class SchedulerPageComponent {
   // a service gets one, or who may call that API. Three panels, one surface -
   // and opening one closes the others, because a drawer showing two things is
   // a drawer showing one of them badly.
-  protected readonly howto = signal(false);
+  // How a service schedules is described in the developer docs.
+  protected readonly apiDocs = devDocsUrl("scheduler");
   protected readonly access = signal(false);
 
   protected open(row: ScheduleRow): void {
-    this.howto.set(false);
     this.access.set(false);
     this.selected.set(row);
   }
@@ -330,21 +329,13 @@ export class SchedulerPageComponent {
     return facts.filter(Boolean).join(" - ");
   }
 
-  protected openHowto(): void {
-    this.selected.set(null);
-    this.access.set(false);
-    this.howto.set(true);
-  }
-
   protected openAccess(): void {
     this.selected.set(null);
-    this.howto.set(false);
     this.access.set(true);
   }
 
   protected closePanel(): void {
     this.selected.set(null);
-    this.howto.set(false);
     this.access.set(false);
   }
 

@@ -26,6 +26,7 @@ func (a *API) registerMailRelay(mux Mux) {
 	mux.Handle("GET /api/settings/mail-relay", a.infraAdmin(a.getMailRelay))
 	mux.Handle("PUT /api/settings/mail-relay", a.infraAdmin(a.putMailRelay))
 	mux.Handle("POST /api/settings/mail-relay/test", a.infraAdmin(a.testMailRelay))
+	a.registerAppMail(mux)
 }
 
 // mailRelayPayload is the transport as the console sees it. Same rule as

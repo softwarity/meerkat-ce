@@ -99,7 +99,7 @@ contredirait la barre. Il reste en tête des exécutions du tiroir, et la colonn
 montre le nouveau quand l'exécution se termine. Ce qu'elle appelle - méthode, chemin et
 route - est dans son tiroir, avec les rôles avec lesquels elle appelle et
 **Created by**, l'appelant qui l'a écrite. Le tiroir s'ouvre sur sa
-**description**, qu'un exploitant y écrit quand le service n'en a pas donné. **API** explique les appels que fait un service, **Access** décide qui peut
+**description**, qu'un exploitant y écrit quand le service n'en a pas donné. **API** ouvre les appels que fait un service dans la doc des développeurs, **Access** décide qui peut
 les faire. Supprimer une planification demande d'en taper le nom : le service qui
 l'a écrite n'en est jamais averti, il n'est simplement plus appelé.
 
@@ -124,10 +124,12 @@ Les heures sont affichées dans le **fuseau de l'exploitant** - celui de son pro
 défini une fois et lu par les deux plans, UTC s'il n'en a choisi aucun : "2:24 AM"
 ne veut rien dire tant que l'on ne sait pas de quel 2:24 il s'agit.
 
-Un bouton **API** ouvre, dans le même tiroir, le mécanisme et l'API : les commandes
-et le contenu de la requête sont déjà remplis avec l'adresse de **cette**
-installation, puisque l'écran ne crée rien et que l'étape suivante est un appel que
-le service effectue lui-même.
+Un bouton **API** ouvre l'API du scheduler dans la
+[doc des développeurs](/product/dev-mode#les-api-de-la-gateway) (`/meerkat/apidocs`),
+dans un nouvel onglet : chaque opération avec l'adresse interne de **cette**
+installation, et *Try it out* pour un compte qui a la capacité développeur.
+L'écran ne crée rien : l'étape suivante est un appel que le service effectue
+lui-même.
 
 Le tiroir d'une planification conserve, replié, le **contenu qui permet de la
 recréer** : les champs qu'une ligne ne peut pas montrer - le corps envoyé, les trois

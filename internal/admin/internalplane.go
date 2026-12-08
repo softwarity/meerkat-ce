@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/softwarity/meerkat/internal/appmail"
 	"github.com/softwarity/meerkat/internal/certs"
 	"github.com/softwarity/meerkat/internal/discovery"
 	"github.com/softwarity/meerkat/internal/filters"
@@ -82,6 +83,14 @@ func (a *API) RegisterInternal(mux Mux) {
 	mux.Handle("PATCH /api/schedules/{id}/run", a.runReport(a.reportRun))
 	// The notifications (NOTIF-05), when this binary carries them: the
 	// services publish here, behind the access chosen for them.
+	// Application mail (NOTIF-06), when this binary carries it: one message
+	// per call, behind the access chosen for it.
+	if a.AppMail != nil {
+		mux.Handle("POST "+appmail.InternalPath, a.internalDoor(a.mailDoor(), a.sendAppMail))
+	}
+	// The accounts and the tenants, listed: behind the access chosen for them.
+	mux.Handle("GET "+InternalUsersPath, a.internalDoor(a.identityDoor(), a.identityOn(a.listInternalUsers)))
+	mux.Handle("GET "+InternalTenantsPath, a.internalDoor(a.identityDoor(), a.identityOn(a.listInternalTenants)))
 	if a.Notify != nil {
 		for _, e := range a.Notify.Internal() {
 			mux.Handle(e.Pattern, a.internalDoor(a.notificationsDoor(), func(w http.ResponseWriter, r *http.Request, _ store.User) {
@@ -251,6 +260,16 @@ type internalOriginAt struct {
 // door that is named: https, and the port the runtime sends to 7443.
 func (a *API) internalOriginOf(ctx context.Context) string {
 	return a.internalOf(ctx).Origin
+}
+
+// InternalOrigin is the address a service is told to call the internal plane
+// at, for a page that shows it: the runtime's name for it, or this gateway on
+// the internal port when the runtime cannot say.
+func (a *API) InternalOrigin(ctx context.Context) string {
+	if origin := a.internalOriginOf(ctx); origin != "" {
+		return origin
+	}
+	return "http://<gateway>:" + portOf(a.InternalAddr)
 }
 
 // internalOf is the runtime's whole answer: the address, every name it is

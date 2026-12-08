@@ -94,10 +94,7 @@ func (a *API) apidocsAdminSpec(w http.ResponseWriter, _ *http.Request, _ store.U
 // runtime cannot name the latter, the page says what the scheduler's how-to
 // says: this gateway, on the internal port.
 func (a *API) apidocsInternalSpec(w http.ResponseWriter, r *http.Request, _ store.User) {
-	origin := a.internalOriginOf(r.Context())
-	if origin == "" {
-		origin = "http://<gateway>:" + portOf(a.InternalAddr)
-	}
+	origin := a.InternalOrigin(r.Context())
 	a.serveSpec(w, apidocs.InternalSpec,
 		apidocs.Server{URL: "/apidocs/call/internal", Description: "Through this console (Try it out)"},
 		apidocs.Server{URL: origin, Description: "From inside the cluster"})

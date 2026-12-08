@@ -72,14 +72,19 @@
           >Hide finished</mat-slide-toggle
         >
       }
-      <button
+      @if (apiDocs()) {
+      <a
         matButton="outlined"
-        (click)="openHowto()"
-        i18n-matTooltip="@@How_a_service_schedules"
-        matTooltip="How a service schedules a call"
+        [href]="apiDocs()"
+        target="_blank"
+        rel="noopener"
+        i18n-matTooltip="@@Scheduler_api_in_dev_docs"
+        matTooltip="How a service schedules a call, in the developer docs"
       >
         <ng-container i18n="@@API">API</ng-container>
-      </button>
+        <mat-icon iconPositionEnd>open_in_new</mat-icon>
+      </a>
+      }
       <!-- Who may call that API, and how they are recognised: beside the
            button that explains the API, since it is the same question asked
            from the gateway's side. -->
@@ -341,8 +346,7 @@
   <mat-drawer
     position="end"
     mode="over"
-    [class.wide]="howto()"
-    [opened]="selected() !== null || howto() || access()"
+    [opened]="selected() !== null || access()"
     (closedStart)="closePanel()"
   >
     @if (access()) {
@@ -359,21 +363,6 @@
           </button>
         </div>
         <app-scheduler-access (closed)="closePanel()" />
-      </div>
-    } @else if (howto()) {
-      <div class="drawer">
-        <div class="drawer-head">
-          <h2 i18n="@@Scheduled_calls">Scheduled calls</h2>
-          <button
-            matIconButton
-            (click)="closePanel()"
-            i18n-aria-label="@@Close"
-            aria-label="Close"
-          >
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-        <app-scheduler-api />
       </div>
     } @else if (shown(); as s) {
       <div class="drawer schedule">

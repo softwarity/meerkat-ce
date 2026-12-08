@@ -45,11 +45,18 @@ const (
 	// else - a backend's credential like the one above, for the internal
 	// plane's /api/notifications.
 	ScopeNotifications = "notifications"
+	// ScopeMail: sending application mail (NOTIF-06) and NOTHING else - a
+	// backend's credential again, for the internal plane's /api/mail.
+	ScopeMail = "mail"
+	// ScopeIdentity: listing the accounts and the tenants and NOTHING else -
+	// a backend's credential again, for the internal plane's /api/users and
+	// /api/tenants.
+	ScopeIdentity = "identity"
 )
 
 // TokenScopes are the allowed perimeters, in the order a form should offer
 // them (the narrowest first).
-var TokenScopes = []string{ScopeSchedules, ScopeNotifications, ScopeReadOnly, ScopeFull}
+var TokenScopes = []string{ScopeSchedules, ScopeNotifications, ScopeMail, ScopeIdentity, ScopeReadOnly, ScopeFull}
 
 // SanitizeTokenCIDRs normalizes the addresses a token may be used from
 // (MCP-02), and refuses what does not parse - a typo here would silently allow
@@ -120,11 +127,11 @@ func SanitizeTokenScope(scope string) (string, error) {
 	switch s := strings.ToLower(strings.TrimSpace(scope)); s {
 	case "":
 		return ScopeReadOnly, nil
-	case ScopeFull, ScopeReadOnly, ScopeSchedules, ScopeNotifications:
+	case ScopeFull, ScopeReadOnly, ScopeSchedules, ScopeNotifications, ScopeMail, ScopeIdentity:
 		return s, nil
 	default:
-		return "", fmt.Errorf("token perimeter %q: allowed are %s, %s, %s and %s",
-			scope, ScopeSchedules, ScopeNotifications, ScopeReadOnly, ScopeFull)
+		return "", fmt.Errorf("token perimeter %q: allowed are %s, %s, %s, %s, %s and %s",
+			scope, ScopeSchedules, ScopeNotifications, ScopeMail, ScopeIdentity, ScopeReadOnly, ScopeFull)
 	}
 }
 

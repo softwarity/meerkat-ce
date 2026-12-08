@@ -278,8 +278,12 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		// must not make the gateway do that.
 		"POST /api/settings/telemetry/test":  true,
 		"POST /api/settings/mail-relay/test": true,
-		"PUT /api/settings/plug":             true,
-		"PUT /api/settings/audit":            true,
+		// Stores nothing either, and sends a real message to whoever it names.
+		"POST /api/settings/mail-relay/application/try": true,
+		"PUT /api/settings/mail-relay/application":      true,
+		"PUT /api/settings/identity-api":                true,
+		"PUT /api/settings/plug":                        true,
+		"PUT /api/settings/audit":                       true,
 		// Nothing is stored, but every write on every node stops: a write.
 		"PUT /api/backup/pause": true,
 		// Writes a whole other database: never this one, but a write.

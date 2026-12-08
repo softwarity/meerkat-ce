@@ -129,3 +129,22 @@ mat-drawer {
   /* The panels scroll INSIDE themselves, never the drawer. */
   overflow: hidden;
 }
+
+// The identity API's drawer: a head, where the services read, then the access.
+.api {
+  padding: 20px 24px 24px;
+}
+.api-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+.api-docs {
+  margin: 12px 0 16px;
+}

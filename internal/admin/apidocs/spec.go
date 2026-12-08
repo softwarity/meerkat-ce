@@ -87,3 +87,54 @@ func Served(spec []byte, version string, servers ...Server) ([]byte, error) {
 	}
 	return json.MarshalIndent(doc, "", "  ")
 }
+
+// Part cuts one API out of a specification, for a reader who came for that
+// API alone: the operations carrying one of the tags, under a title and a
+// lead of their own, at the addresses given. The components are kept whole -
+// what an operation does not refer to is not drawn.
+func Part(spec []byte, title, lead, version string, tags []string, servers ...Server) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(spec, &doc); err != nil {
+		return nil, fmt.Errorf("apidocs: the specification is not JSON: %w", err)
+	}
+	wanted := map[string]bool{}
+	for _, t := range tags {
+		wanted[t] = true
+	}
+	paths, _ := doc["paths"].(map[string]any)
+	kept := map[string]any{}
+	for path, raw := range paths {
+		ops, _ := raw.(map[string]any)
+		mine := map[string]any{}
+		for method, rawOp := range ops {
+			op, _ := rawOp.(map[string]any)
+			opTags, _ := op["tags"].([]any)
+			for _, t := range opTags {
+				if name, _ := t.(string); wanted[name] {
+					mine[method] = rawOp
+					break
+				}
+			}
+		}
+		if len(mine) > 0 {
+			kept[path] = mine
+		}
+	}
+	doc["paths"] = kept
+	var keptTags []any
+	if all, ok := doc["tags"].([]any); ok {
+		for _, t := range all {
+			if m, _ := t.(map[string]any); m != nil {
+				if name, _ := m["name"].(string); wanted[name] {
+					keptTags = append(keptTags, t)
+				}
+			}
+		}
+	}
+	doc["tags"] = keptTags
+	doc["info"] = map[string]any{"title": title, "description": lead, "version": version}
+	if len(servers) > 0 {
+		doc["servers"] = servers
+	}
+	return json.MarshalIndent(doc, "", "  ")
+}

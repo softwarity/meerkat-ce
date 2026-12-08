@@ -100,14 +100,13 @@ read it is kept.
 Three buttons sit in the header:
 
 - **Settings** - the drawer above.
-- **API** - *Publishing notifications*, for the developer of a service, in
-  seven folds: the endpoints and the token, the message field by field, every
-  tenant at once, the responses, finding and withdrawing, replacing and
-  withdrawing by its id (calls arriving out of order included), and the
-  acknowledgements with the call `onAck` makes.
+- **API** - opens the publishing API in the
+  [developer docs](/product/dev-mode#the-gateways-own-apis) (`/meerkat/apidocs`),
+  in a new tab: every operation with its fields and its answers, and *Try it
+  out* for an account holding the developer capability.
 - **Access** - [who may publish](#who-may-publish).
 
-![The API panel, Publishing notifications: the endpoints and the token, then the message field by field](img/console/notifications-api.webp)
+![The developer docs on the Notifications API: its lead, the two addresses, and the operations a service calls to publish, find, replace and withdraw](img/console/notifications-api.webp)
 
 ## Who may publish
 

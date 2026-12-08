@@ -34,3 +34,13 @@ func (h *Handler) buildMail(ctx context.Context, to string, spec mail.Spec) mail
 		Meerkat: brand.Meerkat,
 	}, h.mailPalette(ctx), spec)
 }
+
+// MailBrand is the identity a mail of this plane wears, for a sender outside
+// this package (application mail): the same one buildMail gives its own.
+func (h *Handler) MailBrand() mail.Brand {
+	_, brand, _ := h.chrome()
+	return mail.Brand{AppName: brand.AppName, LogoURL: string(brand.LogoURL), Meerkat: brand.Meerkat}
+}
+
+// MailPalette is the active theme's mail palette, for the same sender.
+func (h *Handler) MailPalette(ctx context.Context) map[string]string { return h.mailPalette(ctx) }

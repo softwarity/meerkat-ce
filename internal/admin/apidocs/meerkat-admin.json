@@ -101,6 +101,231 @@
       }
     },
     "schemas": {
+      "IdentityApi": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "access"
+        ],
+        "description": "Whether the services behind the gateway may list its accounts and tenants on the internal plane, and which of them.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Off, the internal plane lists nothing"
+          },
+          "access": {
+            "$ref": "#/components/schemas/InternalAccess"
+          }
+        }
+      },
+      "IdentityApiView": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "access": {
+            "$ref": "#/components/schemas/InternalAccessView"
+          },
+          "users": {
+            "type": "string",
+            "description": "Where the services list the accounts, on the internal plane"
+          },
+          "tenants": {
+            "type": "string",
+            "description": "Where the services list the tenants, on the internal plane"
+          }
+        }
+      },
+      "ApplicationMail": {
+        "type": "object",
+        "required": [
+          "to",
+          "subject"
+        ],
+        "description": "One e-mail. Send text, html or both; with both, text is what a client that shows no HTML falls back to.",
+        "properties": {
+          "to": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            },
+            "description": "Accounts of the gateway, as user:<username>, or e-mail addresses"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 250,
+            "description": "One line"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text, dressed in the look of the gateway's own mails (logo, colours of the active theme). Line breaks are kept"
+          },
+          "html": {
+            "type": "string",
+            "description": "Your own HTML, sent as written. Theme tokens ($theme.primary, $brand.name, $brand.logo...) are replaced with the active theme's values; an unknown token refuses the message"
+          },
+          "replyTo": {
+            "type": "string",
+            "format": "email",
+            "description": "Where an answer goes. The sender address is the relay's"
+          },
+          "fromName": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Name shown in front of the sender address"
+          }
+        }
+      },
+      "ApplicationMailSent": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "attachments"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses the relay accepted the message for"
+          },
+          "attachments": {
+            "type": "integer",
+            "description": "Files sent with it"
+          }
+        }
+      },
+      "ApplicationMailRefusal": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field of the message it concerns, when it concerns one"
+          }
+        }
+      },
+      "ApplicationMailAccess": {
+        "type": "object",
+        "required": [
+          "mode",
+          "callers"
+        ],
+        "description": "Who may send application mail on the internal plane. A credential sent is always checked.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "token",
+              "cluster"
+            ],
+            "description": "none: no credential, caller identified by address; token: Meerkat token with the perimeter mail; cluster: pod ServiceAccount token (Kubernetes only). Empty is none"
+          },
+          "callers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 253
+            },
+            "maxItems": 200,
+            "description": "Callers let in (token name, namespace/serviceaccount, namespace/Kind/name, service name); empty: everyone"
+          }
+        }
+      },
+      "ApplicationMailSettings": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "access",
+          "maxBytes",
+          "accountsOnly"
+        ],
+        "description": "What the services behind the gateway may send through the mail relay.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Off: every service is refused"
+          },
+          "access": {
+            "$ref": "#/components/schemas/ApplicationMailAccess"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 26214400,
+            "description": "Largest message, bodies and attachments together, 64 kB to 25 MB. 0 is the default, 10 MB"
+          },
+          "accountsOnly": {
+            "type": "boolean",
+            "description": "Refuse plain addresses: accounts of the gateway only"
+          }
+        }
+      },
+      "ApplicationMailView": {
+        "type": "object",
+        "description": "The setting, and what the screen shows around it.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "access": {
+            "$ref": "#/components/schemas/InternalAccessView"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "accountsOnly": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string",
+            "description": "Where services send, on the internal plane"
+          },
+          "relay": {
+            "type": "boolean",
+            "description": "A mail relay is configured"
+          },
+          "tokens": {
+            "type": "array",
+            "description": "Theme tokens an HTML body may carry, with their current value",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "value"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "boolean",
+                  "description": "The value is a colour"
+                }
+              }
+            }
+          },
+          "minBytes": {
+            "type": "integer"
+          },
+          "limitBytes": {
+            "type": "integer"
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "properties": {
@@ -22387,6 +22612,90 @@
         }
       }
     },
+    "/api/settings/identity-api": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Read the identity API setting",
+        "operationId": "getIdentityApi",
+        "description": "Whether services may list the accounts and the tenants on the internal plane, and how they are identified and let in. Root, infra-admin or app-admin.",
+        "responses": {
+          "200": {
+            "description": "The setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityApiView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Set the identity API",
+        "operationId": "putIdentityApi",
+        "description": "Applies from the next call. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityApi"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The setting as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityApiView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body, or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "description": "Unknown mode, cluster mode outside Kubernetes, or too many or too long callers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/internal-access": {
       "get": {
         "tags": [
@@ -22688,6 +22997,239 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/mail-relay/application": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Read the application mail setting",
+        "operationId": "getApplicationMail",
+        "x-meerkat-edition": "enterprise",
+        "description": "Whether services may send e-mail through the relay, which ones, and the limits. Root or infra-admin.",
+        "responses": {
+          "200": {
+            "description": "The setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Set the application mail setting",
+        "operationId": "putApplicationMail",
+        "x-meerkat-edition": "enterprise",
+        "description": "Applies from the next message. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationMailSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body, or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown mode, too many or too long callers, cluster mode outside Kubernetes, or a size out of bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/mail-relay/application/try": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Send an application mail as a test",
+        "operationId": "tryApplicationMail",
+        "x-meerkat-edition": "enterprise",
+        "description": "Sends one real message through the same checks as a service's, with the caller as its sender. Works while application mail is off. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "description": "The content type says what is sent: application/json is a message alone, multipart/form-data a message and its files.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationMail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "$ref": "#/components/schemas/ApplicationMail"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Files sent with the message, one part per file. The part's filename is the attachment's name (200 characters at most), its Content-Type the attachment's media type, application/octet-stream when left out. 20 files at most"
+                  }
+                }
+              },
+              "encoding": {
+                "message": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted by the relay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed, or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Community edition: Enterprise edition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Larger than this gateway takes, attachments included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with the reason and the field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The relay refused the message, or could not be reached (its message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No mail relay is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
                 }
               }
             }

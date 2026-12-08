@@ -160,6 +160,29 @@ It is not just one more Swagger UI next to a service:
 
 ![The developers' Swagger at /meerkat/apidocs: the Orders API, an operation open in Try it out, and the bar above it calling as alice with one role, BILLING_ADMIN, ticked in By roles](img/console/dev-apidocs.webp)
 
+### The gateway's own APIs
+
+Beside the routes, the same page lists what the gateway itself offers the
+services behind it: **scheduled calls**, **users and tenants**, and in the
+Enterprise edition **notifications** and **mail**. They are the APIs a service
+calls from inside the cluster, on the internal plane, and they are not routes:
+nothing of them shows in endpoint security, rate limits or the endpoint audit.
+
+A browser does not reach the internal plane, so *Try it out* goes through the
+page, which hands the call to the internal plane under your name. It needs no
+token: trying is what the developer capability is for. It is a real call: a
+mail is sent, a schedule is created. An API an administrator has switched off
+answers that it is off. Your service presents the credential the administrator
+chose for that API; the page does not.
+
+A message with files is sent as `multipart/form-data`, and the page then shows
+a file picker.
+
+![The developer docs on the Notifications API: its lead, the two addresses, and the operations a service calls to publish, find, replace and withdraw](img/console/notifications-api.webp)
+
+The bar's **Back** returns to the page the docs were opened from, and
+**Applications** lists the applications your session may open.
+
 The console has its own reference for Meerkat's administration API, the one
 the console and the [AI agent](/docs/agent/overview) use: **Meerkat, API
 reference** (`/system/api`).

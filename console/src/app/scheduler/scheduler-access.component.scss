@@ -94,3 +94,20 @@ h3 {
 .go {
   margin: 8px 0 14px;
 }
+
+// Application mail: its switch above the mode, its two limits under the list.
+.switch {
+  display: block;
+  margin-top: 16px;
+}
+
+.limits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+
+  mat-form-field {
+    width: 180px;
+  }
+}

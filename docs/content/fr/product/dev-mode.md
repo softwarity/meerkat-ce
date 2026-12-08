@@ -165,6 +165,30 @@ Ce n'est pas juste un Swagger UI de plus, à côté d'un service :
 
 ![Le Swagger des développeurs sur /meerkat/apidocs : l'API Orders, une opération ouverte en Try it out, et au-dessus la barre qui appelle en tant qu'alice avec un rôle, BILLING_ADMIN, coché dans By roles](img/console/dev-apidocs.webp)
 
+### Les API de la gateway
+
+À côté des routes, la même page liste ce que la gateway offre elle-même aux
+services placés derrière elle : les **appels planifiés**, les **comptes et
+tenants**, et dans l'édition Enterprise les **notifications** et le **mail**.
+Ce sont les API qu'un service appelle depuis l'intérieur du cluster, sur le plan
+interne, et ce ne sont pas des routes : rien d'elles n'apparaît dans la sécurité
+des endpoints, les limites de débit ni l'audit des endpoints.
+
+Un navigateur n'atteint pas le plan interne : *Try it out* passe donc par la
+page, qui remet l'appel au plan interne sous votre nom. Aucun jeton n'est
+demandé : essayer est ce à quoi sert la capacité développeur. C'est un vrai
+appel : un mail part, une planification est créée. Une API qu'un administrateur
+a coupée répond qu'elle est coupée. Votre service, lui, présente le
+justificatif que l'administrateur a choisi pour cette API ; la page non.
+
+Un message avec des fichiers s'envoie en `multipart/form-data`, et la page
+affiche alors un sélecteur de fichiers.
+
+![La doc des développeurs sur l'API Notifications : son introduction, les deux adresses, et les opérations qu'un service appelle pour publier, retrouver, remplacer et retirer](img/console/notifications-api.webp)
+
+Le bouton **Back** de la barre revient à la page d'où la doc a été ouverte, et
+**Applications** liste les applications que votre session peut ouvrir.
+
 La console a sa propre référence pour l'API d'administration de Meerkat,
 celle qu'utilisent la console et l'[agent IA](/docs/agent/overview) :
 **Meerkat, API reference** (`/system/api`).

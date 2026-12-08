@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Meerkat Internal API",
-    "description": "The API your cluster's services call: Meerkat's public keys, scheduled calls, notifications and the OpenID provider's back end. Port 7070 (7443 over HTTPS). Keep it inside the cluster: never expose it.\n\nKeys, discovery and the probe are open. The scheduler and the notifications each have an access setting in the console (Scheduler > Access, Notifications > Access):\n\n- **None**: no credential.\n- **Meerkat token**: `Authorization: Bearer mk_...`, an internal token with the perimeter `schedules` or `notifications`.\n- **Cluster token**: the calling pod's ServiceAccount token (Kubernetes only).\n\nAn access can also be limited to a list of callers. A credential that is sent is always checked. Changes are recorded in the audit trail. Writes answer 503 with Retry-After while the database is being moved.",
+    "description": "The API your cluster's services call: Meerkat's public keys, scheduled calls, notifications, mail, the list of accounts and tenants, and the OpenID provider's back end. Port 7070 (7443 over HTTPS). Keep it inside the cluster: never expose it.\n\nKeys, discovery and the probe are open. The scheduler, the notifications, application mail and the identity API each have an access setting in the console (Scheduler > Access, Notifications > Access, Mail relay > Application mail, Users > Identity API):\n\n- **None**: no credential.\n- **Meerkat token**: `Authorization: Bearer mk_...`, an internal token with the perimeter of the API it calls: `schedules`, `notifications`, `mail` or `identity`.\n- **Cluster token**: the calling pod's ServiceAccount token (Kubernetes only).\n\nAn access can also be limited to a list of callers. A credential that is sent is always checked. Changes are recorded in the audit trail. Writes answer 503 with Retry-After while the database is being moved.",
     "version": "dev"
   },
   "servers": [
@@ -35,6 +35,14 @@
     {
       "name": "Notifications",
       "description": "Notifications to users (Enterprise edition)."
+    },
+    {
+      "name": "Mail",
+      "description": "E-mail sent through the gateway's relay (Enterprise edition)."
+    },
+    {
+      "name": "Identity",
+      "description": "The accounts and the tenants of the gateway, read only."
     },
     {
       "name": "Probes",
@@ -105,6 +113,42 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NotificationMessage"
+              },
+              "examples": {
+                "simple": {
+                  "summary": "To the members holding a role",
+                  "value": {
+                    "id": "0b6f3c1e-8a52-4f0e-9d0b-3f1a2c4d5e6f",
+                    "tenant": "<tenant id or name>",
+                    "roles": [
+                      "billing"
+                    ],
+                    "title": "Invoice 2026-11 is overdue",
+                    "body": "Customer 4172 has not paid within 30 days.",
+                    "level": "warning",
+                    "detail": {
+                      "service": "billing-ui",
+                      "path": "/invoices/2026-11"
+                    },
+                    "meta": {
+                      "invoice": "2026-11"
+                    }
+                  }
+                },
+                "acknowledged": {
+                  "summary": "To acknowledge, by mail too",
+                  "value": {
+                    "id": "7d1c9a40-2b6e-4c55-a1f3-9e8b7c6d5a41",
+                    "users": [
+                      "alice"
+                    ],
+                    "title": "Cooling failure in room B",
+                    "level": "error",
+                    "ack": "single",
+                    "mail": true,
+                    "expires": "P1D"
+                  }
+                }
               }
             }
           }
@@ -674,6 +718,51 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ScheduleInput"
+              },
+              "examples": {
+                "cadence": {
+                  "summary": "Every 30 minutes",
+                  "value": {
+                    "name": "Poll station 42",
+                    "description": "Fetches the station's latest readings",
+                    "routeId": "<route id>",
+                    "method": "POST",
+                    "path": "/stations/42/poll",
+                    "role": "station_fetch",
+                    "every": "PT30M",
+                    "metadata": {
+                      "station": "42",
+                      "kind": "poll"
+                    }
+                  }
+                },
+                "calendar": {
+                  "summary": "Every Monday at 3:00, Paris time",
+                  "value": {
+                    "name": "Weekly import",
+                    "routeId": "<route id>",
+                    "path": "/import",
+                    "roles": [
+                      "importer"
+                    ],
+                    "cron": "0 3 * * MON",
+                    "timezone": "Europe/Paris",
+                    "body": {
+                      "full": true
+                    },
+                    "timeout": "PT2M",
+                    "retryLost": "PT10M"
+                  }
+                },
+                "once": {
+                  "summary": "Once, at a date",
+                  "value": {
+                    "name": "Close the campaign",
+                    "routeId": "<route id>",
+                    "path": "/campaigns/7/close",
+                    "at": "2027-01-31T23:00:00Z"
+                  }
+                }
               }
             }
           }
@@ -882,7 +971,8 @@
           "503": {
             "$ref": "#/components/responses/ClusterUnavailable"
           }
-        }
+        },
+        "description": "One schedule as it stands: what it calls and when, whether it is paused, its next run, and the run in progress with its progress when there is one."
       },
       "put": {
         "tags": [
@@ -1131,7 +1221,8 @@
           "503": {
             "$ref": "#/components/responses/ClusterUnavailable"
           }
-        }
+        },
+        "description": "Runs the schedule now, without waiting for its next date, or sends a past run again with `replayOf`: a new run identifier, the current payload, and the history says which run it replays. Refused while the schedule is paused or a run is in progress."
       },
       "delete": {
         "tags": [
@@ -1571,6 +1662,255 @@
         ],
         "x-meerkat-edition": "enterprise"
       }
+    },
+    "/api/mail": {
+      "post": {
+        "tags": [
+          "Mail"
+        ],
+        "summary": "Send an e-mail",
+        "operationId": "sendApplicationMail",
+        "x-meerkat-edition": "enterprise",
+        "description": "Sends one message through the gateway's mail relay. Nothing is queued: the answer is the relay's verdict, and the caller retries. The sender address is the relay's. The credential to present is the one an administrator chose for this API.",
+        "requestBody": {
+          "required": true,
+          "description": "The content type says what is sent: application/json is a message alone, multipart/form-data a message and its files.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationMail"
+              },
+              "examples": {
+                "text": {
+                  "summary": "Plain text, dressed in the gateway's look",
+                  "value": {
+                    "to": [
+                      "user:alice",
+                      "billing@example.com"
+                    ],
+                    "subject": "Your invoice for November",
+                    "text": "Hello,\n\nYour invoice for November is ready.\nAmount: 1 240.00 EUR, due on 2026-12-31.",
+                    "replyTo": "billing@example.com",
+                    "fromName": "Billing"
+                  }
+                },
+                "html": {
+                  "summary": "Your own HTML, with theme tokens",
+                  "value": {
+                    "to": [
+                      "user:alice"
+                    ],
+                    "subject": "Your invoice is ready",
+                    "html": "<h1 style=\"color:$theme.primary\">Your invoice is ready</h1><p>November, 1 240.00 EUR.</p>"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "$ref": "#/components/schemas/ApplicationMail"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Files sent with the message, one part per file. The part's filename is the attachment's name (200 characters at most), its Content-Type the attachment's media type, application/octet-stream when left out. 20 files at most"
+                  }
+                }
+              },
+              "encoding": {
+                "message": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted by the relay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed, or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CallerUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CallerRefused"
+          },
+          "413": {
+            "description": "Larger than this gateway takes, attachments included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A content type that is neither application/json nor multipart/form-data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused, with the reason and the field (for example no recipient, an unknown account, a plain address where accounts only are allowed, an unknown theme token, an attachment that is not base64)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The relay refused the message, or could not be reached (its message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No mail relay is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationMailRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List the accounts",
+        "operationId": "internalListUsers",
+        "description": "Every account of the gateway, sorted by username. With `tenant`, only the members of that tenant, each with its membership. Read only: no password state and no administration right is listed. Off until an administrator turns the identity API on; the credential to present is the one chosen for this API.",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant id: list its members only."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IdentityUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CallerUnauthorized"
+          },
+          "403": {
+            "description": "The identity API is switched off, or this caller is not admitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No tenant has this id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenants": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List the tenants",
+        "operationId": "internalListTenants",
+        "description": "Every tenant of the gateway, sorted by name. Off until an administrator turns the identity API on; the credential to present is the one chosen for this API.",
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IdentityTenant"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CallerUnauthorized"
+          },
+          "403": {
+            "description": "The identity API is switched off, or this caller is not admitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1578,7 +1918,7 @@
       "meerkatToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Meerkat token (`mk_...`) with the perimeter `schedules` or `notifications`, or an application administrator's token. Required when the access is Meerkat token; refused when it is Cluster token."
+        "description": "Meerkat token (`mk_...`) with the perimeter of the API called (`schedules`, `notifications`, `mail` or `identity`), or an application administrator's token. Required when the access is Meerkat token; refused when it is Cluster token."
       },
       "clusterToken": {
         "type": "http",
@@ -3182,6 +3522,193 @@
         "required": [
           "withdrawn"
         ]
+      },
+      "ApplicationMail": {
+        "type": "object",
+        "required": [
+          "to",
+          "subject"
+        ],
+        "description": "One e-mail. Send text, html or both; with both, text is what a client that shows no HTML falls back to. Files are not a field of it: they are sent beside it, as parts of a multipart/form-data request.",
+        "properties": {
+          "to": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            },
+            "description": "Accounts of the gateway, as user:<username>, or e-mail addresses"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 250,
+            "description": "One line"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text, dressed in the look of the gateway's own mails (logo, colours of the active theme). Line breaks are kept"
+          },
+          "html": {
+            "type": "string",
+            "description": "Your own HTML, sent as written. Theme tokens ($theme.primary, $brand.name, $brand.logo...) are replaced with the active theme's values; an unknown token refuses the message"
+          },
+          "replyTo": {
+            "type": "string",
+            "format": "email",
+            "description": "Where an answer goes. The sender address is the relay's"
+          },
+          "fromName": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Name shown in front of the sender address"
+          }
+        }
+      },
+      "ApplicationMailSent": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "attachments"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses the relay accepted the message for"
+          },
+          "attachments": {
+            "type": "integer",
+            "description": "Files sent with it"
+          }
+        }
+      },
+      "ApplicationMailRefusal": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field of the message it concerns, when it concerns one"
+          }
+        }
+      },
+      "IdentityUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "fullname",
+          "email",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "A disabled account cannot sign in"
+          },
+          "locale": {
+            "type": "string",
+            "description": "The language the person chose, when they chose one"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The time zone the person chose, when they chose one"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The account's custom fields, by name"
+          },
+          "member": {
+            "$ref": "#/components/schemas/IdentityMember"
+          }
+        }
+      },
+      "IdentityMember": {
+        "type": "object",
+        "description": "The account's membership of the tenant asked for. Present only with `tenant`.",
+        "required": [
+          "type",
+          "enabled"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "USER"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values of the fields the tenant defines for its members, by name"
+          }
+        }
+      },
+      "IdentityTenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Nobody signs in to a disabled tenant"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The tenant's custom fields, by name"
+          },
+          "ownFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values of the fields the tenant defines for itself, by name"
+          }
+        }
       }
     },
     "callbacks": {

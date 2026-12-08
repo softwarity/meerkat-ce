@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bytes"
+	"encoding/base64"
 	"html"
 	"html/template"
 	"strings"
@@ -58,7 +59,11 @@ type Spec struct {
 	Heading   string
 	// Intro is what to say before the action, Outro after it - the reassurance
 	// that a message nobody asked for can be ignored belongs after.
-	Intro  []string
+	Intro []string
+	// Body is free text as somebody typed it: paragraphs, each a list of
+	// lines. The line breaks are kept - an address, a list of amounts - which
+	// Intro, one sentence per paragraph, never needed.
+	Body   [][]string
 	Button *Button
 	// Code and CodeNote render a second factor: the digits, large, and the line
 	// under them (how long they last).
@@ -94,12 +99,45 @@ func ConsolePalette() map[string]string {
 // a client that refuses HTML, and a person who prefers text, both get a
 // readable message rather than a wall of markup.
 func Compose(to string, brand Brand, palette map[string]string, spec Spec) Message {
+	brand, inline := InlineLogo(brand)
 	return Message{
 		To:      []string{to},
 		Subject: spec.Subject,
 		Text:    renderText(brand, spec),
 		HTML:    renderHTML(brand, palette, spec),
+		Inline:  inline,
 	}
+}
+
+// LogoContentID is what a message's HTML shows the logo by.
+const LogoContentID = "logo@meerkat"
+
+// InlineLogo turns the brand's logo - a data: URI in the store - into a part
+// of the message, and the brand's address for it into cid:.
+//
+// A data: URI in the HTML is what the pages use and what a mail cannot: Gmail
+// shows no image written that way, and it cuts a message whose HTML passes
+// about 100 kB ("Message clipped"), which one logo in base64 does on its own.
+// As a part of the message the image is shown, and the HTML stays small.
+//
+// Only what every client draws goes: PNG, JPEG, WebP. An SVG or an icon is
+// drawn by some and shown broken by others, so the brand falls back to its
+// name, which is what the header shows when there is no logo at all.
+func InlineLogo(brand Brand) (Brand, []Attachment) {
+	if brand.Meerkat || brand.LogoURL == "" {
+		brand.LogoURL = ""
+		return brand, nil
+	}
+	head, data, ok := strings.Cut(brand.LogoURL, ";base64,")
+	ctype := strings.TrimPrefix(head, "data:")
+	ext := map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[ctype]
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if !ok || ext == "" || err != nil {
+		brand.LogoURL = ""
+		return brand, nil
+	}
+	brand.LogoURL = "cid:" + LogoContentID
+	return brand, []Attachment{{Name: "logo." + ext, Type: ctype, Content: raw, ContentID: LogoContentID}}
 }
 
 // renderText is the plain-text body: no colours, no markup, the same words in
@@ -113,6 +151,10 @@ func renderText(brand Brand, spec Spec) string {
 	}
 	for _, p := range spec.Intro {
 		b.WriteString(p)
+		b.WriteString("\n\n")
+	}
+	for _, p := range spec.Body {
+		b.WriteString(strings.Join(p, "\n"))
 		b.WriteString("\n\n")
 	}
 	if spec.Code != "" {
@@ -161,6 +203,7 @@ var shell = template.Must(template.New("mail").Parse(`<!doctype html>
       <tr><td style="padding:28px;">
         {{if .Heading}}<h1 style="margin:0 0 16px;font-size:20px;font-weight:600;color:{{.Text}};">{{.Heading}}</h1>{{end}}
         {{range .Intro}}<p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:{{$.Text}};">{{.}}</p>{{end}}
+        {{range .Body}}<p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:{{$.Text}};">{{range $i, $l := .}}{{if $i}}<br>{{end}}{{$l}}{{end}}</p>{{end}}
         {{if .Code}}
         <div style="margin:22px 0;text-align:center;">
           <div style="display:inline-block;background:{{.CodeBg}};border-radius:10px;padding:14px 22px;font-family:{{.Mono}};font-size:30px;font-weight:700;letter-spacing:.28em;color:{{.OnCode}};">{{.Code}}</div>
@@ -236,10 +279,11 @@ func renderHTML(brand Brand, palette map[string]string, spec Spec) string {
 		//nolint:gosec // our own font stacks, or the defaults below
 		Mono: template.CSS(color("mono", "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace")),
 	}
-	// An integrator's logo is a sanitized data: URI; Meerkat's own mark is not
-	// carried in mail (a mailed sentinel is Meerkat lore, not the app's).
+	// An integrator's logo arrives here as cid: (InlineLogo); Meerkat's own
+	// mark is not carried in mail (a mailed sentinel is Meerkat lore, not the
+	// app's).
 	if !brand.Meerkat && brand.LogoURL != "" {
-		data.LogoURL = template.URL(brand.LogoURL) //nolint:gosec // store-sanitized data URI
+		data.LogoURL = template.URL(brand.LogoURL) //nolint:gosec // cid: of our own part, or a store-sanitized URI
 	}
 	var b bytes.Buffer
 	if err := shell.Execute(&b, data); err != nil {

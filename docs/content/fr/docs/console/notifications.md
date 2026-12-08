@@ -102,14 +102,13 @@ compte, et la liste de qui l'a lue est gardée.
 Trois boutons occupent l'en-tête :
 
 - **Settings** - le tiroir ci-dessus.
-- **API** - *Publishing notifications*, pour le développeur d'un service, en
-  sept volets : les endpoints et le jeton, le message champ par champ, tous les
-  tenants d'un coup, les réponses, retrouver et retirer, remplacer et retirer
-  par son id (y compris des appels arrivés dans le désordre), et les
-  acquittements avec l'appel que fait `onAck`.
+- **API** - ouvre l'API de publication dans la
+  [doc des développeurs](/product/dev-mode#les-api-de-la-gateway) (`/meerkat/apidocs`),
+  dans un nouvel onglet : chaque opération avec ses champs et ses réponses, et
+  *Try it out* pour un compte qui a la capacité développeur.
 - **Access** - [qui peut publier](#qui-peut-publier).
 
-![Le panneau API, Publishing notifications : les endpoints et le jeton, puis le message champ par champ](img/console/notifications-api.webp)
+![La doc des développeurs sur l'API Notifications : son introduction, les deux adresses, et les opérations qu'un service appelle pour publier, retrouver, remplacer et retirer](img/console/notifications-api.webp)
 
 ## Qui peut publier
 

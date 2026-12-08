@@ -1746,12 +1746,9 @@ const SHOTS = [
     },
   },
   {
-    // The API panel beside Settings and Access, for a service's developer.
-    file: 'notifications-api', path: '/data-plane/notifications', prepare: seedNotifications, settle: 1600,
-    act: async (page) => {
-      await page.getByRole('button', { name: 'API', exact: true }).first().click();
-      await page.waitForTimeout(1200);
-    },
+    // What the API button opens: the publishing API in the developer docs,
+    // beside the routes' contracts, read and tried by a developer.
+    file: 'notifications-api', as: 'alice', path: '/meerkat/apidocs/#internal/notifications', settle: 3000,
   },
   {
     // The pointer on the overdue invoice: its row actions, Replace and

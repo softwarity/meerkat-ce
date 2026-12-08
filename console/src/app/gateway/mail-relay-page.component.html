@@ -8,8 +8,21 @@
     <app-load-failed [message]="loadError()" (retry)="retry()" />
   </div>
 } @else {
+<mat-drawer-container>
+<mat-drawer-content>
   <div class="banner">
     <h1 i18n="@@Mail_relay">Mail relay</h1>
+    <!-- What the services behind the gateway send through this relay
+         (NOTIF-06). Its state is said on the button: nobody should have to
+         open a drawer to learn whether applications send mail. -->
+    <button matButton="outlined" ee-feature="application-mail" (click)="appMailOpen.set(true)">
+      <mat-icon>forward_to_inbox</mat-icon>
+      <ng-container i18n="@@Application_mail">Application mail</ng-container>
+      <app-ee-lock feature="application-mail" i18n-why="@@Application_mail_ee_why" why="Let your applications send e-mail through this relay, without holding its credentials." />
+      @if (appMailState(); as state) {
+        <span class="state">{{ state }}</span>
+      }
+    </button>
   </div>
 
   <div class="content">
@@ -284,4 +297,30 @@
       </button>
     </div>
   </div>
+</mat-drawer-content>
+
+<mat-drawer
+  position="end"
+  mode="over"
+  [class.wide]="tokensOpen()"
+  [opened]="appMailOpen()"
+  (closedStart)="closeAppMail()"
+>
+  @if (appMailOpen()) {
+    <div class="drawer">
+      <div class="drawer-head">
+        <h2><ng-container i18n="@@Application_mail">Application mail</ng-container> <app-ee-lock feature="application-mail" i18n-why="@@Application_mail_ee_why" why="Let your applications send e-mail through this relay, without holding its credentials." /></h2>
+        <button matIconButton (click)="closeAppMail()" i18n-aria-label="@@Close" aria-label="Close">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      @defer {
+        <app-application-mail [(tokensOpen)]="tokensOpen" (saved)="appMail.set($event)" (closed)="closeAppMail()" />
+      } @placeholder {
+        <loading-indicator withContainer />
+      }
+    </div>
+  }
+</mat-drawer>
+</mat-drawer-container>
 }

@@ -94,8 +94,8 @@ would contradict the bar. It is the first of the drawer's runs meanwhile, and
 the column shows the new one when the run ends. What it calls - method, path and route - is in its drawer, with the
 roles it calls with and **Created by**, the caller that wrote it. The drawer
 opens on its **description**, which an operator writes there when the service
-gave none. **API** explains the calls a
-service makes, **Access** decides who may make them. Deleting a schedule asks
+gave none. **API** opens the calls a
+service makes in the developer docs, **Access** decides who may make them. Deleting a schedule asks
 for its name, typed: the service that wrote it is never told, it is simply not
 called again.
 
@@ -119,10 +119,11 @@ The hours are written in the **operator's own zone** - the one on their profile,
 set once and read by both planes, UTC when they chose none: "2:24 AM" means
 nothing until it says whose 2:24 it is.
 
-An **API** button opens, in the same drawer, the mechanism and the API: the
-commands and the payload already filled in with **this** installation's address,
-because the screen creates nothing and the next step is a call the service makes
-itself.
+An **API** button opens the scheduler's API in the
+[developer docs](/product/dev-mode#the-gateways-own-apis) (`/meerkat/apidocs`),
+in a new tab: every operation with **this** installation's internal address,
+and *Try it out* for an account holding the developer capability. The screen
+creates nothing: the next step is a call the service makes itself.
 
 A schedule's drawer keeps, folded away, the **payload that recreates it**: the
 fields a row cannot show - the body sent, the three settings - and a worked

@@ -51,6 +51,8 @@
     .mk-pop label, .mk-pop .opt { display: flex; gap: 8px; align-items: center; padding: 4px 6px;
       color: var(--mk-ink); font-size: 0.88rem; cursor: pointer; border-radius: 6px; }
     .mk-pop .opt:hover { background: var(--mk-panel-2); }
+    .mk-pop a.opt { text-decoration: none; }
+    #apps-wrap[hidden] { display: none; }
     .mk-pop .head {
       font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
       color: var(--mk-muted); padding: 2px 6px 6px;
@@ -84,6 +86,9 @@
     .mk-detail b { color: var(--mk-muted); font-weight: 600; flex: none; min-width: 62px; }
     .mk-rlist { display: grid; gap: 2px; min-width: 0; }
     .mk-rlist .none { color: var(--mk-muted); }
+    /* The gateway's own APIs are read, not tried: the identity bar has nothing
+       to forge there. Hidden in place, so the bar does not jump. */
+    body.mk-readonly .mk-dd:not(#apps-wrap) { visibility: hidden; }
   </style>
 </head>
 <body>
@@ -109,6 +114,15 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
       Back
     </button>
+    <!-- The applications this session may open: the way out that does not
+         depend on where the page was opened from. One application is a
+         button, several a menu. -->
+    <div class="mk-dd" id="apps-wrap" hidden>
+      <button type="button" class="mk-btn" id="apps-btn"><span id="apps-label">Applications</span>
+        <svg id="apps-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="mk-pop" id="pop-apps" hidden></div>
+    </div>
     <label class="mk-pick">
       <select id="mk-spec" aria-label="OpenAPI specification"></select>
     </label>
@@ -159,7 +173,7 @@
   <script src="assets/swagger-ui-bundle.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
-    let catalog = { username: '', groupMode: 'MULTIPLE', roles: [], groups: [], users: [], specs: [] };
+    let catalog = { username: '', groupMode: 'MULTIPLE', roles: [], groups: [], users: [], specs: [], internal: [], apps: [] };
     let mode = 'user';            // user | groups | roles (exclusive)
     let simUser = '';             // impersonated username
     let userGroup = null;         // SINGLE mode: chosen group NAME for the user
@@ -214,7 +228,7 @@
     }
 
     function openPop(el, btn) { closePops(); if (btn) el.style.left = btn.offsetLeft + 'px'; el.hidden = false; }
-    function closePops() { ['pop-user', 'pop-groups', 'pop-roles', 'pop-state'].forEach((id) => { $(id).hidden = true; }); }
+    function closePops() { ['pop-user', 'pop-groups', 'pop-roles', 'pop-state', 'pop-apps'].forEach((id) => { $(id).hidden = true; }); }
     const shownPop = (id) => !$(id).hidden;
     const toggle = (id, btn, onOpen) => { if (shownPop(id)) { closePops(); } else { openPop($(id), btn); if (onOpen) onOpen(); } };
 
@@ -347,12 +361,17 @@
     // Each spec gets a FRESH node: the previous swagger-ui is not destroyed by
     // a new one, and a slow spec it was still fetching would otherwise land
     // later and paint over the one chosen since. Detached, it draws nowhere.
+    // The gateway's own APIs for services are tried through the page, which
+    // hands the call to the internal plane: no identity is forged there, the
+    // credential is the one filled in under Authorize.
+    const internalAPI = (url) => url.startsWith('internal/');
     function mount(url) {
+      document.body.classList.toggle('mk-readonly', internalAPI(url));
       const host = $('swagger');
       host.replaceChildren();
       const node = document.createElement('div');
       host.append(node);
-      window.ui = SwaggerUIBundle({
+      const config = {
         url, domNode: node, presets: [SwaggerUIBundle.presets.apis],
         layout: 'BaseLayout', docExpansion: 'list', defaultModelsExpandDepth: 0,
         tryItOutEnabled: true, deepLinking: false, validatorUrl: null,
@@ -363,7 +382,11 @@
           req.headers['X-Meerkat-Simulate-Roles'] = effectiveRoles().join(',');
           return req;
         }
-      });
+      };
+      if (internalAPI(url)) {
+        config.requestInterceptor = (req) => { req.headers['X-Meerkat-Try'] = '1'; return req; };
+      }
+      window.ui = SwaggerUIBundle(config);
     }
 
     // Wiring.
@@ -377,34 +400,84 @@
     fetch('catalog.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((c) => {
       catalog = c; simUser = c.username || '';
       const sel = $('mk-spec');
+      const internal = c.internal || [];
+      // Two families, named: the routes' contracts, and what the gateway
+      // itself offers the services behind it.
+      const group = (label) => sel.appendChild(Object.assign(document.createElement('optgroup'), { label }));
+      const routes = internal.length && c.specs.length ? group('Routes') : sel;
       for (const s of c.specs) {
-        sel.append(Object.assign(document.createElement('option'), { value: 'spec/' + s.id, textContent: s.name + (s.disabled ? ' (disabled)' : '') }));
+        routes.append(Object.assign(document.createElement('option'), { value: 'spec/' + s.id, textContent: s.name + (s.disabled ? ' (disabled)' : '') }));
       }
-      sel.hidden = c.specs.length < 2;
+      const own = internal.length ? group('Gateway APIs for services') : sel;
+      for (const s of internal) {
+        own.append(Object.assign(document.createElement('option'), { value: 'internal/' + s.id, textContent: s.name }));
+      }
+      sel.hidden = c.specs.length + internal.length < 2;
+      renderApps(c.apps || []);
       $('user-input').value = simUser;
       renderUserList(); renderGroupList(); renderRoleList();
       refresh();
-      if (c.specs.length) mount('spec/' + c.specs[0].id);
+      // A link may name the one to open: /meerkat/apidocs/#internal/scheduler.
+      const asked = decodeURIComponent(location.hash.slice(1));
+      const first = [...sel.options].find((o) => o.value === asked) || sel.options[0];
+      if (first) { sel.value = first.value; mount(first.value); }
       else $('swagger').innerHTML = '<p class="mk-error">No route declares an OpenAPI spec yet.</p>';
     }).catch(() => {
       $('swagger').innerHTML = '<p class="mk-error">Could not load the catalogue - is your session still alive?</p>';
     });
-    $('mk-spec').addEventListener('change', (e) => mount(e.target.value));
+    $('mk-spec').addEventListener('change', (e) => { history.replaceState(null, '', '#' + e.target.value); mount(e.target.value); });
+
+    // The applications: one is a button that opens it, several a menu, under
+    // the headings the portal gives them.
+    function renderApps(apps) {
+      $('apps-wrap').hidden = apps.length === 0;
+      if (apps.length === 0) return;
+      if (apps.length === 1) {
+        $('apps-label').textContent = apps[0].name;
+        $('apps-caret').style.display = 'none';
+        return;
+      }
+      const pop = $('pop-apps');
+      pop.replaceChildren();
+      let group = '';
+      for (const a of apps) {
+        if (a.group && a.group !== group) {
+          pop.append(Object.assign(document.createElement('div'), { className: 'head', textContent: a.group }));
+        }
+        group = a.group || '';
+        pop.append(Object.assign(document.createElement('a'), { className: 'opt', href: a.href, textContent: a.name }));
+      }
+    }
+    $('apps-btn').addEventListener('click', () => {
+      const apps = catalog.apps || [];
+      if (apps.length === 1) location.assign(apps[0].href);
+      else toggle('pop-apps', $('apps-btn'));
+    });
 
     // Back: where we CAME from when that was a page of this gateway, the
     // history when there is one, the front door otherwise. The referrer is
     // untrusted, so only its path is used and only when the host is ours - the
     // button cannot become a way off this site, whatever the header said.
+    //
+    // Where we came from is REMEMBERED for the tab. A session that ends here
+    // sends the person through the sign-in pages and back, and the referrer
+    // is then the sign-in page, which sends a signed-in person straight back
+    // here: Back led nowhere. The sign-in pages are never a place to go back
+    // to, and the page that first sent us here still is.
+    const CAME_FROM = 'mk-apidocs-from';
+    const flowPage = (path) => /^\/(login|logout|totp|totp-enroll|verify-identity|update-password|forgot-password|link-account|confirm|confirm-email|register)(\/|$)/.test(path);
+    try {
+      const ref = new URL(document.referrer || '', location.href);
+      if (document.referrer && ref.host === location.host && !ref.pathname.startsWith('/meerkat/apidocs') && !flowPage(ref.pathname)) {
+        sessionStorage.setItem(CAME_FROM, ref.pathname + ref.search);
+      }
+    } catch { /* no referrer worth reading */ }
     $('mk-back').addEventListener('click', () => {
       let back = '';
-      try {
-        const ref = new URL(document.referrer || '', location.href);
-        if (document.referrer && ref.host === location.host && !ref.pathname.startsWith('/meerkat/apidocs')) {
-          back = ref.pathname + ref.search;
-        }
-      } catch { /* no referrer worth reading */ }
-      if (back) location.assign(back);
-      else if (history.length > 1) history.back();
+      try { back = sessionStorage.getItem(CAME_FROM) || ''; } catch { /* storage refused */ }
+      const apps = catalog.apps || [];
+      if (back.startsWith('/') && !back.startsWith('//')) location.assign(back);
+      else if (apps.length) location.assign(apps[0].href);
       else location.assign('/');
     });
   </script>

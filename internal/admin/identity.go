@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/softwarity/meerkat/internal/appmail"
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/license"
@@ -78,6 +79,22 @@ func (a *API) authed(next userHandler) http.Handler {
 			writeErr(w, http.StatusForbidden,
 				"this token publishes notifications on the internal plane ("+notifier.InternalPath+
 					") and opens nothing else: it is a service's credential, not an operator's")
+			return
+		}
+		// And for a token that sends application mail (NOTIF-06): the
+		// internal plane's door, nothing on the control plane.
+		if sess.TokenScope == store.ScopeMail && throughDoor(r.Context()) != store.ScopeMail {
+			writeErr(w, http.StatusForbidden,
+				"this token sends application mail on the internal plane ("+appmail.InternalPath+
+					") and opens nothing else: it is a service's credential, not an operator's")
+			return
+		}
+		// And for a token that lists the accounts and the tenants: the
+		// internal plane's door, nothing on the control plane.
+		if sess.TokenScope == store.ScopeIdentity && throughDoor(r.Context()) != store.ScopeIdentity {
+			writeErr(w, http.StatusForbidden,
+				"this token lists the accounts and the tenants on the internal plane ("+InternalUsersPath+
+					", "+InternalTenantsPath+") and opens nothing else: it is a service's credential, not an operator's")
 			return
 		}
 		// A browser session (no token) that writes must prove it came from the

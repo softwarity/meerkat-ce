@@ -100,7 +100,7 @@ export class AccessTokensPageComponent {
     const mine: TokenRow[] = this.tokens().map((t) => ({
       ...t,
       plane:
-        t.scope === 'schedules' || t.scope === 'notifications' ? ('internal' as const) : ('admin' as const),
+        t.scope === 'schedules' || t.scope === 'notifications' || t.scope === 'mail' || t.scope === 'identity' ? ('internal' as const) : ('admin' as const),
     }));
     const theirs: TokenRow[] = this.dataTokens().map((t) => ({ ...t, plane: 'data' as const }));
     return [...mine, ...theirs].filter(
@@ -285,6 +285,10 @@ export class AccessTokensPageComponent {
         return $localize`:@@Scheduled_calls_only:Scheduled calls only`;
       case 'notifications':
         return $localize`:@@Notifications_only:Notifications only`;
+      case 'mail':
+        return $localize`:@@Application_mail_only:Application mail only`;
+      case 'identity':
+        return $localize`:@@Users_and_tenants_only:Users and tenants, read only`;
       case 'readonly':
         return $localize`:@@Read_only:Read only`;
       default:
@@ -393,9 +397,19 @@ interface TokenDialogData {
         <mat-select [value]="scope()" (selectionChange)="scope.set($event.value)">
           <mat-option value="schedules" i18n="@@Scheduled_calls_only">Scheduled calls only</mat-option>
           <mat-option value="notifications" i18n="@@Notifications_only">Notifications only</mat-option>
+          <mat-option value="mail" i18n="@@Application_mail_only">Application mail only</mat-option>
+          <mat-option value="identity" i18n="@@Users_and_tenants_only">Users and tenants, read only</mat-option>
         </mat-select>
         <mat-hint>
-          @if (scope() === 'notifications') {
+          @if (scope() === 'identity') {
+            <ng-container i18n="@@Perimeter_identity_hint">
+              Lists on /api/users and /api/tenants on the internal plane, nothing else. For a backend service.
+            </ng-container>
+          } @else if (scope() === 'mail') {
+            <ng-container i18n="@@Perimeter_mail_hint">
+              Sends on /api/mail on the internal plane, nothing else. For a backend service.
+            </ng-container>
+          } @else if (scope() === 'notifications') {
             <ng-container i18n="@@Perimeter_notifications_hint">
               Publishes on /api/notifications on the internal plane, nothing else. For a backend service.
             </ng-container>

@@ -1084,6 +1084,68 @@
         }
       }
     },
+    "/meerkat/apidocs/internal/{id}": {
+      "get": {
+        "tags": [
+          "Developer"
+        ],
+        "summary": "Get one of the gateway's APIs for services",
+        "operationId": "devDocsInternal",
+        "description": "One API of the internal plane (scheduler, notifications, mail, identity) as an OpenAPI document, for the developers of the services that call it. Its first server is the developer docs page, which hands a Try it out to the internal plane: a browser does not reach that plane.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "scheduler, notifications, mail or identity",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The spec",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "An OpenAPI document"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Developer capability required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown API, or one this edition does not carry",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/meerkat/background": {
       "get": {
         "tags": [
@@ -8493,6 +8555,52 @@
               ]
             },
             "description": "Routes with a spec"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "href"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string",
+                  "description": "A path on this origin"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "The heading the portal lists it under"
+                }
+              }
+            },
+            "description": "The applications this session may open: the page's way back into them"
+          },
+          "internal": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "The gateway's own APIs for services"
           }
         },
         "required": [

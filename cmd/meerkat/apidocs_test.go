@@ -8,6 +8,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/admin"
 	"github.com/softwarity/meerkat/internal/admin/apidocs"
+	"github.com/softwarity/meerkat/internal/appmail"
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/gateway"
@@ -45,6 +46,7 @@ func planeAPI() *admin.API {
 	api := admin.New(nil, nil, nil)
 	api.OIDC = oidcprovider.New(oidcprovider.Deps{})
 	api.Notify = notifier.New(notifier.Deps{})
+	api.AppMail = appmail.New(appmail.Deps{})
 	return api
 }
 
@@ -88,37 +90,38 @@ var notAnAPI = map[string]map[string]string{
 	// The forms of the sign-in and profile pages: each is posted by the page
 	// of the same path, and answers a page or a redirect.
 	"data": {
-		"POST /confirm/code":            "the code form of the registration's confirmation page",
-		"POST /forgot-password":         "the form of the page GET /forgot-password",
-		"POST /login":                   "the form of the page GET /login",
-		"POST /login/code":              "the form of the page GET /login/code",
-		"POST /login/code/verify":       "the code form the page GET /login/code leads to",
-		"POST /logout":                  "the sign-out button of the profile, the account button and the page GET /logout; an application signs out through GET /logout",
-		"POST /plugged":                 "the Continue button of the page GET /plugged",
-		"POST /profile/avatar":          "the photo form of the page GET /profile",
-		"POST /profile/dev-key":         "the form of the page GET /profile/dev/key",
-		"POST /profile/disconnect/{}":   "the Disconnect button of the page GET /profile/authorities",
-		"POST /profile/email":           "the address form of the page GET /profile",
-		"POST /profile/email/code":      "the code form of the address change, on the profile",
-		"POST /profile/mfa":             "the forms of the page GET /profile/mfa (enrol, renew, disable, trusted browsers)",
-		"POST /profile/passkeys/delete": "the Remove button of the passkeys pages",
-		"POST /profile/password":        "the form of the page GET /profile/password",
-		"POST /profile/sessions":        "the close buttons of the page GET /profile/sessions",
-		"POST /profile/timezone":        "the time-zone form of the page GET /profile",
-		"POST /profile/currency":        "the currency form of the page GET /profile",
-		"POST /profile/tokens":          "the form of the page GET /profile/tokens (mint, disable, delete a token)",
-		"POST /register":                "the form of the page GET /register",
-		"POST /reset-password":          "the form of the page GET /reset-password",
-		"POST /reset-password/code":     "the code form of the forgotten-password flow",
-		"POST /select-group":            "the chooser GET /select-group posts it, and the account button's group switch",
-		"POST /select-tenant":           "the chooser GET /select-tenant posts it, and the account button's organisation switch",
-		"POST /phone-approval":          "the form of the page GET /phone-approval",
-		"POST /totp":                    "the form of the page GET /totp",
-		"POST /totp-enroll":             "the form of the page GET /totp-enroll",
-		"POST /totp/email":              "the 'mail me a code' button of the page GET /totp",
-		"POST /update-password":         "the form of the page GET /update-password",
-		"POST /verify-identity":         "the forms of the page GET /verify-identity (a code, a password, mail me a code, approve on the phone)",
-		"POST /link-account":            "the code form of the page an external sign-in answers with when an account holds its address",
+		"* /meerkat/apidocs/internal/{}/call/{}": "the developer docs themselves: their Try it out on the gateway's APIs for services",
+		"POST /confirm/code":                     "the code form of the registration's confirmation page",
+		"POST /forgot-password":                  "the form of the page GET /forgot-password",
+		"POST /login":                            "the form of the page GET /login",
+		"POST /login/code":                       "the form of the page GET /login/code",
+		"POST /login/code/verify":                "the code form the page GET /login/code leads to",
+		"POST /logout":                           "the sign-out button of the profile, the account button and the page GET /logout; an application signs out through GET /logout",
+		"POST /plugged":                          "the Continue button of the page GET /plugged",
+		"POST /profile/avatar":                   "the photo form of the page GET /profile",
+		"POST /profile/dev-key":                  "the form of the page GET /profile/dev/key",
+		"POST /profile/disconnect/{}":            "the Disconnect button of the page GET /profile/authorities",
+		"POST /profile/email":                    "the address form of the page GET /profile",
+		"POST /profile/email/code":               "the code form of the address change, on the profile",
+		"POST /profile/mfa":                      "the forms of the page GET /profile/mfa (enrol, renew, disable, trusted browsers)",
+		"POST /profile/passkeys/delete":          "the Remove button of the passkeys pages",
+		"POST /profile/password":                 "the form of the page GET /profile/password",
+		"POST /profile/sessions":                 "the close buttons of the page GET /profile/sessions",
+		"POST /profile/timezone":                 "the time-zone form of the page GET /profile",
+		"POST /profile/currency":                 "the currency form of the page GET /profile",
+		"POST /profile/tokens":                   "the form of the page GET /profile/tokens (mint, disable, delete a token)",
+		"POST /register":                         "the form of the page GET /register",
+		"POST /reset-password":                   "the form of the page GET /reset-password",
+		"POST /reset-password/code":              "the code form of the forgotten-password flow",
+		"POST /select-group":                     "the chooser GET /select-group posts it, and the account button's group switch",
+		"POST /select-tenant":                    "the chooser GET /select-tenant posts it, and the account button's organisation switch",
+		"POST /phone-approval":                   "the form of the page GET /phone-approval",
+		"POST /totp":                             "the form of the page GET /totp",
+		"POST /totp-enroll":                      "the form of the page GET /totp-enroll",
+		"POST /totp/email":                       "the 'mail me a code' button of the page GET /totp",
+		"POST /update-password":                  "the form of the page GET /update-password",
+		"POST /verify-identity":                  "the forms of the page GET /verify-identity (a code, a password, mail me a code, approve on the phone)",
+		"POST /link-account":                     "the code form of the page an external sign-in answers with when an account holds its address",
 	},
 }
 

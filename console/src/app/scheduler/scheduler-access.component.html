@@ -1,8 +1,27 @@
-<p class="lead" i18n="@@Access_lead">
-  How services calling this API on the internal plane are identified, and
-  which ones are allowed.
-</p>
+@if (target() === "mail") {
+  <p class="lead" i18n="@@App_mail_lead">
+    Lets the services behind the gateway send e-mail through this relay, from
+    the internal plane. They never hold the relay's credentials.
+  </p>
+  <mat-slide-toggle class="switch" [formField]="mailForm.enabled">
+    <ng-container i18n="@@App_mail_switch">Let internal services send e-mail</ng-container>
+  </mat-slide-toggle>
+} @else if (target() === "identity") {
+  <p class="lead" i18n="@@Identity_api_lead">
+    Lets the services behind the gateway list its users and its tenants, from
+    the internal plane. Read only.
+  </p>
+  <mat-slide-toggle class="switch" [formField]="identityForm.enabled">
+    <ng-container i18n="@@Identity_api_switch">Let internal services list users and tenants</ng-container>
+  </mat-slide-toggle>
+} @else {
+  <p class="lead" i18n="@@Access_lead">
+    How services calling this API on the internal plane are identified, and
+    which ones are allowed.
+  </p>
+}
 
+@if (showAccess()) {
 <h3 i18n="@@Mode">Mode</h3>
 <!-- One line per mode on what it guarantees: the choice is between three
      promises, and a bare word does not say which one is being made. -->
@@ -97,7 +116,29 @@
   </p>
 }
 
-@if (target() === "notifications") {
+@if (target() === "mail") {
+  <h3 i18n="@@Limits">Limits</h3>
+  <div class="limits">
+    <mat-form-field>
+      <mat-label i18n="@@App_mail_max">Largest message</mat-label>
+      <input matInput type="number" [formField]="mailForm.maxMb" />
+      <span matTextSuffix>MB</span>
+      <mat-hint i18n="@@App_mail_max_hint">Attachments included</mat-hint>
+    </mat-form-field>
+    <mat-slide-toggle [formField]="mailForm.accountsOnly">
+      <ng-container i18n="@@App_mail_accounts_only">Accounts of this gateway only</ng-container>
+    </mat-slide-toggle>
+  </div>
+  <p class="note" i18n="@@App_mail_shared_mailbox">
+    These messages leave from the same mailbox as sign-in e-mails and count
+    against the same provider quota.
+  </p>
+} @else if (target() === "identity") {
+  <p class="note" i18n="@@Access_identity_out_of_scope">
+    A service reads names, e-mail addresses and custom fields. Never a
+    password, a capability or a session.
+  </p>
+} @else if (target() === "notifications") {
   <p class="note" i18n="@@Access_notifications_out_of_scope">
     A sender chooses the recipients and the links, but a person only receives
     a notification they are allowed to open.
@@ -112,7 +153,17 @@
 @if (wideOpen()) {
   <p class="warning">
     <mat-icon>warning</mat-icon>
-    @if (target() === "notifications") {
+    @if (target() === "mail") {
+      <span i18n="@@Access_mail_wide_open"
+        >Any pod or container that reaches the internal plane can send e-mail
+        to anyone, in this gateway's name.</span
+      >
+    } @else if (target() === "identity") {
+      <span i18n="@@Access_identity_wide_open"
+        >Any pod or container that reaches the internal plane can read the
+        name and the e-mail address of every user.</span
+      >
+    } @else if (target() === "notifications") {
       <span i18n="@@Access_notifications_wide_open"
         >Any pod or container that reaches the internal plane can notify the
         people of every tenant where notifications are on.</span
@@ -124,6 +175,8 @@
       >
     }
   </p>
+}
+
 }
 
 @if (problem(); as p) {

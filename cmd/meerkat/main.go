@@ -26,6 +26,7 @@ import (
 
 	"github.com/softwarity/meerkat"
 	"github.com/softwarity/meerkat/internal/admin"
+	"github.com/softwarity/meerkat/internal/appmail"
 	"github.com/softwarity/meerkat/internal/auth"
 	"github.com/softwarity/meerkat/internal/certs"
 	"github.com/softwarity/meerkat/internal/cluster"
@@ -390,6 +391,8 @@ func run(o options) error {
 	adminAPI.Mailer = mailer
 	adminAPI.DataAddr = addr
 	adminAPI.InternalAddr = o.internalAddr
+	// The developer docs name the internal plane's address beside its APIs.
+	router.InternalOrigin = adminAPI.InternalOrigin
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		adminAPI.DataDir = abs
 	}
@@ -534,6 +537,11 @@ func run(o options) error {
 	// Everything of the data plane's own is known now: mount it.
 	mountData(mux, readyz(st, router), authHandler, router, oidc, notify, mob)
 	adminAPI.Notify = notify
+	// Application mail (NOTIF-06): the services' own messages, through the
+	// stored relay, in the look of the data plane's pages. Enterprise code;
+	// nil on the community image.
+	adminAPI.AppMail = appmail.New(appmail.Deps{Store: st, Send: mailer, Brand: authHandler.MailBrand,
+		Palette: authHandler.MailPalette, Audit: adminAPI.Record})
 	authHandler.NotifyBadge = func(ctx context.Context, sess store.Session) (auth.NotifyBadge, bool) {
 		b, ok := notify.Badge(ctx, sess)
 		return auth.NotifyBadge{Total: b.Total, Page: b.Page, InBar: b.InBar}, ok
@@ -965,6 +973,8 @@ func run(o options) error {
 	mountInternal(internalMux, adminAPI)
 	internalPlane := whilePaused(st, refusesWhilePaused, refusePaused, internalMux)
 	adminAPI.InternalPlane = internalPlane
+	router.InternalPlane = internalPlane
+	router.AppLinks = authHandler.ReachableLinks
 	internalSrv := certs.NewServer(internalPlane)
 	internalSrv.Addr = o.internalAddr
 

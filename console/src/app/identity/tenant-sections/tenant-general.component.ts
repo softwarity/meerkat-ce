@@ -103,20 +103,28 @@ export class TenantGeneralComponent {
   });
 
   constructor() {
-    effect(() => {
-      const t = this.scope.tenant();
-      if (!t) return;
-      this.name.set(t.name);
-      this.enabled.set(t.enabled);
-      this.description.set(t.description);
-      this.groupMode.set(t.groupMode || 'MULTIPLE');
-      this.businessAccess.set(t.businessAccess);
-      this.fields.set(t.fields ?? {});
-      this.ownFields.set(t.ownFields ?? []);
-      this.ownValues.set(t.ownValues ?? {});
-      this.memberFields.set(t.memberFields ?? []);
-    });
+    effect(() => this.seed());
     this.api.settings().subscribe({ next: (s) => this.settings.set(s) });
+  }
+
+  // The editable copies, from the tenant as stored.
+  private seed(): void {
+    const t = this.scope.tenant();
+    if (!t) return;
+    this.name.set(t.name);
+    this.enabled.set(t.enabled);
+    this.description.set(t.description);
+    this.groupMode.set(t.groupMode || 'MULTIPLE');
+    this.businessAccess.set(t.businessAccess);
+    this.fields.set(t.fields ?? {});
+    this.ownFields.set(t.ownFields ?? []);
+    this.ownValues.set(t.ownValues ?? {});
+    this.memberFields.set(t.memberFields ?? []);
+  }
+
+  // Drops what was typed since the last save.
+  protected cancel(): void {
+    this.seed();
   }
 
   protected save(): void {

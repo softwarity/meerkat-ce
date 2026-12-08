@@ -46,8 +46,18 @@ import (
 // Router matches incoming requests against the compiled routes, first match
 // wins in route order.
 type Router struct {
-	st *store.Store
-	sm *session.Manager
+	// InternalOrigin names the internal plane as a service reaches it, for
+	// the developer docs. Nil in a test: a placeholder is shown.
+	InternalOrigin func(context.Context) string
+	// InternalPlane is the internal plane's whole handler, which the
+	// developer docs hand a Try it out to: a browser does not reach that
+	// plane. Nil in a test: nothing is tried.
+	InternalPlane http.Handler
+	// AppLinks are the applications a session may open, for the developer
+	// docs' way back into them. Nil in a test: none is offered.
+	AppLinks func(context.Context, store.Session) []auth.AppLink
+	st       *store.Store
+	sm       *session.Manager
 
 	// loaded is false until the first Reload has finished. See Ready.
 	loaded atomic.Bool

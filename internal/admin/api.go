@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/softwarity/meerkat/internal/appmail"
 	"github.com/softwarity/meerkat/internal/certs"
 	"github.com/softwarity/meerkat/internal/cluster"
 	"github.com/softwarity/meerkat/internal/devtunnel"
@@ -47,6 +48,9 @@ type API struct {
 	// what the console reads of them. Nil, or the community image's absent
 	// one, adds nothing.
 	Notify notifier.Notifier
+	// AppMail is application mail (NOTIF-06): what the services send on the
+	// internal plane. Nil on the community image, which answers 404.
+	AppMail appmail.Mailer
 	// MobileTest is the phone test address (MOBILE-08), the companion app's
 	// own; nil answers 404, like the community image.
 	MobileTest mobile.TestAddress

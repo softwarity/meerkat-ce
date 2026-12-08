@@ -26,7 +26,7 @@ import { ZonedDatePipe } from "../shared/zoned-date.pipe";
 import { SchedulerAccessComponent } from "../scheduler/scheduler-access.component";
 import { DialogsService } from "../shared/dialogs.service";
 import { LiveChangesService } from "../shared/live-changes.service";
-import { NotificationsApiComponent } from "./notifications-api.component";
+import { devDocsUrl } from "../shared/dev-docs";
 import { mailText, offByText } from "./notify-levels";
 import { errorText, isRefusal } from "../shared/http-error";
 import { LoadFailedComponent } from "../shared/load-failed.component";
@@ -72,7 +72,6 @@ interface Box {
     MatTableModule,
     MatTooltipModule,
     SchedulerAccessComponent,
-    NotificationsApiComponent,
   ],
   templateUrl: "./notifications-page.component.html",
   styleUrl: "./notifications-page.component.scss",
@@ -102,9 +101,10 @@ export class NotificationsPageComponent {
   // On a single tenant root's one checkbox is its switch for the gateway.
   protected readonly rootSingle = computed(() => !!this.settings()?.single && this.settings()?.level === "root");
 
-  // The drawer holds one thing: the settings, how a service publishes, the
-  // access, or a notification.
-  protected readonly panel = signal<"" | "settings" | "howto" | "access">("");
+  // The drawer holds one thing: the settings, the access, or a notification.
+  // How a service publishes is described in the developer docs.
+  protected readonly panel = signal<"" | "settings" | "access">("");
+  protected readonly apiDocs = devDocsUrl("notifications");
   protected readonly selected = signal<SentNotification | null>(null);
   protected readonly readers = signal<NotificationReader[]>([]);
 
@@ -208,11 +208,6 @@ export class NotificationsPageComponent {
     this.problem.set("");
     this.draft.set({ enabled: s.enabled, cap: s.cap || s.defaultCap, picks: {} });
     this.panel.set("settings");
-  }
-
-  protected openHowto(): void {
-    this.selected.set(null);
-    this.panel.set("howto");
   }
 
   protected openAccess(): void {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/discovery"
 	"github.com/softwarity/meerkat/internal/filters"
+	"github.com/softwarity/meerkat/internal/gateway"
 	"github.com/softwarity/meerkat/internal/store"
 )
 
@@ -65,6 +66,8 @@ func (c internalCaller) words() string {
 		return "token " + c.Identity
 	case store.CallerServiceAccount:
 		return "ServiceAccount " + c.Identity
+	case store.CallerDeveloper:
+		return "developer " + c.Identity
 	case store.CallerWorkload, store.CallerContainer:
 		return c.Identity + ", deduced from its address " + c.Addr
 	}
@@ -84,6 +87,8 @@ func (c internalCaller) actor() store.User {
 		label = "workload " + c.Identity
 	case store.CallerContainer:
 		label = "container " + c.Identity
+	case store.CallerDeveloper:
+		label = "developer " + c.Identity
 	default:
 		label = "unidentified caller " + c.Addr
 	}
@@ -157,6 +162,14 @@ func (a *API) internalDoor(d door, next userHandler) http.Handler {
 		r = r.WithContext(context.WithValue(ctx, doorKey{}, d.scope))
 		bearer := bearerOf(r)
 		meerkat := strings.HasPrefix(bearer, "mk_")
+		// A developer trying the API from the developer docs is admitted as
+		// themselves, whatever the mode and the list: those say which
+		// services call, and trying is what the dev capability is for.
+		if dev := gateway.Developer(r.Context()); dev != "" {
+			c := internalCaller{Identity: dev, Via: store.CallerDeveloper, Addr: filters.PeerIP(r)}
+			next(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, c)), c.actor())
+			return
+		}
 		switch {
 		case access.Mode == store.InternalAccessCluster:
 			a.clusterCaller(w, r, d, access, bearer, next)
@@ -402,8 +415,13 @@ func (a *API) internalAccessCandidates(w http.ResponseWriter, r *http.Request, _
 	switch mode {
 	case store.InternalAccessToken:
 		scope := store.ScopeSchedules
-		if r.URL.Query().Get("for") == "notifications" {
+		switch r.URL.Query().Get("for") {
+		case "notifications":
 			scope = store.ScopeNotifications
+		case "mail":
+			scope = store.ScopeMail
+		case "identity":
+			scope = store.ScopeIdentity
 		}
 		list, err = a.st.TokenNamesOfScope(r.Context(), scope)
 	case store.InternalAccessNone, store.InternalAccessCluster:

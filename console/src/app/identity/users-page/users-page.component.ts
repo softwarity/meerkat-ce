@@ -20,6 +20,8 @@ import { FormFieldComponent } from "../../shared/form-field.component";
 import { LiveChangesService } from "../../shared/live-changes.service";
 import { PresenceComponent, PresenceService } from "../../shared/presence";
 import { UserCreateComponent } from "../user-create.component";
+import { SchedulerAccessComponent } from "../../scheduler/scheduler-access.component";
+import { devDocsUrl } from "../../shared/dev-docs";
 import {
   UserEditorComponent,
   UserEditorView,
@@ -56,6 +58,7 @@ function mfaText(required: boolean): string {
     FormFieldComponent,
     UserCreateComponent,
     UserEditorComponent,
+    SchedulerAccessComponent,
   ],
   // Escape gives back one level, like a click outside. Bound to the DOCUMENT
   // and not to the drawer container: turning a page inside the drawer removes
@@ -71,6 +74,9 @@ export class UsersPageComponent {
   // is on screen, and lives here rather than in the editor because the click
   // outside is answered here.
   protected readonly creating = signal(false);
+  // The identity API's drawer: what the services may list, and who calls.
+  protected readonly apiOpen = signal(false);
+  protected readonly apiDocs = devDocsUrl("identity");
   protected readonly panel = signal<UserEditorView>("account");
 
   // One click, one level. Material's own backdrop handler shuts the drawer
@@ -79,6 +85,10 @@ export class UsersPageComponent {
   protected onBackdrop(): void {
     if (this.panel() !== "account") {
       this.panel.set("account");
+      return;
+    }
+    if (this.apiOpen()) {
+      this.apiOpen.set(false);
       return;
     }
     if (this.creating()) {
@@ -95,7 +105,7 @@ export class UsersPageComponent {
     // Anywhere in the page: a select's panel is drawn as a popover beside
     // its field, not in the overlay container.
     if (document.querySelector(".cdk-overlay-pane")) return;
-    if (!this.creating() && !this.editing()) return;
+    if (!this.apiOpen() && !this.creating() && !this.editing()) return;
     this.onBackdrop();
   }
 

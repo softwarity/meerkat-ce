@@ -871,6 +871,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/settings/identity-api",
+    "guard": "domainAdmin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/settings/identity-api",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "GET",
     "path": "/api/settings/internal-access",
     "guard": "domainAdmin"
   },
@@ -902,6 +912,21 @@
   {
     "method": "PUT",
     "path": "/api/settings/mail-relay",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/settings/mail-relay/application",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/settings/mail-relay/application",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/settings/mail-relay/application/try",
     "guard": "infraAdmin"
   },
   {

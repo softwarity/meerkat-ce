@@ -34,7 +34,7 @@ export default defineConfig({
       use: { browserName: 'chromium' },
       dependencies: ['setup'],
       testMatch: /tests\/.*\.spec\.ts/,
-      testIgnore: [/tests\/tenancy\.spec\.ts/, /tests\/portal\.spec\.ts/, /tests\/oidc-provider\.spec\.ts/, /tests\/user-flows\.spec\.ts/, /tests\/tls-doors\.spec\.ts/],
+      testIgnore: [/tests\/tenancy\.spec\.ts/, /tests\/portal\.spec\.ts/, /tests\/oidc-provider\.spec\.ts/, /tests\/user-flows\.spec\.ts/, /tests\/tls-doors\.spec\.ts/, /tests\/services-apis\.spec\.ts/],
     },
     // Domains & TLS gives the application plane a public name for a moment,
     // and the first public name is the issuer the WHOLE gateway signs with: a
@@ -82,6 +82,15 @@ export default defineConfig({
       use: { browserName: 'chromium' },
       dependencies: ['oidc-provider'],
       testMatch: /tests\/user-flows\.spec\.ts/,
+    },
+    {
+      // The gateway's APIs for services, tried from the developer docs: they
+      // point the mail relay at the sink and switch two APIs on, which the
+      // user journeys read. After them.
+      name: 'services-apis',
+      use: { browserName: 'chromium' },
+      dependencies: ['user-flows'],
+      testMatch: /tests\/services-apis\.spec\.ts/,
     },
   ],
   webServer: [

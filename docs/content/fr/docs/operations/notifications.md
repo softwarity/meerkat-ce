@@ -142,10 +142,11 @@ le jeton de ServiceAccount du pod sur Kubernetes), puis tout le monde ou
 seulement les appelants listés. Une nouvelle installation demande un **jeton
 Meerkat** : un jeton interne de périmètre **Notifications only**, créé sous **Infra,
 Access tokens, Internal**. Il publie des notifications et n'ouvre rien d'autre.
-Le bouton **API**, à côté d'Access, résume cette page pour le développeur d'un
-service.
+Le bouton **API**, à côté d'Access, ouvre cette API dans la
+[doc des développeurs](/product/dev-mode#les-api-de-la-gateway), où un
+développeur lit chaque opération et l'essaie.
 
-![Le tiroir API de Data plane, Notifications : l'adresse interne, chaque endpoint avec ce qu'il fait, le jeton qu'il demande, puis des sections repliées pour publier, les réponses, le retrait et le mail](img/console/notifications-api.webp)
+![La doc des développeurs sur l'API Notifications : son introduction, les deux adresses, et les opérations qu'un service appelle pour publier, retrouver, remplacer et retirer](img/console/notifications-api.webp)
 
 Le nom que l'accès donne à votre service est l'**émetteur**. "Les vôtres", sur
 cette page, veut dire envoyées sous ce nom.

@@ -79,3 +79,49 @@ mat-card {
 // The test row's selectors sit beside the recipient and the button.
 .test .kind { width: 200px; }
 .test .lang { width: 130px; }
+
+// The page scrolls inside the drawer's container, so the drawer can take the
+// full height beside it.
+:host {
+  display: block;
+  height: 100%;
+}
+
+mat-drawer-container {
+  height: 100%;
+  background: transparent;
+}
+
+mat-drawer {
+  width: min(640px, 96vw);
+
+  // The theme tokens open beside the tabs, as a second drawer would.
+  &.wide {
+    width: min(1020px, 98vw);
+  }
+}
+
+.drawer {
+  padding: 20px 24px 24px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+// What the button says of the setting, quieter than its label.
+.banner .state {
+  margin-left: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}

@@ -4426,6 +4426,26 @@ func (h *Handler) reachableLinks(ctx context.Context, sess store.Session) []publ
 	return h.catalogue(ctx, func(rt store.Route) bool { return rt.Access.Grants(caller) })
 }
 
+// AppLink is one application a session may open, for a page of the gateway
+// that offers the way back into them.
+type AppLink struct {
+	Name  string `json:"name"`
+	Href  string `json:"href"`
+	Group string `json:"group,omitempty"`
+}
+
+// ReachableLinks is reachableLinks for a page outside this package (the
+// developer docs): the applications this session may open, one alone
+// included - the user button leaves a single one out, a way home does not.
+func (h *Handler) ReachableLinks(ctx context.Context, sess store.Session) []AppLink {
+	links := h.reachableLinks(ctx, sess)
+	out := make([]AppLink, 0, len(links))
+	for _, l := range links {
+		out = append(out, AppLink{Name: l.Name, Href: l.Href, Group: l.Group})
+	}
+	return out
+}
+
 // routeEntryPath derives a clickable entry URL from the route's first path
 // pattern: the literal prefix before any wildcard ("/demo/**" -> "/demo").
 func routeEntryPath(rt store.Route) string {

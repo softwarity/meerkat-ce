@@ -73,7 +73,7 @@ export interface ScheduleRow extends LiveRow {
   // name, a ServiceAccount, the workload or container at its address, or
   // nobody - then only the address it came from.
   caller?: string;
-  callerVia?: "token" | "serviceaccount" | "workload" | "container" | "unidentified";
+  callerVia?: "token" | "serviceaccount" | "workload" | "container" | "unidentified" | "developer";
   callerAddr?: string;
 }
 

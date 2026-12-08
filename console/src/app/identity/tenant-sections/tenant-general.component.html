@@ -7,7 +7,14 @@
       <ng-container i18n="@@Enabled">Enabled</ng-container>
     </mat-slide-toggle>
   </span>
+  <!-- Up here, outside what scrolls: fields added below would push a footer
+       out of the screen. -->
+  <span class="actions">
+    <button matButton (click)="cancel()" [disabled]="saving() || !dirty()" i18n="@@Cancel">Cancel</button>
+    <button matButton="filled" (click)="save()" [disabled]="saving() || !dirty()" i18n="@@Save">Save</button>
+  </span>
 </div>
+<div class="body">
 @if (scope.tenant(); as t) {
   <p class="meta">
     <span i18n="@@Created_on">Created on</span> <span class="nowrap">{{ t.createdAt | zoned: zone() : "day" }}</span>
@@ -100,7 +107,4 @@
   [inherited]="globalBusinessAccess()"
   (valueChange)="businessAccess.set($event)"
 />
-
-<footer>
-  <button matButton="filled" (click)="save()" [disabled]="saving() || !dirty()" i18n="@@Save">Save</button>
-</footer>
+</div>

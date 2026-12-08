@@ -518,6 +518,53 @@
       }
     },
     {
+      "id": "api-infra-application-mail",
+      "domain": "gateway",
+      "kind": "api",
+      "probe": {
+        "method": "GET",
+        "path": "/api/settings/mail-relay/application",
+        "allowedStatus": [
+          200,
+          404
+        ]
+      },
+      "allowed": [
+        "root",
+        "infra-admin"
+      ],
+      "title": {
+        "en": "Read the application mail setting",
+        "fr": "Lire le réglage du mail des applications"
+      },
+      "description": {
+        "en": "Which services may send e-mail through the relay is who may reach a port of the gateway and use its mailbox: infrastructure, like the relay itself (404 on the Community image, which does not carry the feature).",
+        "fr": "Dire quels services peuvent envoyer des e-mails par le relais, c'est dire qui peut atteindre un port de la passerelle et utiliser sa boîte : de l'infrastructure, comme le relais lui-même (404 sur l'image Community, qui ne porte pas la fonction)."
+      }
+    },
+    {
+      "id": "api-infra-identity-api",
+      "domain": "gateway",
+      "kind": "api",
+      "probe": {
+        "method": "GET",
+        "path": "/api/settings/identity-api"
+      },
+      "allowed": [
+        "root",
+        "infra-admin",
+        "app-admin"
+      ],
+      "title": {
+        "en": "Read the identity API setting of the internal plane",
+        "fr": "Lire le réglage de l'API d'identité du plan interne"
+      },
+      "description": {
+        "en": "Whether the services behind the gateway may list its accounts and its tenants, and which of them: read by whoever administers a domain, since the Users screen shows it, and changed by the infrastructure's administrators alone.",
+        "fr": "Dire si les services placés derrière la passerelle peuvent lister ses comptes et ses tenants, et lesquels : lu par quiconque administre un domaine, puisque l'écran Users le montre, et modifié par les seuls administrateurs d'infrastructure."
+      }
+    },
+    {
       "id": "api-app-data-tokens",
       "domain": "application",
       "kind": "api",
@@ -2595,6 +2642,66 @@
       "description": {
         "en": "The API lists its own tenant only and refuses another one; the console opens its tenant's screens and sends it away from the other's; root reaches both.",
         "fr": "L'API ne liste que son tenant et refuse l'autre ; la console ouvre les écrans de son tenant et l'éloigne de ceux de l'autre ; root atteint les deux."
+      }
+    },
+    {
+      "id": "dev-docs-internal-listed",
+      "domain": "dataplane",
+      "kind": "flow",
+      "spec": "services-apis",
+      "allowed": [],
+      "title": {
+        "en": "The developer docs list the gateway APIs beside the routes",
+        "fr": "La doc des développeurs liste les API de la gateway à côté des routes"
+      },
+      "description": {
+        "en": "Scheduled calls, users and tenants, and in the Enterprise edition notifications and mail, each as its own document, with the page as first address and no credential to fill in.",
+        "fr": "Appels planifiés, comptes et tenants, et en édition Enterprise notifications et mail, chacun dans son propre document, avec la page comme première adresse et aucun justificatif à saisir."
+      }
+    },
+    {
+      "id": "dev-docs-internal-try",
+      "domain": "dataplane",
+      "kind": "flow",
+      "spec": "services-apis",
+      "allowed": [],
+      "title": {
+        "en": "A developer tries a gateway API from the page",
+        "fr": "Un développeur essaie une API de la gateway depuis la page"
+      },
+      "description": {
+        "en": "The call is handed to the internal plane for the operations the page documents and nothing else; a session cookie alone runs nothing, and an account without the developer capability reads and tries nothing.",
+        "fr": "L'appel est remis au plan interne pour les seules opérations que la page décrit ; un cookie de session seul ne lance rien, et un compte sans la capacité développeur ne lit ni n'essaie rien."
+      }
+    },
+    {
+      "id": "dev-docs-internal-identity",
+      "domain": "dataplane",
+      "kind": "flow",
+      "spec": "services-apis",
+      "allowed": [],
+      "title": {
+        "en": "Users and tenants answer once switched on, under the developer's name",
+        "fr": "Les comptes et les tenants répondent une fois l'interrupteur ouvert, sous le nom du développeur"
+      },
+      "description": {
+        "en": "Switched off, the API says so; switched on in token mode, the developer lists without a token while a service on the port is still asked for one.",
+        "fr": "Coupée, l'API le dit ; ouverte en mode jeton, le développeur liste sans jeton alors qu'un service sur le port doit toujours en présenter un."
+      }
+    },
+    {
+      "id": "dev-docs-internal-mail",
+      "domain": "dataplane",
+      "kind": "flow",
+      "spec": "services-apis",
+      "allowed": [],
+      "title": {
+        "en": "A mail leaves with its files as multipart",
+        "fr": "Un mail part avec ses fichiers en multipart"
+      },
+      "description": {
+        "en": "A message alone is JSON; a message and its files is multipart and reaches the relay with the file; a file written in the JSON is refused with the way to send one, and any other content type is refused.",
+        "fr": "Un message seul est en JSON ; un message avec ses fichiers est en multipart et arrive au relais avec le fichier ; un fichier écrit dans le JSON est refusé avec la façon d'en envoyer un, et tout autre type de contenu est refusé."
       }
     }
   ]

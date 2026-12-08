@@ -19,6 +19,12 @@
         />
       </app-form-field>
       <span class="spacer"></span>
+      <!-- What the services behind the gateway may list of this screen, on
+           the internal plane: its switch and who calls. -->
+      <button matButton type="button" (click)="apiOpen.set(true)">
+        <mat-icon>api</mat-icon>
+        <ng-container i18n="@@Identity_API">Identity API</ng-container>
+      </button>
       <!-- Closing the developer surface of a gateway (DEV-01): the capability
            taken from every account at once. Root keeps its tools. Always
            drawn, so it is found where it is looked for; disabled while no
@@ -131,9 +137,29 @@
   <!-- disableClose, because Material's own handler shuts the drawer whole: the
        click on the backdrop is answered by onBackdrop() instead, one level at
        a time. -->
-  <mat-drawer position="end" mode="over" [opened]="creating() || editing() !== null" disableClose>
+  <mat-drawer position="end" mode="over" [opened]="apiOpen() || creating() || editing() !== null" disableClose>
     <div class="stack">
-      @if (creating()) {
+      @if (apiOpen()) {
+        <div class="api">
+          <div class="api-head">
+            <h2 i18n="@@Identity_API">Identity API</h2>
+            <button matIconButton (click)="apiOpen.set(false)" i18n-aria-label="@@Close" aria-label="Close">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          @if (apiDocs()) {
+            <p class="api-docs">
+              <a matButton="tonal" [href]="apiDocs()" target="_blank" rel="noopener">
+                <ng-container i18n="@@API_in_dev_docs">The API, in the developer docs</ng-container>
+                <mat-icon iconPositionEnd>open_in_new</mat-icon>
+              </a>
+            </p>
+          }
+          @defer (on immediate) {
+            <app-scheduler-access target="identity" (closed)="apiOpen.set(false)" />
+          }
+        </div>
+      } @else if (creating()) {
         <app-user-create (created)="onCreated()" (closed)="creating.set(false)" />
       } @else if (editing(); as u) {
         <app-user-editor

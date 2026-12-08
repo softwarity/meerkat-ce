@@ -13,9 +13,12 @@ import (
 	"time"
 
 	"github.com/softwarity/meerkat/internal/admin/apidocs"
+	"github.com/softwarity/meerkat/internal/auth"
+	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/openapi"
 	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/store"
+	"github.com/softwarity/meerkat/internal/version"
 )
 
 // Developer API docs (DOCS-01, data plane): /meerkat/apidocs serves the
@@ -53,6 +56,247 @@ func (rt *Router) RegisterDevDocs(mux Mux) {
 	mux.HandleFunc("GET /meerkat/apidocs/assets/{file}", rt.devDocsAsset)
 	mux.HandleFunc("GET /meerkat/apidocs/catalog.json", rt.devDocsCatalog)
 	mux.HandleFunc("GET /meerkat/apidocs/spec/{id}", rt.devDocsSpec)
+	mux.HandleFunc("GET /meerkat/apidocs/internal/{id}", rt.devDocsInternal)
+	mux.HandleFunc("/meerkat/apidocs/internal/{id}/call/{rest...}", rt.devDocsInternalCall)
+}
+
+// internalAPI is one API of the internal plane as the developer docs offer
+// it: what a service behind the gateway calls, read here beside the routes'
+// own contracts by the people who write those services.
+//
+// A test page, as for the routes. A browser does not reach the internal
+// plane, so a Try it out is handed to that plane's handler in process
+// (devDocsInternalCall): the API itself is mounted nowhere on this plane. The
+// developer is the caller, admitted as such: trying is what the capability is
+// for, here as on the routes. And these are not routes: nothing here is listed by
+// the endpoint security, rate limit or audit screens, which read the routes.
+type internalAPI struct {
+	ID, Name, Lead string
+	// Notes is what the operations cannot say one by one: how the API is
+	// used as a whole, and what comes back to the service. Markdown.
+	Notes      string
+	Tags       []string
+	Enterprise bool
+}
+
+var internalAPIs = []internalAPI{
+	{ID: "scheduler", Name: "Scheduled calls", Tags: []string{"Scheduler"},
+		Lead: "Your service asks the gateway to call it later, once or on a cadence, and reports on long runs.",
+		Notes: "**How it works.** Your service creates a schedule: a route, a path, the roles the call carries, and when " +
+			"(`every`, `cron` or `at`). At each run the gateway calls your service through that route, as the account " +
+			"`meerkat` with those roles, like any request of the application port. Label your schedules with `metadata` " +
+			"and find them again with `meta.<key>` filters: the id is the gateway's.\n\n" +
+			"**What your service receives.** The call carries `Meerkat-Job` (the schedule), `Meerkat-Job-Run` (the run, " +
+			"the same on every attempt: ignore one you already handled) and `Meerkat-Job-Attempt` (2 or more when it is " +
+			"sent again).\n\n" +
+			"**What your service answers.** Any 2xx closes the run as done, anything else as failed. For long work, " +
+			"answer `202 Accepted` and report with `PATCH /api/schedules/{id}/run`: progress at least every five " +
+			"minutes, then `done` or `failed`. A report answered `410 Gone` means stop: the run was paused, cancelled " +
+			"or deleted. When the work cannot be done yet, answer `424 Failed Dependency` with `Retry-After`: the call " +
+			"is made again then."},
+	{ID: "notifications", Name: "Notifications", Tags: []string{"Notifications"}, Enterprise: true,
+		Lead: "Your service tells its users something, in the application they have open.",
+		Notes: "**How it works.** Your service publishes a notification with an `id` of its own choice (a UUID) to a " +
+			"tenant, narrowed to `roles` or `users`. The same `id` sent again changes nothing, so a retry never " +
+			"duplicates; it is also what you replace, close or withdraw the notification by, and what you read its " +
+			"acknowledgements with.\n\n" +
+			"**Yours.** The name the access gives your service is the sender: listing, closing and withdrawing reach " +
+			"only what was sent under that name. Label notifications with `meta` and find them again with " +
+			"`meta.<key>` filters.\n\n" +
+			"**Ending one.** `read` when the work is seen to, `close` when it is done, `DELETE` when it should never " +
+			"have been sent: it then leaves its readers with nothing in its place."},
+	{ID: "mail", Name: "Mail", Tags: []string{"Mail"}, Enterprise: true,
+		Lead: "Your service sends e-mail through the gateway's relay, without holding its credentials.",
+		Notes: "**How it works.** One call is one message, and the answer is the relay's verdict: nothing is queued, " +
+			"your service retries. The sender address is the relay's; your service chooses the readers (`user:<username>` " +
+			"for an account of the gateway, or an address), the subject, the body and the reply address.\n\n" +
+			"**The body.** `text` is dressed in the look of the gateway's own mails. `html` is sent as written, with " +
+			"theme tokens such as `$theme.primary` replaced by the active theme's values.\n\n" +
+			"**Files.** The content type says what is sent: `application/json` is a message alone, " +
+			"`multipart/form-data` is a message (the same JSON, as the part `message`) and its files (one part " +
+			"`attachments` each). Choose the content type under Request body to get the file picker."},
+	{ID: "identity", Name: "Users and tenants", Tags: []string{"Identity"},
+		Lead: "Your service lists the accounts and the tenants of the gateway. Read only.",
+		Notes: "**How it works.** Two lists, to resolve a name, fill a picker or keep a copy in step: the accounts " +
+			"(with `?tenant=<id>`, the members of one tenant and their membership) and the tenants. No password " +
+			"state and no administration right is listed. Off until an administrator turns it on."},
+}
+
+// internalAPILead is said under every one of them: where it is called from,
+// and what a call made from the page is.
+const internalAPILead = "\n\n**From this page.** Called from inside the cluster, on the gateway's internal plane: a service uses the second " +
+	"address below. A browser does not reach it, so a call tried from this page goes through the page, which hands it " +
+	"to the internal plane under your name: it is a real call, it does what it says, and it needs no credential. " +
+	"Your service presents one: whether the API is on, and which credential a service presents, is an " +
+	"administrator's setting in the console."
+
+// tryHeader is what the page sends with a Try it out, and what no other site
+// can make a browser send without asking first: the developer's session
+// cookie alone does not run a call.
+const tryHeader = "X-Meerkat-Try"
+
+// offeredInternalAPIs are the ones this binary carries.
+func offeredInternalAPIs() []internalAPI {
+	out := make([]internalAPI, 0, len(internalAPIs))
+	for _, a := range internalAPIs {
+		if a.Enterprise && !edition.Enterprise {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// devDocsInternal serves one API of the internal plane, cut out of the
+// plane's specification.
+func (rt *Router) devDocsInternal(w http.ResponseWriter, r *http.Request) {
+	if _, ok := rt.devDocsUser(r); !ok {
+		http.Error(w, "developer capability required", http.StatusForbidden)
+		return
+	}
+	for _, a := range offeredInternalAPIs() {
+		if a.ID != r.PathValue("id") {
+			continue
+		}
+		origin := "http://<gateway>:7070"
+		if rt.InternalOrigin != nil {
+			origin = rt.InternalOrigin(r.Context())
+		}
+		body, err := apidocs.Part(apidocs.InternalSpec, a.Name, a.Lead+"\n\n"+a.Notes+internalAPILead, version.Version, a.Tags,
+			apidocs.Server{URL: "/meerkat/apidocs/internal/" + a.ID + "/call", Description: "Through this page (Try it out)"},
+			apidocs.Server{URL: origin, Description: "From inside the cluster"})
+		if err == nil {
+			body, err = withoutCredentials(body)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(body)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+// devDocsInternalCall runs a Try it out of one of those APIs. The call is
+// handed to the internal plane's handler in process, as the console's
+// reference does for its own readers: what crosses is what the page sent
+// minus this plane's cookie, any credential and the identity simulation,
+// plus who is trying (WithDeveloper): the developer is the caller. Only the operations the page documents are reached: the
+// plane's other endpoints (its keys, the OpenID provider's) are not.
+func (rt *Router) devDocsInternalCall(w http.ResponseWriter, r *http.Request) {
+	dev, ok := rt.devDocsUser(r)
+	if !ok {
+		http.Error(w, "developer capability required", http.StatusForbidden)
+		return
+	}
+	if r.Header.Get(tryHeader) == "" {
+		http.Error(w, "a Try it out is run from the developer docs page ("+tryHeader+" is missing)", http.StatusForbidden)
+		return
+	}
+	path := "/" + r.PathValue("rest")
+	if rt.InternalPlane == nil || !offersInternal(r.PathValue("id"), r.Method, path) {
+		http.Error(w, "no such operation in this API: "+r.Method+" "+path, http.StatusNotFound)
+		return
+	}
+	out := r.Clone(WithDeveloper(r.Context(), dev.Username))
+	out.URL.Path = path
+	out.URL.RawPath = ""
+	out.RequestURI = ""
+	for name := range out.Header {
+		if name == "Cookie" || name == "Authorization" || name == "Origin" || name == "Sec-Fetch-Site" || name == tryHeader ||
+			strings.HasPrefix(name, "X-Meerkat-Simulate-") {
+			out.Header.Del(name)
+		}
+	}
+	rt.InternalPlane.ServeHTTP(w, out)
+}
+
+// withoutCredentials drops what a specification says of credentials: the page
+// is the developer's shortcut, the call goes under their name, and an
+// Authorize button would ask for a token nothing reads.
+func withoutCredentials(spec []byte) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(spec, &doc); err != nil {
+		return nil, err
+	}
+	delete(doc, "security")
+	if components, _ := doc["components"].(map[string]any); components != nil {
+		delete(components, "securitySchemes")
+	}
+	paths, _ := doc["paths"].(map[string]any)
+	for _, raw := range paths {
+		ops, _ := raw.(map[string]any)
+		for _, rawOp := range ops {
+			if op, _ := rawOp.(map[string]any); op != nil {
+				delete(op, "security")
+			}
+		}
+	}
+	return json.MarshalIndent(doc, "", "  ")
+}
+
+type developerKey struct{}
+
+// WithDeveloper marks a request as a developer's Try it out, handed over in
+// process by the developer docs. A context value, so nothing arriving on a
+// port can claim it.
+func WithDeveloper(ctx context.Context, username string) context.Context {
+	return context.WithValue(ctx, developerKey{}, username)
+}
+
+// Developer is who is trying, "" when the request is not a Try it out.
+func Developer(ctx context.Context) string {
+	s, _ := ctx.Value(developerKey{}).(string)
+	return s
+}
+
+// offersInternal says whether the API id documents this operation.
+func offersInternal(id, method, path string) bool {
+	for _, a := range offeredInternalAPIs() {
+		if a.ID != id {
+			continue
+		}
+		body, err := apidocs.Part(apidocs.InternalSpec, a.Name, "", "", a.Tags)
+		if err != nil {
+			return false
+		}
+		var doc struct {
+			Paths map[string]map[string]json.RawMessage `json:"paths"`
+		}
+		if json.Unmarshal(body, &doc) != nil {
+			return false
+		}
+		for template, ops := range doc.Paths {
+			if _, ok := ops[strings.ToLower(method)]; ok && pathFits(template, path) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pathFits matches a path against an OpenAPI template, segment by segment: a
+// {parameter} takes any one non-empty segment.
+func pathFits(template, path string) bool {
+	want, got := strings.Split(template, "/"), strings.Split(path, "/")
+	if len(want) != len(got) {
+		return false
+	}
+	for i, seg := range want {
+		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
+			if got[i] == "" {
+				return false
+			}
+			continue
+		}
+		if seg != got[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // devDocsUser resolves the caller and requires the dev capability. The bool
@@ -177,7 +421,22 @@ func (rt *Router) devDocsCatalog(w http.ResponseWriter, r *http.Request) {
 		Groups    []groupRef  `json:"groups"`
 		Users     []userRef   `json:"users"`
 		Specs     []specEntry `json:"specs"`
-	}{Username: u.Username, Roles: []string{}, Groups: []groupRef{}, Users: []userRef{}, Specs: []specEntry{}}
+		// Internal are the gateway's own APIs for the services.
+		Internal []specEntry `json:"internal"`
+		// Apps are the applications this session may open: the way out of
+		// the page that does not depend on where it was opened from.
+		Apps []auth.AppLink `json:"apps"`
+	}{Username: u.Username, Roles: []string{}, Groups: []groupRef{}, Users: []userRef{}, Specs: []specEntry{}, Internal: []specEntry{}, Apps: []auth.AppLink{}}
+	if rt.AppLinks != nil {
+		if sess, err := rt.sm.Resolve(r.Context(), r); err == nil {
+			if apps := rt.AppLinks(r.Context(), sess); apps != nil {
+				out.Apps = apps
+			}
+		}
+	}
+	for _, a := range offeredInternalAPIs() {
+		out.Internal = append(out.Internal, specEntry{ID: a.ID, Name: a.Name})
+	}
 
 	if roles, err := rt.st.ListRoles(r.Context()); err == nil {
 		for _, role := range roles {

@@ -1,0 +1,155 @@
+<div class="main">
+  <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
+    <mat-tab i18n-label="@@Access" label="Access">
+      <ng-template matTabContent>
+        <app-scheduler-access target="mail" (saved)="onSaved($event)" (closed)="closed.emit()" />
+      </ng-template>
+    </mat-tab>
+
+    <mat-tab i18n-label="@@Try_it" label="Try it">
+      <ng-template matTabContent>
+        <div class="pane">
+          <p class="hint" i18n="@@App_mail_try_lead">
+            Sends a real message, exactly as a service would. It works while
+            application mail is off, so you can try before turning it on.
+          </p>
+          @if (apiDocs()) {
+            <p class="go">
+              <a matButton="tonal" [href]="apiDocs()" target="_blank" rel="noopener">
+                <ng-container i18n="@@API_in_dev_docs">The API, in the developer docs</ng-container>
+                <mat-icon iconPositionEnd>open_in_new</mat-icon>
+              </a>
+            </p>
+          }
+          <p>
+            <mat-form-field>
+              <mat-label i18n="@@To">To</mat-label>
+              <input matInput [formField]="f.to" placeholder="user:j.martin, billing@example.com" />
+              <mat-hint i18n="@@App_mail_to_hint">Accounts as user:name, or addresses, separated by commas</mat-hint>
+            </mat-form-field>
+          </p>
+          <p>
+            <mat-form-field>
+              <mat-label i18n="@@Subject">Subject</mat-label>
+              <input matInput [formField]="f.subject" />
+            </mat-form-field>
+          </p>
+          <div class="format">
+            <mat-button-toggle-group [formField]="f.format" hideSingleSelectionIndicator>
+              <mat-button-toggle value="text" i18n="@@Plain_text">Plain text</mat-button-toggle>
+              <mat-button-toggle value="html">HTML</mat-button-toggle>
+            </mat-button-toggle-group>
+            @if (draft().format === "html") {
+              <button matButton="tonal" (click)="tokensOpen.set(true)">
+                <mat-icon>palette</mat-icon>
+                <ng-container i18n="@@Theme_tokens">Theme tokens</ng-container>
+              </button>
+            }
+          </div>
+          @if (draft().format === "html") {
+            <p>
+              <mat-form-field>
+                <mat-label>HTML</mat-label>
+                <textarea matInput class="mono" rows="8" spellcheck="false" [formField]="f.html"></textarea>
+                <mat-hint i18n="@@App_mail_html_hint">Sent as written. Tokens are replaced on the way out.</mat-hint>
+              </mat-form-field>
+            </p>
+          } @else {
+            <p>
+              <mat-form-field>
+                <mat-label i18n="@@Text">Text</mat-label>
+                <textarea matInput rows="6" [formField]="f.text"></textarea>
+                <mat-hint i18n="@@App_mail_text_hint">Dressed in the theme: logo, colours, footer.</mat-hint>
+              </mat-form-field>
+            </p>
+          }
+          <div class="files">
+            <mat-chip-set>
+              @for (a of files(); track a.name) {
+                <mat-chip (removed)="detach(a.name)">
+                  {{ a.name }}, {{ sizeOf(a) }}
+                  <button matChipRemove [attr.aria-label]="a.name" type="button">
+                    <mat-icon>cancel</mat-icon>
+                  </button>
+                </mat-chip>
+              }
+            </mat-chip-set>
+            <button matButton (click)="attach()">
+              <mat-icon>attach_file</mat-icon>
+              <ng-container i18n="@@Attach_a_file">Attach a file</ng-container>
+            </button>
+          </div>
+          <mat-expansion-panel class="more">
+            <mat-expansion-panel-header>
+              <mat-panel-title i18n="@@App_mail_more">Reply address, sender name</mat-panel-title>
+            </mat-expansion-panel-header>
+            <p>
+              <mat-form-field>
+                <mat-label i18n="@@Reply_to">Reply to</mat-label>
+                <input matInput type="email" [formField]="f.replyTo" placeholder="billing@example.com" />
+              </mat-form-field>
+            </p>
+            <p>
+              <mat-form-field>
+                <mat-label i18n="@@Sender_name">Sender name</mat-label>
+                <input matInput [formField]="f.fromName" />
+              </mat-form-field>
+            </p>
+          </mat-expansion-panel>
+
+          <div class="send">
+            <!-- The place of the outcome is kept, so the button never moves
+                 when a message is accepted or refused. -->
+            <span class="outcome" [class.problem]="problem()">{{ problem() || outcome() }}</span>
+            <button matButton="filled" [disabled]="!canSend()" (click)="send()">
+              @if (sending()) {<mat-icon spin>autorenew</mat-icon>} @else {<mat-icon>send</mat-icon>}
+              <ng-container i18n="@@Send">Send</ng-container>
+            </button>
+          </div>
+
+          <h3 i18n="@@App_mail_same_call">The same call from a service</h3>
+          <app-snippet filename="send-mail.sh" [content]="call()" [downloadable]="false" />
+          <app-snippet filename="mail.json" [content]="payload()" [downloadable]="false" />
+        </div>
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</div>
+
+@if (tokensOpen()) {
+  <aside class="tokens">
+    <div class="tokens-head">
+      <h3 i18n="@@Theme_tokens">Theme tokens</h3>
+      <button matIconButton (click)="tokensOpen.set(false)" i18n-aria-label="@@Close" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <p class="hint" i18n="@@Theme_tokens_why">
+      An e-mail client loads no stylesheet, so a colour has to be written in
+      the message itself. Write a token where a value goes: the gateway
+      replaces it with the active theme's light palette when the message
+      leaves.
+    </p>
+    <p class="base"><code>&lt;a style="background:$theme.primary"&gt;</code></p>
+    <table class="fields">
+      <tbody>
+        @for (t of tokens(); track t.name) {
+          <tr>
+            <th><code>{{ t.name }}</code></th>
+            <td>
+              @if (t.color) {
+                <span class="swatch" [style.background]="t.value"></span>
+              }
+              {{ t.value }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="hint" i18n="@@Theme_tokens_rules">
+      Tokens are replaced in <code>html</code> only. An unknown token refuses
+      the message with 422, so a typo never reaches a mailbox. A theme change
+      applies to the next message: nothing to redeploy.
+    </p>
+  </aside>
+}

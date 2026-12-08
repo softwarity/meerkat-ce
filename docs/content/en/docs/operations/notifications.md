@@ -138,9 +138,11 @@ own ServiceAccount token on Kubernetes), then everyone or only the callers
 listed. A new installation asks for a **Meerkat token**: an internal token of
 perimeter **Notifications only**, created under **Infra, Access tokens,
 Internal**. It publishes notifications and opens nothing else. The **API**
-button beside Access sums up this page for a service developer.
+button beside Access opens this API in the
+[developer docs](/product/dev-mode#the-gateways-own-apis), where a developer
+reads each operation and tries it.
 
-![The API drawer of Data plane, Notifications: the internal address, each endpoint with what it does, the token it needs, then folded sections for publishing, responses, withdrawing and mail](img/console/notifications-api.webp)
+![The developer docs on the Notifications API: its lead, the two addresses, and the operations a service calls to publish, find, replace and withdraw](img/console/notifications-api.webp)
 
 The name the access gives your service is the **sender**. "Yours" on this page
 means sent under that name.

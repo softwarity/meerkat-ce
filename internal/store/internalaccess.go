@@ -80,6 +80,9 @@ const (
 	// CallerConsole: an administrator in the console, named by their
 	// username (a notification sent from a tenant's page to try one out).
 	CallerConsole = "console"
+	// CallerDeveloper: a developer trying the API from the developer docs,
+	// named by their username.
+	CallerDeveloper = "developer"
 )
 
 // SanitizeInternalAccess normalises the setting and refuses what cannot be

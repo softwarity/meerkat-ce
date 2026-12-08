@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
@@ -7,10 +8,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { ApiService, MailRelay } from '../api.service';
+import { ApiService, AppMail, MailRelay } from '../api.service';
+import { ApplicationMailComponent } from './application-mail.component';
+import { EeLockComponent } from '../shared/ee-lock.component';
 import { MeService } from '../me.service';
 import { FormFieldComponent } from '../shared/form-field.component';
 import { SecretFieldComponent } from '../shared/secret-field.component';
@@ -38,7 +42,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
+    MatSidenavModule,
     MatSlideToggleModule,
+    ApplicationMailComponent,
+    EeLockComponent,
     LoadingIndicatorComponent,
     LoadFailedComponent,
     FormFieldComponent,
@@ -51,6 +58,26 @@ export class MailRelayPageComponent {
   private readonly api = inject(ApiService);
   private readonly snack = inject(MatSnackBar);
   private readonly me = inject(MeService);
+
+  // Application mail (NOTIF-06): the drawer, its tokens panel, and what the
+  // gateway holds - read once for the button, and again by the drawer itself.
+  // Only the Enterprise image has it: the community one answers 404, and its
+  // button is the lock.
+  protected readonly appMailOpen = signal(false);
+  protected readonly tokensOpen = signal(false);
+  protected readonly appMail = signal<AppMail | null>(null);
+  protected readonly appMailState = computed(() => {
+    const m = this.appMail();
+    if (!m) return '';
+    if (!m.enabled) return $localize`:@@Off:Off`;
+    const n = m.access.callers.length;
+    return n ? $localize`:@@App_mail_on_n:On, ${n}:COUNT: allowed` : $localize`:@@App_mail_on_everyone:On, everyone`;
+  });
+
+  protected closeAppMail(): void {
+    this.appMailOpen.set(false);
+    this.tokensOpen.set(false);
+  }
 
   protected readonly loading = signal(true);
   // A relay that could not be read is not an empty one: the form stays away,
@@ -161,6 +188,9 @@ export class MailRelayPageComponent {
     // is one click.
     this.testTo.set(this.me.user()?.email ?? '');
     this.reload();
+    if (inject(DOCUMENT).body.classList.contains('ee')) {
+      this.api.appMail().subscribe({ next: (m) => this.appMail.set(m), error: () => undefined });
+    }
     // Somebody else's write (CONSOLE-13). OFFERED and not applied: this screen
     // is a form, and reloading it under somebody typing would throw their work
     // away for news they did not ask for.

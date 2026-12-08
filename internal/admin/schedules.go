@@ -86,6 +86,7 @@ func (a *API) registerSchedules(mux Mux) {
 	mux.Handle("PUT /api/settings/schedules", a.rootOnly(a.putScheduleSettings))
 	// Who may call the API on the internal plane, and how they are known.
 	a.registerInternalAccess(mux)
+	a.registerIdentityAPI(mux)
 	a.registerNotifications(mux)
 	a.registerMobile(mux)
 }

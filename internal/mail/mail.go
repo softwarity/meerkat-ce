@@ -6,9 +6,11 @@ package mail
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	netmail "net/mail"
 	"net/smtp"
@@ -138,6 +140,25 @@ type Message struct {
 	// brackets: the same on every attempt at one mail, so a relay or a
 	// mailbox that received it twice can tell.
 	MessageID string
+	// ReplyTo is where an answer goes, when it is not the sender.
+	ReplyTo string
+	// FromName replaces the relay's display name for this message. The
+	// ADDRESS is never the message's to choose: it is the relay's.
+	FromName string
+	// Attachments are files that ride along; Inline are images the HTML shows
+	// by cid: (the logo), which a mail client does not list as attachments.
+	Attachments []Attachment
+	Inline      []Attachment
+}
+
+// Attachment is one file of a message.
+type Attachment struct {
+	Name string
+	// Type is the media type; empty reads as application/octet-stream.
+	Type    string
+	Content []byte
+	// ContentID is what an inline image is shown by: <img src="cid:ID">.
+	ContentID string
 }
 
 // SendError is a send that failed, as a queue needs to read it: the relay's
@@ -256,6 +277,9 @@ func Send(ctx context.Context, cfg Config, msg Message) error {
 	if err != nil {
 		return failed(err, false, "mail: DATA refused")
 	}
+	if msg.FromName != "" {
+		cfg.FromName = msg.FromName
+	}
 	if _, err := w.Write(Build(cfg.Sender(), msg)); err != nil {
 		return failed(err, false, "mail: write body")
 	}
@@ -269,39 +293,121 @@ func Send(ctx context.Context, cfg Config, msg Message) error {
 	return nil
 }
 
-// Build renders the RFC 5322 message: text/plain alone, or
-// multipart/alternative when an HTML part rides along.
+// Build renders the RFC 5322 message. The shape grows with what the message
+// carries, each layer wrapping the one before:
+//
+//	text/plain                                    text alone
+//	multipart/alternative (text, html)            both bodies
+//	multipart/related (html, inline images)       the HTML and what it shows by cid:
+//	multipart/mixed (body, attachments)           files riding along
+//
+// Bodies are quoted-printable and files base64: SMTP bounds a line at 998
+// bytes and promises seven bits, and a body written as it comes keeps neither
+// promise the day it holds one long line or one accent.
 func Build(from string, msg Message) []byte {
 	var b strings.Builder
-	crlf := func(s string) {
-		b.WriteString(strings.ReplaceAll(s, "\n", "\r\n"))
-		b.WriteString("\r\n")
+	header := func(s string) { b.WriteString(s + "\r\n") }
+	header("From: " + from)
+	header("To: " + strings.Join(msg.To, ", "))
+	if msg.ReplyTo != "" {
+		header("Reply-To: " + msg.ReplyTo)
 	}
-	crlf("From: " + from)
-	crlf("To: " + strings.Join(msg.To, ", "))
-	crlf("Subject: " + mime.QEncoding.Encode("utf-8", msg.Subject))
-	crlf("Date: " + time.Now().Format(time.RFC1123Z))
+	header("Subject: " + mime.QEncoding.Encode("utf-8", msg.Subject))
+	header("Date: " + time.Now().Format(time.RFC1123Z))
 	if msg.MessageID != "" {
-		crlf("Message-ID: <" + msg.MessageID + ">")
+		header("Message-ID: <" + msg.MessageID + ">")
 	}
-	crlf("MIME-Version: 1.0")
-	if msg.HTML == "" {
-		crlf(`Content-Type: text/plain; charset="utf-8"`)
-		crlf("")
-		crlf(msg.Text)
-		return []byte(b.String())
+	header("MIME-Version: 1.0")
+
+	body := textPart("text/plain", msg.Text)
+	if msg.HTML != "" {
+		html := textPart("text/html", msg.HTML)
+		if len(msg.Inline) > 0 {
+			parts := []part{html}
+			for _, f := range msg.Inline {
+				parts = append(parts, filePart(f, true))
+			}
+			html = wrap("related", "meerkat-rel-5b27e0", parts...)
+		}
+		body = wrap("alternative", "meerkat-alt-9d41c6", body, html)
 	}
-	const boundary = "meerkat-alt-9d41c6"
-	crlf(`Content-Type: multipart/alternative; boundary="` + boundary + `"`)
-	crlf("")
-	crlf("--" + boundary)
-	crlf(`Content-Type: text/plain; charset="utf-8"`)
-	crlf("")
-	crlf(msg.Text)
-	crlf("--" + boundary)
-	crlf(`Content-Type: text/html; charset="utf-8"`)
-	crlf("")
-	crlf(msg.HTML)
-	crlf("--" + boundary + "--")
+	if len(msg.Attachments) > 0 {
+		parts := []part{body}
+		for _, f := range msg.Attachments {
+			parts = append(parts, filePart(f, false))
+		}
+		body = wrap("mixed", "meerkat-mix-c81f3a", parts...)
+	}
+	b.WriteString(body.String())
 	return []byte(b.String())
+}
+
+// part is one MIME entity: its headers, and its body already encoded and
+// already ending its last line.
+type part struct {
+	headers []string
+	body    string
+}
+
+func (p part) String() string {
+	return strings.Join(p.headers, "\r\n") + "\r\n\r\n" + p.body
+}
+
+// textPart is a body a person reads, quoted-printable.
+func textPart(ctype, text string) part {
+	var b strings.Builder
+	w := quotedprintable.NewWriter(&b)
+	_, _ = w.Write([]byte(text))
+	_ = w.Close()
+	body := b.String()
+	if !strings.HasSuffix(body, "\r\n") {
+		body += "\r\n"
+	}
+	return part{headers: []string{
+		`Content-Type: ` + ctype + `; charset="utf-8"`,
+		"Content-Transfer-Encoding: quoted-printable",
+	}, body: body}
+}
+
+// filePart is a file, base64 in lines of 76: an attachment a person saves, or
+// (inline) an image the HTML shows by its Content-ID.
+func filePart(f Attachment, inline bool) part {
+	ctype := f.Type
+	if ctype == "" {
+		ctype = "application/octet-stream"
+	}
+	// The name as it is: FormatMediaType writes an accent the RFC 2231 way
+	// (filename*=utf-8''...), which is what a mail client reads back.
+	name := f.Name
+	disposition := "attachment"
+	if inline {
+		disposition = "inline"
+	}
+	p := part{headers: []string{
+		"Content-Type: " + mime.FormatMediaType(ctype, map[string]string{"name": name}),
+		"Content-Transfer-Encoding: base64",
+		"Content-Disposition: " + mime.FormatMediaType(disposition, map[string]string{"filename": name}),
+	}}
+	if inline && f.ContentID != "" {
+		p.headers = append(p.headers, "Content-ID: <"+f.ContentID+">")
+	}
+	enc := base64.StdEncoding.EncodeToString(f.Content)
+	var b strings.Builder
+	for len(enc) > 76 {
+		b.WriteString(enc[:76] + "\r\n")
+		enc = enc[76:]
+	}
+	b.WriteString(enc + "\r\n")
+	p.body = b.String()
+	return p
+}
+
+// wrap puts parts between the lines of one boundary.
+func wrap(kind, boundary string, parts ...part) part {
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString("--" + boundary + "\r\n" + p.String())
+	}
+	b.WriteString("--" + boundary + "--\r\n")
+	return part{headers: []string{`Content-Type: multipart/` + kind + `; boundary="` + boundary + `"`}, body: b.String()}
 }

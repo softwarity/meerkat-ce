@@ -1737,6 +1737,58 @@ export interface InternalAccess {
   editable: boolean;
 }
 
+// Application mail (NOTIF-06): the services behind the gateway send e-mail
+// through the relay, from the internal plane. 404 on the community image.
+export interface AppMail {
+  enabled: boolean;
+  access: InternalAccess;
+  // The bound of one message, bodies and attachments together, in bytes.
+  maxBytes: number;
+  // A plain address is refused: accounts of this gateway only.
+  accountsOnly: boolean;
+  // Where the services send, on the internal plane.
+  path: string;
+  // Whether a relay is configured: without one, nothing leaves.
+  relay: boolean;
+  tokens: MailToken[];
+  minBytes: number;
+  limitBytes: number;
+}
+
+// The identity API: the services behind the gateway list its accounts and its
+// tenants, from the internal plane.
+export interface IdentityApi {
+  enabled: boolean;
+  access: InternalAccess;
+  // Where the services read, on the internal plane.
+  users: string;
+  tenants: string;
+}
+
+export interface AppMailWrite {
+  enabled: boolean;
+  access: { mode: InternalAccessMode; callers: string[] };
+  maxBytes: number;
+  accountsOnly: boolean;
+}
+
+// One theme token an HTML body may carry, and what it is worth now.
+export interface MailToken {
+  name: string;
+  value: string;
+  color?: boolean;
+}
+
+// One message, as a service writes it.
+export interface AppMailMessage {
+  to: string[];
+  subject: string;
+  text?: string;
+  html?: string;
+  replyTo?: string;
+  fromName?: string;
+}
+
 // What a mode's list can offer: the workloads, the tokens, the ServiceAccounts.
 export interface InternalAccessCandidates {
   mode: InternalAccessMode;
@@ -2081,7 +2133,7 @@ export interface Issue {
 // credential sits in a deployment manifest, often another team's repository,
 // and a read-only token there would hand whoever finds it the whole
 // configuration.
-export type TokenScope = 'schedules' | 'notifications' | 'readonly' | 'full';
+export type TokenScope = 'schedules' | 'notifications' | 'mail' | 'identity' | 'readonly' | 'full';
 
 // The second axis: what a token may act ON. It MASKS its owner's capabilities
 // rather than adding a rights model of its own - a gateway token minted by
@@ -3975,6 +4027,39 @@ export class ApiService {
       retentionDays: days,
       choices: [],
     });
+  }
+
+  // The identity API of the internal plane: its switch and who may call.
+  identityApi(): Observable<IdentityApi> {
+    return this.http.get<IdentityApi>('/api/settings/identity-api');
+  }
+
+  setIdentityApi(enabled: boolean, mode: InternalAccessMode, callers: string[]): Observable<IdentityApi> {
+    return this.http.put<IdentityApi>('/api/settings/identity-api', { enabled, access: { mode, callers } });
+  }
+
+  // Application mail (NOTIF-06). 404 on the community image.
+  appMail(): Observable<AppMail> {
+    return this.http.get<AppMail>('/api/settings/mail-relay/application');
+  }
+
+  setAppMail(write: AppMailWrite): Observable<AppMail> {
+    return this.http.put<AppMail>('/api/settings/mail-relay/application', write);
+  }
+
+  // One message, sent exactly as a service's would be: JSON alone, or with
+  // its files as a multipart request (the message as the part "message").
+  tryAppMail(message: AppMailMessage, files: File[] = []): Observable<{ accepted: string[]; attachments: number }> {
+    let body: AppMailMessage | FormData = message;
+    if (files.length) {
+      body = new FormData();
+      body.append('message', new Blob([JSON.stringify(message)], { type: 'application/json' }));
+      for (const file of files) body.append('attachments', file, file.name);
+    }
+    return this.http.post<{ accepted: string[]; attachments: number }>(
+      '/api/settings/mail-relay/application/try',
+      body,
+    );
   }
 
   // Who may call the scheduler's API on the internal plane, and how they are

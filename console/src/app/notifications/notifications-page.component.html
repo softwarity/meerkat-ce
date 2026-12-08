@@ -16,14 +16,19 @@
         </button>
         <!-- How a service publishes, then who may: the scheduler's two
              buttons, in its order. -->
-        <button
-          matButton="outlined"
-          (click)="openHowto()"
-          i18n-matTooltip="@@How_a_service_notifies"
-          matTooltip="How a service publishes a notification"
-        >
-          <ng-container i18n="@@API">API</ng-container>
-        </button>
+        @if (apiDocs()) {
+          <a
+            matButton="outlined"
+            [href]="apiDocs()"
+            target="_blank"
+            rel="noopener"
+            i18n-matTooltip="@@Notifications_api_in_dev_docs"
+            matTooltip="How a service publishes a notification, in the developer docs"
+          >
+            <ng-container i18n="@@API">API</ng-container>
+            <mat-icon iconPositionEnd>open_in_new</mat-icon>
+          </a>
+        }
         <!-- Who may publish, and how they are recognised: the scheduler's
              question, asked of this API. -->
         <button
@@ -104,7 +109,6 @@
   <mat-drawer
     position="end"
     mode="over"
-    [class.wide]="panel() === 'howto'"
     [opened]="selected() !== null || panel() !== ''"
     (closedStart)="closePanel()"
   >
@@ -117,16 +121,6 @@
           </button>
         </div>
         <app-scheduler-access target="notifications" (closed)="closePanel()" />
-      </div>
-    } @else if (panel() === "howto") {
-      <div class="drawer">
-        <div class="drawer-head">
-          <h2><ng-container i18n="@@Publishing_notifications">Publishing notifications</ng-container> <app-ee-lock feature="notifications" i18n-why="@@Notifications_ee_why" why="Tell the users of your applications something, in the application they have open." /></h2>
-          <button matIconButton (click)="closePanel()" i18n-aria-label="@@Close" aria-label="Close">
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-        <app-notifications-api />
       </div>
     } @else if (panel() === "settings") {
       @if (settings(); as s) {

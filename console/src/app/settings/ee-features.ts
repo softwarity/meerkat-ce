@@ -92,6 +92,12 @@ export const EE_FEATURES: Record<string, EeFeatureCopy> = {
     where: '/data-plane/notifications',
     whereLabel: $localize`:@@Notifications:Notifications`,
   },
+  'NOTIF-06': {
+    label: $localize`:@@EE_NOTIF_06:Application mail`,
+    what: $localize`:@@EE_NOTIF_06_what:Your services send e-mail through the gateway's relay, in your theme's colours, without holding its credentials.`,
+    where: '/infra/mail-relay',
+    whereLabel: $localize`:@@Mail_relay:Mail relay`,
+  },
   'THEME-02': {
     label: $localize`:@@EE_THEME_02:Your brand only`,
     what: $localize`:@@EE_THEME_02_what:Remove the Meerkat mark from the pages your users see.`,
