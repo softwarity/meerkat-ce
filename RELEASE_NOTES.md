@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.33.0
+
+<!-- release: built=2026-12-08T16:13:00Z migrates=false -->
+
 - **A mail relay can be used without signing in.** Authentication gains a third mode, "No sign-in", for a relay that accepts the gateway by the address it calls from (Google Workspace's SMTP relay, an in-house relay). The account and the password are not used, and the sender address is required. In a configuration, it is `auth: none`.
 - **The gateway gives the mail relay its own name.** It introduced itself as `localhost`, which a relay that checks the name refuses by closing the connection (Google Workspace's SMTP relay does). It now gives the domain of the sender address.
 - **Applications send e-mail through the gateway's relay (Enterprise).** A service behind the gateway posts one message to `/api/mail` on the internal plane and reads the relay's verdict in the answer; it never holds the relay's credentials. Plain `text` is dressed in the look of the gateway's own mails, `html` is sent as written with theme tokens such as `$theme.primary` replaced by the active theme's colours, and files ride along as they are: the content type says what is sent, `application/json` for a message alone, `multipart/form-data` for a message (the JSON, as the part `message`) and its files (one part `attachments` each). Recipients are accounts of the gateway (`user:name`) or plain addresses. Turned on under Infra, Mail relay, Application mail, where an infrastructure administrator chooses which services may send, reads the API and tries a message. Off until turned on. A new token perimeter, Application mail only, serves the Meerkat token mode.
