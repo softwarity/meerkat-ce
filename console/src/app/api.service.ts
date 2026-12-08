@@ -2598,9 +2598,9 @@ export interface MailRelay {
   username: string;
   password?: string;
   passwordSet?: boolean;
-  // How the relay is authenticated: '' or 'password', or 'oauth2' (XOAUTH2,
-  // the only way into Microsoft 365). Two modes with their own fields, never
-  // one generic form.
+  // How the relay is authenticated: '' or 'password', 'oauth2' (XOAUTH2, the
+  // only way into Microsoft 365), or 'none' (the relay recognises the gateway
+  // by its address). Modes with their own fields, never one generic form.
   auth?: string;
   oauth2?: MailOAuth2;
   // A LITERAL client secret is stored (the value is not in this payload).

@@ -50,8 +50,13 @@ type Config struct {
 	FromName string `json:"fromName"`
 }
 
-// The two authentication modes.
+// The authentication modes.
 const (
+	// AuthNone sends without signing in: the relay recognises the gateway by
+	// the address it calls from (an allow-list of IPs), as Google Workspace's
+	// SMTP relay and most in-house relays do. The account is not used at all,
+	// so the sender address has to be given.
+	AuthNone = "none"
 	// AuthPassword is the zero value: an account and a secret, sent as PLAIN
 	// over TLS. What every transactional relay uses (SendGrid, Mailgun, SES,
 	// Postmark), and what Gmail still accepts with an application password.
@@ -64,7 +69,7 @@ const (
 
 // ValidAuth reports whether m is a known mode ("" reads as password).
 func ValidAuth(m string) bool {
-	return m == "" || m == AuthPassword || m == AuthOAuth2
+	return m == "" || m == AuthPassword || m == AuthOAuth2 || m == AuthNone
 }
 
 // OAuth2Config is the client-credentials grant that mints the SMTP token. The
@@ -97,7 +102,9 @@ func (c Config) Address() string {
 	if c.From != "" {
 		return c.From
 	}
-	if strings.Contains(c.Username, "@") {
+	// Without a sign-in there is no account to send as: one left over from
+	// another mode is not the sender.
+	if c.Auth != AuthNone && strings.Contains(c.Username, "@") {
 		return c.Username
 	}
 	return ""
@@ -272,7 +279,7 @@ func Send(ctx context.Context, cfg Config, msg Message) error {
 			return fmt.Errorf("mail: %s does not offer STARTTLS (allowed security modes: starttls, tls, none)", addr)
 		}
 	}
-	if cfg.Username != "" {
+	if cfg.Auth != AuthNone && cfg.Username != "" {
 		auth, err := cfg.auth(ctx)
 		if err != nil {
 			return err

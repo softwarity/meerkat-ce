@@ -92,7 +92,7 @@ export class MailRelayPageComponent {
   protected readonly username = signal('');
   protected readonly password = signal('');
   protected readonly passwordSet = signal(false);
-  // The authentication mode: 'password' or 'oauth2'. Two modes, two forms.
+  // The authentication mode: 'password', 'oauth2' or 'none'. Each its own form.
   protected readonly auth = signal('password');
   protected readonly tokenUrl = signal('');
   protected readonly clientId = signal('');
@@ -148,7 +148,9 @@ export class MailRelayPageComponent {
   // an SES identifier), an address is required, and it has to be one the
   // provider has verified or the mail is refused or lands in spam.
   protected readonly fromHint = computed(() =>
-    this.username().includes('@')
+    this.auth() === 'none'
+      ? $localize`:@@Sender_address_hint_none:Required: there is no account to send as. Use an address the relay accepts.`
+      : this.username().includes('@')
       ? $localize`:@@Sender_address_hint_account:Empty sends as the account, which most providers require.`
       : $localize`:@@Sender_address_hint_key:Required: the account is not an address. Use one verified with the provider.`,
   );
@@ -158,6 +160,7 @@ export class MailRelayPageComponent {
   // live in branches now, and a reference inside one is invisible outside it.
   protected readonly typedSecret = computed(() => {
     const typed = (v: string) => !!v.trim() && !isRef(v);
+    if (this.auth() === 'none') return false;
     return this.auth() === 'oauth2' ? typed(this.clientSecret()) : typed(this.password());
   });
 
@@ -171,7 +174,7 @@ export class MailRelayPageComponent {
     const explicit = this.from().trim();
     if (explicit) return explicit;
     const user = this.username().trim();
-    return user.includes('@') ? user : '';
+    return this.auth() !== 'none' && user.includes('@') ? user : '';
   });
 
   // What the recipient will read, once the application's display name is put

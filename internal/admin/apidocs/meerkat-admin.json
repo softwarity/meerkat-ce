@@ -4859,9 +4859,10 @@
             "enum": [
               "",
               "password",
-              "oauth2"
+              "oauth2",
+              "none"
             ],
-            "description": "Default password"
+            "description": "Default password. none sends without signing in, for a relay that recognises the gateway by its address; the sender address is then required"
           },
           "username": {
             "type": "string"

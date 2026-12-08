@@ -133,7 +133,7 @@ func (a *API) putMailRelay(w http.ResponseWriter, r *http.Request, actor store.U
 	stored := a.st.RawSMTP(r.Context())
 	if !mail.ValidAuth(p.Auth) {
 		writeErr(w, http.StatusUnprocessableEntity,
-			"mail relay authentication must be "+mail.AuthPassword+" or "+mail.AuthOAuth2)
+			"mail relay authentication must be "+mail.AuthPassword+", "+mail.AuthOAuth2+" or "+mail.AuthNone)
 		return
 	}
 	cfg := mail.Config{

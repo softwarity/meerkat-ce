@@ -110,3 +110,73 @@ func TestTheGatewayNamesItselfToTheRelay(t *testing.T) {
 		t.Fatalf("the gateway said %q, want EHLO example.com", got)
 	}
 }
+
+// A relay that knows the gateway by its address is not signed in to: no AUTH
+// is said, and an account left over from another mode is not the sender.
+func TestARelayWithoutSignIn(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	said := make(chan []string, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close() }()
+		r := bufio.NewReader(c)
+		say := func(s string) { _, _ = c.Write([]byte(s + "\r\n")) }
+		say("220 ready")
+		var lines []string
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				break
+			}
+			line = strings.TrimSpace(line)
+			lines = append(lines, line)
+			switch {
+			case strings.HasPrefix(line, "EHLO"):
+				say("250-relay\r\n250 AUTH PLAIN")
+			case line == "DATA":
+				say("354 go on")
+				for {
+					l, err := r.ReadString('\n')
+					if err != nil || l == ".\r\n" {
+						break
+					}
+				}
+				say("250 queued")
+			case line == "QUIT":
+				say("221 bye")
+				said <- lines
+				return
+			default:
+				say("250 ok")
+			}
+		}
+		said <- lines
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	p, _ := strconv.Atoi(port)
+	cfg := Config{Host: host, Port: p, Security: "none", Auth: AuthNone,
+		Username: "old@example.org", Password: "left over", From: "noreply@example.com"}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := Send(ctx, cfg, Message{To: []string{"alice@example.com"}, Subject: "x", Text: "x"}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	got := strings.Join(<-said, "\n")
+	if strings.Contains(got, "AUTH") {
+		t.Fatalf("the gateway signed in: %s", got)
+	}
+	if !strings.Contains(got, "MAIL FROM:<noreply@example.com>") {
+		t.Fatalf("wrong sender: %s", got)
+	}
+	cfg.From = ""
+	if cfg.Configured() {
+		t.Fatal("without a sign-in the left-over account must not be the sender")
+	}
+}
