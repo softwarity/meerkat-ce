@@ -68,7 +68,7 @@ enregistré.
 
 ![Le panneau des étapes pour la machine d'un développeur : installer, nommer le profil, générer la paire de clés, la déposer, brancher un service](img/console/plug-machine.webp)
 
-Le compte du développeur doit avoir la **capacité développeur** (Application, Users).
+Le compte du développeur doit avoir la **capacité développeur** (Application, Users) ; un compte root se branche sans elle.
 Ensuite, une seule fois :
 
 **1. Installez plug.** Il s'installe depuis la gateway elle-même, et non depuis un

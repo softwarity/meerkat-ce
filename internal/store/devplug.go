@@ -188,7 +188,9 @@ type DevKeyOwner struct {
 }
 
 // DevKeyOwners lists who may open a tunnel right now, one line per KEY: an
-// ENABLED account, with the developer capability, and each key it deposited.
+// ENABLED account, with the developer capability or root, and each key it
+// deposited. The same people DevAllowed lets onto the plug page: a root
+// account that could deposit a key and not connect with it was the bug.
 // The developer-mode switch is not applied here - the caller already stops the
 // agent when it goes off, and folding it in would make an empty list mean two
 // different things.
@@ -198,7 +200,7 @@ type DevKeyOwner struct {
 func (s *Store) DevKeyOwners(ctx context.Context) ([]DevKeyOwner, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT u.username, k.key_line FROM dev_keys k JOIN users u ON u.id = k.user_id
-		 WHERE u.dev = ? AND u.enabled = ? ORDER BY u.username, k.created_at`, true, true)
+		 WHERE (u.dev = ? OR u.root = ?) AND u.enabled = ? ORDER BY u.username, k.created_at`, true, true, true)
 	if err != nil {
 		return nil, fmt.Errorf("store: dev key owners: %w", err)
 	}
@@ -334,14 +336,14 @@ type Developer struct {
 	Keys     []string // the authorized_keys lines, none when nothing was deposited
 }
 
-// Developers lists every enabled account with the developer capability, key
-// or not - the ones without are the people the page has to point at the
+// Developers lists every enabled account with the developer capability or
+// root (whoever DevAllowed admits), key or not - the ones without are the people the page has to point at the
 // profile, which DevKeyOwners, asked only who may connect, leaves out.
 func (s *Store) Developers(ctx context.Context) ([]Developer, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT u.username, u.fullname, COALESCE(k.key_line, '') FROM users u
 		 LEFT JOIN dev_keys k ON k.user_id = u.id
-		 WHERE u.dev = ? AND u.enabled = ? ORDER BY u.username, k.created_at`, true, true)
+		 WHERE (u.dev = ? OR u.root = ?) AND u.enabled = ? ORDER BY u.username, k.created_at`, true, true, true)
 	if err != nil {
 		return nil, fmt.Errorf("store: developers: %w", err)
 	}

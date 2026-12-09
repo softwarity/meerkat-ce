@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -441,5 +442,25 @@ func TestDevKeyRoundtrip(t *testing.T) {
 	}
 	if owners, _ := s.DevKeyOwners(ctx); len(owners) != 1 || owners[0].Key != line2 {
 		t.Fatalf("after removing one key: %+v", owners)
+	}
+
+	// Root reaches the plug page without the developer capability (DevAllowed),
+	// so the tunnel has to admit the key it deposits there, and the page has to
+	// list it among those who could plug in.
+	if err := s.CreateUser(ctx, User{ID: "r1", Username: "oracle", PasswordHash: "x", Root: true, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	pub4, _, _ := ed25519.GenerateKey(rand.Reader)
+	signer4, _ := ssh.NewPublicKey(pub4)
+	if _, err := s.AddDevKey(ctx, "r1", strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer4)))); err != nil {
+		t.Fatal(err)
+	}
+	owners, _ = s.DevKeyOwners(ctx)
+	if len(owners) != 2 || owners[1].Username != "oracle" {
+		t.Fatalf("a root account's key is not admitted: %+v", owners)
+	}
+	devs, err := s.Developers(ctx)
+	if err != nil || !slices.ContainsFunc(devs, func(d Developer) bool { return d.Username == "oracle" && len(d.Keys) == 1 }) {
+		t.Fatalf("a root account is missing from the developers: %+v (%v)", devs, err)
 	}
 }

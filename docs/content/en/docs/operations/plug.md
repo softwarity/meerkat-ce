@@ -67,7 +67,7 @@ gateway's address. It is help, not configuration: nothing in it is saved.
 ![The drawer with the steps for a developer's machine: install, name the profile, the key pair, deposit it, plug a service in](img/console/plug-machine.webp)
 
 A developer needs the **developer capability** on their account (Application,
-Users). Then, once:
+Users); a root account plugs in without it. Then, once:
 
 **1. Install plug.** It installs from the gateway itself, not from a package
 manager, and prepares the machine once, so that later runs need no privilege.
