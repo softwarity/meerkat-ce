@@ -193,6 +193,12 @@ type Router struct {
 	identityMu    sync.Mutex
 	identities    map[identityKey]identityEntry
 	identityEpoch atomic.Uint64
+
+	// someRestricted remembers whether any organisation is restricted, under
+	// the same epoch and window as the identities (identitycache.go).
+	someRestricted       bool
+	someRestrictedEpoch  uint64
+	someRestrictedReadAt time.Time
 }
 
 type compiledRoute struct {
@@ -206,6 +212,8 @@ type compiledRoute struct {
 	// meant the first one always won and the second was unreachable.
 	access store.Access
 	isUI   bool
+	// entry is where a link to this route leads (store.Route.EntryPath).
+	entry string
 	// noTrace is the route's own tracing switch, off: this route is not one
 	// the installation asked to follow, so the gateway opens no span for it
 	// and injects no bundle into its pages. Read at COMPILE time like
@@ -862,6 +870,20 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// the rule is evaluated, or the test would be judged on the real
 		// person rather than on the identity under test.
 		r, hit := &routes[i], rt.applyUISim(specReadFor(req, routes[i].id), routes[i].id)
+		if r.access.Empty() && rt.sm != nil && rt.anyRestricted(time.Now()) {
+			// No condition, so no session is read - except that a restricted
+			// organisation is shut out of every route that does not name it,
+			// this one included. Passed over like any route the caller's rule
+			// turns away: the next match is tried, and the refusal is this
+			// one's if nothing answers.
+			d, ok := rt.sessionIdentity(hit)
+			if who := rt.caller(hit, d, ok); ok && r.access.Shut(who) {
+				if cand == nil {
+					cand, candReq, candOK, candWho, candUserID = r, hit, ok, who, d.UserID
+				}
+				continue
+			}
+		}
 		if r.access.Empty() {
 			// A route with no rule is still a route that was chosen, and the
 			// span should say which one answered.
@@ -917,6 +939,18 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// should see, and it belongs to no route by definition.
 	rt.metrics.Unmatched()
 	ww, start := record(w)
+	// Nothing at this address, and a restricted organisation: the page it
+	// opens rather than a 404 offering what it may not open.
+	if rt.sm != nil && rt.anyRestricted(time.Now()) {
+		if d, ok := rt.sessionIdentity(req); ok {
+			if home := rt.restrictedHome(req, store.Access{}, rt.caller(req, d, ok)); home != "" {
+				http.Redirect(ww, req, home, http.StatusSeeOther)
+				writeAccess(req, "", "", ww.status, ww.bytes, time.Since(start))
+				dropSpan(req.Context())
+				return
+			}
+		}
+	}
 	rt.notFound(ww, req)
 	writeAccess(req, "", "", ww.status, ww.bytes, time.Since(start))
 	rt.noteStray(req, nil, ww.status)
@@ -1274,7 +1308,7 @@ func (rt *Router) compile(r store.Route, deposited []byte, files []store.RouteFi
 		handler = dropTracing(handler)
 	}
 	return compiledRoute{id: r.ID, name: r.Name, preds: preds, handler: handler, breaker: cfg,
-		access: selectAccess, isUI: r.IsUI, noTrace: noTracing(r), counters: rt.routeCounters(r),
+		access: selectAccess, isUI: r.IsUI, entry: r.EntryPath(), noTrace: noTracing(r), counters: rt.routeCounters(r),
 		ops: ops, upstream: upstream, oidc: oidcRouteOf(r), catchAll: takesEverything(r)}, nil
 }
 
@@ -2601,6 +2635,13 @@ func (rt *Router) refuse(w http.ResponseWriter, req *http.Request, a store.Acces
 		uiSimRefusalPage(w, req)
 		return
 	}
+	// A restricted organisation, and a person going to a page it does not
+	// open: they are taken to the one it does. A session made to show one
+	// thing shows it whatever address was typed.
+	if home := rt.restrictedHome(req, a, who); home != "" {
+		http.Redirect(w, req, home, http.StatusSeeOther)
+		return
+	}
 	// A BROWSER on a UI route gets a page it can act on. Anything else - a
 	// fetch, an API client, a scheduled call - gets the refusal itself: the
 	// same reason a signed-out fetch gets a 401 rather than the login page.
@@ -2611,6 +2652,76 @@ func (rt *Router) refuse(w http.ResponseWriter, req *http.Request, a store.Acces
 		return
 	}
 	http.Error(w, refusalReason(a, who), http.StatusForbidden)
+}
+
+// Landing answers the pages of the gateway when a session has just entered an
+// organisation: is the page it asked for one that organisation is served, and
+// failing that, which UI route - the first in matching order - it does open.
+//
+// The page is served when a route that matches it admits the caller, and when
+// no route claims the address at all: that is a page of the gateway's own. It
+// is not when a route claimed it and turned the caller away, even if a
+// catch-all would take the request after it: what a catch-all answers to an
+// address written for another route is an error, and the refusal comes back
+// over it (answerOrRefuse).
+func (rt *Router) Landing(r *http.Request, sess store.Session, next string) (served bool, home string) {
+	d, ok := rt.identityOfSession(r, sess)
+	if !ok {
+		return true, ""
+	}
+	who := rt.caller(r, d, ok)
+	probe, err := http.NewRequestWithContext(r.Context(), http.MethodGet, next, nil)
+	if err != nil {
+		return true, ""
+	}
+	probe.Host = r.Host
+	rt.mu.RLock()
+	routes := rt.routes
+	rt.mu.RUnlock()
+	served, refused := false, false
+	for i := range routes {
+		if !routes[i].preds.Match(probe) {
+			continue
+		}
+		if routes[i].access.Admits(who) {
+			served = !refused || !routes[i].catchAll
+			break
+		}
+		refused = true
+	}
+	if served || !refused {
+		return true, ""
+	}
+	for i := range routes {
+		if r := &routes[i]; r.isUI && r.entry != "" && r.access.Admits(who) {
+			return false, r.entry
+		}
+	}
+	return false, ""
+}
+
+// restrictedHome is where a person signed in under a restricted organisation
+// is taken when the page they asked for is shut to them: the first UI route,
+// in matching order, that their organisation opens. Empty when the refusal is
+// not the restriction's, for anything but a browser going to a page, when
+// nothing opens, and when they are already there - a route its own entry does
+// not select would otherwise send them round in circles.
+func (rt *Router) restrictedHome(req *http.Request, a store.Access, who store.Caller) string {
+	if !who.Restricted || !a.Shut(who) || req.Method != http.MethodGet || !isNavigation(req) {
+		return ""
+	}
+	rt.mu.RLock()
+	routes := rt.routes
+	rt.mu.RUnlock()
+	for i := range routes {
+		if r := &routes[i]; r.isUI && r.entry != "" && r.access.Admits(who) {
+			if strings.TrimSuffix(req.URL.Path, "/") == strings.TrimSuffix(r.entry, "/") {
+				return ""
+			}
+			return r.entry
+		}
+	}
+	return ""
 }
 
 // refusePage sends a person a rule turned away to the page they can act on:

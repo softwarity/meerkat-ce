@@ -59,7 +59,7 @@ tenant et que personne ne le nomme.
 - **Only the routes that name this tenant** - referme le tenant sur lui-même :
   connectée sous ce tenant, une personne n'ouvre que les routes dont l'accès est
   *In one of these tenants* et le cite, quels que soient ses rôles et ses
-  capacités. Les routes ouvertes à tous le restent. Seuls root et les app admins
+  capacités. Même les routes ouvertes à tous lui sont fermées. Seuls root et les app admins
   le changent. Voir
   [Un tenant limité à ses propres routes](/docs/access/tenants#un-tenant-limité-à-ses-propres-routes).
 - **Extra fields** - les champs de tenant que l'application définit dans

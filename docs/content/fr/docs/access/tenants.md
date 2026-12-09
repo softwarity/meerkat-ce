@@ -70,8 +70,10 @@ Une session sans tenant, dont le titulaire obtient par la suite
 exactement une appartenance, l'adopte à la requête suivante : l'ajout à un
 tenant prend effet sans qu'il faille se déconnecter.
 
-Le changement de tenant se fait ensuite depuis le bouton utilisateur, et
-rejoue l'étape du groupe : le nouveau tenant peut avoir un autre mode de
+Le changement de tenant se fait ensuite depuis le bouton utilisateur. La page
+où vous étiez est gardée si le tenant choisi l'ouvre ; sinon vous êtes conduit
+à la première entrée du portail qu'il ouvre, ou à défaut à la première route
+d'interface qu'il ouvre. Il rejoue aussi l'étape du groupe : le nouveau tenant peut avoir un autre mode de
 groupe et d'autres groupes.
 
 ## Heures ouvrées
@@ -152,10 +154,13 @@ partenaire.
 | accès *In one of these tenants*, ce tenant dans la liste | ouverte, si les rôles de la route sont tenus aussi |
 | tout autre niveau qui demande quelque chose (connecté, dans un tenant, capacités, personne) | refusée |
 | la personne fait partie des utilisateurs nommés de la route | ouverte |
-| aucune condition (tout le monde) | ouverte, comme pour un visiteur non connecté |
+| aucune condition (tout le monde) | refusée aussi. Déconnectée, la même personne l'ouvre comme tout visiteur |
 
-Un navigateur reçoit une page qui le dit ; un appel d'API reçoit un `403` dont
-le message donne la raison. Le portail, le menu Applications et les
+Un navigateur qui va vers une page fermée, ou vers une adresse qu'aucune route
+ne sert, est conduit à la première route d'interface que le tenant ouvre, dans
+l'ordre des routes : la session montre sa page quelle que soit l'adresse
+saisie. S'il n'y en a aucune, il reçoit une page qui dit pourquoi. Un appel
+d'API reçoit un `403` dont le message donne la raison. Le portail, le menu Applications et les
 notifications ne proposent que ce qui s'ouvre encore.
 
 **Exemple.** Un tenant *Salle de contrôle*, limité à ses propres routes, et une
@@ -164,6 +169,10 @@ Le compte de l'écran n'est membre que de ce tenant : il ouvre `/board` et rien
 d'autre, quels que soient les rôles qu'on lui donne ensuite. Un opérateur qui
 est aussi membre d'un autre tenant change de tenant depuis le bouton utilisateur
 et retrouve les règles habituelles.
+
+Cela règle ce qu'une telle session se voit proposer, cela ne protège pas une
+route : celle qui ne demande rien reste ouverte à qui n'est pas connecté. Une
+route à protéger porte sa propre condition.
 
 Les pages intégrées (profil, notifications) ne sont pas des routes et restent
 accessibles. Seuls root et les app admins actionnent l'interrupteur : les

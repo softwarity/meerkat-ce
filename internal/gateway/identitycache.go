@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"time"
@@ -90,6 +91,27 @@ func (rt *Router) rememberIdentity(key identityKey, e identityEntry, epoch uint6
 	}
 	e.epoch, e.readAt = epoch, now
 	rt.identities[key] = e
+}
+
+// anyRestricted says whether some organisation is restricted. A route that
+// poses no condition is served without a session being read - unless this is
+// true, because such a route is then shut to the sessions of a restricted
+// organisation. Remembered like the identities: forgotten by the same epoch,
+// read again after the same window.
+func (rt *Router) anyRestricted(now time.Time) bool {
+	epoch := rt.identityEpoch.Load()
+	rt.identityMu.Lock()
+	if !rt.someRestrictedReadAt.IsZero() && rt.someRestrictedEpoch == epoch && now.Sub(rt.someRestrictedReadAt) < identityTTL {
+		on := rt.someRestricted
+		rt.identityMu.Unlock()
+		return on
+	}
+	rt.identityMu.Unlock()
+	on := rt.st != nil && rt.st.AnyTenantRestricted(context.Background())
+	rt.identityMu.Lock()
+	rt.someRestricted, rt.someRestrictedEpoch, rt.someRestrictedReadAt = on, epoch, now
+	rt.identityMu.Unlock()
+	return on
 }
 
 // clone hands a caller its own roles and fields: an entry is shared by every

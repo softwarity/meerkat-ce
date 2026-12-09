@@ -27,7 +27,7 @@ func TestARestrictedTenantOpensOnlyWhatNamesIt(t *testing.T) {
 		"a role, in any tenant":            {Access{Roles: []string{"viewer"}}, true, false},
 		"a capability, root included":      {Access{Level: AccessCapable, Capabilities: []string{CapInfraAdmin}}, true, false},
 		"names the person":                 {Access{Level: AccessDeny, Users: []string{"wall"}}, false, true},
-		"poses no condition":               {Access{}, false, true},
+		"poses no condition":               {Access{}, true, false},
 	} {
 		if got := tc.rule.Shut(wall); got != tc.shut {
 			t.Errorf("%s: shut = %v, want %v", name, got, tc.shut)

@@ -287,7 +287,8 @@ func (a *API) tools() []mcp.Tool {
 				"is one, and the others are held back rather than deleted. Each carries its custom fields: " +
 				"the values of the application's tenant fields, its own fields (sent as tenant:<name> / " +
 				"Tenant-<name>) and the definitions of its member fields (sent as member:<name> / Member-<name>, " +
-				"values in list_members). save_tenant_fields writes them.",
+				"values in list_members). save_tenant_fields writes them. restricted marks a tenant whose sessions " +
+				"open only the routes whose access lists it (level tenants), open routes included.",
 			Schema: noArgs(),
 			Call:   a.toolListTenants,
 		},
@@ -530,6 +531,9 @@ func (a *API) toolListTenants(ctx context.Context, _ json.RawMessage) (any, erro
 		Enabled     bool   `json:"enabled"`
 		Owner       string `json:"owner,omitempty"`
 		Fields      any    `json:"fields,omitempty"`
+		// Restricted: signed in under it, a person opens only the routes
+		// whose access lists it.
+		Restricted bool `json:"restricted,omitempty"`
 	}
 	out := make([]line, 0, len(tenants))
 	for _, t := range tenants {
@@ -537,7 +541,7 @@ func (a *API) toolListTenants(ctx context.Context, _ json.RawMessage) (any, erro
 		if u, err := a.st.GetUserByID(ctx, t.OwnerID); err == nil {
 			owner = u.Username
 		}
-		l := line{ID: t.ID, Name: t.Name, Description: t.Description, Enabled: t.Enabled, Owner: owner}
+		l := line{ID: t.ID, Name: t.Name, Description: t.Description, Enabled: t.Enabled, Owner: owner, Restricted: t.Restricted}
 		if f := tenantFieldsView(t); len(f) > 0 {
 			l.Fields = f
 		}

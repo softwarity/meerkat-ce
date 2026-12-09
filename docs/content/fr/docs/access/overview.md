@@ -41,7 +41,7 @@ dont la personne est membre par ailleurs.
 ## L'ordre, pour une requête
 
 1. Les **prédicats** des routes déterminent lesquelles pourraient répondre.
-2. La **règle d'accès** de la route est évaluée - pendant le choix de la route, et non après. Si la règle ne pose aucune condition, la requête est relayée immédiatement, sans même qu'une session soit recherchée.
+2. La **règle d'accès** de la route est évaluée - pendant le choix de la route, et non après. Si la règle ne pose aucune condition, la requête est relayée immédiatement, sans même qu'une session soit recherchée - sauf si un tenant est [limité à ses propres routes](/docs/access/tenants#un-tenant-limité-à-ses-propres-routes) : une telle route est fermée à ses sessions.
 3. Une session ou un jeton `Bearer` est résolu, et la règle est appliquée à l'appelant.
 4. Les filtres de garde et les rate limits de la route s'exécutent.
 5. Si la route porte des règles d'endpoint, l'opération est identifiée et sa propre règle est appliquée.

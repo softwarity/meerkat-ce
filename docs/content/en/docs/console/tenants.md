@@ -55,8 +55,8 @@ tenant and nobody names it.
 - Under the name, the line says when it was created and by whom, and who owns it.
 - **Only the routes that name this tenant** - closes the tenant on itself: signed
   in under it, a person opens only the routes whose access is *In one of these
-  tenants* and lists it, whatever their roles and capabilities. Routes open to
-  everyone stay open. Only root and app admins change it. See
+  tenants* and lists it, whatever their roles and capabilities. Even the routes
+  open to everyone are closed to them. Only root and app admins change it. See
   [A tenant kept to its own routes](/docs/access/tenants#a-tenant-kept-to-its-own-routes).
 - **Extra fields** - the tenant fields the application defines under
   **Infra > Model**, such as a plan or a region. Root and app admins fill them;

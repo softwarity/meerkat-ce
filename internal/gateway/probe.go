@@ -99,11 +99,11 @@ func (rt *Router) Probe(targetID string, s routing.Synthesis, as ProbeAs) ProbeR
 		// someone they lack a role on a route that was never about their path
 		// is noise.
 		rule, reason := true, ""
-		if matched && !routes[i].access.Empty() {
-			who := as.caller()
-			// What the tenant probed as is, not what the description says:
-			// nobody describes a restriction, it is the tenant's own.
-			who.Restricted = rt.st.TenantRestricted(context.Background(), who.TenantID)
+		who := as.caller()
+		// What the tenant probed as is, not what the description says:
+		// nobody describes a restriction, it is the tenant's own.
+		who.Restricted = matched && rt.st.TenantRestricted(context.Background(), who.TenantID)
+		if matched && (who.Restricted || !routes[i].access.Empty()) {
 			if rule = routes[i].access.Admits(who); !rule {
 				reason = refusalReason(routes[i].access, who)
 			}

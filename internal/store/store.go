@@ -2122,15 +2122,16 @@ func (a Access) Grants(c Caller) bool {
 // A restricted organisation is closed by default: its people open the routes
 // that say so, and no other, whatever role or capability they hold. Naming it
 // is the tenants level listing it; a person the rule names is cited more
-// precisely still, and passes. A rule that poses no condition is not a door
-// the gateway holds - anyone walks through it, signed in or not - so it cannot
-// be shut to them either.
+// precisely still, and passes. A rule that poses no condition is shut too:
+// restricted means restricted, and a session meant to show one thing shows
+// nothing else. That is a matter of what the session is offered, not of
+// secrecy - the same person signed out walks through such a route like anyone.
 //
 // It is asked of the route's rule and of nothing below it: an operation's
 // override, a rate limit's "applies to" and an injection's condition filter
 // inside a route that is already open, and they keep reading Grants.
 func (a Access) Shut(c Caller) bool {
-	if !c.Restricted || a.Empty() {
+	if !c.Restricted {
 		return false
 	}
 	if c.Authenticated && slices.Contains(a.Users, c.Username) {

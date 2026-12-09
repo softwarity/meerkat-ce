@@ -35,6 +35,7 @@ func TestARestrictedTenantOverHTTP(t *testing.T) {
 	for _, tn := range []store.Tenant{
 		{ID: "control", Name: "control", Enabled: true, Restricted: true},
 		{ID: "acme", Name: "acme", Enabled: true},
+		{ID: "lone", Name: "lone", Enabled: true, Restricted: true},
 	} {
 		if err := st.SaveTenant(ctx, tn); err != nil {
 			t.Fatalf("SaveTenant: %v", err)
@@ -101,24 +102,36 @@ func TestARestrictedTenantOverHTTP(t *testing.T) {
 		}
 	})
 
-	t.Run("a route that poses no condition stays open, as to anyone", func(t *testing.T) {
-		if res := get(t, "/open/x", wall); res.StatusCode != http.StatusOK {
-			t.Fatalf("open = %d, want 200", res.StatusCode)
+	t.Run("a route that poses no condition is shut too, though anyone signed out opens it", func(t *testing.T) {
+		res := get(t, "/open/x", wall)
+		if loc := res.Header.Get("Location"); res.StatusCode != http.StatusSeeOther || loc != "/board" {
+			t.Fatalf("open = %d %q, want 303 to /board", res.StatusCode, loc)
+		}
+		if res := get(t, "/open/x", nil); res.StatusCode != http.StatusOK {
+			t.Fatalf("open, signed out = %d, want 200", res.StatusCode)
 		}
 	})
 
-	t.Run("every other route is shut, and the page says why", func(t *testing.T) {
-		for _, p := range []string{"/auth/x", "/any/x"} {
+	t.Run("every other page, and an address nothing serves, lead to the one it opens", func(t *testing.T) {
+		for _, p := range []string{"/auth/x", "/any/x", "/nothing/here"} {
 			res := get(t, p, wall)
-			loc := res.Header.Get("Location")
-			if res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(loc, "/refused?") || !strings.Contains(loc, "why=restricted") {
-				t.Fatalf("%s = %d %q, want 303 to /refused with why=restricted", p, res.StatusCode, loc)
+			if loc := res.Header.Get("Location"); res.StatusCode != http.StatusSeeOther || loc != "/board" {
+				t.Fatalf("%s = %d %q, want 303 to /board", p, res.StatusCode, loc)
 			}
 		}
 	})
 
 	t.Run("an API answers 403 and names the restriction", func(t *testing.T) {
-		res := get(t, "/api/x", wall)
+		// A machine's call, not a person going to a page: it is told no, and
+		// taken nowhere.
+		req, _ := http.NewRequest("GET", srv.URL+"/api/x", nil)
+		req.Header.Set("Accept", "application/json")
+		req.AddCookie(wall)
+		res, err := noRedirect.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = res.Body.Close() })
 		if res.StatusCode != http.StatusForbidden {
 			t.Fatalf("api = %d, want 403", res.StatusCode)
 		}
@@ -144,13 +157,44 @@ func TestARestrictedTenantOverHTTP(t *testing.T) {
 			t.Fatalf("SetTenant: %v", err)
 		}
 		rt.ForgetIdentities()
-		for _, p := range []string{"/auth/x", "/any/x", "/api/x"} {
+		for _, p := range []string{"/auth/x", "/any/x", "/api/x", "/open/x"} {
 			if res := get(t, p, wall); res.StatusCode != http.StatusOK {
 				t.Fatalf("%s under acme = %d, want 200", p, res.StatusCode)
 			}
 		}
 		if res := get(t, "/board/x", wall); res.StatusCode == http.StatusOK {
 			t.Fatal("the board opened under a tenant it does not name")
+		}
+	})
+
+	t.Run("entering a tenant from a page it may not see leads to one it opens", func(t *testing.T) {
+		req := requestWith(srv.URL, wall)
+		// The board is the control room's: acme is not served it, and is
+		// offered a route it opens.
+		if served, home := rt.Landing(req, store.Session{UserID: "u-wall", TenantID: "acme"}, "/board/x"); served || home == "" || home == "/board" {
+			t.Fatalf("acme on /board/x: served=%v home=%q, want another route", served, home)
+		}
+		// A page acme opens is kept, and so is one no route claims.
+		for _, p := range []string{"/auth/x", "/profile"} {
+			if served, _ := rt.Landing(req, store.Session{UserID: "u-wall", TenantID: "acme"}, p); !served {
+				t.Fatalf("acme on %s: not served, want it kept", p)
+			}
+		}
+		// Into the control room from a page of acme's: its board.
+		if served, home := rt.Landing(req, store.Session{UserID: "u-wall", TenantID: "control"}, "/auth/x"); served || home != "/board" {
+			t.Fatalf("control on /auth/x: served=%v home=%q, want /board", served, home)
+		}
+	})
+
+	t.Run("a restricted tenant no route names is told why, with nowhere to be taken", func(t *testing.T) {
+		if err := sm.SetTenant(ctx, requestWith(srv.URL, wall), "lone"); err != nil {
+			t.Fatalf("SetTenant: %v", err)
+		}
+		rt.ForgetIdentities()
+		res := get(t, "/auth/x", wall)
+		loc := res.Header.Get("Location")
+		if res.StatusCode != http.StatusSeeOther || !strings.Contains(loc, "why=restricted") {
+			t.Fatalf("/auth/x under lone = %d %q, want a refusal page with why=restricted", res.StatusCode, loc)
 		}
 	})
 }

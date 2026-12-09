@@ -256,6 +256,17 @@ func (s *Store) GetTenant(ctx context.Context, id string) (Tenant, error) {
 	return t, nil
 }
 
+// AnyTenantRestricted says whether some organisation is restricted at all:
+// what lets a gateway that has none serve its open routes without reading a
+// session.
+func (s *Store) AnyTenantRestricted(ctx context.Context) bool {
+	var on bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tenants WHERE restricted)`).Scan(&on); err != nil {
+		return false
+	}
+	return on
+}
+
 // TenantRestricted says whether the organisation opens only the routes that
 // name it. False for no organisation and for one that cannot be read: a
 // restriction is something a tenant was given, never a default.

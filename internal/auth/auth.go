@@ -2191,6 +2191,12 @@ type Handler struct {
 	sm         *session.Manager
 	adminPlane bool
 
+	// Landing says, of a session that has just entered a tenant, whether the
+	// page it asked for is served to that tenant, and failing that the first
+	// UI route the tenant opens. The gateway answers (it is the one that
+	// knows which route serves an address); nil keeps the page asked for.
+	Landing func(r *http.Request, sess store.Session, next string) (served bool, home string)
+
 	// Mailer sends outbound e-mail (confirmations, admin notifications). nil
 	// behaves as "SMTP not configured"; main wires the real sender, tests a
 	// recording fake.
@@ -4251,6 +4257,22 @@ func (h *Handler) doSelectTenant(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/select-group?next="+url.QueryEscape(next), http.StatusSeeOther)
 		return
 	}
+	// A switch from the user button carries the page the person was on, and
+	// the tenant they chose may not open it: they are taken to one it does,
+	// not back to a refusal.
+	if h.Landing != nil {
+		entered := sess
+		entered.TenantID, entered.GroupID = chosen.TenantID, ""
+		if served, home := h.Landing(r, entered, next); !served {
+			// The portal's first entry when it has one for them: that is the
+			// order somebody chose. A route outside the portal otherwise.
+			if links := h.reachableLinks(r.Context(), entered); len(links) > 0 {
+				next = links[0].Href
+			} else if home != "" {
+				next = home
+			}
+		}
+	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
@@ -4452,28 +4474,7 @@ func (h *Handler) ReachableLinks(ctx context.Context, sess store.Session) []AppL
 
 // routeEntryPath derives a clickable entry URL from the route's first path
 // pattern: the literal prefix before any wildcard ("/demo/**" -> "/demo").
-func routeEntryPath(rt store.Route) string {
-	for _, p := range rt.Predicates {
-		if p.Type != "path" {
-			continue
-		}
-		patterns, _ := p.Args["patterns"].([]any)
-		for _, raw := range patterns {
-			s, _ := raw.(string)
-			if i := strings.IndexAny(s, "*{"); i >= 0 {
-				s = s[:i]
-			}
-			s = strings.TrimSuffix(s, "/")
-			if s == "" {
-				s = "/"
-			}
-			if strings.HasPrefix(s, "/") {
-				return s
-			}
-		}
-	}
-	return ""
-}
+func routeEntryPath(rt store.Route) string { return rt.EntryPath() }
 
 // dummyHash keeps the failure path constant-time-ish for unknown users.
 var dummyHash = func() []byte {

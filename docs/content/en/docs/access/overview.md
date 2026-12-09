@@ -38,7 +38,7 @@ all, whatever the person is a member of elsewhere.
 ## The order on one request
 
 1. The route's **predicates** decide which routes could answer.
-2. The route's **access rule** is evaluated - as part of choosing the route, not after it. If the rule poses no condition, the request is proxied immediately and no session is even looked up.
+2. The route's **access rule** is evaluated - as part of choosing the route, not after it. If the rule poses no condition, the request is proxied immediately and no session is even looked up - unless a tenant is [kept to its own routes](/docs/access/tenants#a-tenant-kept-to-its-own-routes), whose sessions such a route is closed to.
 3. A session or a `Bearer` token is resolved, and the rule is answered against the caller.
 4. The route's gates and rate limits run.
 5. If the route carries endpoint rules, the operation is matched and its own rule is answered.

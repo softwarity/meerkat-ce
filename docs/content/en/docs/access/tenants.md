@@ -64,8 +64,10 @@ A session that has no tenant and whose owner later gains exactly one
 membership adopts it on the next request - being added to a tenant takes
 effect without signing out.
 
-Changing tenant afterwards is done from the user button, and re-runs the
-group step: a new tenant may have a different group mode and different
+Changing tenant afterwards is done from the user button. The page you were on
+is kept when the tenant you chose opens it; otherwise you are taken to the
+first entry of the portal it opens, or to the first UI route it opens. It also
+re-runs the group step: a new tenant may have a different group mode and different
 groups.
 
 ## Working hours
@@ -139,10 +141,13 @@ a control-room screen, a kiosk, a partner's single page.
 | access *In one of these tenants*, this tenant listed | open, if the route's roles are held too |
 | any other level that asks something (signed in, in a tenant, capabilities, nobody) | refused |
 | the person is one of the route's named users | open |
-| no condition at all (anyone) | open, as for a visitor who is not signed in |
+| no condition at all (anyone) | refused too. Signed out, the same person opens it like any visitor |
 
-A browser is shown a page that says so; an API call gets a `403` whose message
-names the reason. The portal, the Applications menu and the notifications only
+A browser going to a page that is shut, or to an address no route serves, is
+taken to the first UI route the tenant opens, in the order of the routes: the
+session shows its page whatever address was typed. With no such route, it is
+shown a page that says why. An API call gets a `403` whose message names the
+reason. The portal, the Applications menu and the notifications only
 offer what still opens.
 
 **Example.** A tenant *Control room*, kept to its own routes, and a route
@@ -150,6 +155,10 @@ offer what still opens.
 the screen is a member of Control room alone: it opens `/board` and nothing else,
 whatever roles it is given later. An operator who is also a member of another
 tenant changes tenant from the user button and finds the usual rules again.
+
+This decides what such a session is offered, it does not protect a route: one
+that asks nothing is still open to whoever is not signed in. A route that must
+be protected carries its own condition.
 
 The built-in pages (profile, notifications) are not routes and stay reachable.
 Only root and app admins turn the switch: a tenant's own administrators see it

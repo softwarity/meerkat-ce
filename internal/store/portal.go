@@ -415,3 +415,42 @@ func SanitizePortalConfig(cfg *PortalConfig, routes []Route, stored *PortalConfi
 	cfg.Entries = entries
 	return nil
 }
+
+// EntryPath derives a clickable entry URL from the route's first path pattern:
+// the literal prefix before any wildcard ("/demo/**" -> "/demo"). Empty for a
+// route that no path selects.
+func (r Route) EntryPath() string {
+	for _, p := range r.Predicates {
+		if p.Type != "path" {
+			continue
+		}
+		// A list as a configuration decodes it, or the single pattern the
+		// predicate also accepts.
+		var patterns []string
+		switch v := p.Args["patterns"].(type) {
+		case string:
+			patterns = []string{v}
+		case []string:
+			patterns = v
+		case []any:
+			for _, raw := range v {
+				if s, ok := raw.(string); ok {
+					patterns = append(patterns, s)
+				}
+			}
+		}
+		for _, s := range patterns {
+			if i := strings.IndexAny(s, "*{"); i >= 0 {
+				s = s[:i]
+			}
+			s = strings.TrimSuffix(s, "/")
+			if s == "" {
+				s = "/"
+			}
+			if strings.HasPrefix(s, "/") {
+				return s
+			}
+		}
+	}
+	return ""
+}

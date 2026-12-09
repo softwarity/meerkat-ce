@@ -364,6 +364,9 @@ func run(o options) error {
 	// Same wire for the page a browser gets where no route answers: the
 	// gateway decides who gets it, the flow chrome draws it (ROUTE-10).
 	router.NotFound = authHandler.ServeNotFound
+	// And the other way round: entering a tenant, the pages ask the gateway
+	// where that tenant may land.
+	authHandler.Landing = router.Landing
 	router.MaintenanceOver = authHandler.MaintenanceOver
 	routing.SetMaintenanceHandler(authHandler.ServeMaintenance)
 
