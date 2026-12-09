@@ -196,7 +196,7 @@ test('declared roles: read from the spec, imported into the catalogue, forwarded
     const chip = page.locator('app-upstream-mark .up.role', { hasText: 'ROLE_ADMIN' });
     await expect(chip).toBeVisible();
     await expect(chip).not.toHaveClass(/\bunmapped\b/);
-    await expect(page.getByRole('button', { name: /Declared roles: 1 of 1 mapped/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Import roles 1\/1/ })).toBeVisible();
     await context.close();
   } finally {
     await cleanUp(root);

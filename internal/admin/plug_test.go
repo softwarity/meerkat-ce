@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,7 +78,10 @@ func TestThePlugSettingBelongsToInfra(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &people); err != nil {
 		t.Fatal(err)
 	}
-	if !people.Enabled || len(people.Developers) != 2 {
+	// Root is among them without the developer capability: it reaches the plug
+	// page all the same, so it is one of those who could plug in.
+	if !people.Enabled || len(people.Developers) != 3 ||
+		!slices.ContainsFunc(people.Developers, func(d plugDeveloper) bool { return d.Username == "root" }) {
 		t.Fatalf("developers: %s", out)
 	}
 	for _, d := range people.Developers {

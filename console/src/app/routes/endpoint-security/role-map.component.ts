@@ -16,6 +16,9 @@ function catalogueSafe(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]+/g, '-');
 }
 
+// What a catalogue role name may hold, as the gateway checks it.
+const ROLE_NAME_OK = /^[A-Za-z0-9_-]+$/;
+
 interface MapRow {
   declared: string;
   // A catalogue role name, or '' for "not mapped".
@@ -42,13 +45,24 @@ interface MapDraft {
   imports: [FormField, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatTooltipModule],
   template: `
     <p class="hint" i18n="@@Role_map_intro">
-      Roles named in the application's spec. Map each to a role of the catalogue: Auth forward then sends
-      the ones the person holds, under the application's names. A role left unmapped is never sent.
+      Roles named in the application's spec. Import each into the catalogue, under its own name with the
+      arrow or onto another role: Auth forward then sends the ones the person holds, under the application's
+      names. A role not imported is never sent.
     </p>
 
     <div class="rows">
       @for (row of f.rows; track $index; let i = $index) {
         <code class="declared">{{ row.declared().value() }}</code>
+        <button
+          matIconButton
+          type="button"
+          [matTooltip]="sameNameTip(i)"
+          [attr.aria-label]="sameNameTip(i)"
+          [disabled]="!canUseSameName(i)"
+          (click)="useSameName(i)"
+        >
+          <mat-icon>arrow_forward</mat-icon>
+        </button>
         <div class="target">
         <mat-form-field subscriptSizing="dynamic">
           <mat-label i18n="@@Role_map_maps_to">Maps to</mat-label>
@@ -57,9 +71,14 @@ interface MapDraft {
               <mat-option [value]="g">{{ g }}</mat-option>
             }
             @for (r of catalogue(); track r) {
-              <mat-option [value]="r">{{ r }}</mat-option>
+              <mat-option [value]="r">
+                {{ r }}
+                @if (toCreate().includes(r)) {
+                  <span class="new" i18n="@@Role_map_new">new</span>
+                }
+              </mat-option>
             }
-            <mat-option value="" i18n="@@Role_map_not_mapped">Not mapped</mat-option>
+            <mat-option value="" i18n="@@Role_map_not_imported">Not imported</mat-option>
           </mat-select>
         </mat-form-field>
         <button
@@ -98,7 +117,7 @@ interface MapDraft {
       } @else if (done()) {
         <span class="ok">
           <mat-icon inline>check_circle</mat-icon>
-          <ng-container i18n="@@Role_map_saved">Mapping saved</ng-container>
+          <ng-container i18n="@@Role_map_saved">Saved</ng-container>
         </span>
       }
     </div>
@@ -126,14 +145,19 @@ interface MapDraft {
       }
       .rows {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-        gap: 8px 16px;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+        gap: 8px 8px;
         align-items: center;
       }
       .declared {
         font-family: var(--mk-mono);
         font-size: 0.85rem;
         word-break: break-all;
+      }
+      .new {
+        margin-left: 8px;
+        font-size: 0.75rem;
+        color: var(--mat-sys-on-surface-variant);
       }
       .gone {
         grid-column: 1 / -1;
@@ -185,9 +209,22 @@ export class RoleMapComponent {
   // at once in every row, the parent reads the catalogue again on save.
   private readonly created = signal<string[]>([]);
 
+  // The declared names taken as they are (the arrow of a row) that the
+  // catalogue does not hold yet: offered like any role, created by the save.
+  private readonly sameName = signal<string[]>([]);
+
   protected readonly catalogue = computed(() =>
-    [...new Set([...this.roles().map((r) => r.name), ...this.created()])].sort((a, b) => a.localeCompare(b)),
+    [...new Set([...this.roles().map((r) => r.name), ...this.created(), ...this.sameName()])].sort((a, b) =>
+      a.localeCompare(b),
+    ),
   );
+  // What the save has to create: a name taken as it is that a row still
+  // points at. Choosing something else in the select takes it back.
+  protected readonly toCreate = computed(() => {
+    const exists = new Set([...this.roles().map((r) => r.name), ...this.created()]);
+    const targets = new Set(this.draft().rows.map((r) => r.target));
+    return this.sameName().filter((n) => !exists.has(n) && targets.has(n));
+  });
   private readonly known = computed(() => new Set(this.catalogue()));
 
   // Reseeded whenever what it is built from changes: another route, a save
@@ -233,8 +270,38 @@ export class RoleMapComponent {
     for (const row of this.draft().rows) {
       if (row.target) roleMap[row.declared] = row.target;
     }
-    return { roleMap, create: [] };
+    const name = this.routeName();
+    return { roleMap, create: this.toCreate().map((n) => ({ name: n, tags: name ? [name] : [] })) };
   });
+
+  // The arrow between the two: the application's own name is the role. Ties
+  // the row onto the catalogue role of that name, which the save creates when
+  // there is none - no dialog, since there is nothing left to decide. A name
+  // the catalogue cannot hold (admin:write) has to go through Create a role.
+  protected canUseSameName(i: number): boolean {
+    const row = this.draft().rows[i];
+    return !!row && ROLE_NAME_OK.test(row.declared) && row.target !== row.declared;
+  }
+
+  protected sameNameTip(i: number): string {
+    const declared = this.draft().rows[i]?.declared ?? '';
+    if (!ROLE_NAME_OK.test(declared)) {
+      return $localize`:@@Role_map_same_name_refused:A catalogue role name is letters, digits, - and _ only: create a role under another name.`;
+    }
+    return this.known().has(declared) && !this.sameName().includes(declared)
+      ? $localize`:@@Role_map_same_name_existing:Map to the catalogue role of the same name`
+      : $localize`:@@Role_map_same_name_create:Use this name: the role is added to the catalogue on save`;
+  }
+
+  protected useSameName(i: number): void {
+    if (!this.canUseSameName(i)) return;
+    const declared = this.draft().rows[i].declared;
+    if (!this.known().has(declared)) this.sameName.update((c) => [...c, declared]);
+    this.draft.update((d) => ({
+      ...d,
+      rows: d.rows.map((r, j) => (j === i ? { ...r, target: declared } : r)),
+    }));
+  }
 
   // A role created for one row, named as the integrator wants: the route's
   // prefix and its tag are only offered. Created by the dialog itself, so the
@@ -277,6 +344,12 @@ export class RoleMapComponent {
         // As the gateway kept it, which is also what the reseeded draft will
         // read once the screen hands the mapping back.
         this.savedAs.set(JSON.stringify(res.roleMap ?? {}));
+        // What this save created is in the catalogue now, like a role made
+        // from the dialog.
+        if (body.create.length) {
+          this.created.update((c) => [...c, ...body.create.map((r) => r.name)]);
+          this.sameName.set([]);
+        }
         this.saved.emit(res.roleMap ?? {});
       },
       error: (e: HttpErrorResponse) => {

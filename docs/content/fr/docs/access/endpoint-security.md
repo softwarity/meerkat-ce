@@ -178,8 +178,9 @@ cadenas pour une exigence bearer mais jamais ses rôles.
 
 ## Les rôles que l'application déclare
 
-**Declared roles**, dans l'en-tête de l'écran, liste tous les rôles que la spec
-nomme et rattache chacun au catalogue :
+**Import roles**, dans l'en-tête de l'écran, liste tous les rôles que la spec
+nomme et importe chacun dans le catalogue. Le bouton les compte (`Import roles 4/5` :
+quatre des cinq sont importés) et reste grisé quand la spec n'en déclare aucun.
 
 - **un rôle existant** : qui le détient détient le rôle de l'application. Un rôle
   déclaré part sur le rôle du catalogue du même nom, quand il existe ;
@@ -187,7 +188,12 @@ nomme et rattache chacun au catalogue :
   crée un rôle du catalogue au nom que vous voulez, le préfixe de la route
   (`orders-`) et son étiquette (`orders`) préremplis, avec une description. Une
   fois créé, la ligne y est rattachée, et toutes les autres peuvent le choisir ;
-- **Not mapped** : jamais transmis.
+- **le rôle sous son propre nom** : la flèche entre le nom déclaré et le sélecteur
+  reprend le nom tel quel. La ligne est rattachée au rôle du catalogue de ce nom,
+  créé à l'enregistrement s'il n'existe pas, étiqueté du nom de la route. Un nom
+  que le catalogue ne peut pas porter (autre chose que lettres, chiffres, `-` et
+  `_`) passe par le bouton **+** ;
+- **Not imported** : jamais transmis.
 
 ![Les rôles que l'application déclare, chacun rattaché à un rôle du catalogue](img/console/endpoint-declared-roles.webp)
 

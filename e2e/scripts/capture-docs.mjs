@@ -1303,7 +1303,7 @@ const SHOTS = [
     // and the catalogue role each one is tied to.
     file: 'endpoint-declared-roles', path: '/infra/endpoint-security?route=orders-api', settle: 2000,
     act: async (page) => {
-      await page.getByRole('button', { name: /Declared roles/ }).first().click();
+      await page.getByRole('button', { name: /Import roles \d+\/\d+/ }).first().click();
       await page.waitForTimeout(1000);
     },
   },

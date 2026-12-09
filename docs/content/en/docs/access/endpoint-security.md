@@ -167,8 +167,9 @@ requirement but never its roles.
 
 ## The roles the application declares
 
-**Declared roles**, in the screen's header, lists every role the spec names and
-ties each one to the catalogue:
+**Import roles**, in the screen's header, lists every role the spec names and
+imports each one into the catalogue. The button counts them (`Import roles 4/5`:
+four of the five are imported) and stays greyed when the spec declares none.
 
 - **an existing role**: whoever holds it holds the application's role. A declared
   role starts on the catalogue role of the same name, when there is one;
@@ -176,7 +177,12 @@ ties each one to the catalogue:
   creates a catalogue role named as you want, the route's prefix (`orders-`) and
   its tag (`orders`) filled in, with a description. Once created, the row is tied
   to it, and every other row can pick it too;
-- **Not mapped**: never forwarded.
+- **the role under its own name**: the arrow between the declared name and the
+  selector takes the name as it is. The row is tied to the catalogue role of that
+  name, created on save when there is none, tagged with the route's name. A name
+  the catalogue cannot hold (anything but letters, digits, `-` and `_`) has to go
+  through the **+** button;
+- **Not imported**: never forwarded.
 
 ![The roles the application declares, each tied to a catalogue role](img/console/endpoint-declared-roles.webp)
 

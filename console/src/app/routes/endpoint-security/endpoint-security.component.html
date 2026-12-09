@@ -29,15 +29,15 @@
         <mat-option [value]="r.id">{{ r.name }}</mat-option>
       }
     </mat-select>
+    <!-- The version the API declares for ITSELF (info.version), under the
+         selector that names the route: the two say together which API is
+         read. The FORMAT the document is written in (OpenAPI 3.0.0) is not
+         shown: it is a fact about the file, not about who may call these
+         operations. -->
+    <!-- On one line: this component keeps its whitespace, and a text node
+         beside the hint inside the block would keep it out of the hint slot. -->
+    @if (data()?.version; as v) {<mat-hint i18n="@@API_version_badge">API {{ v }}</mat-hint>}
   </mat-form-field>
-
-  <!-- The version the API declares for ITSELF (info.version), beside the
-       selector that names the route: the two say together which API is read.
-       The FORMAT the document is written in (OpenAPI 3.0.0) is not shown: it
-       is a fact about the file, not about who may call these operations. -->
-  @if (data()?.version; as v) {
-    <span class="api-version" i18n="@@API_version_badge">API {{ v }}</span>
-  }
 
   <!-- Right of the bar: the filters, then what one does with the screen. The
        table has no header row any more - the tags are its sections - so the
@@ -66,13 +66,24 @@
       </mat-form-field>
     }
 
-    @if (intent() === 'security' && declaredRoles().length) {
-      <!-- The roles the application's spec declares, and how many are mapped
-           onto the catalogue: unmapped, Auth forward sends none of them. -->
-      <button matButton="tonal" type="button" (click)="openMapping()">
-        <mat-icon>badge</mat-icon>
-        <ng-container i18n="@@Declared_roles_btn">Declared roles: {{ mappedCount() }} of {{ declaredRoles().length }} mapped</ng-container>
-      </button>
+    @if (intent() === 'security' && data()) {
+      <!-- The roles the application's spec declares, and how many are
+           imported into the catalogue: not imported, Auth forward sends none
+           of them. Always there, so a spec that declares none says so where
+           one looks for it; the tooltip sits on a wrapper because a disabled
+           button shows none. -->
+      @if (declaredRoles().length) {
+        <button matButton="tonal" type="button" (click)="openMapping()">
+          <ng-container i18n="@@Import_roles_btn">Import roles {{ mappedCount() }}/{{ declaredRoles().length }}</ng-container>
+        </button>
+      } @else {
+        <span
+          i18n-matTooltip="@@Import_roles_none"
+          matTooltip="The roles are read from the route's OpenAPI spec, and this one declares none."
+        >
+          <button matButton="tonal" type="button" disabled i18n="@@Import_roles_btn_none">Import roles -/-</button>
+        </span>
+      }
     }
   </div>
 
@@ -311,7 +322,7 @@
     @if (mappingOpen()) {
     <div class="op-drawer">
       <div class="op-head">
-        <h3 class="map-title" i18n="@@Roles_the_application_declares">Roles the application declares</h3>
+        <h3 class="map-title" i18n="@@Import_the_application_roles">Import the application's roles</h3>
         <span class="spacer"></span>
         <button matIconButton type="button" (click)="close()" i18n-aria-label="@@Close" aria-label="Close">
           <mat-icon>close</mat-icon>
@@ -483,12 +494,12 @@
           <section>
             <h3 i18n="@@Declared_by_the_application">Roles the application declares</h3>
             <p class="sub" i18n="@@Required_by_the_application_sub">
-              From its OpenAPI spec. Meerkat does not check them: it sends the mapped ones to the application.
+              From its OpenAPI spec. Meerkat does not check them: it sends the imported ones to the application.
             </p>
             <app-upstream-mark [upstream]="o.upstream" [roleMap]="roleMap()" [detailed]="true" />
             <button class="map-link" matButton type="button" (click)="openMapping()">
               <mat-icon>badge</mat-icon>
-              <ng-container i18n="@@Map_the_declared_roles">Map the declared roles</ng-container>
+              <ng-container i18n="@@Import_the_roles">Import the application's roles</ng-container>
             </button>
           </section>
         }

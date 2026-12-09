@@ -2,6 +2,7 @@
 
 ## NEXT RELEASE
 
+- **An application's role is imported under its own name in one click.** On Endpoint security, each role the spec declares has an arrow between its name and the selector: it takes the name as it is, tied to the catalogue role of that name, which the save creates when there is none. The header button is now `Import roles 4/5`, greyed when the spec declares no role, the API's version sits under the route selector, and the bar holds on one line.
 - **plug 2.35.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A root account can plug in.** Root reaches the plug page and deposits a key there without holding the developer capability, but the tunnel admitted only the keys of accounts that hold it: the connection was refused. The tunnel now admits the same people the page does, and Infra, Plug lists them.
 - **Changing tenant no longer ends on a refusal.** A switch made from the user button kept the page the person was on, which the tenant they chose may not open. They are now taken to the first entry of the portal that tenant opens, or failing that to the first UI route it opens. A page the new tenant does open is kept.
