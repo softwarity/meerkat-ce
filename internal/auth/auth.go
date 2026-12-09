@@ -1481,8 +1481,12 @@ const profileBody = `    <style>
       .tz-btn[disabled]:hover { border-color: var(--mk-outline); }
       /* the address, and the pencil that fills it in */
       .em-none { color: var(--mk-on-surface-variant); font-style: italic; }
+      /* The pencil sits BEFORE the address and never wraps: a long address
+         breaks inside itself, it does not push the pencil to a line of its own. */
+      .em-line { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; min-width: 0; }
+      .em-line .em-value, .em-line .em-none { min-width: 0; }
       .em-edit {
-        margin: 0 0 0 8px; padding: 0 4px; border: 0; background: none; box-shadow: none;
+        flex: none; margin: 0; padding: 0 4px; border: 0; background: none; box-shadow: none;
         color: var(--mk-on-surface-variant); cursor: pointer; font-size: .8rem; line-height: 1;
       }
       .em-edit:hover { color: var(--mk-secondary); filter: none; box-shadow: none; transform: none; }
@@ -1541,9 +1545,9 @@ const profileBody = `    <style>
            one that lets them back in when they lose their password. So the
            line is always there, empty and editable, rather than hidden until
            an administrator fills it in for them. -->
-      <div><dt>{{.T.factEmail}}</dt><dd>
-        {{if .Email}}<span class="em-value">{{.Email}}</span>{{else}}<span class="em-none">{{.T.emailNone}}</span>{{end}}
+      <div><dt>{{.T.factEmail}}</dt><dd class="em-line">
         <button type="button" class="em-edit" id="em-open" aria-label="{{.T.emailEdit}}" title="{{.T.emailEdit}}">&#9998;</button>
+        {{if .Email}}<span class="em-value">{{.Email}}</span>{{else}}<span class="em-none">{{.T.emailNone}}</span>{{end}}
       </dd></div>
       {{if .TenantName}}<div><dt>{{.T.factOrganisation}}</dt><dd>{{.TenantName}}</dd></div>{{end}}
     </dl>

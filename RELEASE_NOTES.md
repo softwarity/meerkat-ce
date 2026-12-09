@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **The pencil stays beside the address on the profile.** With a long e-mail address, the button that edits it dropped to a line of its own. It now sits before the address and stays on its line.
+
 ---
 
 ## 1.33.0
