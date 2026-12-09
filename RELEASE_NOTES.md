@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.34.0
+
+<!-- release: built=2026-12-09T20:02:41Z migrates=true -->
+- **This version migrates the database** (schema 117 to 118). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **An application's role is imported under its own name in one click.** On Endpoint security, each role the spec declares has an arrow between its name and the selector: it takes the name as it is, tied to the catalogue role of that name, which the save creates when there is none. The header button is now `Import roles 4/5`, greyed when the spec declares no role, the API's version sits under the route selector, and the bar holds on one line.
 - **plug 2.35.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A root account can plug in.** Root reaches the plug page and deposits a key there without holding the developer capability, but the tunnel admitted only the keys of accounts that hold it: the connection was refused. The tunnel now admits the same people the page does, and Infra, Plug lists them.
