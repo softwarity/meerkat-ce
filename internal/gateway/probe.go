@@ -101,7 +101,10 @@ func (rt *Router) Probe(targetID string, s routing.Synthesis, as ProbeAs) ProbeR
 		rule, reason := true, ""
 		if matched && !routes[i].access.Empty() {
 			who := as.caller()
-			if rule = routes[i].access.Grants(who); !rule {
+			// What the tenant probed as is, not what the description says:
+			// nobody describes a restriction, it is the tenant's own.
+			who.Restricted = rt.st.TenantRestricted(context.Background(), who.TenantID)
+			if rule = routes[i].access.Admits(who); !rule {
 				reason = refusalReason(routes[i].access, who)
 			}
 		}

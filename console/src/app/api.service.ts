@@ -1355,6 +1355,9 @@ export interface Tenant {
   // Group mode (RBAC-03), a per-tenant call: '' defaults to cumulative,
   // MULTIPLE cumulates every group's roles, SINGLE makes the member pick one.
   groupMode: string;
+  // Whoever is signed in under it opens only the routes whose access names
+  // it. Root or an app-admin only.
+  restricted?: boolean;
   // The organisation's own fields' values (MODEL-03), by name. Written by root
   // or an app-admin only: the services behind the gateway trust them.
   fields?: Record<string, string>;

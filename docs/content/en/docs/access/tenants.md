@@ -124,6 +124,37 @@ time.
 Everything else - the password policy, the throttle, passkeys, the theme, the
 languages, the relay - is installation-wide.
 
+## A tenant kept to its own routes
+
+A tenant can be closed on itself: on its **General** screen, **Only the routes
+that name this tenant**. Signed in under such a tenant, a person opens only the
+routes whose access is *In one of these tenants* and lists it. Roles and
+capabilities no longer open anything else, for root as for anyone.
+
+It is made for a session that must show one thing and nothing more: a board on
+a control-room screen, a kiosk, a partner's single page.
+
+| Route | Under a tenant kept to its own routes |
+|---|---|
+| access *In one of these tenants*, this tenant listed | open, if the route's roles are held too |
+| any other level that asks something (signed in, in a tenant, capabilities, nobody) | refused |
+| the person is one of the route's named users | open |
+| no condition at all (anyone) | open, as for a visitor who is not signed in |
+
+A browser is shown a page that says so; an API call gets a `403` whose message
+names the reason. The portal, the Applications menu and the notifications only
+offer what still opens.
+
+**Example.** A tenant *Control room*, kept to its own routes, and a route
+`/board` whose access is *In one of these tenants*: Control room. The account of
+the screen is a member of Control room alone: it opens `/board` and nothing else,
+whatever roles it is given later. An operator who is also a member of another
+tenant changes tenant from the user button and finds the usual rules again.
+
+The built-in pages (profile, notifications) are not routes and stay reachable.
+Only root and app admins turn the switch: a tenant's own administrators see it
+greyed out.
+
 ## Isolation
 
 Every request carries the tenant it is being made in, and that is what

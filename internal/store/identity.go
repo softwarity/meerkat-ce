@@ -92,6 +92,11 @@ type Tenant struct {
 	// (Membership.Fields), since one person has a value per tenant. nil on a
 	// save keeps what is stored, as above.
 	MemberFields []UserField `json:"memberFields,omitempty"`
+	// Restricted closes, to whoever is signed in under this tenant, every
+	// route that does not name it (Access.Admits): the tenant of a wall
+	// screen, or of a partner let into one application, cannot be walked out
+	// of by a route somebody adds later and gates on a role alone.
+	Restricted bool `json:"restricted,omitempty"`
 	// CreatedBy is the id of the user who created the tenant (audit), set once
 	// and never changed. OwnerID is the current owner (TENANT-02): always set,
 	// the creator by default, transferable in the Danger zone, and INDEPENDENT
@@ -215,16 +220,16 @@ func (s *Store) SaveTenant(ctx context.Context, t Tenant) error {
 	// the tenant (it is stamped once at creation). owner_id IS updatable (the
 	// caller carries it forward on a plain update, or changes it on transfer).
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO tenants (id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+		`INSERT INTO tenants (id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, restricted, created_at, updated_at, rev)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 		 ON CONFLICT(id) DO UPDATE SET
 		   name = excluded.name, description = excluded.description, enabled = excluded.enabled,
 		   business_access = excluded.business_access, session_ttl = excluded.session_ttl,
 		   group_mode = excluded.group_mode, owner_id = excluded.owner_id, fields = excluded.fields,
 		   own_fields = excluded.own_fields, own_values = excluded.own_values,
-		   member_fields = excluded.member_fields,
+		   member_fields = excluded.member_fields, restricted = excluded.restricted,
 		   updated_at = excluded.updated_at, rev = tenants.rev + 1`,
-		t.ID, t.Name, t.Description, t.Enabled, string(ba), t.SessionTTL, t.GroupMode, t.CreatedBy, t.OwnerID, encodeFields(t.Fields), encodeFieldDefs(t.OwnFields), encodeFields(t.OwnValues), encodeFieldDefs(t.MemberFields), now, now)
+		t.ID, t.Name, t.Description, t.Enabled, string(ba), t.SessionTTL, t.GroupMode, t.CreatedBy, t.OwnerID, encodeFields(t.Fields), encodeFieldDefs(t.OwnFields), encodeFields(t.OwnValues), encodeFieldDefs(t.MemberFields), t.Restricted, now, now)
 	if err != nil {
 		return fmt.Errorf("store: save tenant %q: %w", t.Name, err)
 	}
@@ -236,9 +241,9 @@ func (s *Store) GetTenant(ctx context.Context, id string) (Tenant, error) {
 	var t Tenant
 	var ba, fields, ownFields, ownValues, memberFields string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, restricted, created_at, updated_at, rev
 		 FROM tenants WHERE id = ?`, id).
-		Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.CreatedAt, &t.UpdatedAt, &t.Rev)
+		Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.Restricted, &t.CreatedAt, &t.UpdatedAt, &t.Rev)
 	if err != nil {
 		return Tenant{}, fmt.Errorf("store: get tenant %q: %w", id, err)
 	}
@@ -251,10 +256,24 @@ func (s *Store) GetTenant(ctx context.Context, id string) (Tenant, error) {
 	return t, nil
 }
 
+// TenantRestricted says whether the organisation opens only the routes that
+// name it. False for no organisation and for one that cannot be read: a
+// restriction is something a tenant was given, never a default.
+func (s *Store) TenantRestricted(ctx context.Context, id string) bool {
+	if id == "" {
+		return false
+	}
+	var on bool
+	if err := s.db.QueryRowContext(ctx, `SELECT restricted FROM tenants WHERE id = ?`, id).Scan(&on); err != nil {
+		return false
+	}
+	return on
+}
+
 // ListTenants returns every tenant ordered by name.
 func (s *Store) ListTenants(ctx context.Context) ([]Tenant, error) {
 	return s.listTenants(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, restricted, created_at, updated_at, rev
 		 FROM tenants ORDER BY name ASC`)
 }
 
@@ -263,7 +282,7 @@ func (s *Store) ListTenants(ctx context.Context) ([]Tenant, error) {
 // sees exactly these; root uses ListTenants instead.
 func (s *Store) ListTenantsAdministeredBy(ctx context.Context, userID string) ([]Tenant, error) {
 	return s.listTenants(ctx,
-		`SELECT t.id, t.name, t.description, t.enabled, t.business_access, t.session_ttl, t.group_mode, t.created_by, t.owner_id, t.fields, t.own_fields, t.own_values, t.member_fields, t.created_at, t.updated_at, t.rev
+		`SELECT t.id, t.name, t.description, t.enabled, t.business_access, t.session_ttl, t.group_mode, t.created_by, t.owner_id, t.fields, t.own_fields, t.own_values, t.member_fields, t.restricted, t.created_at, t.updated_at, t.rev
 		 FROM tenants t
 		 LEFT JOIN memberships m ON m.tenant_id = t.id AND m.user_id = ?
 		 WHERE t.owner_id = ? OR (m.type = 'ADMIN' AND m.enabled = ?)
@@ -280,7 +299,7 @@ func (s *Store) listTenants(ctx context.Context, query string, args ...any) ([]T
 	for rows.Next() {
 		var t Tenant
 		var ba, fields, ownFields, ownValues, memberFields string
-		if err := rows.Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.CreatedAt, &t.UpdatedAt, &t.Rev); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Description, &t.Enabled, &ba, &t.SessionTTL, &t.GroupMode, &t.CreatedBy, &t.OwnerID, &fields, &ownFields, &ownValues, &memberFields, &t.Restricted, &t.CreatedAt, &t.UpdatedAt, &t.Rev); err != nil {
 			return nil, fmt.Errorf("store: scan tenant: %w", err)
 		}
 		if err := json.Unmarshal([]byte(ba), &t.BusinessAccess); err != nil {
@@ -773,7 +792,7 @@ func (s *Store) SetTenancy(ctx context.Context, mode string) error {
 // would mean more.
 func (s *Store) PrimaryTenant(ctx context.Context) (Tenant, error) {
 	list, err := s.listTenants(ctx,
-		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, created_at, updated_at, rev
+		`SELECT id, name, description, enabled, business_access, session_ttl, group_mode, created_by, owner_id, fields, own_fields, own_values, member_fields, restricted, created_at, updated_at, rev
 		 FROM tenants
 		 ORDER BY created_at ASC, CASE WHEN id = ? THEN 0 ELSE 1 END, id ASC LIMIT 1`, DefaultTenantID)
 	if err != nil {

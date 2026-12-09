@@ -495,6 +495,9 @@ CREATE TABLE IF NOT EXISTS tenants (
   own_fields      TEXT NOT NULL DEFAULT '[]',
   own_values      TEXT NOT NULL DEFAULT '{}',
   member_fields   TEXT NOT NULL DEFAULT '[]',
+  -- Whoever is signed in under this tenant opens only the routes that name
+  -- it (Access.Admits).
+  restricted      BOOLEAN NOT NULL DEFAULT FALSE,
   created_at      BIGINT NOT NULL DEFAULT 0,
   updated_at      BIGINT NOT NULL DEFAULT 0,
   -- The revision this row is on, raised by every write. See ErrStale: a save
@@ -1734,7 +1737,9 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 117 carries no step: tenants.own_fields, own_values and member_fields, and
 // memberships.fields, are filled in by the additive pass, empty - no tenant
 // defined a field of its own before.
-const schemaVersion = 117
+// 118 carries no step: tenants.restricted is filled in by the additive pass,
+// false - no tenant was closed to the routes that do not name it before.
+const schemaVersion = 118
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
@@ -1978,6 +1983,9 @@ type Caller struct {
 	// not grant anything by themselves; they are what tells a refusal that is
 	// final ("you are not in Acme") from one a tenant switch would fix.
 	Memberships []string
+	// Restricted says the ACTIVE organisation opens only the routes that
+	// name it (Tenant.Restricted). Read by Shut, on a route's own rule only.
+	Restricted bool
 }
 
 // Empty reports whether NO gateway rule is set (the request is then delegated
@@ -2105,6 +2113,37 @@ func (a Access) Grants(c Caller) bool {
 		return false
 	}
 	return true
+}
+
+// Shut reports whether this rule, as the rule of a ROUTE, is closed to the
+// caller because the organisation they are signed in under is restricted and
+// the rule does not name it.
+//
+// A restricted organisation is closed by default: its people open the routes
+// that say so, and no other, whatever role or capability they hold. Naming it
+// is the tenants level listing it; a person the rule names is cited more
+// precisely still, and passes. A rule that poses no condition is not a door
+// the gateway holds - anyone walks through it, signed in or not - so it cannot
+// be shut to them either.
+//
+// It is asked of the route's rule and of nothing below it: an operation's
+// override, a rate limit's "applies to" and an injection's condition filter
+// inside a route that is already open, and they keep reading Grants.
+func (a Access) Shut(c Caller) bool {
+	if !c.Restricted || a.Empty() {
+		return false
+	}
+	if c.Authenticated && slices.Contains(a.Users, c.Username) {
+		return false
+	}
+	return a.Level != AccessTenants || !slices.Contains(a.Tenants, c.TenantID)
+}
+
+// Admits is the whole decision for a route: its rule grants the caller, and
+// the caller's organisation is not shut out of it. Everything that asks "may
+// this person open this route" asks this - the gate, the portal, a menu.
+func (a Access) Admits(c Caller) bool {
+	return !a.Shut(c) && a.Grants(c)
 }
 
 // capabilityGrants reports whether the caller holds one of the capabilities

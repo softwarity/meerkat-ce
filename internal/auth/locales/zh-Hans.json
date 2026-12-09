@@ -253,6 +253,7 @@
   "refusedHint": "您已登录，账户没有问题。如果您应当拥有访问权限，请询问您的管理员。",
   "refusedLead": "此页面未向您开放",
   "refusedOther": "一条访问规则不允许您进入。",
+  "refusedRestricted": "您当前登录的租户只能打开指明该租户的页面，而此页面并未指明。",
   "refusedRoles": "该页面需要您的账户所没有的角色。",
   "refusedTenant": "该页面属于另一个租户。",
   "refusedUser": "它仅对特定账户开放。",

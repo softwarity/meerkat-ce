@@ -840,6 +840,19 @@
    "fr": "Bascule entre le mode mono-tenant et le mode multi-tenant ; CE reste en mono-tenant."
   },
   {
+   "id": "TENANT-09",
+   "priority": "P1",
+   "feasibility": "easy",
+   "targets": [
+    "I"
+   ],
+   "editions": [
+    "EE"
+   ],
+   "en": "Under a tenant kept to its own routes, only the routes that list it open (page and API refused elsewhere, with the reason); changing tenant gives the usual rules back.",
+   "fr": "Sous un tenant limité à ses routes, seules les routes qui le citent s'ouvrent (page et API refusées ailleurs, avec le motif) ; changer de tenant rend les règles habituelles."
+  },
+  {
    "id": "ROUTE-01",
    "priority": "P0",
    "feasibility": "easy",

@@ -184,3 +184,42 @@ func TestUnavailableUIPageSaysTimeoutWith504(t *testing.T) {
 		t.Errorf("the 504 page must carry the portal bar:\n%s", body)
 	}
 }
+
+// A UI route the portal does not offer is outside the navigation: its pages
+// wear no bar and keep the button the route was given - or nothing, when it
+// was given none. A module turned off is not offered either.
+func TestARouteOutsideThePortalWearsNoBar(t *testing.T) {
+	standInBar(t)
+	upstream := htmlUpstream(t, "/page")
+	ui := func(id, name, pattern string, button bool) store.Route {
+		r := pathRoute(id, name, 1, pattern, upstream.URL,
+			routing.Spec{Type: "strip-prefix", Args: map[string]any{"parts": 1}})
+		r.IsUI = true
+		r.UI = &store.RouteUI{UserButton: store.UserButton{Enabled: button}}
+		return r
+	}
+	rt := routerWithPortal(t,
+		store.PortalConfig{Mode: store.PortalModePortal, Layout: store.PortalHeader, Side: "left",
+			Entries: []store.PortalEntry{
+				{RouteID: "in"},
+				{RouteID: "off", Disabled: true},
+				{Label: "Group", Children: []store.PortalSubEntry{{RouteID: "child"}}},
+			}},
+		ui("in", "in", "/in/**", true), ui("child", "child", "/child/**", true),
+		ui("off", "off", "/off/**", true), ui("out", "out", "/out/**", true),
+		ui("board", "board", "/board/**", false))
+
+	for path, want := range map[string]struct{ bar, button bool }{
+		"/in/page": {bar: true}, "/child/page": {bar: true},
+		"/off/page": {button: true}, "/out/page": {button: true},
+		"/board/page": {},
+	} {
+		_, body := get(t, rt, path)
+		if got := strings.Contains(body, "<meerkat-portal-nav"); got != want.bar {
+			t.Errorf("%s: bar %v, want %v", path, got, want.bar)
+		}
+		if got := strings.Contains(body, "<meerkat-user-button"); got != want.button {
+			t.Errorf("%s: button %v, want %v", path, got, want.button)
+		}
+	}
+}

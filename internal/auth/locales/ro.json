@@ -253,6 +253,7 @@
   "refusedHint": "V-ați conectat și contul dumneavoastră nu are nicio problemă. Dacă ar trebui să aveți acces, întrebați administratorul.",
   "refusedLead": "Această pagină nu vă este deschisă",
   "refusedOther": "O regulă de acces nu vă permite intrarea.",
+  "refusedRestricted": "Tenantul sub care sunteți autentificat deschide doar paginile care îl numesc, iar aceasta nu o face.",
   "refusedRoles": "Cere un rol pe care contul dumneavoastră nu îl are.",
   "refusedTenant": "Este rezervată unui alt tenant.",
   "refusedUser": "Este deschisă numai anumitor conturi.",

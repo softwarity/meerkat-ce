@@ -253,6 +253,7 @@
   "refusedHint": "Vous êtes connecté et votre compte n'a aucun problème. Si vous devriez avoir accès, demandez à votre administrateur.",
   "refusedLead": "Cette page ne vous est pas ouverte",
   "refusedOther": "Une règle d'accès ne vous laisse pas entrer.",
+  "refusedRestricted": "Le tenant sous lequel vous êtes connecté n'ouvre que les pages qui le nomment, et celle-ci ne le fait pas.",
   "refusedRoles": "Elle demande un rôle que votre compte n'a pas.",
   "refusedTenant": "Elle est réservée à un autre tenant.",
   "refusedUser": "Elle est réservée à certains comptes.",

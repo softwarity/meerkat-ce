@@ -138,10 +138,16 @@ compte porte le badge, et son entrée Notifications ouvre le même tiroir.
 ## Ce que la barre remplace
 
 En mode **Portal**, elle prend la place du bouton utilisateur propre à chaque
-route, sur **toutes** les routes d'interface. Le bouton ne disparaît pas : il
+route, sur toutes les routes d'interface **que le catalogue cite**. Le bouton ne disparaît pas : il
 s'installe **dans** la barre, où il perd son sous-menu Applications, puisque ce
 rôle revient désormais à la barre elle-même. La navigation et le menu du compte
 occupent une seule surface, et non deux coins de l'écran.
+
+Une route d'interface que le catalogue ne cite pas, ou dont l'entrée est
+désactivée, ne porte pas la barre : elle reste servie, à qui son accès l'ouvre,
+avec son propre bouton utilisateur si la route en a un, et rien du tout sinon.
+C'est ainsi qu'une page faite pour tenir seule - un tableau sur un écran mural,
+une borne - reste nue.
 
 La barre n'est jamais affichée dans une iframe : une page incorporée ailleurs
 n'est pas un endroit où naviguer.

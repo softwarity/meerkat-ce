@@ -3474,6 +3474,10 @@
               "SINGLE"
             ]
           },
+          "restricted": {
+            "type": "boolean",
+            "description": "Whoever is signed in under this tenant opens only the routes whose access names it (level tenants listing it), whatever role or capability they hold. Routes that pose no condition stay open, as they are to anyone. Root or app-admin only."
+          },
           "fields": {
             "type": "object",
             "additionalProperties": {

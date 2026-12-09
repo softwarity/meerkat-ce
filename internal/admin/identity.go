@@ -1221,6 +1221,14 @@ func (a *API) updateTenant(w http.ResponseWriter, r *http.Request, actor store.U
 			"a tenant administrator changes its other settings, and leaves enabled as it is")
 		return
 	}
+	// Closing a tenant to the routes that do not name it, or opening it again,
+	// is the application's decision for the same reason: a restriction its own
+	// administrators could lift would restrict nobody.
+	if t.Restricted != existing.Restricted && !actor.Root && !actor.AppAdmin {
+		writeErr(w, http.StatusForbidden, "restricting a tenant to the routes that name it requires root or app admin: "+
+			"a tenant administrator changes its other settings, and leaves restricted as it is")
+		return
+	}
 	// Ownership is NOT changed by the general update - it is transferred in the
 	// Danger zone (POST .../owner). Carry the stored owner forward whatever the
 	// payload says, so a round-trip cannot silently reassign it.

@@ -37,6 +37,24 @@
   ></textarea>
 </app-form-field>
 
+<!-- A tenant closed by default: its people open the routes that name it and
+     no other. Under the description, because it says what the tenant is for. -->
+<div class="restricted">
+  <span [matTooltip]="restrictedLock()">
+    <mat-slide-toggle
+      [checked]="restricted()"
+      [disabled]="!!restrictedLock()"
+      (change)="restricted.set($event.checked)"
+    >
+      <span class="label" i18n="@@Tenant_restricted">Only the routes that name this tenant</span>
+    </mat-slide-toggle>
+  </span>
+  <p class="hint" i18n="@@Tenant_restricted_hint">
+    Signed in under this tenant, a person opens only the routes whose access lists it, whatever
+    their roles. Routes open to everyone stay open.
+  </p>
+</div>
+
 <!-- The organisation's own fields (Infra > Model): nothing when none is
      defined, read-only for its administrators. -->
 <app-user-fields-form

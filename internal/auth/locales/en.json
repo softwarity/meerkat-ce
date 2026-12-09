@@ -253,6 +253,7 @@
   "refusedHint": "You are signed in and nothing is wrong with your account. If you should have access, ask your administrator.",
   "refusedLead": "This page is not open to you",
   "refusedOther": "An access rule does not let you in.",
+  "refusedRestricted": "The tenant you are signed in under only opens the pages that name it, and this one does not.",
   "refusedRoles": "It asks for a role your account does not have.",
   "refusedTenant": "It is reserved to another tenant.",
   "refusedUser": "It is open to specific accounts only.",

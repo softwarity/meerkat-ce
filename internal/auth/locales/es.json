@@ -253,6 +253,7 @@
   "refusedHint": "Ha iniciado sesión y su cuenta no tiene ningún problema. Si debería tener acceso, pregunte a su administrador.",
   "refusedLead": "Esta página no está abierta para usted",
   "refusedOther": "Una regla de acceso no le deja entrar.",
+  "refusedRestricted": "El inquilino con el que ha iniciado sesión solo abre las páginas que lo nombran, y esta no lo hace.",
   "refusedRoles": "Requiere un rol que su cuenta no tiene.",
   "refusedTenant": "Está reservada a otro inquilino.",
   "refusedUser": "Solo está abierta a determinadas cuentas.",

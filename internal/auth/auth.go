@@ -4427,7 +4427,7 @@ func (h *Handler) reachableLinks(ctx context.Context, sess store.Session) []publ
 	// active - offering a link that would land on the tenant chooser would be
 	// offering a detour, not an application.
 	caller := h.sessionCaller(ctx, sess)
-	return h.catalogue(ctx, func(rt store.Route) bool { return rt.Access.Grants(caller) })
+	return h.catalogue(ctx, func(rt store.Route) bool { return rt.Access.Admits(caller) })
 }
 
 // AppLink is one application a session may open, for a page of the gateway

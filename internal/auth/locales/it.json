@@ -253,6 +253,7 @@
   "refusedHint": "Hai effettuato l'accesso e il tuo account non ha nessun problema. Se dovresti avere accesso, chiedi al tuo amministratore.",
   "refusedLead": "Questa pagina non è aperta a te",
   "refusedOther": "Una regola di accesso non ti fa entrare.",
+  "refusedRestricted": "Il tenant con cui hai effettuato l'accesso apre solo le pagine che lo nominano, e questa non lo fa.",
   "refusedRoles": "Richiede un ruolo che il tuo account non ha.",
   "refusedTenant": "È riservata a un altro tenant.",
   "refusedUser": "È aperta solo a determinati account.",

@@ -253,6 +253,7 @@
   "refusedHint": "U bent aangemeld en er is niets mis met uw account. Als u toegang zou moeten hebben, vraag het dan uw beheerder.",
   "refusedLead": "Deze pagina is niet voor u opengesteld",
   "refusedOther": "Een toegangsregel laat u niet binnen.",
+  "refusedRestricted": "De tenant waaronder u bent aangemeld opent alleen de pagina's die hem noemen, en deze doet dat niet.",
   "refusedRoles": "Zij vraagt een rol die uw account niet heeft.",
   "refusedTenant": "Zij is voorbehouden aan een andere tenant.",
   "refusedUser": "Ze is alleen open voor bepaalde accounts.",

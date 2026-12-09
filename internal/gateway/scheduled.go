@@ -67,6 +67,7 @@ func (rt *Router) scheduledIdentity(ctx context.Context) (identityData, bool) {
 	if c.tenant != "" {
 		if t, err := rt.st.GetTenant(ctx, c.tenant); err == nil {
 			d.Tenant = t.Name
+			d.Restricted = t.Restricted
 		}
 	}
 	return d, true

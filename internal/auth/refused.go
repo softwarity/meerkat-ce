@@ -61,6 +61,8 @@ func (h *Handler) showRefused(w http.ResponseWriter, r *http.Request) {
 		reason = chrome.T["refusedRoles"]
 	case "user":
 		reason = chrome.T["refusedUser"]
+	case "restricted":
+		reason = chrome.T["refusedRestricted"]
 	case "apps":
 		// Not one page refused: nothing at all is open to them yet. The
 		// profile's Applications button leads here when it has nowhere else

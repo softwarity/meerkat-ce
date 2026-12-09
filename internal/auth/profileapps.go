@@ -113,7 +113,7 @@ func appsList(links []publicLink, t map[string]string) appsControl {
 func (h *Handler) profileApps(r *http.Request, sess store.Session, brand string, t map[string]string) appsControl {
 	ctx := r.Context()
 	caller := h.sessionCaller(ctx, sess)
-	grants := func(rt store.Route) bool { return rt.Access.Grants(caller) }
+	grants := func(rt store.Route) bool { return rt.Access.Admits(caller) }
 	addr := func(rt store.Route) string { return routeAddress(r, rt) }
 	routes, _ := h.st.ListRoutes(ctx)
 	c := appsChoice{
@@ -136,6 +136,7 @@ func (h *Handler) profileApps(r *http.Request, sess store.Session, brand string,
 // may open right now, not after a detour through the tenant chooser.
 func (h *Handler) sessionCaller(ctx context.Context, sess store.Session) store.Caller {
 	caller := store.Caller{Authenticated: true, TenantID: h.st.SessionTenant(ctx, sess.UserID, sess.TenantID)}
+	caller.Restricted = h.st.TenantRestricted(ctx, caller.TenantID)
 	if u, err := h.st.GetUserByID(ctx, sess.UserID); err == nil {
 		caller.Username = u.Username
 	}

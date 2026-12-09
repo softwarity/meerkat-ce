@@ -67,3 +67,18 @@
   letter-spacing: 0.05em;
   color: var(--mat-sys-on-surface-variant);
 }
+
+// The restriction, under the description: its switch, and the one line that
+// says what it does.
+.restricted {
+  margin: 16px 0 28px;
+
+  .label {
+    padding-left: 8px;
+  }
+  .hint {
+    margin: 10px 0 0;
+    max-width: 640px;
+    line-height: 1.5;
+  }
+}

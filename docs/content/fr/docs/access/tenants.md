@@ -135,6 +135,40 @@ Tout le reste - la politique de mot de passe, la limitation des tentatives, les
 passkeys, le thème, les langues, le relais de messagerie - vaut pour toute
 l'installation.
 
+## Un tenant limité à ses propres routes
+
+Un tenant peut être refermé sur lui-même : sur son écran **General**, **Only the
+routes that name this tenant**. Connectée sous un tel tenant, une personne
+n'ouvre que les routes dont l'accès est *In one of these tenants* et le cite.
+Les rôles et les capacités n'ouvrent plus rien d'autre, pour root comme pour
+tout le monde.
+
+C'est fait pour une session qui doit montrer une chose et rien de plus : un
+tableau sur un écran de salle de contrôle, une borne, la page unique d'un
+partenaire.
+
+| Route | Sous un tenant limité à ses propres routes |
+|---|---|
+| accès *In one of these tenants*, ce tenant dans la liste | ouverte, si les rôles de la route sont tenus aussi |
+| tout autre niveau qui demande quelque chose (connecté, dans un tenant, capacités, personne) | refusée |
+| la personne fait partie des utilisateurs nommés de la route | ouverte |
+| aucune condition (tout le monde) | ouverte, comme pour un visiteur non connecté |
+
+Un navigateur reçoit une page qui le dit ; un appel d'API reçoit un `403` dont
+le message donne la raison. Le portail, le menu Applications et les
+notifications ne proposent que ce qui s'ouvre encore.
+
+**Exemple.** Un tenant *Salle de contrôle*, limité à ses propres routes, et une
+route `/board` dont l'accès est *In one of these tenants* : Salle de contrôle.
+Le compte de l'écran n'est membre que de ce tenant : il ouvre `/board` et rien
+d'autre, quels que soient les rôles qu'on lui donne ensuite. Un opérateur qui
+est aussi membre d'un autre tenant change de tenant depuis le bouton utilisateur
+et retrouve les règles habituelles.
+
+Les pages intégrées (profil, notifications) ne sont pas des routes et restent
+accessibles. Seuls root et les app admins actionnent l'interrupteur : les
+administrateurs du tenant le voient grisé.
+
 ## Isolation
 
 Chaque requête porte le tenant dans lequel elle est faite, et c'est à

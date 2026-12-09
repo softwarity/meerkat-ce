@@ -22,7 +22,7 @@ edited here.
 |---|---|
 | **None** | nothing. The user button and the built-in pages carry your brand's name, with nothing to click |
 | **Links** | the list, in the user button's *Applications* submenu and on the data-plane pages, a container as a heading over its modules |
-| **Portal** | a navigation bar on every page of every application; the built-in pages then offer one way back in. **Enterprise** |
+| **Portal** | a navigation bar on every page of every application listed here; the built-in pages then offer one way back in. **Enterprise** |
 
 **Changing mode does not cost the list.** You can build a menu, promote it to a
 bar, come back: the entries stay.
@@ -93,7 +93,8 @@ inside it.
 ## Pitfalls
 
 - **A new UI route does not show up on its own.** It is offered only once it is
-  in this list.
+  in this list, and until then its pages wear no bar: the route keeps its own
+  user button, or nothing if it has none.
 - **No UI route, no catalogue.** An entry needs a route marked UI in
   [Routes](/docs/console/routes).
 - **A route turned off keeps its entry.** The bar shows it in its place, greyed
@@ -106,5 +107,5 @@ inside it.
   filtered by each entry's route access.
 - **The bar never shows in an iframe.** A page embedded in another is not the
   place for a navigation bar.
-- **Switching to *Portal* changes every UI route at once.** The per-route user
+- **Switching to *Portal* changes every listed UI route at once.** The per-route user
   buttons lose their Applications submenu to the bar.

@@ -253,6 +253,7 @@
   "refusedHint": "Bạn đã đăng nhập và tài khoản của bạn không có vấn đề gì. Nếu bạn cần được truy cập, hãy hỏi quản trị viên của bạn.",
   "refusedLead": "Trang này không mở cho bạn",
   "refusedOther": "Một quy tắc truy cập không cho phép bạn vào.",
+  "refusedRestricted": "Đối tượng thuê mà bạn đang đăng nhập chỉ mở được những trang có nêu tên nó, và trang này thì không.",
   "refusedRoles": "Trang này yêu cầu một vai trò mà tài khoản của bạn không có.",
   "refusedTenant": "Trang này dành riêng cho một đối tượng thuê khác.",
   "refusedUser": "Trang này chỉ mở cho một số tài khoản nhất định.",

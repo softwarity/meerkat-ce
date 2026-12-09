@@ -27,6 +27,9 @@ The level and the roles are **ANDed**. The named users are **ORed over the top**
 | **With capabilities** | an account holding one of the capabilities you pick. Roles do not count here (see [below](#with-capabilities)) |
 | **Nobody** | refused before the service is called. Only the named users get through |
 
+A tenant can be [kept to its own routes](/docs/access/tenants#a-tenant-kept-to-its-own-routes):
+under it, only *In one of these tenants* naming it opens a route.
+
 There is no *public* level, because delegating already is one, and a level named
 public would promise something the gateway cannot grant - your service may still
 refuse.

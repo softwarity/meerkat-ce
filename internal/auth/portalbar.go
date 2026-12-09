@@ -133,6 +133,7 @@ func (h *Handler) Caller(r *http.Request) store.Caller {
 	}
 	caller.Authenticated = true
 	caller.TenantID = h.st.SessionTenant(r.Context(), sess.UserID, sess.TenantID)
+	caller.Restricted = h.st.TenantRestricted(r.Context(), caller.TenantID)
 	if u, err := h.st.GetUserByID(r.Context(), sess.UserID); err == nil {
 		caller.Username = u.Username
 	}

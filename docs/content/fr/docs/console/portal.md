@@ -22,7 +22,7 @@ l'installation, que vous modifiez ici.
 |---|---|
 | **None** | rien. Le bouton utilisateur et les pages intégrées affichent le nom de votre marque, sans rien de cliquable |
 | **Links** | la liste, dans le sous-menu *Applications* du bouton utilisateur et sur les pages du plan de données, un conteneur en intertitre au-dessus de ses modules |
-| **Portal** | une barre de navigation sur chaque page de chaque application ; les pages intégrées proposent alors un seul lien de retour. **Enterprise** |
+| **Portal** | une barre de navigation sur chaque page de chaque application de cette liste ; les pages intégrées proposent alors un seul lien de retour. **Enterprise** |
 
 **Changer de mode ne fait pas perdre la liste.** Vous pouvez composer un menu, le
 transformer en barre, puis revenir en arrière : les entrées sont conservées.
@@ -96,7 +96,8 @@ d'abord le premier niveau, puis les conteneurs. Sur un conteneur, **+** ajoute u
 ## Pièges
 
 - **Une nouvelle route UI n'apparaît pas toute seule.** Elle n'est proposée qu'une
-  fois inscrite dans cette liste.
+  fois inscrite dans cette liste, et d'ici là ses pages ne portent pas la barre :
+  la route garde son propre bouton utilisateur, ou rien si elle n'en a pas.
 - **Sans route UI, pas de catalogue.** Une entrée a besoin d'une route déclarée
   UI dans [Routes](/docs/console/routes).
 - **Une route désactivée garde son entrée.** La barre l'affiche à sa place,
@@ -109,6 +110,6 @@ d'abord le premier niveau, puis les conteneurs. Sur un conteneur, **+** ajoute u
   filtrée selon l'accès de la route de chaque entrée.
 - **La barre ne s'affiche jamais dans une iframe.** Une page intégrée dans une
   autre n'a pas à porter de barre de navigation.
-- **Passer en mode *Portal* modifie toutes les routes UI d'un coup.** Les boutons
+- **Passer en mode *Portal* modifie toutes les routes UI de la liste d'un coup.** Les boutons
   utilisateur de chaque route perdent leur sous-menu Applications, que la barre
   remplace.

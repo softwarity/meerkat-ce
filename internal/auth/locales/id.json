@@ -253,6 +253,7 @@
   "refusedHint": "Anda sudah masuk dan tidak ada yang salah dengan akun Anda. Jika Anda seharusnya punya akses, tanyakan kepada administrator Anda.",
   "refusedLead": "Halaman ini tidak terbuka untuk Anda",
   "refusedOther": "Sebuah aturan akses tidak mengizinkan Anda masuk.",
+  "refusedRestricted": "Penyewa tempat Anda masuk hanya membuka halaman yang menyebutkannya, dan halaman ini tidak.",
   "refusedRoles": "Halaman ini meminta peran yang tidak dimiliki akun Anda.",
   "refusedTenant": "Halaman ini diperuntukkan bagi penyewa lain.",
   "refusedUser": "Halaman ini hanya terbuka untuk akun tertentu.",

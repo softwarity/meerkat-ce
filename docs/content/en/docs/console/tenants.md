@@ -27,13 +27,13 @@ Root, or an account with the *tenant creator* capability.
 
 ## The sections
 
-![A tenant's General section: its name, whether it is enabled, its description, the plan the application gives it, and the fields it defines for itself](img/console/tenants.webp)
+![A tenant's General section: its name, whether it is enabled, its description, the switch that keeps it to the routes that name it, the plan the application gives it, and the fields it defines for itself](img/console/tenants.webp)
 
 Each is a route of its own, so deep links work.
 
 | Section | What it holds |
 |---|---|
-| **General** | The name, the description, the enabled switch, the tenant's fields, and the working hours |
+| **General** | The name, the description, the enabled switch, whether the tenant is kept to its own routes, the tenant's fields, and the working hours |
 | **Groups** | The roles-to-groups matrix, and the group mode |
 | **Members** | Who is in this tenant and in which groups |
 | **Group rules** | What an authority says, turned into membership here |
@@ -53,6 +53,11 @@ tenant and nobody names it.
   root and app admins switch a tenant on or off: for its own administrators the
   switch is greyed out, since they would be the ones to switch it back on.
 - Under the name, the line says when it was created and by whom, and who owns it.
+- **Only the routes that name this tenant** - closes the tenant on itself: signed
+  in under it, a person opens only the routes whose access is *In one of these
+  tenants* and lists it, whatever their roles and capabilities. Routes open to
+  everyone stay open. Only root and app admins change it. See
+  [A tenant kept to its own routes](/docs/access/tenants#a-tenant-kept-to-its-own-routes).
 - **Extra fields** - the tenant fields the application defines under
   **Infra > Model**, such as a plan or a region. Root and app admins fill them;
   the tenant's own administrators see them greyed out, because the services
@@ -102,5 +107,8 @@ tenant and nobody names it.
   rename it or leave it out, and a service should not grant access on it: the
   tenant's administrators set it themselves. What a client sends under
   `Tenant-` or `Member-` is removed before it reaches the service.
+- **A tenant kept to its own routes closes the console's routes too**, and every
+  other application, for whoever is signed in under it: root included. Changing
+  tenant from the user button gives the rest back.
 - **A member is not an account.** Create the account on
   [Users](/docs/console/users) first; here you place it.

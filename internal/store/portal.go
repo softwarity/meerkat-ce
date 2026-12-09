@@ -150,6 +150,28 @@ type PortalEntry struct {
 // IsContainer says the entry is a container rather than a module.
 func (e PortalEntry) IsContainer() bool { return e.RouteID == "" }
 
+// Routes are the routes the portal offers: the modules and sub-modules that
+// are not turned off. A route outside this set is not part of the portal, and
+// its pages do not wear the bar.
+func (c PortalConfig) Routes() map[string]bool {
+	out := map[string]bool{}
+	for _, e := range c.Entries {
+		if e.Disabled {
+			continue
+		}
+		if !e.IsContainer() {
+			out[e.RouteID] = true
+			continue
+		}
+		for _, ch := range e.Children {
+			if !ch.Disabled && ch.RouteID != "" {
+				out[ch.RouteID] = true
+			}
+		}
+	}
+	return out
+}
+
 // PortalSubEntry is a module inside a container, shown in the secondary
 // surface.
 type PortalSubEntry struct {
@@ -175,7 +197,9 @@ const (
 	// PortalModeLinks offers the catalogue as a flat list - the user button's
 	// Applications submenu, and the built-in data-plane pages.
 	PortalModeLinks = "links"
-	// PortalModePortal draws the navigation bar on every proxied UI page. The
+	// PortalModePortal draws the navigation bar on the pages of the UI routes
+	// the portal offers (Routes); a UI route it does not name keeps its own
+	// account button, as it would with no portal at all. The
 	// built-in pages then offer ONE link, the first entry the caller may open:
 	// once there is a bar, the bar is the navigation, and a page outside the
 	// applications only needs a way back in.

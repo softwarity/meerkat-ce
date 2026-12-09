@@ -253,6 +253,7 @@
   "refusedHint": "Du är inloggad och det är inget fel på ditt konto. Om du borde ha åtkomst, fråga din administratör.",
   "refusedLead": "Den här sidan är inte öppen för dig",
   "refusedOther": "En åtkomstregel släpper inte in dig.",
+  "refusedRestricted": "Den tenant du är inloggad under öppnar bara de sidor som namnger den, och den här gör det inte.",
   "refusedRoles": "Den kräver en roll som ditt konto inte har.",
   "refusedTenant": "Den är reserverad för en annan tenant.",
   "refusedUser": "Den är bara öppen för vissa konton.",

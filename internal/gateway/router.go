@@ -278,7 +278,13 @@ func (rt *Router) Reload(ctx context.Context) error {
 	//
 	// The bar is Enterprise (ee/portal): without it, a portal-mode catalogue
 	// reads as links and every route keeps its own button.
-	portalOn := auth.Bar() != nil && rt.st.Portal(ctx).Mode == store.PortalModePortal
+	//
+	// Only the routes the portal offers wear it. A UI route it does not name
+	// is outside the navigation - a board on a wall screen, a page reached by
+	// its address alone - and keeps the button it was given, or none.
+	portalCfg := rt.st.Portal(ctx)
+	portalOn := auth.Bar() != nil && portalCfg.Mode == store.PortalModePortal
+	inPortal := portalCfg.Routes()
 	rt.issuer.Store(rt.st.JWTIssuer(ctx, rt.DataAddr))
 	// The tracing setting (OBS-04), read here for the same reason: it is baked
 	// into the injection of every route that asked for one, so changing the
@@ -372,7 +378,7 @@ func (rt *Router) Reload(ctx context.Context) error {
 				"route", raw.Name, "names", missing)
 			continue
 		}
-		cr, err := rt.compile(r, specs[raw.ID], files[raw.ID], portalOn)
+		cr, err := rt.compile(r, specs[raw.ID], files[raw.ID], portalOn && inPortal[raw.ID])
 		if err != nil {
 			// LEFT OUT rather than fatal. A route is refused at save time, so a
 			// stored one that no longer compiles came from somewhere else: a
@@ -874,7 +880,7 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		d, ok := rt.sessionIdentity(hit)
 		noteIdentity(hit.Context(), d)
 		who := rt.caller(hit, d, ok)
-		if (ok && r.access.Grants(who)) || isSpecRead(hit.Context()) {
+		if (ok && r.access.Admits(who)) || isSpecRead(hit.Context()) {
 			// Two instants worth naming inside the span, for the cost of two
 			// names: which route won, and that the door opened. A span apiece
 			// would be thousands per request.
@@ -1211,7 +1217,7 @@ func (rt *Router) compile(r store.Route, deposited []byte, files []store.RouteFi
 		}
 		served := specFileHandler(body)
 		if hasOverrides {
-			served = rt.accessGate(r.Access, r.IsUI, served)
+			served = rt.accessGate(r.Access, r.Access, r.IsUI, served)
 		}
 		handler = serveSpecFile(routeMatchPrefix(r)+"/"+spec.Path, served, handler)
 	}
@@ -1726,6 +1732,9 @@ type identityData struct {
 	// admits its members (store.Caller). Read with the rest, so the rule does
 	// not ask the database again on every request.
 	Memberships []string
+	// Restricted: the active tenant opens only the routes that name it
+	// (store.Tenant.Restricted).
+	Restricted bool
 }
 
 // sessionIdentity resolves the caller for per-request injections and
@@ -1821,6 +1830,7 @@ func (rt *Router) readIdentity(req *http.Request, sess store.Session) (identityE
 		admin := false
 		if t, err := rt.st.GetTenant(req.Context(), tenantID); err == nil {
 			d.Tenant = t.Name
+			d.Restricted = t.Restricted
 			d.TenantFields = t.Fields
 			d.OwnFields, d.OwnArrays = t.OwnValues, store.ArrayFields(t.OwnFields)
 			d.MemberFields, d.MemberArrays = memberFieldValues(req.Context(), rt.st, t, u.ID)
@@ -2509,7 +2519,12 @@ func resolveLocale(r *http.Request, codes []string) string {
 // member of several organisations who is active in the wrong one is sent to
 // choose. An API answers 403 and names what is missing - there is nobody to
 // read a page.
-func (rt *Router) accessGate(a store.Access, isUI bool, next http.Handler) http.Handler {
+//
+// route is the rule of the route the gate stands in, which is a itself except
+// for an operation's override: a restricted tenant is shut out by the ROUTE's
+// rule (store.Access.Shut), and an operation only filters inside a route that
+// is open.
+func (rt *Router) accessGate(a, route store.Access, isUI bool, next http.Handler) http.Handler {
 	if a.Empty() {
 		return next
 	}
@@ -2522,14 +2537,20 @@ func (rt *Router) accessGate(a store.Access, isUI bool, next http.Handler) http.
 		}
 		d, ok := rt.sessionIdentity(req)
 		caller := rt.caller(req, d, ok)
-		if ok && a.Grants(caller) {
+		shut := ok && route.Shut(caller)
+		if ok && !shut && a.Grants(caller) {
 			next.ServeHTTP(w, req)
 			return
 		}
 		// The SAME refusal as the one the selection produces (refuse): one
 		// decision, in one place, or the day they diverge a person is told two
-		// different things about the same rule.
-		rt.refuse(w, req, a, isUI, ok, caller, d.UserID)
+		// different things about the same rule. Shut out by the route, it is
+		// the route's rule that is quoted.
+		said := a
+		if shut {
+			said = route
+		}
+		rt.refuse(w, req, said, isUI, ok, caller, d.UserID)
 	}))
 }
 
@@ -2694,6 +2715,8 @@ func needsTenant(a store.Access) bool {
 // reappearing with nothing on it - the one thing they could not act on.
 func refusalCode(a store.Access, c store.Caller) string {
 	switch {
+	case a.Shut(c):
+		return "restricted" // their organisation opens only the routes that name it
 	case a.Level == store.AccessTenants && !slices.Contains(a.Tenants, c.TenantID):
 		return "tenant" // this page belongs to another organisation
 	case a.Level == store.AccessCapable:
@@ -2727,6 +2750,8 @@ func refusalReason(a store.Access, c store.Caller) string {
 				" in the active tenant - and no tenant is active on this session, choose one first"
 		}
 		return "forbidden: no tenant is active on this session - choose one first"
+	case a.Shut(c):
+		return "forbidden: the tenant you are signed in under only opens the routes that name it, and this one does not"
 	case a.Level == store.AccessTenants && !slices.Contains(a.Tenants, c.TenantID):
 		return "forbidden: this endpoint is reserved to another tenant"
 	case a.Level == store.AccessCapable:
@@ -2758,7 +2783,7 @@ func (rt *Router) caller(_ *http.Request, d identityData, ok bool) store.Caller 
 		return store.Caller{}
 	}
 	return store.Caller{Authenticated: true, Username: d.Username, TenantID: d.TenantID,
-		Roles: d.Roles, Capabilities: d.Capabilities, Memberships: d.Memberships}
+		Roles: d.Roles, Capabilities: d.Capabilities, Memberships: d.Memberships, Restricted: d.Restricted}
 }
 
 // methodCovers says whether an endpoint rule written for rule (upper case, or
@@ -2817,14 +2842,14 @@ func (rt *Router) endpointGuard(sec store.EndpointSecurity, routeAccess store.Ac
 		// the same reason the route's are outside the route's: a bound is
 		// there to refuse before work happens, and somebody hammering with
 		// credentials that do not work is exactly who it is for.
-		guarded := rt.accessGate(access, isUI, next)
+		guarded := rt.accessGate(access, routeAccess, isUI, next)
 		free, identified := compileLimits(e.Limits)
 		guarded = rt.rateGate(identified, guarded)
 		guarded = rt.rateGate(free, guarded)
 		eps = append(eps, compiledEP{method: strings.ToUpper(e.Method), path: cp, gate: guarded})
 	}
 	strip := stripPrefixCount(filters)
-	routeGate := rt.accessGate(fallback, isUI, next)
+	routeGate := rt.accessGate(fallback, routeAccess, isUI, next)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		specPath := routing.StripSegments(req.URL.Path, strip)

@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **A tenant can be kept to its own routes.** A new switch on a tenant's General screen, "Only the routes that name this tenant": signed in under that tenant, a person opens only the routes whose access is "In one of these tenants" and lists it, whatever their roles and capabilities, root included. Routes that ask nothing stay open, and a user named on a route still passes. Made for a session that must show one thing only, such as a board on a control-room screen. The refusal says why, on the page a browser gets and in the 403 of an API; the portal, the Applications menu, the notifications and the mobile app offer only what still opens. Changing tenant gives the usual rules back. Only root and app admins turn the switch. In the admin API, it is the tenant's `restricted`.
+- **The portal bar is drawn only on the routes of the portal.** In Portal mode, every UI route wore the bar, listed or not. A UI route the catalogue does not list, or whose entry is disabled, now wears no bar: it keeps its own user button if the route has one, and nothing otherwise. A route that relied on the bar without being listed must be added to the portal to get it back.
 - **The pencil stays beside the address on the profile.** With a long e-mail address, the button that edits it dropped to a line of its own. It now sits before the address and stays on its line.
 
 ---

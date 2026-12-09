@@ -143,7 +143,7 @@ func (h *Handler) visitorGrants(ctx context.Context, sess store.Session, signedI
 		return func(rt store.Route) bool { return rt.Access.Empty() }
 	}
 	caller := h.sessionCaller(ctx, sess)
-	return func(rt store.Route) bool { return rt.Access.Grants(caller) }
+	return func(rt store.Route) bool { return rt.Access.Admits(caller) }
 }
 
 // openApps are the applications a visitor may open, as the profile's

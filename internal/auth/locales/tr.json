@@ -253,6 +253,7 @@
   "refusedHint": "Oturumunuz açık ve hesabınızda bir sorun yok. Erişiminiz olması gerekiyorsa yöneticinize sorun.",
   "refusedLead": "Bu sayfa size açık değil",
   "refusedOther": "Bir erişim kuralı girmenize izin vermiyor.",
+  "refusedRestricted": "Oturum açtığınız kiracı yalnızca kendisini adlandıran sayfaları açar ve bu sayfa onlardan biri değildir.",
   "refusedRoles": "Hesabınızda bulunmayan bir rol istiyor.",
   "refusedTenant": "Başka bir kiracıya ayrılmıştır.",
   "refusedUser": "Yalnızca belirli hesaplara açık.",

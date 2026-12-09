@@ -61,6 +61,14 @@ export class TenantGeneralComponent {
       : $localize`:@@Tenant_switch_app_admin_only:Only root or an app admin switches a tenant on or off`,
   );
 
+  // Closing the tenant to the routes that do not name it is the application's
+  // decision too: a restriction its own administrators lift restricts nobody.
+  protected readonly restrictedLock = computed(() =>
+    this.me.isAppAdmin()
+      ? ''
+      : $localize`:@@Tenant_restricted_app_admin_only:Only root or an app admin restricts a tenant`,
+  );
+
   protected readonly saving = signal(false);
   private readonly settings = signal<Settings | null>(null);
 
@@ -68,6 +76,7 @@ export class TenantGeneralComponent {
   protected readonly name = signal('');
   protected readonly enabled = signal(true);
   protected readonly description = signal('');
+  protected readonly restricted = signal(false);
   protected readonly businessAccess = signal<BusinessAccess>({ inherited: true });
   protected readonly fields = signal<Record<string, string>>({});
   protected readonly ownFields = signal<UserFieldDef[]>([]);
@@ -93,6 +102,7 @@ export class TenantGeneralComponent {
       this.name().trim() !== t.name ||
       this.enabled() !== t.enabled ||
       this.description().trim() !== t.description ||
+      this.restricted() !== !!t.restricted ||
       this.groupMode() !== (t.groupMode || 'MULTIPLE') ||
       JSON.stringify(this.businessAccess()) !== JSON.stringify(t.businessAccess) ||
       JSON.stringify(sorted(this.fields())) !== JSON.stringify(sorted(t.fields ?? {})) ||
@@ -114,6 +124,7 @@ export class TenantGeneralComponent {
     this.name.set(t.name);
     this.enabled.set(t.enabled);
     this.description.set(t.description);
+    this.restricted.set(!!t.restricted);
     this.groupMode.set(t.groupMode || 'MULTIPLE');
     this.businessAccess.set(t.businessAccess);
     this.fields.set(t.fields ?? {});
@@ -137,6 +148,7 @@ export class TenantGeneralComponent {
         name: this.name().trim(),
         enabled: this.enabled(),
         description: this.description().trim(),
+        restricted: this.restricted(),
         groupMode: this.groupMode(),
         businessAccess: this.businessAccess(),
         fields: this.fields(),

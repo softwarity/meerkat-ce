@@ -253,6 +253,7 @@
   "refusedHint": "Jesteś zalogowany i z Twoim kontem wszystko jest w porządku. Jeśli powinieneś mieć dostęp, zapytaj administratora.",
   "refusedLead": "Ta strona nie jest dla Ciebie otwarta",
   "refusedOther": "Reguła dostępu Cię nie wpuszcza.",
+  "refusedRestricted": "Dzierżawa, w ramach której jesteś zalogowany, otwiera tylko strony, które ją wymieniają, a ta tego nie robi.",
   "refusedRoles": "Wymaga roli, której Twoje konto nie ma.",
   "refusedTenant": "Jest zastrzeżona dla innej dzierżawy.",
   "refusedUser": "Jest dostępna tylko dla wybranych kont.",

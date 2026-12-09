@@ -27,14 +27,14 @@ Root, ou un compte doté de la capacité *tenant creator*.
 
 ## Les sections
 
-![La section General d'un tenant : son nom, s'il est actif, sa description, l'offre que lui donne l'application, et les champs qu'il se définit](img/console/tenants.webp)
+![La section General d'un tenant : son nom, s'il est actif, sa description, l'interrupteur qui le limite aux routes qui le citent, l'offre que lui donne l'application, et les champs qu'il se définit](img/console/tenants.webp)
 
 Chaque section est une route à part entière : vous pouvez donc créer un lien direct
 vers l'une d'elles.
 
 | Section | Ce qu'elle contient |
 |---|---|
-| **General** | Le nom, la description, l'interrupteur d'activation, les champs du tenant et les horaires de travail |
+| **General** | Le nom, la description, l'interrupteur d'activation, la limitation du tenant à ses propres routes, les champs du tenant et les horaires de travail |
 | **Groups** | La matrice des rôles par groupe, et le mode de groupe |
 | **Members** | Qui fait partie de ce tenant, et de quels groupes |
 | **Group rules** | Ce que déclare une autorité, traduit ici en appartenances |
@@ -56,6 +56,12 @@ tenant et que personne ne le nomme.
   puisque ce seraient eux qui le réactiveraient.
 - Sous le nom, une ligne indique quand le tenant a été créé, par qui, et qui en
   est le propriétaire.
+- **Only the routes that name this tenant** - referme le tenant sur lui-même :
+  connectée sous ce tenant, une personne n'ouvre que les routes dont l'accès est
+  *In one of these tenants* et le cite, quels que soient ses rôles et ses
+  capacités. Les routes ouvertes à tous le restent. Seuls root et les app admins
+  le changent. Voir
+  [Un tenant limité à ses propres routes](/docs/access/tenants#un-tenant-limité-à-ses-propres-routes).
 - **Extra fields** - les champs de tenant que l'application définit dans
   **Infra > Model**, comme une offre ou une région. Root et les app admins les
   remplissent ; les administrateurs du tenant les voient grisés, parce que les
@@ -106,5 +112,8 @@ tenant et que personne ne le nomme.
   ne peut ni le renommer ni l'écarter, et un service ne devrait pas ouvrir un
   accès sur lui : ce sont les administrateurs du tenant qui le posent. Ce qu'un
   client envoie sous `Tenant-` ou `Member-` est retiré avant d'atteindre le service.
+- **Un tenant limité à ses propres routes ferme aussi les autres applications**
+  à quiconque est connecté sous lui, root compris. Changer de tenant depuis le
+  bouton utilisateur rend le reste.
 - **Un membre n'est pas un compte.** Créez d'abord le compte sur l'écran
   [Users](/docs/console/users) ; ici, vous le rattachez au tenant.

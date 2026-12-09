@@ -131,10 +131,15 @@ wears the badge, and its Notifications entry opens the same drawer.
 
 ## What the bar replaces
 
-In **Portal** mode it takes the place of the per-route user button on **every**
-UI route. The button does not disappear: it moves **into** the bar, and loses
+In **Portal** mode it takes the place of the per-route user button on every UI
+route **the catalogue lists**. The button does not disappear: it moves **into** the bar, and loses
 its Applications submenu there, since that is now the bar itself. Navigation and
 the account menu are one surface, not two corners.
+
+A UI route the catalogue does not list, or whose entry is disabled, wears no
+bar: it is still served, to whoever its access admits, with its own user button
+if the route has one and nothing at all otherwise. That is how a page meant to
+stand alone - a board on a wall screen, a kiosk - stays bare.
 
 The bar is never drawn in an iframe: a page embedded elsewhere is not the place
 for navigation.

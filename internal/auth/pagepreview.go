@@ -587,14 +587,14 @@ var PreviewPages = []PreviewPage{
 			},
 		}
 	}},
-	// EVERY reason, stacked. This page prints one of five sentences depending on
+	// EVERY reason, stacked. This page prints one of six sentences depending on
 	// what turned the caller away, so a preview of one leaves four on no
 	// screen - the same call as the sign-in page's two refusals.
 	{"refused", cRefused, "Refused", "titleRefused", func(c flowChrome) (*template.Template, any) {
 		c = withSampleContact(c)
 		return refusedPage, refusedData{
 			flowChrome: c,
-			Reason:     stack(c, "refusedRoles", "refusedTenant", "refusedUser", "refusedApps", "refusedOther"),
+			Reason:     stack(c, "refusedRoles", "refusedTenant", "refusedRestricted", "refusedUser", "refusedApps", "refusedOther"),
 			Public:     samplePublicLinks(),
 		}
 	}},
