@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.34.1
+
+<!-- release: built=2026-12-11T23:27:19Z migrates=false -->
+
 - **plug 2.35.1 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 ---
 
