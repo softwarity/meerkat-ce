@@ -24997,6 +24997,116 @@
         }
       }
     },
+    "/api/tenants/{id}/member-groups": {
+      "get": {
+        "tags": [
+          "RBAC"
+        ],
+        "summary": "List every member's groups",
+        "operationId": "listTenantMemberGroups",
+        "description": "The group ids of every member of the tenant, keyed by account id, in one call. A member holding no group is absent. Root, the tenant's owner or an ADMIN member.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group ids by account id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/tenants/{id}/groups/{groupId}/members": {
+      "put": {
+        "tags": [
+          "RBAC"
+        ],
+        "summary": "Give or take a group for several members",
+        "operationId": "moveGroupMembers",
+        "description": "One transaction: the group is given to the accounts in `add` and taken from those in `remove`, or nothing changes. Everyone named must be a member of the tenant. Groups given by a group rule are kept. Root, the tenant's owner or an ADMIN member.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/groupId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Account ids that receive the group."
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Account ids that lose it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tenant's member groups as they now stand, by account id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
     "/api/tenants/{id}/members/{userId}/groups": {
       "get": {
         "tags": [
@@ -25980,6 +26090,78 @@
         }
       }
     },
+    "/api/trusted-authorities/platform/batch": {
+      "post": {
+        "tags": [
+          "TLS"
+        ],
+        "summary": "Trust several platform authorities",
+        "operationId": "takePlatformAuthorities",
+        "description": "Each reference is read again from its source and trusted or refused on its own: one already trusted does not stop the others. Applies at once to upstream calls. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refs"
+                ],
+                "properties": {
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "References, as the platform list gives them."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was trusted, and what was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrustedAuthority"
+                      }
+                    },
+                    "failed": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The reason of each refusal, by item."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not root or infra-admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trusted-authorities/https-switch": {
       "get": {
         "tags": [
@@ -25997,6 +26179,88 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/HttpsSwitchCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not root or infra-admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TLS"
+        ],
+        "summary": "Move routes to HTTPS",
+        "operationId": "applyHttpsSwitch",
+        "description": "Sets the https target of each route named, saved as the route editor saves it. A route that is refused does not stop the others. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "switches"
+                ],
+                "properties": {
+                  "switches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "routeId",
+                        "to"
+                      ],
+                      "properties": {
+                        "routeId": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string",
+                          "description": "The https address, as the candidate list gives it."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The routes moved, and the ones refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "switched": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "failed": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The reason of each refusal, by item."
+                    }
                   }
                 }
               }
