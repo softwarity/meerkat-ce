@@ -59,6 +59,21 @@ var migrations = []migration{
 	{Version: 103, Name: "an application's secret is recognised by its hash, not its start", Up: oidcSecretFingerprints},
 	{Version: 110, Name: "a device's single-use address names its pairing", Up: pairingTokensNamePairing},
 	{Version: 113, Name: "an authority's second factor is an exemption", Up: providersExemptFromMFA},
+	{Version: 120, Name: "groups leave with the membership", Up: groupsOfFormerMembersDropped},
+}
+
+// groupsOfFormerMembersDropped removes the groups still held by accounts that
+// are no longer members of the tenant (v120). Removing a member used to leave
+// its groups behind: the members' table showed them ticked on an account that
+// was out, and they came back the day it joined again.
+func groupsOfFormerMembersDropped(ctx context.Context, tx *transaction) error {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM member_groups WHERE NOT EXISTS (
+		   SELECT 1 FROM memberships m
+		   WHERE m.user_id = member_groups.user_id AND m.tenant_id = member_groups.tenant_id)`); err != nil {
+		return fmt.Errorf("groups of former members: %w", err)
+	}
+	return nil
 }
 
 // providersExemptFromMFA turns an authority's tri-state second-factor policy

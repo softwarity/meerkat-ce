@@ -467,6 +467,13 @@ func (s *Store) DeleteMembership(ctx context.Context, userID, tenantID string) (
 		if !gone {
 			return nil
 		}
+		// The groups were held AS a member of this tenant: they go with the
+		// membership, whoever placed them. Left behind, they would come back
+		// the day the account joins again.
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM member_groups WHERE user_id = ? AND tenant_id = ?`, userID, tenantID); err != nil {
+			return fmt.Errorf("store: drop the groups of %s@%s: %w", userID, tenantID, err)
+		}
 		// A device paired for this tenant has nothing left to open there.
 		return dropMobilePairingsOn(ctx, tx, "member "+userID+"@"+tenantID, "user_id = ? AND tenant_id = ?", userID, tenantID)
 	})

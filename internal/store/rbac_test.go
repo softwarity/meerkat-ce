@@ -319,3 +319,43 @@ func TestGroupModePerTenant(t *testing.T) {
 		t.Fatal("expected invalid group mode to be rejected")
 	}
 }
+
+// A member removed from a tenant leaves its groups there: joining again
+// starts from nothing.
+func TestRemovingAMemberDropsItsGroups(t *testing.T) {
+	s, ctx := rbacStore(t)
+	seedHierarchy(ctx, t, s)
+	if err := s.SaveTenant(ctx, Tenant{ID: "t1", Name: "acme", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"u1", "u2"} {
+		if err := s.CreateUser(ctx, User{ID: u, Username: u, PasswordHash: "h", Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SaveMembership(ctx, Membership{UserID: u, TenantID: "t1", Type: MemberUser, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveGroup(ctx, Group{ID: "g1", TenantID: "t1", Name: "staff"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveGroupMembers(ctx, "t1", "g1", []string{"u1", "u2"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DeleteMembership(ctx, "u1", "t1"); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.MembersGroups(ctx, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all["u1"]) != 0 || len(all["u2"]) != 1 {
+		t.Fatalf("groups after u1 left = %v, want none for u1 and one for u2", all)
+	}
+	if err := s.SaveMembership(ctx, Membership{UserID: "u1", TenantID: "t1", Type: MemberUser, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ = s.MembersGroups(ctx, "t1"); len(all["u1"]) != 0 {
+		t.Fatalf("u1 joined again holding %v, want no group", all["u1"])
+	}
+}

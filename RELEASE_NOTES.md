@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **Removing a member from a tenant removes its groups there.** They used to stay behind: the members' table kept them ticked on an account that was out, and they came back the day it joined again. The groups already left behind this way are dropped by the migration.
+
 ---
 
 ## 1.35.1

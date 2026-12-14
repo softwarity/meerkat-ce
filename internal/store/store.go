@@ -1752,7 +1752,8 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // false - no tenant was closed to the routes that do not name it before.
 // 119 carries no step: user_emails is a new table - no account had a second
 // address before (AUTH-26).
-const schemaVersion = 119
+// 120 carries a step: the groups left behind by removed members are dropped.
+const schemaVersion = 120
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
