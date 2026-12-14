@@ -257,3 +257,34 @@ func TestMailRelayTestRendersASample(t *testing.T) {
 		t.Fatalf("unknown kind: %d, want 422", code)
 	}
 }
+
+// A relay switched to another way of signing in lets go of the old way's
+// credentials: a blank secret means "keep the stored one", and kept, the
+// password of a relay that no longer signs in would still count as a use of
+// its vault entry.
+func TestSwitchingTheRelaysModeDropsTheOtherModesCredentials(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	withPassword := `{"host":"smtp.example.com","port":587,"security":"starttls","auth":"password",` +
+		`"username":"u@example.com","password":"${SMTP-PWD}","from":"g@example.com"}`
+	if code, out := f.call(t, "PUT", "/api/settings/mail-relay", withPassword, f.rootC); code != http.StatusOK {
+		t.Fatalf("put: %d %s", code, out)
+	}
+	if got := f.api.st.RawSMTP(ctx); got.Password != "${SMTP-PWD}" {
+		t.Fatalf("the reference was not stored: %+v", got)
+	}
+
+	noLogin := `{"host":"smtp.example.com","port":587,"security":"starttls","auth":"none",` +
+		`"username":"","password":"","from":"g@example.com"}`
+	if code, out := f.call(t, "PUT", "/api/settings/mail-relay", noLogin, f.rootC); code != http.StatusOK {
+		t.Fatalf("put without a login: %d %s", code, out)
+	}
+	got := f.api.st.RawSMTP(ctx)
+	if got.Password != "" || got.Username != "" {
+		t.Fatalf("a relay that does not sign in still carries an account: %+v", got)
+	}
+	if got.From != "g@example.com" || got.Host != "smtp.example.com" {
+		t.Fatalf("the rest of the relay was lost: %+v", got)
+	}
+}

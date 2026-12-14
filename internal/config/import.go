@@ -1050,6 +1050,7 @@ func importRelay(ctx context.Context, st *store.Store, doc *Document, plan *Plan
 	if next.OAuth2.ClientSecret == "" {
 		next.OAuth2.ClientSecret = before.OAuth2.ClientSecret
 	}
+	next = next.OnlyItsModesCredentials()
 	action := decide(before.Host != "", before, next)
 	plan.Changes = append(plan.Changes, Change{
 		Kind: "mailRelay", Label: next.Host, Action: action,

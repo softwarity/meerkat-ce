@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **A mail relay that no longer signs in lets go of its password.** Switching the relay to "no authentication" kept the stored account and password: never sent, but the vault still counted the reference as used and the entry stayed locked. The relay now keeps only the credentials of its own mode (none, password or OAuth2), when saved from the console and when a configuration is imported.
+
 ---
 
 ## 1.34.1

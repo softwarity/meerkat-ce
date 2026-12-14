@@ -150,6 +150,7 @@ func (a *API) putMailRelay(w http.ResponseWriter, r *http.Request, actor store.U
 	if strings.TrimSpace(cfg.OAuth2.ClientSecret) == "" {
 		cfg.OAuth2.ClientSecret = stored.OAuth2.ClientSecret
 	}
+	cfg = cfg.OnlyItsModesCredentials()
 	storedDigest := a.st.GetExpiryDigest(r.Context())
 	digest := storedDigest
 	if p.Digest != nil {

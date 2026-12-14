@@ -72,6 +72,23 @@ func ValidAuth(m string) bool {
 	return m == "" || m == AuthPassword || m == AuthOAuth2 || m == AuthNone
 }
 
+// OnlyItsModesCredentials returns c without the credentials its authentication
+// mode does not use. A blank secret on a save means "keep the stored one", so
+// without this a relay switched to another mode would go on carrying the old
+// mode's password or client secret: never sent, but still a vault reference
+// the vault counts as used, and the entry stays locked for nothing.
+func (c Config) OnlyItsModesCredentials() Config {
+	switch c.Auth {
+	case AuthNone:
+		c.Username, c.Password, c.OAuth2 = "", "", OAuth2Config{}
+	case AuthOAuth2:
+		c.Password = ""
+	default:
+		c.OAuth2 = OAuth2Config{}
+	}
+	return c
+}
+
 // OAuth2Config is the client-credentials grant that mints the SMTP token. The
 // mailbox is Username, as in the other mode: XOAUTH2 authenticates an
 // application but still sends AS someone.
