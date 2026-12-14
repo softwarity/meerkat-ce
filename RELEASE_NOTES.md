@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.35.2
+
+<!-- release: built=2026-12-14T18:56:27Z migrates=true -->
+- **This version migrates the database** (schema 119 to 120). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **Removing a member from a tenant removes its groups there.** They used to stay behind: the members' table kept them ticked on an account that was out, and they came back the day it joined again. The groups already left behind this way are dropped by the migration.
 
 ---
