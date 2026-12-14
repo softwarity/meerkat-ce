@@ -769,6 +769,17 @@ CREATE TABLE IF NOT EXISTS email_tokens (
   payload    TEXT NOT NULL DEFAULT ''
 );
 
+-- The other addresses of an account (v119, AUTH-26): what a person is also
+-- known by at the authorities they sign in through, when that is not the
+-- address their mail goes to. They only RECOGNISE: no mail is ever sent to
+-- them. Stored lower-cased, and the key makes one address one account's.
+CREATE TABLE IF NOT EXISTS user_emails (
+  email      TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS user_emails_user ON user_emails(user_id);
+
 -- External authentication (v30, AUTH-19): one row per configured authority.
 -- Config is kind-specific JSON and may hold $name vault references, so a
 -- client secret or a bind password never sits here in clear.
@@ -1739,7 +1750,9 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // defined a field of its own before.
 // 118 carries no step: tenants.restricted is filled in by the additive pass,
 // false - no tenant was closed to the routes that do not name it before.
-const schemaVersion = 118
+// 119 carries no step: user_emails is a new table - no account had a second
+// address before (AUTH-26).
+const schemaVersion = 119
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

@@ -310,6 +310,7 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"PUT /api/tenants/{id}/members/{userId}":                 true,
 		"PUT /api/tenants/{id}/members/{userId}/groups":          true,
 		"PUT /api/tenants/{id}/groups/{groupId}/members":         true,
+		"PUT /api/users/{id}/emails":                             true,
 		"POST /api/tenants/{id}/members/{userId}/reset-password": true,
 		"DELETE /api/tenants/{id}/members/{userId}":              true,
 		"POST /api/tenants/{id}/owner":                           true,

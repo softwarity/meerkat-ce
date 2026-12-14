@@ -107,8 +107,10 @@ personne qui s'est inscrite localement conserve tout lorsqu'elle passe au SSO.
 Une autorité qui se porte garante d'une adresse ne prouve pas que la personne en face
 d'elle est celle qui détient le compte ici. Une première connexion par une autorité ne
 **rattache donc jamais** un compte existant au seul motif que l'adresse vérifiée
-correspond - pour tous les comptes, root compris. Le compte prouve d'abord qu'il est le
-sien :
+correspond - pour tous les comptes, root compris. L'adresse qui correspond est l'adresse
+propre du compte, ou l'une de ses
+[autres adresses](/docs/console/users#les-autres-adresses-dun-compte). Le compte prouve
+d'abord qu'il est le sien :
 
 - **Avec un relais de messagerie**, un code à six chiffres part à l'adresse du compte,
   valable dix minutes et seulement dans ce navigateur. Puis le second facteur du compte

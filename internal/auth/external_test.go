@@ -294,3 +294,42 @@ func TestAPostedAnswerIsRelayedOnce(t *testing.T) {
 		t.Fatal("the relay page, which holds an assertion, may be cached")
 	}
 }
+
+// An account is recognised by its OTHER addresses too (AUTH-26): the address a
+// person holds at an authority is often not the one their mail goes to here.
+// Recognised is not joined: the proof is asked all the same.
+func TestExternalRecognisesAnAccountsOtherAddress(t *testing.T) {
+	h, st := externalFixture(t)
+	ctx := context.Background()
+	p, _ := st.GetAuthProvider(ctx, "acme")
+	p.AutoCreate = store.PolicyNo
+	if err := st.SaveAuthProvider(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = st.GetAuthProvider(ctx, "acme")
+
+	local := store.User{
+		ID: "local-1", Username: "alice", Email: "alice@work.example",
+		Enabled: true, EmailVerified: true, PasswordHash: "x",
+	}
+	if err := st.CreateUser(ctx, local); err != nil {
+		t.Fatal(err)
+	}
+	arrival := idp.Identity{Subject: "sub-alice", Username: "alice", Email: "alice@home.example", EmailVerified: true}
+	// Unknown address, and this authority creates nobody: refused.
+	if _, _, err := h.linkOrCreate(ctx, p, arrival); !errors.Is(err, errNoAutoCreate) {
+		t.Fatalf("an address nobody holds, at an authority that creates nobody: %v", err)
+	}
+	if _, err := st.SetUserOtherEmails(ctx, local.ID, []string{"alice@home.example"}); err != nil {
+		t.Fatal(err)
+	}
+	got, created, err := h.linkOrCreate(ctx, p, arrival)
+	if !errors.Is(err, errLinkProof) || created || got.ID != local.ID {
+		t.Fatalf("the account holding the other address must be named and asked for a proof: id=%s created=%v err=%v", got.ID, created, err)
+	}
+	// An address the authority does not vouch for recognises nobody.
+	arrival.EmailVerified = false
+	if _, _, err := h.linkOrCreate(ctx, p, arrival); !errors.Is(err, errNoAutoCreate) {
+		t.Fatalf("an unverified address must not name the account: %v", err)
+	}
+}

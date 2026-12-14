@@ -292,6 +292,8 @@ func (a *API) registerIdentity(mux Mux) {
 	mux.Handle("POST /api/users/clear-dev", a.appAdmin(a.postClearDev))
 	mux.Handle("GET /api/users/{id}/logins", a.appAdmin(a.userLogins))
 	mux.Handle("GET /api/users/{id}/identities", a.appAdmin(a.userIdentities))
+	mux.Handle("GET /api/users/{id}/emails", a.appAdmin(a.userEmails))
+	mux.Handle("PUT /api/users/{id}/emails", a.appAdmin(a.putUserEmails))
 	mux.Handle("DELETE /api/users/{id}", a.appAdmin(a.deleteUser))
 
 	mux.Handle("GET /api/tenants", a.authed(a.listTenants))
@@ -818,6 +820,60 @@ type identitiesView struct {
 // arrives through SSO and reaches nothing. The reported GROUPS are the ones a
 // mapping would be written against, so they are shown verbatim, upstream's own
 // names, rather than translated into anything of ours.
+// userEmails lists the OTHER addresses of an account (AUTH-26): what it is
+// also known by at the authorities it signs in through. Its own address, the
+// one mail goes to, is the account's `email`.
+func (a *API) userEmails(w http.ResponseWriter, r *http.Request, _ store.User) {
+	userID := r.PathValue("id")
+	if _, err := a.st.GetUserByID(r.Context(), userID); err != nil {
+		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	emails, err := a.st.UserOtherEmails(r.Context(), userID)
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	if emails == nil {
+		emails = []string{}
+	}
+	writeJSON(w, http.StatusOK, emails)
+}
+
+// putUserEmails replaces them, whole. An address another account holds is
+// refused: an address recognises one person.
+func (a *API) putUserEmails(w http.ResponseWriter, r *http.Request, actor store.User) {
+	userID := r.PathValue("id")
+	u, err := a.st.GetUserByID(r.Context(), userID)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "user not found")
+		return
+	}
+	var emails []string
+	if err := decodeStrict(r, &emails); err != nil {
+		writeErr(w, bodyStatus(err), "malformed addresses: expected a JSON array of e-mail addresses")
+		return
+	}
+	old, _ := a.st.UserOtherEmails(r.Context(), userID)
+	saved, err := a.st.SetUserOtherEmails(r.Context(), userID, emails)
+	if err != nil {
+		if errors.Is(err, store.ErrEmailTaken) {
+			writeErr(w, http.StatusConflict, err.Error()+": an address recognises one account")
+			return
+		}
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if !sameStringSet(old, saved) {
+		a.audit(r.Context(), store.AuditEvent{
+			At: time.Now().Unix(), ActorID: actor.ID, ActorName: actor.Username, Action: "user.emails", Target: "user",
+			TargetID: u.ID, TargetName: u.Username,
+			Changes: []store.FieldChange{{Field: "otherEmails", From: orEmpty(old), To: saved}},
+		})
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
 func (a *API) userIdentities(w http.ResponseWriter, r *http.Request, _ store.User) {
 	userID := r.PathValue("id")
 	if _, err := a.st.GetUserByID(r.Context(), userID); err != nil {

@@ -3594,7 +3594,7 @@ func (h *Handler) doProfileEmail(w http.ResponseWriter, r *http.Request) {
 		}
 		h.regLimit.reset(r.Context(), key)
 	}
-	if id, err := h.st.UserIDByEmail(r.Context(), email); err == nil && id != sess.UserID {
+	if id, err := h.st.UserIDByAnyEmail(r.Context(), email); err == nil && id != sess.UserID {
 		h.renderProfile(w, r, sess, h.tr(r, "errEmailTaken"), http.StatusConflict)
 		return
 	}

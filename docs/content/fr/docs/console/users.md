@@ -114,7 +114,10 @@ Trois pages dans un même tiroir, dont la première est la seule que vous
   par personne. Un compte né auprès d'une autorité n'a pas de mot de passe local, et
   le bouton s'intitule alors *Set a password* : en définir un ouvre, en connaissance
   de cause, un second moyen de se connecter.
-- **External authorities** - les autorités liées à ce compte.
+- **External authorities** - les autorités liées à ce compte, et au-dessus ses
+  **Other addresses** : les adresses sous lesquelles la personne est aussi connue
+  auprès de ces autorités, quand ce n'est pas celle où arrive son courrier (voir
+  [Les autres adresses d'un compte](#les-autres-adresses-dun-compte)).
 - **Paired phones** (Enterprise) - les téléphones et tablettes appairés au compte par
   l'application Meerkat, dans tous les tenants, avec la date d'appairage et la
   dernière activité de chacun. **Remove** désappaire l'appareil et met fin à la
@@ -128,6 +131,36 @@ que le compte est ancien repousserait hors de portée tout ce qui se trouve en d
 
 **Danger zone** - la suppression emporte le compte, ses appartenances, ses sessions et
 ses jetons. Le journal d'audit en conserve une trace anonymisée.
+
+## Les autres adresses d'un compte
+
+![La page Security d'un compte : deux autres adresses au-dessus de ses autorités liées](img/console/user-other-addresses.webp)
+
+Une personne est rarement connue sous une seule adresse. Le compte porte celle où
+arrive son courrier ; GitHub en connaît une privée, l'annuaire de l'entreprise une
+troisième. Sans aide, une première connexion par une telle autorité ne trouve aucun
+compte derrière l'adresse dont elle se porte garante : elle ouvre un second compte, ou
+elle est refusée.
+
+**Other addresses**, sur la page Security du compte, liste les adresses sous lesquelles
+le compte est aussi connu. Saisissez-en une et validez par Entrée ; la croix d'une
+pastille la retire. Chaque changement est enregistré aussitôt.
+
+- **Elles reconnaissent, et rien d'autre.** Une connexion par une autorité qui se porte
+  garante de l'une d'elles désigne ce compte. Le compte
+  [prouve tout de même qu'il est le sien](/docs/auth/overview#rattacher-une-autorit-un-compte-existant)
+  avant que les deux soient rattachés, et le code de cette preuve part à l'adresse propre
+  du compte.
+- **Aucun courrier ne leur est envoyé.** Une réinitialisation de mot de passe, un lien de
+  connexion ou une invitation ne suivent que l'adresse propre du compte.
+- **Une adresse appartient à un seul compte.** Celle qu'un autre compte détient, comme
+  adresse propre ou comme autre adresse, est refusée, de même qu'à l'inscription ou comme
+  nouvelle adresse dans le profil.
+- **Seule une adresse vérifiée compte.** Une autorité qui ne dit pas l'adresse vérifiée ne
+  reconnaît personne par elle.
+
+Une autre adresse qui devient plus tard l'adresse propre du compte sort de la liste
+d'elle-même.
 
 ## Infra > Model : les champs que porte un compte
 

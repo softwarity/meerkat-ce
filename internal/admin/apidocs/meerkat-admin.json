@@ -26820,6 +26820,109 @@
         }
       }
     },
+    "/api/users/{id}/emails": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List a user's other addresses",
+        "operationId": "listUserEmails",
+        "description": "The addresses the account is also known by at the authorities it signs in through. They only recognise it at sign-in: no mail goes to them. Its own address is the user's `email`. Root or app-admin.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Addresses, lower-cased and sorted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Replace a user's other addresses",
+        "operationId": "setUserEmails",
+        "description": "The whole list. An address another account holds, as its own or as one of its others, is refused. Root or app-admin.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "description": "E-mail addresses, a JSON array."
+        },
+        "responses": {
+          "200": {
+            "description": "The addresses as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "An address is held by another account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
     "/api/users/{id}/identities": {
       "get": {
         "tags": [

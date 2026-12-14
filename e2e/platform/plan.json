@@ -413,6 +413,20 @@
    "fr": "Un compte créé par invitation n'affiche aucun mot de passe et envoie un lien vers le nom garanti, une invitation refusée ne laisse aucun compte, une réinitialisation par mail garde le mot de passe actuel."
   },
   {
+   "id": "AUTH-26",
+   "priority": "P2",
+   "feasibility": "easy",
+   "targets": [
+    "I"
+   ],
+   "editions": [
+    "CE",
+    "EE"
+   ],
+   "en": "A first sign-in through an authority that vouches for one of an account's other addresses names that account and asks it for its proof, an address another account holds is refused, no mail goes to an other address.",
+   "fr": "Une première connexion par une autorité qui se porte garante d'une autre adresse d'un compte désigne ce compte et lui demande sa preuve, une adresse détenue par un autre compte est refusée, aucun courrier ne part à une autre adresse."
+  },
+  {
    "id": "MFA-01",
    "priority": "P1",
    "feasibility": "easy",

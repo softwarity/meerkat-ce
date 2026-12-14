@@ -107,7 +107,10 @@ Three pages in one drawer, and the first is the only one you **fill**.
   further with it, which saves a phone call per person. An account born at an
   authority holds no local password, so the button reads *Set a password*: doing
   it opens a second way in, deliberately.
-- **External authorities** - which authorities are linked to this account.
+- **External authorities** - which authorities are linked to this account, and above
+  them its **Other addresses**: what the person is also known by at those
+  authorities, when that is not the address their mail goes to (see
+  [An account's other addresses](#an-accounts-other-addresses)).
 - **Paired phones** (Enterprise) - the phones and tablets paired with the account
   through the Meerkat app, in every tenant, with when each was paired and last
   seen. **Remove** unpairs one and ends the web session its app had opened: the
@@ -120,6 +123,34 @@ under it out of reach.
 
 **Danger zone** - deletion takes the account, its memberships, its sessions and
 its tokens. The audit trail keeps an anonymised trace.
+
+## An account's other addresses
+
+![The Security page of an account: two other addresses above its linked authorities](img/console/user-other-addresses.webp)
+
+A person is rarely known by one address. The account holds the one their mail
+goes to; GitHub knows a private one, the company directory a third. Without help,
+a first sign-in through such an authority finds no account behind the address it
+vouches for, and either opens a second account or is refused.
+
+**Other addresses**, on the account's Security page, lists the addresses the
+account is also known by. Type one and press Enter; the cross on a chip removes
+it. Each change is saved at once.
+
+- **They recognise, and nothing else.** A sign-in through an authority that
+  vouches for one of them names this account. The account still
+  [proves it is theirs](/docs/auth/overview#joining-an-authority-to-an-existing-account)
+  before the two are joined, and the code for that goes to the account's own address.
+- **No mail is ever sent to them.** A password reset, a sign-in link or an
+  invitation only follows the account's own address.
+- **An address belongs to one account.** One that another account holds, as its
+  own or as one of its others, is refused, and so is taking it at sign-up or as
+  a new address in the profile.
+- **Only a verified address counts.** An authority that does not say the address
+  is verified recognises nobody by it.
+
+An account's other address that later becomes its own address leaves the list by
+itself.
 
 ## Infra > Model: the fields an account carries
 

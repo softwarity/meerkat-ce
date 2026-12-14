@@ -1316,6 +1316,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/users/{id}/emails",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/users/{id}/emails",
+    "guard": "appAdmin"
+  },
+  {
+    "method": "GET",
     "path": "/api/users/{id}/identities",
     "guard": "appAdmin"
   },

@@ -149,7 +149,7 @@ func (h *Handler) doEmailChangeCode(w http.ResponseWriter, r *http.Request) {
 // applyEmailChange makes the change once the new address is proved. The
 // address is checked again, since somebody may have taken it meanwhile.
 func (h *Handler) applyEmailChange(w http.ResponseWriter, r *http.Request, userID, email string) {
-	if id, err := h.st.UserIDByEmail(r.Context(), email); err == nil && id != userID {
+	if id, err := h.st.UserIDByAnyEmail(r.Context(), email); err == nil && id != userID {
 		h.renderLinkDead(w, r, "titleProfile", "errEmailTaken", "/profile", "backToProfile", http.StatusConflict)
 		return
 	}

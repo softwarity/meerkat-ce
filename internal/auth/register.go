@@ -457,7 +457,7 @@ func (h *Handler) doRegister(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.st.GetUserByUsername(ctx, data.Username); err == nil {
 		taken = true
 	}
-	if _, err := h.st.UserIDByEmail(ctx, data.Email); err == nil {
+	if _, err := h.st.UserIDByAnyEmail(ctx, data.Email); err == nil {
 		taken = true
 	}
 	if !taken {

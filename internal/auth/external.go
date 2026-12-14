@@ -261,7 +261,8 @@ var errLinkProof = errors.New("auth: an account here holds this address and must
 // only order that is safe:
 //
 //  1. an existing LINK for this authority's subject - the stable answer;
-//  2. an account holding the same VERIFIED address: returned with
+//  2. an account holding the same VERIFIED address, as its own or as one of
+//     its other addresses (AUTH-26): returned with
 //     errLinkProof, and NOT linked. The authority vouching for an address
 //     says that somebody over there received a mail at it once; it does not
 //     say that this person is the one who holds the account here. Joining
@@ -287,7 +288,7 @@ func (h *Handler) linkOrCreate(ctx context.Context, p store.AuthProvider, id idp
 	}
 
 	if id.Email != "" && id.EmailVerified {
-		if uid, err := h.st.UserIDByEmail(ctx, id.Email); err == nil {
+		if uid, err := h.st.UserIDByAnyEmail(ctx, id.Email); err == nil {
 			u, err := h.st.GetUserByID(ctx, uid)
 			if err != nil {
 				return store.User{}, false, err

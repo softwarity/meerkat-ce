@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	netmail "net/mail"
+	"sort"
 	"strings"
 	"time"
 
@@ -311,6 +314,109 @@ func (s *Store) UserIDByEmail(ctx context.Context, email string) (string, error)
 	return id, nil
 }
 
+// UserIDByAnyEmail resolves an address to the account that holds it, as its
+// own address or as one of its other addresses (AUTH-26); sql.ErrNoRows when
+// nobody does. It is what RECOGNISES a person an authority vouches for, and
+// what says an address is taken. Mail is another matter: a reset or a sign-in
+// link goes to the account's own address, found by UserIDByEmail.
+func (s *Store) UserIDByAnyEmail(ctx context.Context, email string) (string, error) {
+	if id, err := s.UserIDByEmail(ctx, email); err == nil || err != sql.ErrNoRows {
+		return id, err
+	}
+	var id string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT user_id FROM user_emails WHERE email = ?`, normalEmail(email)).Scan(&id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", err
+		}
+		return "", fmt.Errorf("store: user by other email: %w", err)
+	}
+	return id, nil
+}
+
+func normalEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+
+// UserOtherEmails lists the other addresses of an account, sorted.
+func (s *Store) UserOtherEmails(ctx context.Context, userID string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT email FROM user_emails WHERE user_id = ? ORDER BY email`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("store: other emails of %q: %w", userID, err)
+	}
+	out, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: other emails of %q: %w", userID, err)
+	}
+	return out, nil
+}
+
+// ErrEmailTaken is returned by SetUserOtherEmails when an address belongs to
+// another account; the message names the address.
+var ErrEmailTaken = errors.New("address already held by another account")
+
+// SetUserOtherEmails replaces the other addresses of an account, in one
+// transaction. An address is refused when it is not an address, when it is
+// the account's own, or when another account holds it - as its own address or
+// as one of its others: an address recognises ONE person.
+func (s *Store) SetUserOtherEmails(ctx context.Context, userID string, emails []string) ([]string, error) {
+	var own string
+	if err := s.db.QueryRowContext(ctx, `SELECT email FROM users WHERE id = ?`, userID).Scan(&own); err != nil {
+		return nil, fmt.Errorf("store: other emails of %q: %w", userID, err)
+	}
+	seen := map[string]bool{}
+	clean := []string{}
+	for _, e := range emails {
+		e = normalEmail(e)
+		if e == "" || seen[e] {
+			continue
+		}
+		if a, err := netmail.ParseAddress(e); err != nil || a.Address != e {
+			return nil, fmt.Errorf("%q is not an e-mail address", e)
+		}
+		if e == normalEmail(own) {
+			return nil, fmt.Errorf("%q is already this account's own address", e)
+		}
+		seen[e] = true
+		clean = append(clean, e)
+	}
+	sort.Strings(clean)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("store: set other emails: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, e := range clean {
+		var holder string
+		err := tx.QueryRowContext(ctx,
+			`SELECT id FROM users WHERE LOWER(email) = ? AND id <> ?`, e, userID).Scan(&holder)
+		if err == sql.ErrNoRows {
+			err = tx.QueryRowContext(ctx,
+				`SELECT user_id FROM user_emails WHERE email = ? AND user_id <> ?`, e, userID).Scan(&holder)
+		}
+		if err == nil {
+			return nil, fmt.Errorf("%q: %w", e, ErrEmailTaken)
+		}
+		if err != sql.ErrNoRows {
+			return nil, fmt.Errorf("store: set other emails: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_emails WHERE user_id = ?`, userID); err != nil {
+		return nil, fmt.Errorf("store: set other emails: %w", err)
+	}
+	now := time.Now().Unix()
+	for _, e := range clean {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO user_emails (email, user_id, created_at) VALUES (?, ?, ?)`, e, userID, now); err != nil {
+			return nil, fmt.Errorf("store: set other emails: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return clean, nil
+}
+
 // ListNotifiableAdmins lists who receives account-management notifications:
 // the enabled root and app-admin users that carry an e-mail address (the
 // application's identity is app-admin scope - RBAC-05).
@@ -385,9 +491,18 @@ func (s *Store) PurgeUnconfirmedSelfRegistrations(ctx context.Context, cutoff in
 // validates the syntax and checks that no other account holds it - this only
 // writes.
 func (s *Store) SetUserEmail(ctx context.Context, userID, email string) error {
-	return s.execUser(ctx, userID,
+	if err := s.execUser(ctx, userID,
 		`UPDATE users SET email = ?, email_verified = ?, updated_at = ? WHERE id = ?`,
-		strings.TrimSpace(email), false, time.Now().Unix(), userID)
+		strings.TrimSpace(email), false, time.Now().Unix(), userID); err != nil {
+		return err
+	}
+	// One of the account's other addresses that becomes its own is no longer
+	// an OTHER one (AUTH-26).
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM user_emails WHERE user_id = ? AND email = ?`, userID, normalEmail(email)); err != nil {
+		return fmt.Errorf("store: set user email: %w", err)
+	}
+	return nil
 }
 
 // PeekEmailTokenPayload reads a live token and its payload WITHOUT consuming

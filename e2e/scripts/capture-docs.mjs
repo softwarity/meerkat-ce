@@ -812,6 +812,18 @@ async function dropDevMode(page) {
 // A members screen kept for those who administer a tenant, whatever roles
 // they hold: the level With capabilities. Laid down for its shot and taken
 // away after it, for the same reason as the fonts route.
+// alice is known at the authorities by two addresses that are not the one her
+// mail goes to: what the Security page of her account lists (AUTH-26).
+let aliceDrawer = '';
+async function seedOtherAddresses(page) {
+  const users = (await (await page.request.get(`${ADMIN}/api/users`)).json()) ?? [];
+  const alice = users.find((u) => u.username === 'alice');
+  if (!alice) return;
+  await page.request.put(`${ADMIN}/api/users/${alice.id}/emails`, {
+    data: ['alice@home.example', 'alice.martin@github.example'] });
+  aliceDrawer = `/application/users/${alice.id}`;
+}
+
 async function seedMembersAdmin(page) {
   await page.request.put(`${ADMIN}/api/routes/members-admin`, {
     data: {
@@ -1520,6 +1532,16 @@ const SHOTS = [
   { file: 'general', path: '/application/general' },
   { file: 'roles', path: '/application/roles' },
   { file: 'users', path: '/application/users' },
+  // An account's Security page: the addresses it is also known by, above the
+  // authorities that are linked to it.
+  {
+    file: 'user-other-addresses', path: () => aliceDrawer, prepare: seedOtherAddresses, settle: 1600,
+    act: async (page) => {
+      await page.getByRole('button', { name: /Security/ }).first().click();
+      await page.getByText('Other addresses').first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+    },
+  },
   { file: 'built-in-pages-theme', path: '/application/built-in-pages/theme', settle: 2000 },
   { file: 'built-in-pages-layout', path: '/application/built-in-pages/layout', settle: 2000 },
   { file: 'built-in-pages-branding', path: '/application/built-in-pages/branding', settle: 2000 },
