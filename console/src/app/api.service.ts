@@ -3884,6 +3884,26 @@ export class ApiService {
       `/api/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(userId)}/groups`,
     );
   }
+  // Every member's group ids in a tenant, keyed by account, in ONE call: the
+  // members' table reads it whole instead of asking once per member. A member
+  // holding no group is absent from the answer.
+  tenantMemberGroups(tenantId: string): Observable<Record<string, string[]>> {
+    return this.http.get<Record<string, string[]>>(`/api/tenants/${encodeURIComponent(tenantId)}/member-groups`);
+  }
+  // Gives a group to several members and takes it from several others in ONE
+  // write: a whole column of the members' table. Answers the tenant's member
+  // groups as they now stand.
+  moveGroupMembers(
+    tenantId: string,
+    groupId: string,
+    add: string[],
+    remove: string[],
+  ): Observable<Record<string, string[]>> {
+    return this.http.put<Record<string, string[]>>(
+      `/api/tenants/${encodeURIComponent(tenantId)}/groups/${encodeURIComponent(groupId)}/members`,
+      { add, remove },
+    );
+  }
   setMemberGroups(tenantId: string, userId: string, groupIds: string[]): Observable<string[]> {
     return this.http.put<string[]>(
       `/api/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(userId)}/groups`,
@@ -4357,6 +4377,26 @@ export class ApiService {
 
   takePlatformAuthority(ref: string, name = ''): Observable<TrustedAuthority> {
     return this.http.post<TrustedAuthority>('/api/trusted-authorities/platform', { ref, name });
+  }
+
+  // Several platform authorities in ONE call: each is trusted or refused on its
+  // own, and the answer says which, with the reason.
+  takePlatformAuthorities(refs: string[]): Observable<{ taken: TrustedAuthority[]; failed: Record<string, string> }> {
+    return this.http.post<{ taken: TrustedAuthority[]; failed: Record<string, string> }>(
+      '/api/trusted-authorities/platform/batch',
+      { refs },
+    );
+  }
+
+  // The routes named, moved to their https target in ONE call. A route that is
+  // refused is named in `failed` with the reason, and does not stop the others.
+  applyHttpsSwitch(
+    switches: { routeId: string; to: string }[],
+  ): Observable<{ switched: string[]; failed: Record<string, string> }> {
+    return this.http.post<{ switched: string[]; failed: Record<string, string> }>(
+      '/api/trusted-authorities/https-switch',
+      { switches },
+    );
   }
 
   deleteTrustedAuthority(id: string): Observable<void> {

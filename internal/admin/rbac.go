@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,10 @@ func (a *API) registerRBAC(mux Mux) {
 
 	mux.Handle("GET /api/tenants/{id}/members/{userId}/groups", a.tenantScoped(a.getMemberGroups))
 	mux.Handle("PUT /api/tenants/{id}/members/{userId}/groups", a.tenantScoped(a.putMemberGroups))
+	// The whole tenant at once: the members' table reads every member's groups
+	// in one call and moves a whole column in one call, whatever the tenant's size.
+	mux.Handle("GET /api/tenants/{id}/member-groups", a.tenantScoped(a.listMemberGroups))
+	mux.Handle("PUT /api/tenants/{id}/groups/{groupId}/members", a.tenantScoped(a.putGroupMembers))
 }
 
 // ── Roles (global catalogue, root) ───────────────────────────────────────────
@@ -351,6 +356,99 @@ func (a *API) putMemberGroups(w http.ResponseWriter, r *http.Request, actor stor
 		})
 	}
 	writeJSON(w, http.StatusOK, ids)
+}
+
+// tenantMemberGroups is every member's group ids in a tenant, keyed by account.
+// A member holding no group is absent: the reader takes that as an empty list.
+func (a *API) tenantMemberGroups(ctx context.Context, tenantID string) (map[string][]string, error) {
+	held, err := a.st.MembersGroups(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]string, len(held))
+	for userID, groups := range held {
+		ids := make([]string, 0, len(groups))
+		for _, g := range groups {
+			ids = append(ids, g.ID)
+		}
+		out[userID] = ids
+	}
+	return out, nil
+}
+
+func (a *API) listMemberGroups(w http.ResponseWriter, r *http.Request, _ store.User) {
+	out, err := a.tenantMemberGroups(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// putGroupMembers gives a group to the members named in add and takes it from
+// those named in remove, in one write. It answers with the tenant's member
+// groups as they now stand, so the table needs no second call.
+func (a *API) putGroupMembers(w http.ResponseWriter, r *http.Request, actor store.User) {
+	tenantID, groupID := r.PathValue("id"), r.PathValue("groupId")
+	var p struct {
+		Add    []string `json:"add"`
+		Remove []string `json:"remove"`
+	}
+	if err := decodeStrict(r, &p); err != nil {
+		writeErr(w, bodyStatus(err), "malformed group members: expected {\"add\": [account ids], \"remove\": [account ids]}")
+		return
+	}
+	before, err := a.tenantMemberGroups(r.Context(), tenantID)
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	if err := a.st.MoveGroupMembers(r.Context(), tenantID, groupID, p.Add, p.Remove); err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	after, err := a.tenantMemberGroups(r.Context(), tenantID)
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	// One entry for the whole move, by account NAME: who gained the group and
+	// who lost it, read off what actually changed.
+	names := map[string]string{}
+	if members, err := a.st.ListMembers(r.Context(), tenantID); err == nil {
+		for _, m := range members {
+			names[m.UserID] = m.Username
+		}
+	}
+	moved := func(ids []string, gained bool) []string {
+		out := []string{}
+		for _, id := range ids {
+			if slices.Contains(before[id], groupID) != gained && slices.Contains(after[id], groupID) == gained {
+				if n := names[id]; n != "" {
+					out = append(out, n)
+				} else {
+					out = append(out, id)
+				}
+			}
+		}
+		return out
+	}
+	gained, lost := moved(p.Add, true), moved(p.Remove, false)
+	if len(gained)+len(lost) > 0 {
+		groupName := groupID
+		if g, err := a.st.GetGroup(r.Context(), groupID); err == nil {
+			groupName = g.Name
+		}
+		a.audit(r.Context(), store.AuditEvent{
+			At: time.Now().Unix(), ActorID: actor.ID, ActorName: actor.Username, Action: "group.members", Target: "group",
+			TargetID: groupID, TargetName: groupName, TenantID: tenantID,
+			Changes: []store.FieldChange{
+				{Field: "added", From: []string{}, To: gained},
+				{Field: "removed", From: lost, To: []string{}},
+			},
+		})
+	}
+	writeJSON(w, http.StatusOK, after)
 }
 
 // groupNames resolves group ids to their names for a readable audit entry

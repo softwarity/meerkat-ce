@@ -153,3 +153,40 @@ func newAuthorityPEM(t *testing.T, cn string) string {
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }
+
+// Several platform authorities ticked in the dialog are ONE call: each is
+// trusted or refused on its own, and the answer says which with the reason.
+func TestSeveralPlatformAuthoritiesAreTakenInOneCall(t *testing.T) {
+	f := setupBare(t)
+	oldTake := takeAuthority
+	t.Cleanup(func() { takeAuthority = oldTake })
+	pems := map[string]string{"issuer/a": newAuthorityPEM(t, "a"), "issuer/b": newAuthorityPEM(t, "b")}
+	takeAuthority = func(_ context.Context, ref string) (discovery.FoundAuthority, error) {
+		if p, ok := pems[ref]; ok {
+			return discovery.FoundAuthority{Ref: ref, Name: strings.TrimPrefix(ref, "issuer/"), PEM: p}, nil
+		}
+		return discovery.FoundAuthority{}, errors.New(ref + " is not offered by this platform")
+	}
+	if code, out := f.call(t, "POST", "/api/trusted-authorities/platform/batch", `{"refs":["issuer/a"]}`, f.plainC); code != http.StatusForbidden {
+		t.Fatalf("a plain account: %d %s", code, out)
+	}
+	code, out := f.call(t, "POST", "/api/trusted-authorities/platform/batch", `{"refs":["issuer/a","secret/nope","issuer/b"]}`, f.rootC)
+	var got struct {
+		Taken  []struct{ Source string } `json:"taken"`
+		Failed map[string]string         `json:"failed"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != http.StatusOK {
+		t.Fatalf("the batch: %d %s", code, out)
+	}
+	if len(got.Taken) != 2 || got.Taken[0].Source != "issuer/a" || got.Taken[1].Source != "issuer/b" {
+		t.Fatalf("both offered authorities should be taken, the refused one between them notwithstanding: %s", out)
+	}
+	if len(got.Failed) != 1 || !strings.Contains(got.Failed["secret/nope"], "not offered") {
+		t.Fatalf("the refused reference should be named with its reason: %s", out)
+	}
+	// Taken for good: a second call refuses both, and says so for each.
+	_, out = f.call(t, "POST", "/api/trusted-authorities/platform/batch", `{"refs":["issuer/a","issuer/b"]}`, f.rootC)
+	if strings.Count(out, "trusted already") != 2 {
+		t.Fatalf("a second take should refuse each: %s", out)
+	}
+}

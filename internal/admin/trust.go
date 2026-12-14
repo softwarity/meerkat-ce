@@ -24,7 +24,9 @@ func (a *API) registerTrust(mux Mux) {
 	mux.Handle("DELETE /api/trusted-authorities/{id}", a.infraAdmin(a.deleteTrust))
 	mux.Handle("GET /api/trusted-authorities/platform", a.infraAdmin(a.listPlatformTrust))
 	mux.Handle("POST /api/trusted-authorities/platform", a.infraAdmin(a.takePlatformTrust))
+	mux.Handle("POST /api/trusted-authorities/platform/batch", a.infraAdmin(a.takePlatformTrusts))
 	mux.Handle("GET /api/trusted-authorities/https-switch", a.infraAdmin(a.listHTTPSSwitch))
+	mux.Handle("POST /api/trusted-authorities/https-switch", a.infraAdmin(a.applyHTTPSSwitch))
 }
 
 // The platform's own authorities (discovery.FindAuthorities): what OpenShift,
@@ -165,23 +167,39 @@ func (a *API) takePlatformTrust(w http.ResponseWriter, r *http.Request, actor st
 		writeErr(w, bodyStatus(err), "malformed platform authority: "+err.Error())
 		return
 	}
-	seen, err := a.trustedFingerprints(r.Context())
+	row, status, err := a.takeOnePlatformTrust(r.Context(), actor, in)
 	if err != nil {
+		if status == http.StatusInternalServerError {
+			a.internal(w, err)
+			return
+		}
+		writeErr(w, status, err.Error())
+		return
+	}
+	if err := a.reloadRouting(r.Context()); err != nil {
 		a.internal(w, err)
 		return
 	}
-	if seen["ref:"+in.Ref] {
-		writeErr(w, http.StatusConflict, "this authority is trusted already")
-		return
-	}
-	f, err := takeAuthority(r.Context(), in.Ref)
+	writeJSON(w, http.StatusCreated, trustViewOf(row))
+}
+
+// takeOnePlatformTrust trusts one platform authority and records it. It does
+// NOT reload the routing: the caller does, once, however many it took. The
+// status is the one an HTTP answer about this authority alone would carry.
+func (a *API) takeOnePlatformTrust(ctx context.Context, actor store.User, in platformInput) (store.TrustedAuthority, int, error) {
+	seen, err := a.trustedFingerprints(ctx)
 	if err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
+		return store.TrustedAuthority{}, http.StatusInternalServerError, err
+	}
+	if seen["ref:"+in.Ref] {
+		return store.TrustedAuthority{}, http.StatusConflict, errors.New("this authority is trusted already")
+	}
+	f, err := takeAuthority(ctx, in.Ref)
+	if err != nil {
+		return store.TrustedAuthority{}, http.StatusUnprocessableEntity, err
 	}
 	if allTrusted(f.PEM, seen) {
-		writeErr(w, http.StatusConflict, "this authority is trusted already")
-		return
+		return store.TrustedAuthority{}, http.StatusConflict, errors.New("this authority is trusted already")
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
@@ -189,19 +207,47 @@ func (a *API) takePlatformTrust(w http.ResponseWriter, r *http.Request, actor st
 	}
 	row, err := checkedTrust(trustInput{Name: name, PEM: f.PEM}, store.TrustedAuthority{ID: newID(), Source: f.Ref})
 	if err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return store.TrustedAuthority{}, http.StatusUnprocessableEntity, err
+	}
+	if err := a.st.SaveTrustedAuthority(ctx, &row); err != nil {
+		return store.TrustedAuthority{}, http.StatusUnprocessableEntity, err
+	}
+	a.auditEvent(ctx, actor, "trusted-authority.create", "trusted-authority", row.ID, row.Name, "", in.Ref+" "+fingerprintOf(row))
+	return row, http.StatusCreated, nil
+}
+
+// takePlatformTrusts takes several platform authorities in ONE call: the
+// dialog that lists them ticks several, and that is one decision. Each is
+// trusted or refused on its own - one already trusted does not stop the
+// others - and the answer says which, with the reason. The routing is
+// reloaded once, after the last.
+func (a *API) takePlatformTrusts(w http.ResponseWriter, r *http.Request, actor store.User) {
+	var in struct {
+		Refs []string `json:"refs"`
+	}
+	if err := decodeStrict(r, &in); err != nil {
+		writeErr(w, bodyStatus(err), "malformed platform authorities: expected {\"refs\": [references]}")
 		return
 	}
-	if err := a.st.SaveTrustedAuthority(r.Context(), &row); err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return
+	out := struct {
+		Taken  []trustView       `json:"taken"`
+		Failed map[string]string `json:"failed"`
+	}{Taken: []trustView{}, Failed: map[string]string{}}
+	for _, ref := range in.Refs {
+		row, _, err := a.takeOnePlatformTrust(r.Context(), actor, platformInput{Ref: ref})
+		if err != nil {
+			out.Failed[ref] = err.Error()
+			continue
+		}
+		out.Taken = append(out.Taken, trustViewOf(row))
 	}
-	if err := a.reloadRouting(r.Context()); err != nil {
-		a.internal(w, err)
-		return
+	if len(out.Taken) > 0 {
+		if err := a.reloadRouting(r.Context()); err != nil {
+			a.internal(w, err)
+			return
+		}
 	}
-	a.auditEvent(r.Context(), actor, "trusted-authority.create", "trusted-authority", row.ID, row.Name, "", in.Ref+" "+fingerprintOf(row))
-	writeJSON(w, http.StatusCreated, trustViewOf(row))
+	writeJSON(w, http.StatusOK, out)
 }
 
 // trustView is one entry as the console shows it: what its PEM holds.

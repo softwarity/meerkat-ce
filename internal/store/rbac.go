@@ -445,6 +445,67 @@ func (s *Store) SetMemberGroups(ctx context.Context, tenantID, userID string, gr
 	return nil
 }
 
+// MoveGroupMembers gives one group to several members of a tenant and takes it
+// from several others, in ONE transaction: ticking a whole column of the
+// members' table is one decision, and half of it applied is a state nobody
+// asked for. Like SetMemberGroups, it touches only what an administrator
+// owns: a row a group rule granted (RBAC-10) is left where it is.
+//
+// The group must be this tenant's and everyone named must be a member of it,
+// for the reasons SetMemberGroups gives.
+func (s *Store) MoveGroupMembers(ctx context.Context, tenantID, groupID string, add, remove []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: move group members: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var owner string
+	if err = tx.QueryRowContext(ctx, `SELECT tenant_id FROM groups WHERE id = ?`, groupID).Scan(&owner); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("group %q does not exist in this tenant", groupID)
+		}
+		return fmt.Errorf("store: move group members: %w", err)
+	}
+	if owner != tenantID {
+		return fmt.Errorf("group %q belongs to another tenant", groupID)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT user_id FROM memberships WHERE tenant_id = ?`, tenantID)
+	if err != nil {
+		return fmt.Errorf("store: move group members: %w", err)
+	}
+	ids, err := scanStrings(rows)
+	if err != nil {
+		return fmt.Errorf("store: move group members: %w", err)
+	}
+	members := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		members[id] = true
+	}
+	for _, userID := range add {
+		if !members[userID] {
+			return fmt.Errorf("account %q is not a member of this tenant: add it to the tenant first", userID)
+		}
+		if _, err = tx.ExecContext(ctx,
+			`INSERT INTO member_groups (tenant_id, user_id, group_id, source) VALUES (?, ?, ?, '')
+			 ON CONFLICT DO NOTHING`,
+			tenantID, userID, groupID); err != nil {
+			return fmt.Errorf("store: move group members: %w", err)
+		}
+	}
+	for _, userID := range remove {
+		if _, err = tx.ExecContext(ctx,
+			`DELETE FROM member_groups WHERE tenant_id = ? AND user_id = ? AND group_id = ? AND source = ''`,
+			tenantID, userID, groupID); err != nil {
+			return fmt.Errorf("store: move group members: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.rightsChanged(tenantID, append(append([]string{}, add...), remove...)...)
+	return nil
+}
+
 // MemberGroups returns the groups a user holds in a tenant WITH their names -
 // the select-group step and the user button list them.
 func (s *Store) MemberGroups(ctx context.Context, tenantID, userID string) ([]Group, error) {

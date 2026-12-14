@@ -8,7 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { RowActionsDirective } from '@softwarity/row-actions';
-import { catchError, concatMap, forkJoin, from, Observable, of, tap } from 'rxjs';
+import { catchError, forkJoin, Observable, of } from 'rxjs';
 import { ApiService, Group, Member, User, UserFieldDef } from '../../api.service';
 import { IdentityDrawer, MemberEditorView } from '../identity-drawer';
 import { resetAccess, resetLockReason } from '../reset-access';
@@ -172,8 +172,10 @@ export class MembersMatrixComponent {
       ),
       members: this.api.listMembers(this.tenantId()),
       groups: this.api.listGroups(this.tenantId()),
+      // Every member's groups in one call, whatever the tenant's size.
+      memberGroups: this.api.tenantMemberGroups(this.tenantId()),
     }).subscribe({
-      next: ({ users, members, groups }) => {
+      next: ({ users, members, groups, memberGroups }) => {
         const rows: UserRow[] = users.length
           ? users.map((u) => ({
               id: u.id,
@@ -190,7 +192,7 @@ export class MembersMatrixComponent {
         this.rows.set(rows);
         this.groups.set(groups);
         this.memberships.set(new Map(members.map((m) => [m.userId, m])));
-        this.loadMemberGroups(members.map((m) => m.userId));
+        this.memberGroups.set(memberGroups);
         this.loading.set(false);
       },
       error: (e) => {
@@ -206,15 +208,6 @@ export class MembersMatrixComponent {
 
   protected retry(): void {
     this.load();
-  }
-
-  private loadMemberGroups(memberIds: string[]): void {
-    if (!memberIds.length) {
-      this.memberGroups.set({});
-      return;
-    }
-    const calls = Object.fromEntries(memberIds.map((id) => [id, this.api.memberGroups(this.tenantId(), id)]));
-    forkJoin(calls).subscribe({ next: (map) => this.memberGroups.set(map), error: (e) => this.failed(e) });
   }
 
   protected isMember(userId: string): boolean {
@@ -284,32 +277,22 @@ export class MembersMatrixComponent {
     return { checked: inGroup === members.length, some: inGroup > 0 && inGroup < members.length };
   }
 
-  // ONE write at a time. Firing these in parallel let each call read a
-  // memberGroups the others were still changing, so the state one ended up with
-  // depended on which answer came back last. concatMap makes the sequence the
-  // one the user clicked, and a failure stops it instead of leaving half of a
-  // column applied without saying which half.
+  // ONE write for the whole column, whatever the number of members: the server
+  // gives or takes the group in a single transaction and answers the tenant's
+  // member groups as they now stand. A refusal applies nothing, so there is no
+  // half-ticked column to explain.
   protected toggleColumn(groupId: string, checked: boolean): void {
-    const todo = this.filteredRows().filter(
-      (u) => this.isMember(u.id) && this.memberInGroup(u.id, groupId) !== checked,
-    );
+    const todo = this.filteredRows()
+      .filter((u) => this.isMember(u.id) && this.memberInGroup(u.id, groupId) !== checked)
+      .map((u) => u.id);
     if (todo.length === 0) return;
-    from(todo)
-      .pipe(
-        concatMap((u) => {
-          const current = this.memberGroups()[u.id] ?? [];
-          const ids = checked ? [...current, groupId] : current.filter((g) => g !== groupId);
-          return this.api
-            .setMemberGroups(this.tenantId(), u.id, ids)
-            .pipe(tap((saved) => this.memberGroups.update((m) => ({ ...m, [u.id]: saved }))));
-        }),
-      )
-      .subscribe({
-        error: (err) => {
-          this.snack.open(errMsg(err), undefined, { duration: 5000 });
-          this.load();
-        },
-      });
+    this.api.moveGroupMembers(this.tenantId(), groupId, checked ? todo : [], checked ? [] : todo).subscribe({
+      next: (saved) => this.memberGroups.set(saved),
+      error: (err) => {
+        this.snack.open(errMsg(err), undefined, { duration: 5000 });
+        this.load();
+      },
+    });
   }
 
   // Ticking a group MAKES someone a member, rather than requiring the

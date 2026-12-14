@@ -119,14 +119,15 @@ spec:
 
   protected async take(): Promise<void> {
     this.taking.set(true);
-    const failed: Record<string, string> = {};
-    for (const ref of this.picked()) {
-      try {
-        await firstValueFrom(this.api.takePlatformAuthority(ref));
-        this.taken++;
-      } catch (e) {
-        failed[ref] = errorText(e);
-      }
+    // ONE call for everything ticked: the server trusts each on its own and
+    // says which it refused, and why.
+    let failed: Record<string, string>;
+    try {
+      const res = await firstValueFrom(this.api.takePlatformAuthorities(this.picked()));
+      this.taken += res.taken.length;
+      failed = res.failed;
+    } catch (e) {
+      failed = Object.fromEntries(this.picked().map((ref) => [ref, errorText(e)]));
     }
     this.failed.set(failed);
     if (Object.keys(failed).length) {
@@ -146,18 +147,19 @@ spec:
     this.toSwitch.set(switches.map((s) => s.routeId));
   }
 
-  // Each route switched the way the route editor saves it: read, the target
-  // changed, written back with the revision it was read at.
+  // ONE call for every route confirmed: the server saves each the way the
+  // route editor does, and names the ones it refused.
   protected async switchRoutes(): Promise<void> {
     this.switching.set(true);
-    const failed: Record<string, string> = {};
-    for (const s of this.switches() ?? []) {
-      if (!this.toSwitch().includes(s.routeId)) continue;
+    const chosen = (this.switches() ?? [])
+      .filter((s) => this.toSwitch().includes(s.routeId))
+      .map((s) => ({ routeId: s.routeId, to: s.to }));
+    let failed: Record<string, string> = {};
+    if (chosen.length) {
       try {
-        const route = await firstValueFrom(this.api.getRoute(s.routeId));
-        await firstValueFrom(this.api.putRoute({ ...route, upstream: s.to }));
+        failed = (await firstValueFrom(this.api.applyHttpsSwitch(chosen))).failed;
       } catch (e) {
-        failed[s.routeId] = errorText(e);
+        failed = Object.fromEntries(chosen.map((s) => [s.routeId, errorText(e)]));
       }
     }
     this.switching.set(false);

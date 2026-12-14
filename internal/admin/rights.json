@@ -1085,6 +1085,16 @@
     "guard": "tenantScoped"
   },
   {
+    "method": "PUT",
+    "path": "/api/tenants/{id}/groups/{groupId}/members",
+    "guard": "tenantScoped"
+  },
+  {
+    "method": "GET",
+    "path": "/api/tenants/{id}/member-groups",
+    "guard": "tenantScoped"
+  },
+  {
     "method": "GET",
     "path": "/api/tenants/{id}/members",
     "guard": "tenantScoped"
@@ -1230,6 +1240,11 @@
     "guard": "infraAdmin"
   },
   {
+    "method": "POST",
+    "path": "/api/trusted-authorities/https-switch",
+    "guard": "infraAdmin"
+  },
+  {
     "method": "GET",
     "path": "/api/trusted-authorities/platform",
     "guard": "infraAdmin"
@@ -1237,6 +1252,11 @@
   {
     "method": "POST",
     "path": "/api/trusted-authorities/platform",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/trusted-authorities/platform/batch",
     "guard": "infraAdmin"
   },
   {

@@ -226,8 +226,9 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"DELETE /api/trusted-authorities/{id}": true,
 		// An authority the platform publishes, taken: an entry created, and
 		// for a cert-manager issuer a throwaway Certificate asked and deleted.
-		"POST /api/trusted-authorities/platform": true,
-		"DELETE /api/acme/authorities/{id}":      true, "POST /api/certificates/{id}/retry": true,
+		"POST /api/trusted-authorities/platform":       true,
+		"POST /api/trusted-authorities/platform/batch": true, "POST /api/trusted-authorities/https-switch": true,
+		"DELETE /api/acme/authorities/{id}": true, "POST /api/certificates/{id}/retry": true,
 		"POST /api/config/import": true, "POST /api/config/history/{id}/restore": true,
 		"POST /api/config/history/{id}/save": true,
 		// The scheduled calls: pausing one stops it firing, running one brings
@@ -308,6 +309,7 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		"DELETE /api/tenants/{id}/groups/{groupId}":              true,
 		"PUT /api/tenants/{id}/members/{userId}":                 true,
 		"PUT /api/tenants/{id}/members/{userId}/groups":          true,
+		"PUT /api/tenants/{id}/groups/{groupId}/members":         true,
 		"POST /api/tenants/{id}/members/{userId}/reset-password": true,
 		"DELETE /api/tenants/{id}/members/{userId}":              true,
 		"POST /api/tenants/{id}/owner":                           true,

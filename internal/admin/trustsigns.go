@@ -272,3 +272,44 @@ func (a *API) listHTTPSSwitch(w http.ResponseWriter, r *http.Request, _ store.Us
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	writeJSON(w, http.StatusOK, out)
 }
+
+// applyHTTPSSwitch moves the routes named to the https target given for each,
+// in ONE call: the dialog offers several and the person confirms them
+// together. Each route is saved the way the route editor saves it (saveRoute:
+// same rules, same audit), and one that is refused does not stop the others:
+// the answer names it, with the reason.
+func (a *API) applyHTTPSSwitch(w http.ResponseWriter, r *http.Request, actor store.User) {
+	var in struct {
+		Switches []struct {
+			RouteID string `json:"routeId"`
+			To      string `json:"to"`
+		} `json:"switches"`
+	}
+	if err := decodeStrict(r, &in); err != nil {
+		writeErr(w, bodyStatus(err), "malformed switch: expected {\"switches\": [{\"routeId\": ..., \"to\": \"https://...\"}]}")
+		return
+	}
+	out := struct {
+		Switched []string          `json:"switched"`
+		Failed   map[string]string `json:"failed"`
+	}{Switched: []string{}, Failed: map[string]string{}}
+	for _, sw := range in.Switches {
+		to, err := url.Parse(sw.To)
+		if err != nil || to.Scheme != "https" || to.Hostname() == "" {
+			out.Failed[sw.RouteID] = "the target must be an https address, like https://service.namespace.svc:8443"
+			continue
+		}
+		route, err := a.st.GetRoute(r.Context(), sw.RouteID)
+		if err != nil {
+			out.Failed[sw.RouteID] = "route not found"
+			continue
+		}
+		route.Upstream = sw.To
+		if _, err := a.saveRoute(r.Context(), actor, route); err != nil {
+			out.Failed[sw.RouteID] = err.Error()
+			continue
+		}
+		out.Switched = append(out.Switched, sw.RouteID)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
