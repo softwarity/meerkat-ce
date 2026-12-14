@@ -239,6 +239,11 @@
           "profile": "app-admin",
           "request": "GET /api/tenants/default/groups",
           "why": "community build: Application offers the single tenant's groups, members and rules to an application admin, and every /api/tenants/{id} call refuses them (root, owner or ADMIN member only): the screen is empty for the profile it is offered to (TEST-PLAN: to decide)"
+        },
+        {
+          "profile": "app-admin",
+          "request": "GET /api/tenants/default/member-groups",
+          "why": "community build: Application offers the single tenant's groups, members and rules to an application admin, and every /api/tenants/{id} call refuses them (root, owner or ADMIN member only): the screen is empty for the profile it is offered to (TEST-PLAN: to decide)"
         }
       ]
     },
