@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.34.3
+
+<!-- release: built=2026-12-14T16:13:48Z migrates=false -->
+
 - **The members' table costs one call, whatever the tenant's size.** Opening it read each member's groups in a call of its own, and ticking a whole column wrote once per member. It now reads every member's groups in one call (`GET /api/tenants/{id}/member-groups`) and gives or takes a group for a whole column in one write (`PUT /api/tenants/{id}/groups/{groupId}/members`, with `add` and `remove`). The write is one transaction: a refusal applies nothing, where a column could stay half ticked, and the audit trail keeps one entry for the column.
 - **Taking the platform's authorities is one call, and so is moving the routes to https.** The dialog under Domains & TLS sent one request per authority ticked, then two per route confirmed. Both are now a single call (`POST /api/trusted-authorities/platform/batch` with `refs`, `POST /api/trusted-authorities/https-switch` with `switches`): each item is applied or refused on its own, and the answer names the refused ones with their reason.
 
