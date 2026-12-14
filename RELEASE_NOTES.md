@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.35.0
+
+<!-- release: built=2026-12-14T16:41:38Z migrates=true -->
+- **This version migrates the database** (schema 118 to 119). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **An account can be known by several addresses.** A person's address at GitHub or in the company directory is often not the one their mail goes to here, and a first sign-in through such an authority found no account behind it. An account now carries **other addresses**, set by an application administrator on its Security page (`GET` and `PUT /api/users/{id}/emails`). They only recognise: the sign-in names the account, which still proves it is theirs before the two are joined, and no mail is ever sent to them. An address belongs to one account, as its own or as another one. The schema moves to 119 with a new table, nothing to migrate.
 
 ---
