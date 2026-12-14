@@ -248,7 +248,9 @@ export class MembersMatrixComponent {
   protected toggleAdmin(u: UserRow): void {
     const m = this.memberships().get(u.id);
     if (!m) return;
-    const { username, fullname, email, lastConnectionAt, ...membership } = m;
+    // Only what a membership IS goes back: the server refuses the fields the
+    // list adds about the account (its name, its own hours).
+    const { username, fullname, email, lastConnectionAt, accountHours, ...membership } = m;
     this.api.putMember({ ...membership, type: m.type === 'ADMIN' ? 'USER' : 'ADMIN' }).subscribe({
       next: (saved) =>
         this.memberships.update((map) => {

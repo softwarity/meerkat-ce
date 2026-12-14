@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **The admin badge of the members' table works again.** Clicking it to make a member a tenant administrator, or to take that away, was refused with `unknown field "accountHours"`: the table sent back a field the list adds about the account.
+
 ---
 
 ## 1.35.0
