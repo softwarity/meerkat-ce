@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.36.0
+
+<!-- release: built=2026-12-15T22:48:24Z migrates=false -->
+
 - **The page met at sign-in while services are substituted comes last, and is about the reader.** It was shown right after the password, before the tenant was chosen, and listed everything a developer's machine was serving. It now comes after the tenant and the group, and names only the services behind a route this sign-in may open; with none, it is not shown. The strip on the pages is unchanged and still names everything.
 - **What is typed in a group's or a member's drawer stays while others write.** These drawers read their object again whenever anybody changed a group or a membership of the tenant, and started over from the stored text each time: a name or a description being typed went back to what it was. What is typed now holds until it is saved, unless the very same field was saved by somebody else meanwhile. The working hours in the drawers of a group, a member and an account hold the same way. So does the form of an authority, which started over whenever anybody wrote to another one.
 - **A request the browser abandons no longer signs its session out.** When the gateway was reading a session from the database and the request was cancelled at that moment (a page moving on, a tab closed), the session was remembered as absent for five seconds: every request carrying its cookie was answered 401 meanwhile, and the console sent its operator back to the sign-in page. A read that did not finish now says nothing about the session.
