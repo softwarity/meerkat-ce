@@ -478,7 +478,8 @@ export class RoutesPageComponent {
         );
         this.replace(saved);
       },
-      error: () => this.snack.open($localize`:@@Request_failed:Request failed`, undefined, { duration: 3000 }),
+      // The server's own words: "Request failed" hid why a route would not pause.
+      error: (e) => this.snack.open(errorText(e), undefined, { duration: 6000 }),
     });
   }
 

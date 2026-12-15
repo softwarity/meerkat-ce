@@ -5,6 +5,7 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -539,13 +540,19 @@ func (a *API) saveRoute(ctx context.Context, actor store.User, route store.Route
 			}
 		}
 	}
-	if err := a.validateRoute(ctx, route); err != nil {
-		return route, invalidErr(err)
-	}
-	// The prior route (if any) so the audit tells a create from an update diff.
+	// The prior route (if any): the audit tells a create from an update diff,
+	// and what it already carried is not refused a second time.
 	old, hadRoute := store.Route{}, false
 	if prev, err := a.st.GetRoute(ctx, route.ID); err == nil {
 		old, hadRoute = prev, true
+	}
+	// Pausing is the one save nothing may refuse: a route a configuration
+	// brought over with something this gateway does not accept is the very
+	// route somebody needs to stop, and it was the one route nobody could.
+	if !(hadRoute && onlyPauses(old, route)) {
+		if err := a.validateRoute(ctx, route, old); err != nil {
+			return route, invalidErr(err)
+		}
 	}
 	// Endpoint audit is Enterprise (AUD-04). Refused only when the rules
 	// CHANGE: a route saved on the community image with rules a configuration
@@ -628,7 +635,10 @@ func isInvalid(err error) bool {
 // its $name references expanded (VAULT-01). Validating the raw form would
 // reject a perfectly good "upstream: $api-host"; validating the expansion also
 // catches a typo in a reference at save time rather than at reload time.
-func (a *API) validateRoute(ctx context.Context, route store.Route) error {
+//
+// prev is the route as it is stored, empty for a new one: what it already
+// names is kept (see knownFields).
+func (a *API) validateRoute(ctx context.Context, route, prev store.Route) error {
 	values, err := a.st.VaultValues(ctx, vault.ScopeInfra)
 	if err != nil {
 		return fmt.Errorf("vault unavailable: %w", err)
@@ -646,7 +656,20 @@ func (a *API) validateRoute(ctx context.Context, route store.Route) error {
 	if err := a.knownOIDCClient(ctx, expanded); err != nil {
 		return err
 	}
-	return a.knownFields(ctx, expanded)
+	return a.knownFields(ctx, expanded, prev)
+}
+
+// onlyPauses reports whether next is prev with nothing changed but the
+// switch, turned off. Compared as the JSON both are exchanged in: a body read
+// from the API and sent back says an empty list where the store holds none.
+func onlyPauses(prev, next store.Route) bool {
+	if next.Enabled || !prev.Enabled {
+		return false
+	}
+	prev.Enabled, prev.Rev = false, next.Rev
+	a, errA := json.Marshal(prev)
+	b, errB := json.Marshal(next)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 
 // knownFields refuses a route naming a custom identity field this installation
@@ -661,10 +684,20 @@ func (a *API) validateRoute(ctx context.Context, route store.Route) error {
 //
 // Here there is a store and a person, which is exactly where a typo should be
 // caught rather than discovered by a service that never received its header.
-func (a *API) knownFields(ctx context.Context, r store.Route) error {
+//
+// A name the stored route already carries is kept, like the rest of what a
+// configuration brought over: refused only when it is ADDED, so that such a
+// route stays saveable for everything else. It forwards nothing for that name.
+func (a *API) knownFields(ctx context.Context, r, prev store.Route) error {
 	defs := append(a.fieldDefs(ctx, store.SettingUserFields), a.fieldDefs(ctx, store.SettingTenantFields)...)
+	carried := map[string]bool{}
+	if prev.Identity != nil {
+		for _, at := range prev.Identity.Attributes {
+			carried[at.Field] = true
+		}
+	}
 	known := func(name string, builtin []string) error {
-		if slices.Contains(builtin, name) {
+		if slices.Contains(builtin, name) || carried[name] {
 			return nil
 		}
 		for _, f := range defs {

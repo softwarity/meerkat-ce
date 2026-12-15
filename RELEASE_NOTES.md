@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **A route can always be paused.** The switch of the routes' table sends the whole route back, and the gateway checked all of it again: a route a configuration brought over with an identity field this gateway does not define could no longer be paused, nor edited at all (`422`). Pausing is now refused by nothing the route already is, and a field the route already carried is kept on a save: only adding an unknown field is refused. The table also says why a save was refused, where it said "Request failed".
+
 ---
 
 ## 1.35.2

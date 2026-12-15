@@ -30,13 +30,13 @@ func TestARouteCannotForwardAFieldNobodyDefined(t *testing.T) {
 	}
 
 	// Built-ins pass with nothing defined at all.
-	if err := a.knownFields(ctx, route("email")); err != nil {
+	if err := a.knownFields(ctx, route("email"), store.Route{}); err != nil {
 		t.Fatalf("a built-in field was refused: %v", err)
 	}
 
 	// A custom name nobody defined is refused, and the refusal LISTS what is
 	// available - the answer to "then what may I forward?".
-	err := a.knownFields(ctx, route("employeeNumber"))
+	err := a.knownFields(ctx, route("employeeNumber"), store.Route{})
 	if err == nil {
 		t.Fatal("an undefined field was accepted")
 	}
@@ -50,10 +50,10 @@ func TestARouteCannotForwardAFieldNobodyDefined(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.knownFields(ctx, route("employeeNumber")); err != nil {
+	if err := a.knownFields(ctx, route("employeeNumber"), store.Route{}); err != nil {
 		t.Fatalf("a defined field was refused: %v", err)
 	}
-	err = a.knownFields(ctx, route("costCenter"))
+	err = a.knownFields(ctx, route("costCenter"), store.Route{})
 	if err == nil || !strings.Contains(err.Error(), "employeeNumber") {
 		t.Errorf("the refusal does not list the defined field: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestTenantFieldsAreEnterpriseAndDisjoint(t *testing.T) {
 	// And a route may name it.
 	r := store.Route{ID: "r", Name: "r", Enabled: true, Upstream: "http://svc:80",
 		Identity: &store.IdentityForward{Mechanism: "headers", Attributes: []store.IdentityAttr{{Field: "plan"}}}}
-	if err := f.api.knownFields(t.Context(), r); err != nil {
+	if err := f.api.knownFields(t.Context(), r, store.Route{}); err != nil {
 		t.Fatalf("a route could not name a tenant field: %v", err)
 	}
 }

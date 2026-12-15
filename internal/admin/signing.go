@@ -91,7 +91,7 @@ func (a *API) identityPreview(ctx context.Context, req identityPreviewRequest) (
 	// installation defines (MODEL-01), the engine accepts any name that COULD
 	// be one, and only the store knows which ones ARE. Asked here too, or a
 	// preview would happily draw a header for a field the save then refuses.
-	if err := a.knownFields(ctx, draft); err != nil {
+	if err := a.knownFields(ctx, draft, store.Route{}); err != nil {
 		return identityPreviewResponse{}, invalidErr(err)
 	}
 	res := identityPreviewResponse{Mechanism: cfg.Mechanism}

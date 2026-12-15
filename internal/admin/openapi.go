@@ -168,7 +168,7 @@ func (a *API) putRouteSecurity(w http.ResponseWriter, r *http.Request, actor sto
 
 	// Compile the whole route (predicates, filters, endpoint security) before
 	// persisting, so a bad policy is refused with the engine's precise error.
-	if err := a.validateRoute(r.Context(), route); err != nil {
+	if err := a.validateRoute(r.Context(), route, route); err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -225,7 +225,7 @@ func (a *API) putRouteRoleMap(w http.ResponseWriter, r *http.Request, actor stor
 	route.API = &api
 	// The route first, against the engine: a name it refuses must not leave
 	// roles created for a mapping that is never saved.
-	if err := a.validateRoute(r.Context(), route); err != nil {
+	if err := a.validateRoute(r.Context(), route, route); err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -325,7 +325,7 @@ func (a *API) putRouteAudit(w http.ResponseWriter, r *http.Request, actor store.
 		api.Audit = nil
 	}
 	route.API = &api
-	if err := a.validateRoute(r.Context(), route); err != nil {
+	if err := a.validateRoute(r.Context(), route, route); err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
