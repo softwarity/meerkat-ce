@@ -1,4 +1,7 @@
-import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { tap } from 'rxjs';
+import { LatestSave } from '../../shared/latest-save';
+import { draftOf } from '../../shared/draft-of';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -46,18 +49,13 @@ export class GroupEditorComponent {
   protected readonly exclusive = signal(false);
   protected readonly inheritedHours = signal<BusinessAccess>({ inherited: false });
 
-  protected readonly name = linkedSignal(() => this.group()?.name ?? '');
-  protected readonly description = linkedSignal(() => this.group()?.description ?? '');
-  protected readonly hours = linkedSignal<BusinessAccess>(() => this.group()?.businessAccess ?? { inherited: true });
+  protected readonly name = draftOf(() => this.group()?.name ?? '');
+  protected readonly description = draftOf(() => this.group()?.description ?? '');
+  protected readonly hours = draftOf<BusinessAccess>(() => this.group()?.businessAccess ?? { inherited: true });
 
   protected readonly dirty = computed(() => {
     const g = this.group();
-    return (
-      !!g &&
-      (this.name().trim() !== g.name ||
-        this.description().trim() !== (g.description ?? '') ||
-        JSON.stringify(this.hours()) !== JSON.stringify(g.businessAccess ?? { inherited: true }))
-    );
+    return !!g && (this.name().trim() !== g.name || this.description().trim() !== (g.description ?? ''));
   });
 
   protected readonly saving = signal(false);
@@ -97,7 +95,6 @@ export class GroupEditorComponent {
         name: this.name().trim(),
         description: this.description().trim(),
         roles: g.roles ?? [],
-        businessAccess: this.hours(),
       })
       .subscribe({
         next: (saved) => {
@@ -109,6 +106,24 @@ export class GroupEditorComponent {
           this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`));
         },
       });
+  }
+
+  // The hours save themselves, at the end of each change, and only
+  // themselves: the group as stored with the new hours.
+  private readonly hoursSave = new LatestSave();
+
+  protected saveHours(): void {
+    this.hoursSave.run(() => {
+      const g = this.group();
+      if (!g) return null;
+      this.error.set('');
+      return this.api.updateGroup({ ...g, roles: g.roles ?? [], businessAccess: this.hours() }).pipe(
+        tap({
+          next: (saved) => this.group.set(saved),
+          error: (e) => this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`)),
+        }),
+      );
+    });
   }
 
   // Confirmed, then gone: the matrices hear of it on the live channel, and the

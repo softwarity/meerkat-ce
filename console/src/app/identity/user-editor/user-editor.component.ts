@@ -1,4 +1,7 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { Component, computed, inject, input, model, output } from '@angular/core';
+import { tap } from 'rxjs';
+import { LatestSave } from '../../shared/latest-save';
+import { draftOf } from '../../shared/draft-of';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -87,17 +90,22 @@ export class UserEditorComponent {
 
   protected readonly isMe = () => this.user().id === this.meId();
 
-  // The account's own hours, edited here and saved on the button: the grid
-  // emits on every keystroke, and each one is not a decision.
-  protected readonly hours = linkedSignal<BusinessAccess>(
-    () => this.user().businessAccess ?? { inherited: true },
-  );
-  protected readonly hoursDirty = computed(
-    () => JSON.stringify(this.hours()) !== JSON.stringify(this.user().businessAccess ?? { inherited: true }),
-  );
+  // The account's own hours, edited here and saved when a change is done:
+  // a drag emits at every step, and each one is not a decision.
+  protected readonly hours = draftOf<BusinessAccess>(() => this.user().businessAccess ?? { inherited: true });
+  // Saved at the end of each change, with no button, one request at a time.
+  private readonly hoursSave = new LatestSave();
 
   protected saveHours(): void {
-    this.apply({ ...this.user(), businessAccess: this.hours() });
+    this.hoursSave.run(() =>
+      this.api.updateUser({ ...this.user(), businessAccess: this.hours() }).pipe(
+        tap({
+          next: (fresh) => this.saved.emit(fresh),
+          // Refused: the stored account again, so the hours snap back.
+          error: () => this.saved.emit(this.user()),
+        }),
+      ),
+    );
   }
 
   protected setMfa(mfaRequired: string): void {

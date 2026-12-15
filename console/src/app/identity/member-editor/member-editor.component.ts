@@ -1,4 +1,7 @@
-import { Component, computed, effect, inject, input, linkedSignal, model, signal, WritableSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, signal, WritableSignal } from '@angular/core';
+import { tap } from 'rxjs';
+import { LatestSave } from '../../shared/latest-save';
+import { draftOf } from '../../shared/draft-of';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
@@ -84,17 +87,14 @@ export class MemberEditorComponent {
   // The fields the tenant defines for its members, and this member's values,
   // saved on the button like the hours.
   protected readonly memberFields = signal<UserFieldDef[]>([]);
-  protected readonly values = linkedSignal<Record<string, string>>(() => this.member()?.fields ?? {});
+  protected readonly values = draftOf<Record<string, string>>(() => this.member()?.fields ?? {});
   protected readonly valuesDirty = computed(
     () => JSON.stringify(sorted(this.values())) !== JSON.stringify(sorted(this.member()?.fields ?? {})),
   );
 
   // The member's own hours, saved on the button: the grid emits on every
   // keystroke, and each one is not a decision.
-  protected readonly hours = linkedSignal<BusinessAccess>(() => this.member()?.businessAccess ?? { inherited: true });
-  protected readonly hoursDirty = computed(
-    () => JSON.stringify(this.hours()) !== JSON.stringify(this.member()?.businessAccess ?? { inherited: true }),
-  );
+  protected readonly hours = draftOf<BusinessAccess>(() => this.member()?.businessAccess ?? { inherited: true });
 
   // What "inherited" shows and seeds an override from: the next level that
   // sets hours - the account's own, else the organisation's, else the
@@ -159,8 +159,22 @@ export class MemberEditorComponent {
   // Each form says its own refusal, under itself.
   protected readonly fieldsError = signal('');
 
+  // Saved at the end of each change, with no button, one request at a time.
+  private readonly hoursSave = new LatestSave();
+
   protected saveHours(): void {
-    this.put({ businessAccess: this.hours() }, this.error);
+    this.hoursSave.run(() => {
+      const m = this.member();
+      if (!m || this.loadError()) return null;
+      const { username, fullname, email, lastConnectionAt, accountHours, ...membership } = m;
+      this.error.set('');
+      return this.api.putMember({ ...membership, businessAccess: this.hours() }).pipe(
+        tap({
+          next: () => this.load(this.tenantId(), this.userId()),
+          error: (e) => this.error.set(errorText(e, $localize`:@@Save_failed:Save failed`)),
+        }),
+      );
+    });
   }
 
   protected saveFields(): void {

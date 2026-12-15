@@ -111,18 +111,26 @@
   </div>
 }
 
-<h3 class="sub">
-  <ng-container i18n="@@Working_hours">Working hours</ng-container>
-  <app-ee-lock
-    feature="business-hours"
-    i18n-why="@@Working_hours_ee_why"
-    why="Allow access only during set hours, for everyone or per person."
+<!-- Framed like the application's own hours, on its General screen: the same
+     thing one level down. Saved at the end of each change, with no button -
+     the Save above is for the fields of the form. -->
+<mat-card appearance="outlined" class="hours" ee-feature="business-hours">
+  <h3>
+    <ng-container i18n="@@Working_hours">Working hours</ng-container>
+    <app-ee-lock
+      feature="business-hours"
+      i18n-why="@@Working_hours_ee_why"
+      why="Allow access only during set hours, for everyone or per person."
+    />
+  </h3>
+  <p class="hint text-muted" i18n="@@Working_hours_tenant_hint">
+    For everyone signing in to this tenant, unless a group, a member or the account has hours of its own.
+  </p>
+  <app-business-access-form
+    [value]="businessAccess()"
+    [inherited]="globalBusinessAccess()"
+    (valueChange)="businessAccess.set($event)"
+    (committed)="saveHours()"
   />
-</h3>
-<app-business-access-form
-  ee-feature="business-hours"
-  [value]="businessAccess()"
-  [inherited]="globalBusinessAccess()"
-  (valueChange)="businessAccess.set($event)"
-/>
+</mat-card>
 </div>

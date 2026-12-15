@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -461,6 +462,19 @@ func (m *Manager) Resolve(ctx context.Context, r *http.Request) (store.Session, 
 	}
 
 	sess, err := m.st.GetSession(ctx, th)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		// The database did not ANSWER: the request was abandoned while it was
+		// asked (a page navigated away), or the read failed. That says nothing
+		// about the session, so nothing is remembered - remembering "absent"
+		// here signed a live session out for a whole cache window, for every
+		// request carrying its cookie, because one of them was cancelled. What
+		// was last read still stands when there is something: a revocation
+		// would have dropped it.
+		if hit && !entry.invalid && now.Unix() < entry.sess.ExpiresAt {
+			return entry.sess, nil
+		}
+		return store.Session{}, ErrNoSession
+	}
 	if err != nil || sess.Plane != m.plane {
 		// Unknown token OR a token from the other plane (a copied cookie):
 		// both answer exactly "no session".

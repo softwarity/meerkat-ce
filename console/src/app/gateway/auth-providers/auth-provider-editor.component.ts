@@ -179,9 +179,20 @@ export class AuthProviderEditorComponent {
     return { holder: 'authprovider', id: this.id().trim(), field };
   }
 
+  // What the form was last seeded from, as stored.
+  private seededFrom: string | undefined;
+
   constructor() {
     effect(() => {
       const p = this.provider();
+      // The list behind this drawer is read again whenever anybody writes to
+      // an authority, and hands over a new object each time, equal or not:
+      // seeding the form from it threw away what was being typed here because
+      // somebody switched another authority on. Seeded again only when what
+      // is STORED for this one has changed.
+      const stored = JSON.stringify(p);
+      if (stored === this.seededFrom) return;
+      this.seededFrom = stored;
       this.id.set(p?.id ?? '');
       // This editor configures a THIRD PARTY. The local accounts have nothing
       // to configure and their row opens nothing, so they never land here.

@@ -204,3 +204,39 @@ func TestPurgeExpired(t *testing.T) {
 		t.Fatalf("second purge removed %d", n)
 	}
 }
+
+// A request abandoned while the database is asked about its session (a page
+// that navigates away) says nothing about the session. Remembering it as
+// absent signed the session out for a whole cache window, for every request
+// carrying the cookie: an operator was sent to the sign-in page because a tab
+// had moved on.
+func TestAnAbandonedReadDoesNotSignTheSessionOut(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	clock := &now
+	m, _ := setup(t, WithCacheTTL(5*time.Second), WithClock(func() time.Time { return *clock }))
+	c := issue(t, m)
+	if _, err := m.Resolve(context.Background(), requestWith(c)); err != nil {
+		t.Fatalf("the session does not resolve: %v", err)
+	}
+	// Past the cache window, the next request is cancelled before the
+	// database answers.
+	*clock = clock.Add(6 * time.Second)
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := m.Resolve(gone, requestWith(c)); err != nil {
+		t.Errorf("the abandoned request itself: %v, want what was last read", err)
+	}
+	if _, err := m.Resolve(context.Background(), requestWith(c)); err != nil {
+		t.Errorf("the request after an abandoned one: %v, want the session", err)
+	}
+
+	// With nothing read before, the abandoned request has no session - and
+	// the next one still finds it.
+	m.Forget(hashToken(c.Value))
+	if _, err := m.Resolve(gone, requestWith(c)); err == nil {
+		t.Error("an abandoned first read answered a session nobody read")
+	}
+	if _, err := m.Resolve(context.Background(), requestWith(c)); err != nil {
+		t.Errorf("the request after an abandoned first read: %v, want the session", err)
+	}
+}

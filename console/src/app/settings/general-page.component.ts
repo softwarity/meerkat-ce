@@ -4,7 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
+import { LatestSave } from '../shared/latest-save';
 import { ApiService, BusinessAccess, Settings } from '../api.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -47,7 +48,6 @@ export class GeneralPageComponent {
   // Settings that could not be read are not blank ones: the form stays away,
   // or saving it would write the blanks over the real hours.
   protected readonly loadError = signal('');
-  protected readonly saving = signal(false);
   protected readonly switching = signal(false);
   protected readonly multiTenant = this.me.multiTenant;
   private readonly settings = signal<Settings | null>(null);
@@ -89,27 +89,20 @@ export class GeneralPageComponent {
     this.load();
   }
 
+  // The hours save themselves, at the end of each change: no button.
+  private readonly hoursSave = new LatestSave();
+
   protected save(): void {
-    const s = this.settings();
-    if (!s || this.loadError()) return;
-    this.saving.set(true);
-    this.api
-      .updateSettings({ businessAccess: { ...this.businessAccess(), inherited: false } })
-      .subscribe({
-        next: (saved) => {
-          this.settings.set(saved);
-          this.saving.set(false);
-          this.snack.open($localize`:@@Settings_saved:Settings saved`, undefined, { duration: 2500 });
-        },
-        error: (err: unknown) => {
-          this.saving.set(false);
-          this.snack.open(
-            errorText(err, $localize`:@@Save_failed:Save failed`),
-            undefined,
-            { duration: 4000 },
-          );
-        },
-      });
+    this.hoursSave.run(() => {
+      if (!this.settings() || this.loadError()) return null;
+      return this.api.updateSettings({ businessAccess: { ...this.businessAccess(), inherited: false } }).pipe(
+        tap({
+          next: (saved) => this.settings.set(saved),
+          error: (err: unknown) =>
+            this.snack.open(errorText(err, $localize`:@@Save_failed:Save failed`), undefined, { duration: 4000 }),
+        }),
+      );
+    });
   }
 
   // Switching the shape of the installation. Going DOWN is the dangerous

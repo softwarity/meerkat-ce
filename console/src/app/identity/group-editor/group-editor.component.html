@@ -44,6 +44,7 @@
           [value]="hours()"
           [inherited]="inheritedHours()"
           (valueChange)="hours.set($event)"
+          (committed)="saveHours()"
         />
       </section>
     }

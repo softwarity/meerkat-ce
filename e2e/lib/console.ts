@@ -38,7 +38,15 @@ export function watchErrors(page: Page): string[] {
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(`console: ${m.text()}`);
   });
   page.on('response', (r) => {
-    if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.request().method()} ${new URL(r.url()).pathname}`);
+    if (r.status() < 400) return;
+    const method = r.request().method();
+    const path = new URL(r.url()).pathname;
+    // The routes screen reads ONE route again when the live channel says it
+    // was saved, and the specs running beside this one delete theirs: gone
+    // between the write and the read, which the screen answers by reading the
+    // list. Not this page's error.
+    if (r.status() === 404 && method === 'GET' && /^\/api\/routes\/[^/]+$/.test(path)) return;
+    errors.push(`http ${r.status()}: ${method} ${path}`);
   });
   return errors;
 }

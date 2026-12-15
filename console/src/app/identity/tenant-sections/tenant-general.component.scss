@@ -82,3 +82,18 @@
     line-height: 1.5;
   }
 }
+
+// The hours, framed like the application's on its General screen.
+.hours {
+  margin-top: 24px;
+  padding: 16px 20px;
+}
+.hours h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.hours .hint {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+}

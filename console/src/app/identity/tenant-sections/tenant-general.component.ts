@@ -1,4 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { tap } from 'rxjs';
+import { LatestSave } from '../../shared/latest-save';
+import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { EeLockComponent } from '../../shared/ee-lock.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -28,6 +31,7 @@ import { errorText } from '../../shared/http-error';
     EeLockComponent,
     ZonedDatePipe,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -104,7 +108,6 @@ export class TenantGeneralComponent {
       this.description().trim() !== t.description ||
       this.restricted() !== !!t.restricted ||
       this.groupMode() !== (t.groupMode || 'MULTIPLE') ||
-      JSON.stringify(this.businessAccess()) !== JSON.stringify(t.businessAccess) ||
       JSON.stringify(sorted(this.fields())) !== JSON.stringify(sorted(t.fields ?? {})) ||
       JSON.stringify(this.ownFields()) !== JSON.stringify(t.ownFields ?? []) ||
       JSON.stringify(sorted(this.ownValues())) !== JSON.stringify(sorted(t.ownValues ?? {})) ||
@@ -121,12 +124,18 @@ export class TenantGeneralComponent {
   private seed(): void {
     const t = this.scope.tenant();
     if (!t) return;
+    this.businessAccess.set(t.businessAccess);
+    // The hours just saved themselves: what is being typed in the form above
+    // is not theirs to throw away.
+    if (this.hoursOnly) {
+      this.hoursOnly = false;
+      return;
+    }
     this.name.set(t.name);
     this.enabled.set(t.enabled);
     this.description.set(t.description);
     this.restricted.set(!!t.restricted);
     this.groupMode.set(t.groupMode || 'MULTIPLE');
-    this.businessAccess.set(t.businessAccess);
     this.fields.set(t.fields ?? {});
     this.ownFields.set(t.ownFields ?? []);
     this.ownValues.set(t.ownValues ?? {});
@@ -136,6 +145,29 @@ export class TenantGeneralComponent {
   // Drops what was typed since the last save.
   protected cancel(): void {
     this.seed();
+  }
+
+  // The hours save themselves, at the end of each change, and ONLY themselves:
+  // the tenant as stored with the new hours, so a name being typed above is
+  // neither saved nor lost.
+  private readonly hoursSave = new LatestSave();
+  private hoursOnly = false;
+
+  protected saveHours(): void {
+    this.hoursSave.run(() => {
+      const t = this.scope.tenant();
+      if (!t) return null;
+      return this.api.updateTenant({ ...t, businessAccess: this.businessAccess() }).pipe(
+        tap({
+          next: (saved) => {
+            this.hoursOnly = true;
+            this.scope.tenant.set(saved);
+            this.tenants.replace(saved);
+          },
+          error: (err) => this.snack.open(errorText(err), undefined, { duration: 4000 }),
+        }),
+      );
+    });
   }
 
   protected save(): void {
@@ -150,7 +182,6 @@ export class TenantGeneralComponent {
         description: this.description().trim(),
         restricted: this.restricted(),
         groupMode: this.groupMode(),
-        businessAccess: this.businessAccess(),
         fields: this.fields(),
         ownFields: this.ownFields(),
         ownValues: this.ownValues(),

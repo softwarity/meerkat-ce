@@ -2,11 +2,11 @@
   <div class="row dates">
     <mat-form-field>
       <mat-label i18n="@@Access_from">Access from</mat-label>
-      <input matInput type="date" [value]="value().dateFrom ?? ''" (input)="patchDate('dateFrom', $any($event.target).value)" />
+      <input matInput type="date" [value]="value().dateFrom ?? ''" (change)="patchDate('dateFrom', $any($event.target).value)" />
     </mat-form-field>
     <mat-form-field>
       <mat-label i18n="@@Access_until">Access until</mat-label>
-      <input matInput type="date" [value]="value().dateTo ?? ''" (input)="patchDate('dateTo', $any($event.target).value)" />
+      <input matInput type="date" [value]="value().dateTo ?? ''" (change)="patchDate('dateTo', $any($event.target).value)" />
     </mat-form-field>
   </div>
 }
@@ -37,51 +37,39 @@
   <!-- One row per day, first day of week from the locale. -->
   @for (d of weekDays; track d) {
     <div class="day-row" [class.closed]="rangesFor(d).length === 0">
-      <mat-checkbox class="day-name" [checked]="rangesFor(d).length > 0" (change)="toggleDay(d, $event.checked)">
-        {{ dayLabel(d) }}
-      </mat-checkbox>
+      <span class="day-name">{{ dayLabel(d) }}</span>
       <div class="ranges">
-        @for (r of rangesFor(d); track $index; let first = $first; let last = $last) {
-          <div class="range">
-            <mat-form-field subscriptSizing="dynamic">
-              <mat-label i18n="@@From">From</mat-label>
-              <input matInput type="time" [value]="r.from" (input)="patchRange(r, 'from', $any($event.target).value)" />
-            </mat-form-field>
-            <mat-form-field subscriptSizing="dynamic">
-              <mat-label i18n="@@To">To</mat-label>
-              <input matInput type="time" [value]="r.to" (input)="patchRange(r, 'to', $any($event.target).value)" />
-            </mat-form-field>
-            @if (!first) {
-              <button
-                matIconButton
-                type="button"
-                (click)="removeRange(r)"
-                i18n-matTooltip="@@Remove_range"
-                matTooltip="Remove range"
-                i18n-aria-label="@@Remove_range"
-                aria-label="Remove range"
-              >
-                <mat-icon>close</mat-icon>
-              </button>
-            }
-            @if (last) {
-              <button
-                matIconButton
-                type="button"
-                (click)="addRange(d)"
-                i18n-matTooltip="@@Add_range"
-                matTooltip="Add range"
-                i18n-aria-label="@@Add_range"
-                aria-label="Add range"
-              >
-                <mat-icon>add</mat-icon>
-              </button>
-            }
-            <span class="utc-hint">{{ utcHint(r) }}</span>
-          </div>
-        } @empty {
-          <span class="closed-hint" i18n="@@Closed">Closed</span>
-        }
+        <!-- One track for the day, midnight to midnight, there even when the
+             day is closed: click the free track to add a range, drag an end to
+             set it, its body to move it, drag it off (or Delete) to remove
+             it. A day with no range left is closed. Away means two lines away:
+             the next day's line is one, and a drag that wanders onto it is
+             not somebody removing the range. -->
+        <range-slider
+          editable
+          collision="push"
+          [min]="0"
+          [max]="1440"
+          [step]="15"
+          [minDistance]="15"
+          [newRangeWidth]="120"
+          [minRanges]="0"
+          [removeDistance]="96"
+          [ticks]="360"
+          [displayWith]="clock"
+          [value]="minutesFor(d)"
+          (valueChange)="setRanges(d, $event)"
+          (changeEnd)="commit()"
+          [attr.aria-label]="dayLabel(d)"
+        />
+        <span class="summary">
+          @if (rangesFor(d).length) {
+            <span>{{ summary(d) }}</span>
+            <span class="utc-hint">{{ utcSummary(d) }}</span>
+          } @else {
+            <span class="closed-hint" i18n="@@Closed">Closed</span>
+          }
+        </span>
       </div>
     </div>
   }

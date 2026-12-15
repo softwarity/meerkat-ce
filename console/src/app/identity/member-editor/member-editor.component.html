@@ -93,15 +93,11 @@
           [inherited]="above()"
           withDates
           (valueChange)="hours.set($event)"
+          (committed)="saveHours()"
         />
         @if (error()) {
           <p class="error">{{ error() }}</p>
         }
-        <div class="actions">
-          <button matButton="filled" [disabled]="!hoursDirty() || saving()" (click)="saveHours()" i18n="@@Save">
-            Save
-          </button>
-        </div>
       </section>
 
       <!-- The devices this member paired in this tenant: removing one signs

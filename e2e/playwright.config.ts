@@ -34,7 +34,7 @@ export default defineConfig({
       use: { browserName: 'chromium' },
       dependencies: ['setup'],
       testMatch: /tests\/.*\.spec\.ts/,
-      testIgnore: [/tests\/tenancy\.spec\.ts/, /tests\/portal\.spec\.ts/, /tests\/oidc-provider\.spec\.ts/, /tests\/user-flows\.spec\.ts/, /tests\/tls-doors\.spec\.ts/, /tests\/services-apis\.spec\.ts/],
+      testIgnore: [/tests\/tenancy\.spec\.ts/, /tests\/portal\.spec\.ts/, /tests\/oidc-provider\.spec\.ts/, /tests\/user-flows\.spec\.ts/, /tests\/tls-doors\.spec\.ts/, /tests\/services-apis\.spec\.ts/, /tests\/model-fields\.spec\.ts/],
     },
     // Domains & TLS gives the application plane a public name for a moment,
     // and the first public name is the issuer the WHOLE gateway signs with: a
@@ -91,6 +91,15 @@ export default defineConfig({
       use: { browserName: 'chromium' },
       dependencies: ['user-flows'],
       testMatch: /tests\/services-apis\.spec\.ts/,
+    },
+    {
+      // The field model: a field defined is ticked on every route that
+      // forwards the identity, a field retired leaves them all. Each write
+      // rewrites the routes of whatever runs beside it, so nothing does.
+      name: 'model-fields',
+      use: { browserName: 'chromium' },
+      dependencies: ['services-apis'],
+      testMatch: /tests\/model-fields\.spec\.ts/,
     },
   ],
   webServer: [

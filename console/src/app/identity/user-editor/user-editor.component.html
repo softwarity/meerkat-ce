@@ -64,10 +64,8 @@
             i18n-inheritText="@@No_hours_of_its_own"
             inheritText="No hours of its own"
             (valueChange)="hours.set($event)"
+            (committed)="saveHours()"
           />
-          <div class="actions">
-            <button matButton="filled" [disabled]="!hoursDirty()" (click)="saveHours()" i18n="@@Save">Save</button>
-          </div>
         </section>
 
         <mat-divider />

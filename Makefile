@@ -8,7 +8,7 @@ LDFLAGS := -s -w \
 	-X $(MODULE)/internal/version.Commit=$(COMMIT) \
 	-X $(MODULE)/internal/version.Date=$(DATE)
 
-.PHONY: plug build build-ee ui telemetry dev dev-ce test test-ee test-pg bench lint fmt vet clean ldap-up ldap-down ldap-test pg-up pg-down capture-docs
+.PHONY: prepush plug build build-ee ui telemetry dev dev-ce test test-ee test-pg bench lint fmt vet clean ldap-up ldap-down ldap-test pg-up pg-down capture-docs
 
 # Hot-reload dev loop: rebuilds and restarts the gateway on every .go save.
 # Requires air (once): go install github.com/air-verse/air@latest
@@ -92,6 +92,23 @@ plug:
 
 lint:
 	golangci-lint run
+
+# Everything the two CIs decide a push on, in one command and in the order that
+# fails soonest: formatting, lint, both Go suites, then the integration suite
+# against BOTH products. The community run is the one nobody thinks of from a
+# tree that has ee/, and it is the one a screen's new request turns red (a
+# refusal the community profiles meet and e2e/screens.json does not know yet).
+# Stops at the first failure and says which step: read the output, a command
+# whose output is thrown away has not been run.
+prepush:
+	@unformatted="$$(gofmt -l .)"; test -z "$$unformatted" || { echo "$$unformatted"; echo "gofmt: the files above are not formatted (make fmt)"; exit 1; }
+	golangci-lint run
+	go test ./...
+	go test -tags ee ./...
+	cd console && npx ng build
+	cd e2e && npx tsc --noEmit
+	cd e2e && npx playwright test
+	cd e2e && E2E_EDITION=ce npx playwright test
 
 fmt:
 	gofmt -l -w .
