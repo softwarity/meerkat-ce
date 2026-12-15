@@ -42,9 +42,9 @@
         <!-- One track for the day, midnight to midnight, there even when the
              day is closed: click the free track to add a range, drag an end to
              set it, its body to move it, drag it off (or Delete) to remove
-             it. A day with no range left is closed. Away means two lines away:
-             the next day's line is one, and a drag that wanders onto it is
-             not somebody removing the range. -->
+             it. A day with no range left is closed. Away is out of the day's
+             line: a short gesture, since removing a range is as common here
+             as adding one. -->
         <range-slider
           editable
           collision="push"
@@ -54,7 +54,7 @@
           [minDistance]="15"
           [newRangeWidth]="120"
           [minRanges]="0"
-          [removeDistance]="96"
+          [removeDistance]="0"
           [ticks]="360"
           [displayWith]="clock"
           [value]="minutesFor(d)"

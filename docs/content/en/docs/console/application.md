@@ -13,10 +13,13 @@ the whole application, and writing to them takes the `app admin` capability (or
 
 ## General
 
-![The General screen: the tenants switch and the weekly working-hours grid](img/console/general.webp)
+![The General screen: the tenants switch and the working hours, one track per day](img/console/general.webp)
 
-The switch, then the working hours: a time zone and one line per day, each
-with its own window and a + to add a second one.
+The switch, then the working hours: a time zone and one track per day, from
+midnight to midnight. Click a track to add a range, drag an end to set it or its
+body to move it, by the quarter of an hour; drag a range off its line, or press
+Delete, to remove it. A day with no range is closed. What is set is written in
+text beside the track, with its equivalent in UTC.
 
 A statement about what this installation **is**, and one access window.
 
@@ -90,8 +93,10 @@ each have their own Save, enabled once something in them changed.
 
 ## Traps
 
-- **General saves on the button, its switch does not.** The tenant mode
-  takes effect on the click; the working hours wait for Save.
+- **Nothing on General waits for a button.** The tenant mode takes effect on
+  the click, and the working hours are saved when a change is done: a range let
+  go of, a time zone picked. The same holds wherever hours are set, on a tenant,
+  a group, a member or an account.
 - **Languages are the applications', not the console's.** The console is
   English only, and what the built-in pages offer comes from the routes.
 - **An empty password policy accepts anything**, however short. The screen says

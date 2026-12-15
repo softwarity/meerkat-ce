@@ -12,10 +12,14 @@ entière, et il faut la capacité `app admin` (ou `root`) pour y écrire.
 
 ## General
 
-![L'écran General : l'interrupteur des tenants et la grille hebdomadaire des heures ouvrées](img/console/general.webp)
+![L'écran General : l'interrupteur des tenants et les heures ouvrées, une piste par jour](img/console/general.webp)
 
-L'interrupteur, puis les heures ouvrées : un fuseau horaire et une ligne par
-jour, chacune avec sa plage horaire et un + pour en ajouter une seconde.
+L'interrupteur, puis les heures ouvrées : un fuseau horaire et une piste par
+jour, de minuit à minuit. Un clic sur une piste ajoute une plage ; on règle une
+plage en tirant une de ses extrémités, on la déplace en tirant son corps, au
+quart d'heure ; on la retire en la sortant de sa ligne ou avec Suppr. Un jour
+sans plage est fermé. Ce qui est réglé s'écrit en texte à côté de la piste,
+avec son équivalent en UTC.
 
 Une déclaration sur ce que cette installation **est**, et une plage d'accès.
 
@@ -99,8 +103,10 @@ quelque chose y a changé.
 
 ## Pièges
 
-- **General enregistre avec le bouton, mais pas son interrupteur.** Le mode
-  mono ou multi-tenant prend effet dès le clic ; les heures ouvrées attendent Save.
+- **Rien, sur General, n'attend un bouton.** Le mode mono ou multi-tenant prend
+  effet dès le clic, et les heures ouvrées s'enregistrent dès qu'un changement
+  est terminé : une plage lâchée, un fuseau choisi. Il en va de même partout où
+  des heures se règlent, sur un tenant, un groupe, un membre ou un compte.
 - **Les langues sont celles des applications, pas celles de la console.** La console
   n'existe qu'en anglais, et ce que proposent les pages intégrées vient des routes.
 - **Une politique de mots de passe vide accepte n'importe quoi**, même un mot de passe
