@@ -295,3 +295,43 @@ func TestComposeResultIsAConfiguration(t *testing.T) {
 		t.Errorf("read back: %d routes, %d roles, want 4 and 4", len(back.Routes), len(back.Roles))
 	}
 }
+
+// A setting is not always an object: the fields an installation defines are a
+// list, a switch is a boolean. Reading every setting as an object dropped the
+// others without a word, and a composed configuration lost its field
+// definitions while its routes went on naming them.
+func TestComposeKeepsTheSettingsThatAreNotObjects(t *testing.T) {
+	left, right := composeSides()
+	left.Settings[store.SettingTenantFields] = json.RawMessage(`[{"name":"territory","kind":"text"}]`)
+	left.Settings[store.SettingIssuesEnabled] = json.RawMessage(`true`)
+	right.Settings[store.SettingTenantFields] = json.RawMessage(`[{"name":"territory","kind":"text"},{"name":"flightMode","kind":"text"}]`)
+	right.Settings[store.SettingUserFields] = json.RawMessage(`[{"name":"employeeNumber","kind":"text"}]`)
+
+	// Nothing picked: the left side.
+	doc, _, err := Compose(left, right, Recipe{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		store.SettingTenantFields:  `[{"kind":"text","name":"territory"}]`,
+		store.SettingIssuesEnabled: `true`,
+	} {
+		if got := string(doc.Settings[key]); got != want {
+			t.Errorf("%s = %s, want %s", key, got, want)
+		}
+	}
+	// The right side's, when the recipe says so.
+	doc, _, err = Compose(left, right, Recipe{Picks: []Pick{
+		{Path: "setting:" + store.SettingTenantFields, From: "right"},
+		{Path: "setting:" + store.SettingUserFields, From: "right"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(doc.Settings[store.SettingTenantFields]); !strings.Contains(got, "flightMode") {
+		t.Errorf("the right side's tenant fields were not taken: %s", got)
+	}
+	if got := string(doc.Settings[store.SettingUserFields]); !strings.Contains(got, "employeeNumber") {
+		t.Errorf("the right side's account fields were not taken: %s", got)
+	}
+}

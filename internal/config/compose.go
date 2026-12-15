@@ -250,7 +250,11 @@ func newSides(doc *Document) *sideDoc {
 				objs.put(objectID(o, i), o)
 			}
 		case kind == "setting":
-			var m map[string]map[string]any
+			// A setting is whatever JSON it is: an object most of the time, a
+			// list for the fields an installation defines, a boolean for a
+			// switch. Read as objects only, the others were dropped without a
+			// word and a composed document lost its field definitions.
+			var m map[string]any
 			_ = decodeNumbers(raw, &m)
 			keys := make([]string, 0, len(m))
 			for k := range m {
@@ -258,7 +262,7 @@ func newSides(doc *Document) *sideDoc {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				objs.put(k, m[k])
+				objs.put(k, settingObject(m[k]))
 			}
 		default:
 			var o map[string]any
@@ -716,7 +720,7 @@ func (c *composer) document(left, right *Document) (*Document, error) {
 		case "setting":
 			m := map[string]any{}
 			for _, id := range objs.ids {
-				m[id] = objs.byID[id]
+				m[id] = settingValue(objs.byID[id])
 			}
 			out[section] = m
 		case "mailRelay":
@@ -764,6 +768,29 @@ func (c *composer) document(left, right *Document) (*Document, error) {
 }
 
 // ── JSON helpers ─────────────────────────────────────────────────────────────
+
+// wholeSetting is the one key of the object that stands for a setting which is
+// not an object itself. Not a name a setting could have: JSON keys of ours
+// never start with a space.
+const wholeSetting = " value"
+
+// settingObject is a setting as the composition handles everything, an
+// object: itself when it is one, wrapped when it is a list or a scalar - which
+// is then taken from a side whole, there being no field to pick in it.
+func settingObject(v any) map[string]any {
+	if o, ok := v.(map[string]any); ok {
+		return o
+	}
+	return map[string]any{wholeSetting: v}
+}
+
+// settingValue is the setting back as it is written.
+func settingValue(o map[string]any) any {
+	if v, wrapped := o[wholeSetting]; wrapped && len(o) == 1 {
+		return v
+	}
+	return o
+}
 
 func cloneObject(o map[string]any) map[string]any {
 	if o == nil {
