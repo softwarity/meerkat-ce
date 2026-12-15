@@ -349,11 +349,17 @@ for gw in $ONLY; do
   # The reference proxies and nothing else: it has no credential to check and
   # no limit to count, which is the point of it.
   if [ -n "$auth_scenario" ]; then
+    # The limit BEFORE the authentication, for every product: a delegated check
+    # (Traefik's ForwardAuth) opens a connection to the upstream per request,
+    # and at full load it leaves the container short of ports for a while.
+    # Measured right after it, the limit answered errors for one request in a
+    # hundred on some runners, and the whole run was refused for a figure that
+    # said nothing about the limit. Last, that run disturbs nothing.
+    measure "$gw" "$name" "$port" limit /limit/bench ""
     measure "$gw" "$name" "$port" "$auth_scenario" /auth/bench "$auth_header"
     if [ "$gw" = meerkat ]; then
       measure "$gw" "$name" "$port" auth-jwt /auth-jwt/bench "$auth_header"
     fi
-    measure "$gw" "$name" "$port" limit /limit/bench ""
   fi
 
   docker rm -f "$name" >/dev/null
