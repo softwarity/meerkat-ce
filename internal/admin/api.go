@@ -549,7 +549,7 @@ func (a *API) saveRoute(ctx context.Context, actor store.User, route store.Route
 	// Pausing is the one save nothing may refuse: a route a configuration
 	// brought over with something this gateway does not accept is the very
 	// route somebody needs to stop, and it was the one route nobody could.
-	if !(hadRoute && onlyPauses(old, route)) {
+	if !hadRoute || !onlyPauses(old, route) {
 		if err := a.validateRoute(ctx, route, old); err != nil {
 			return route, invalidErr(err)
 		}
