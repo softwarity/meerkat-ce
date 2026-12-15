@@ -176,7 +176,7 @@ func (h *Handler) doSelectGroup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.boundSession(w, r, until)
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	h.arrive(w, r, next)
 }
 
 func (h *Handler) renderSelectGroup(w http.ResponseWriter, r *http.Request, groups []store.Group, active, next, errMsg string, status int) {

@@ -122,7 +122,9 @@ using it is told, by name: "checkout, by Alice" rather than "checkout, by
 somebody".
 
 - **At sign-in**, a page names what is substituted and by whom, before handing
-  the application over.
+  the application over. It comes last, once the tenant is chosen, and names
+  only the services behind a route that sign-in may open: somebody the
+  substitution cannot reach is not stopped for it.
 - **While you work**, a small strip says it again on every page, and updates
   live as substitutions start and stop.
 

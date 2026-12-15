@@ -125,7 +125,10 @@ yeux. Tous ceux qui l'utilisent en sont donc avertis, avec un nom : "checkout,
 par Alice" plutôt que "checkout, par quelqu'un".
 
 - **À la connexion**, une page indique ce qui est substitué et par qui, avant
-  de donner accès à l'application.
+  de donner accès à l'application. Elle vient en dernier, une fois le tenant
+  choisi, et ne nomme que les services derrière une route que cette connexion
+  peut ouvrir : une personne que la substitution ne peut pas atteindre n'est
+  pas arrêtée pour elle.
 - **Pendant que vous travaillez**, un petit bandeau le rappelle sur chaque
   page, et se met à jour en direct quand une substitution commence ou s'arrête.
 

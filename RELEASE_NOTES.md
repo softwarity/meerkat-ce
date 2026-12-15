@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **The page met at sign-in while services are substituted comes last, and is about the reader.** It was shown right after the password, before the tenant was chosen, and listed everything a developer's machine was serving. It now comes after the tenant and the group, and names only the services behind a route this sign-in may open; with none, it is not shown. The strip on the pages is unchanged and still names everything.
+
 ---
 
 ## 1.35.3

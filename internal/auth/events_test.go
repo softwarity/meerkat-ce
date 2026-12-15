@@ -16,6 +16,7 @@ import (
 
 	"github.com/softwarity/meerkat/internal/devtunnel"
 	"github.com/softwarity/meerkat/internal/events"
+	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/session"
 	"github.com/softwarity/meerkat/internal/store"
 	"github.com/softwarity/meerkat/internal/store/dbtest"
@@ -336,6 +337,14 @@ func TestSigningInLandsOnTheHaltWhenSomethingIsServed(t *testing.T) {
 	reg := devtunnel.NewRegistry(h.Events())
 	h.WatchServed(reg)
 	reg.Set(devtunnel.Served{Name: "checkout", Who: "alice"})
+	// Served, and behind a route anybody signed in may open.
+	if err := st.SaveRoute(ctx, store.Route{ID: "checkout", Name: "checkout", Enabled: true,
+		Upstream:   "http://checkout.shop.svc.cluster.local:8080",
+		Predicates: []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []any{"/checkout/**"}}}},
+		Access:     store.Access{Level: "auth"},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	rec = postLogin(t, mux, url.Values{"username": {"alice"}, "password": {"s3cret"}})
 	loc := rec.Header().Get("Location")
@@ -369,6 +378,113 @@ func TestSigningInLandsOnTheHaltWhenSomethingIsServed(t *testing.T) {
 	reg.Drop("checkout")
 	if res := do(t, mux, "GET", "/plugged?next=%2F", nil, cookie); res.Code != http.StatusSeeOther {
 		t.Fatalf("an empty halt still rendered: %d", res.Code)
+	}
+}
+
+// The halt is about the person reading it, and it comes last: somebody who has
+// a tenant to choose chooses it first, and is then told only about what is
+// served behind a route that tenant lets them open.
+func TestTheHaltComesAfterTheTenantAndShowsWhatItMayOpen(t *testing.T) {
+	st, err := store.OpenAt(t.TempDir(), dbtest.URL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+	hash, _ := bcrypt.GenerateFromPassword([]byte("s3cret"), bcrypt.MinCost)
+	if err := st.CreateUser(ctx, store.User{ID: "u", Username: "alice", PasswordHash: string(hash), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveRole(ctx, store.Role{Name: "ROLE_OPS"}); err != nil {
+		t.Fatal(err)
+	}
+	// Two tenants: in "ops" alice holds ROLE_OPS through a group, in "sales"
+	// she holds nothing.
+	for _, id := range []string{"ops", "sales"} {
+		if err := st.SaveTenant(ctx, store.Tenant{ID: id, Name: id, Enabled: true, OwnerID: "u"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SaveMembership(ctx, store.Membership{UserID: "u", TenantID: id, Type: store.MemberUser, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.SaveGroup(ctx, store.Group{ID: "g", TenantID: "ops", Name: "operators", Roles: []string{"ROLE_OPS"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetMemberGroups(ctx, "ops", "u", []string{"g"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveRoute(ctx, store.Route{ID: "ledger", Name: "ledger", Enabled: true,
+		Upstream:   "https://ledger.fin.svc:8443",
+		Predicates: []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []any{"/ledger/**"}}}},
+		Access:     store.Access{Level: "auth", Roles: []string{"ROLE_OPS"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	h := New(st, session.NewManager(st))
+	h.Register(mux)
+	reg := devtunnel.NewRegistry(h.Events())
+	h.WatchServed(reg)
+	reg.Set(devtunnel.Served{Name: "ledger", Who: "bob"})
+	// Served too, behind no route at all: the strip says it, the halt does not.
+	reg.Set(devtunnel.Served{Name: "worker", Who: "bob"})
+
+	// A browser: it keeps what each answer sets and sends it back.
+	jar := map[string]*http.Cookie{}
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		for _, c := range jar {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		for _, c := range rec.Result().Cookies() {
+			if c.MaxAge < 0 {
+				delete(jar, c.Name)
+			} else {
+				jar[c.Name] = c
+			}
+		}
+		return rec
+	}
+	enter := func(tenant string) string {
+		t.Helper()
+		clear(jar)
+		rec := send("POST", "/login", url.Values{"username": {"alice"}, "password": {"s3cret"}}.Encode())
+		if loc := rec.Header().Get("Location"); loc != "/select-tenant" {
+			t.Fatalf("the tenant is chosen before the halt, got %s", loc)
+		}
+		return send("POST", "/select-tenant", "tenant="+tenant).Header().Get("Location")
+	}
+
+	// In the tenant that may open the route: the halt, naming it and only it.
+	if loc := enter("ops"); !strings.HasPrefix(loc, "/plugged") {
+		t.Fatalf("entering ops did not end on the halt: %s", loc)
+	}
+	page := bodyString(send("GET", "/plugged?next=%2F", ""))
+	if !strings.Contains(page, "ledger") || strings.Contains(page, "worker") {
+		t.Fatalf("the halt should name ledger and not worker: %s", page)
+	}
+	// Leaving it goes to the destination, not back to the tenant chooser.
+	if done := send("POST", "/plugged", "next=%2Fledger%2F"); done.Header().Get("Location") != "/ledger/" {
+		t.Fatalf("leaving the halt: %d %s", done.Code, done.Header().Get("Location"))
+	}
+	// A switch of tenant later, from the user button, owes no halt.
+	if loc := send("POST", "/select-tenant", "tenant=ops&next=%2Fledger%2F").Header().Get("Location"); strings.HasPrefix(loc, "/plugged") {
+		t.Fatalf("a switch of tenant went through the halt: %s", loc)
+	}
+
+	// In the tenant that may not: the halt has nothing to say and steps aside.
+	if loc := enter("sales"); !strings.HasPrefix(loc, "/plugged") {
+		t.Fatalf("entering sales: %s", loc)
+	}
+	if res := send("GET", "/plugged?next=%2F", ""); res.Code != http.StatusSeeOther || res.Header().Get("Location") != "/" {
+		t.Fatalf("a halt with nothing for this tenant still rendered: %d %s", res.Code, res.Header().Get("Location"))
 	}
 }
 

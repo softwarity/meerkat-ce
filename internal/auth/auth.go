@@ -3042,14 +3042,54 @@ func (h *Handler) issueAndGo(w http.ResponseWriter, r *http.Request, user store.
 	// session with no step to answer, finishFlow for one that answered some -
 	// and both go through it, or half the logins would never see it.
 	//
-	// It carries `next`, not `dest`: continuing re-resolves the organisation
-	// and the group the same way this did, so the halt cannot get between a
-	// person and a choice they still owe.
+	// It comes LAST, after the tenant and the group: what it shows is what
+	// this session may open, and that is not known before them. A sign-in
+	// that still owes one of those choices owes the halt after it (oweHalt).
+	if dest != next {
+		h.oweHalt(w, r)
+		http.Redirect(w, r, dest, http.StatusSeeOther)
+		return
+	}
 	if len(h.servedNames()) > 0 {
-		http.Redirect(w, r, "/plugged?next="+url.QueryEscape(safeNext(next)), http.StatusSeeOther)
+		http.Redirect(w, r, haltURL(next), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, dest, http.StatusSeeOther)
+}
+
+// haltCookie says a sign-in under way still owes the halt: set when the
+// session is issued with the tenant or the group yet to choose, read where
+// the last of those choices ends. A cookie and not a field of the session: it
+// is about this browser's sign-in, lives ten minutes, and a switch of tenant
+// from the user button later must not find it.
+const haltCookie = "meerkat_halt"
+
+func haltURL(next string) string {
+	return "/plugged?next=" + url.QueryEscape(safeNext(next))
+}
+
+// oweHalt notes that the sign-in ends on the halt, when something is served.
+// Added to the request too: the step that ends the sign-in may run in this
+// very request.
+func (h *Handler) oweHalt(w http.ResponseWriter, r *http.Request) {
+	if len(h.servedNames()) == 0 {
+		return
+	}
+	c := &http.Cookie{Name: haltCookie, Value: "1", Path: "/", MaxAge: 600, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+	http.SetCookie(w, c)
+	r.AddCookie(c)
+}
+
+// arrive ends a sign-in's last choice: on the halt when it is owed, at the
+// destination otherwise. A later switch of tenant or group goes through the
+// same handlers and owes nothing.
+func (h *Handler) arrive(w http.ResponseWriter, r *http.Request, next string) {
+	if c, err := r.Cookie(haltCookie); err == nil && c.Value == "1" {
+		http.SetCookie(w, &http.Cookie{Name: haltCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.Redirect(w, r, haltURL(next), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // AUTH-05 login-flow step slugs, in order: a forced password change, then the
@@ -3154,7 +3194,7 @@ func (h *Handler) continueAfterStep(w http.ResponseWriter, r *http.Request, user
 			return
 		}
 		h.boundSession(w, r, until)
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		h.arrive(w, r, next)
 	case 1:
 		inHours, until := h.hours(r.Context(), userID, memberships[0].TenantID)
 		if !inHours {
@@ -3169,9 +3209,10 @@ func (h *Handler) continueAfterStep(w http.ResponseWriter, r *http.Request, user
 		h.boundSession(w, r, until)
 		h.recordTenant(r, userID, "", memberships[0].TenantID)
 		if h.applyGroupStep(r, userID, memberships[0].TenantID) {
-			next = "/select-group"
+			http.Redirect(w, r, "/select-group", http.StatusSeeOther)
+			return
 		}
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		h.arrive(w, r, next)
 	default:
 		if _, anyOpen := h.tenantChoices(r.Context(), userID, memberships); !anyOpen {
 			h.securityOfIn(r, secSigninRefused, userID, "", refusedHours)
@@ -3311,11 +3352,9 @@ func (h *Handler) finishFlow(w http.ResponseWriter, r *http.Request, sess store.
 	// The halt (DEV-11), when a developer's machine is answering for something:
 	// one screen, read once, before starting. AFTER the login is recorded, so
 	// walking past it cannot lose the record - and it is walkable past on
-	// purpose, being a notice and not a gate.
-	if len(h.servedNames()) > 0 {
-		http.Redirect(w, r, "/plugged?next="+url.QueryEscape(safeNext(sess.Next)), http.StatusSeeOther)
-		return
-	}
+	// purpose, being a notice and not a gate. Owed here, shown once the tenant
+	// and the group are known: it lists what this session may open.
+	h.oweHalt(w, r)
 	h.continueAfterStep(w, r, sess.UserID, safeNext(sess.Next))
 }
 
@@ -4273,7 +4312,7 @@ func (h *Handler) doSelectTenant(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	h.arrive(w, r, next)
 }
 
 // renderSelect draws the chooser. why is the refusal that sent someone here
@@ -4579,6 +4618,54 @@ func groupServed(list []servedName) []pluggedGroup {
 	return out
 }
 
+// servedTo is what is served that THIS session may open: a served name is
+// kept when an enabled route this session is admitted to has it as upstream.
+// The halt is a page in the way, so it has to be about the person reading it;
+// the strip on the pages, which says the same to everybody, is not filtered.
+//
+// An upstream written through a vault reference is not resolved here: such a
+// route counts for every name, a notice too many being the lesser mistake.
+func (h *Handler) servedTo(ctx context.Context, sess store.Session) []servedName {
+	served := h.servedNames()
+	if len(served) == 0 {
+		return nil
+	}
+	routes, err := h.st.ListRoutes(ctx)
+	if err != nil {
+		return served
+	}
+	caller := h.sessionCaller(ctx, sess)
+	reach, every := map[string]bool{}, false
+	for _, rt := range routes {
+		if !rt.Enabled || !rt.Access.Admits(caller) {
+			continue
+		}
+		if strings.Contains(rt.Upstream, "$") {
+			every = true
+			break
+		}
+		if u, err := url.Parse(rt.Upstream); err == nil && u.Hostname() != "" {
+			host := strings.ToLower(u.Hostname())
+			reach[host] = true
+			// A service is called by its name, with or without its namespace
+			// and the cluster's domain after it.
+			if label, _, cut := strings.Cut(host, "."); cut {
+				reach[label] = true
+			}
+		}
+	}
+	if every {
+		return served
+	}
+	out := make([]servedName, 0, len(served))
+	for _, sv := range served {
+		if reach[strings.ToLower(sv.Name)] {
+			out = append(out, sv)
+		}
+	}
+	return out
+}
+
 // showPlugged renders the halt. A session is required - this is the end of a
 // sign-in - and an empty list sends the person straight on, because a page
 // announcing nothing is worse than no page.
@@ -4592,7 +4679,7 @@ func (h *Handler) showPlugged(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+sess.Pending, http.StatusSeeOther)
 		return
 	}
-	served := h.servedNames()
+	served := h.servedTo(r.Context(), sess)
 	next := safeNext(r.URL.Query().Get("next"))
 	if len(served) == 0 {
 		http.Redirect(w, r, next, http.StatusSeeOther)
@@ -4605,9 +4692,7 @@ func (h *Handler) showPlugged(w http.ResponseWriter, r *http.Request) {
 	}, http.StatusOK)
 }
 
-// doPlugged resumes the sign-in the halt interrupted. It goes through
-// continueAfterStep rather than redirecting on its own: the organisation still
-// has to be resolved, and a group may still have to be picked.
+// doPlugged leaves the halt for the destination.
 func (h *Handler) doPlugged(w http.ResponseWriter, r *http.Request) {
 	// A session still owing a step (the second factor) is not signed in yet.
 	sess, ok := h.signedIn(w, r)
@@ -4618,5 +4703,14 @@ func (h *Handler) doPlugged(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	h.continueAfterStep(w, r, sess.UserID, safeNext(r.PostFormValue("next")))
+	next := safeNext(r.PostFormValue("next"))
+	// The halt comes after the tenant and the group: there is nothing left to
+	// resolve, and resolving again would ask for the tenant a second time.
+	// A session that reached this page by hand before choosing one still goes
+	// through the choice.
+	if sess.TenantID != "" {
+		http.Redirect(w, r, next, http.StatusSeeOther)
+		return
+	}
+	h.continueAfterStep(w, r, sess.UserID, next)
 }
