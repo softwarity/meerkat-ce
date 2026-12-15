@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.35.3
+
+<!-- release: built=2026-12-15T14:19:11Z migrates=false -->
+
 - **A route can always be paused.** The switch of the routes' table sends the whole route back, and the gateway checked all of it again: a route a configuration brought over with an identity field this gateway does not define could no longer be paused, nor edited at all (`422`). Pausing is now refused by nothing the route already is, and a field the route already carried is kept on a save: only adding an unknown field is refused. The table also says why a save was refused, where it said "Request failed".
 - **A composed configuration keeps its field definitions.** Composing two configurations read every setting as an object and dropped the others without a word: the account fields and the tenant fields, which are lists, were missing from the result, while its routes went on naming them and its tenants kept their values. Nothing was forwarded for those names until the fields were defined again.
 
