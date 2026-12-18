@@ -440,7 +440,66 @@ func (s *Store) ConfirmUserEmail(ctx context.Context, userID, email string) erro
 	default:
 		return fmt.Errorf("store: confirm an address: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_email_asks WHERE user_id = ? AND email = ?`, userID, email); err != nil {
+		return fmt.Errorf("store: confirm an address: %w", err)
+	}
 	return tx.Commit()
+}
+
+// AskUserEmail notes that the person asked to add an address they have not
+// proved yet. It holds nothing: the address stays free until somebody proves
+// it. Asking twice is asking once.
+func (s *Store) AskUserEmail(ctx context.Context, userID, email string) error {
+	email = normalEmail(email)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: ask for an address: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var n int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM user_email_asks WHERE user_id = ? AND email = ?`, userID, email).Scan(&n); err != nil {
+		return fmt.Errorf("store: ask for an address: %w", err)
+	}
+	if n == 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO user_email_asks (user_id, email, created_at) VALUES (?, ?, ?)`, userID, email, time.Now().Unix()); err != nil {
+			return fmt.Errorf("store: ask for an address: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+// UserEmailAsks lists the addresses the person asked to add and has not
+// proved yet, sorted.
+func (s *Store) UserEmailAsks(ctx context.Context, userID string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT email FROM user_email_asks WHERE user_id = ? ORDER BY email`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("store: addresses asked by %q: %w", userID, err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []string{}
+	for rows.Next() {
+		var e string
+		if err := rows.Scan(&e); err != nil {
+			return nil, fmt.Errorf("store: addresses asked by %q: %w", userID, err)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// DropUserEmailAsk forgets an addition asked for; false when none was
+// waiting. The confirmation already mailed then finds nothing to confirm.
+func (s *Store) DropUserEmailAsk(ctx context.Context, userID, email string) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM user_email_asks WHERE user_id = ? AND email = ?`, userID, normalEmail(email))
+	if err != nil {
+		return false, fmt.Errorf("store: forget an address asked for: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }
 
 // MarkUserEmailConfirmed records the proof of an address the account already
@@ -652,6 +711,10 @@ func (s *Store) SetUserEmail(ctx context.Context, userID, email string) error {
 	// an OTHER one (AUTH-26).
 	if _, err := s.db.ExecContext(ctx,
 		`DELETE FROM user_emails WHERE user_id = ? AND email = ?`, userID, normalEmail(email)); err != nil {
+		return fmt.Errorf("store: set user email: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM user_email_asks WHERE user_id = ? AND email = ?`, userID, normalEmail(email)); err != nil {
 		return fmt.Errorf("store: set user email: %w", err)
 	}
 	return nil

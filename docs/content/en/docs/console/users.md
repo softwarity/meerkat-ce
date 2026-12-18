@@ -137,9 +137,13 @@ them at most.
 
 The person adds and removes their own from their profile, with the **+** beside
 their address: the current password is asked, a code or a link goes to the new
-address, and the address counts once that comes back. Their own address is told
+address, and the address counts once that comes back. Until then it shows in the
+profile as awaiting confirmation, where the confirmation can be sent again and the
+address taken back, a typing mistake for instance. Their own address is told
 of every addition asked for and every removal. This needs a mail relay; without
 one, only an administrator adds addresses.
+
+![A person's profile: their address with its + and its pencil, and under it two other addresses awaiting confirmation, each with its cross and its Send the confirmation button](img/console/profile-other-addresses.webp)
 
 - **They recognise, and nothing else.** A sign-in through an authority that
   vouches for one of them names this account.

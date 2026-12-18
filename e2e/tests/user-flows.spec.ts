@@ -487,6 +487,13 @@ test('uf-other-address: an address is added from the profile with a mailed code,
   expect(await held(), 'before the code').toEqual([]);
   const mail = await mailNumber(other, 1);
   await mailNumber(u.email, 1);
+  // Meanwhile the profile shows it awaiting confirmation, with its removal.
+  const profile = await page.context().newPage();
+  await profile.goto(DATA_URL + '/profile');
+  await expect(profile.locator('.em-other .em-value')).toHaveText(other);
+  await expect(profile.locator('.em-pending')).toHaveCount(1);
+  await expect(profile.locator('.em-drop')).toHaveCount(1);
+  await profile.close();
   await page.fill('input[name=code]', codeIn(mail));
   await page.locator('button[type=submit]').first().click();
   await expect(page).toHaveURL(/\/profile/);

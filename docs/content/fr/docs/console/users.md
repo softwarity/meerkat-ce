@@ -146,9 +146,13 @@ cinq au plus.
 
 La personne ajoute et retire les siennes depuis son profil, avec le **+** à côté de son
 adresse : son mot de passe actuel est demandé, un code ou un lien part à la nouvelle
-adresse, et l'adresse compte une fois celui-ci revenu. Son adresse propre est prévenue
+adresse, et l'adresse compte une fois celui-ci revenu. D'ici là elle figure dans le
+profil en attente de confirmation : la confirmation peut être renvoyée, et l'adresse
+retirée, après une faute de frappe par exemple. Son adresse propre est prévenue
 de chaque ajout demandé et de chaque retrait. Il faut pour cela un relais de
 messagerie ; sans lui, seul un administrateur ajoute des adresses.
+
+![Le profil d'une personne : son adresse avec son + et son crayon, et en dessous deux autres adresses en attente de confirmation, chacune avec sa croix et son bouton Send the confirmation](img/console/profile-other-addresses.webp)
 
 - **Elles reconnaissent, et rien d'autre.** Une connexion par une autorité qui se porte
   garante de l'une d'elles désigne ce compte.

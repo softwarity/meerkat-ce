@@ -1567,7 +1567,8 @@ const profileBody = `    <style>
       </dd></div>
       <!-- The other addresses the account is known by (AUTH-26): they
            recognise the person at an authority, and no mail goes to them. One
-           an administrator typed waits for the person to confirm it. -->
+           the person asked for, or an administrator typed, waits for the
+           person to confirm it, and can be taken back meanwhile. -->
       {{range .OtherEmails}}<div><dt></dt><dd class="em-line em-other">
         <button type="button" class="em-edit em-drop" data-email="{{.Email}}" aria-label="{{$.T.otherEmailRemove}}" title="{{$.T.otherEmailRemove}}">&#10005;</button>
         <span class="em-value">{{.Email}}</span>
@@ -3995,7 +3996,7 @@ func (h *Handler) renderProfileWith(w http.ResponseWriter, r *http.Request, sess
 		data.Fullname = u.Fullname
 		data.Email = u.Email
 		data.HasPassword = u.PasswordHash != ""
-		data.OtherEmails, _ = h.st.UserEmailRows(r.Context(), u.ID)
+		data.OtherEmails = h.otherEmailsOf(r.Context(), u.ID)
 		data.MailReady = h.mailRelayed(r.Context())
 		data.CanAddEmail = data.MailReady && len(data.OtherEmails) < store.MaxOtherEmails
 		data.Initials = initials(u)

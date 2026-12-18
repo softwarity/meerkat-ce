@@ -1534,6 +1534,8 @@ const SHOTS = [
   { file: 'users', path: '/application/users' },
   // An account's form: the addresses it is also known by, under its own.
   { file: 'user-other-addresses', path: () => aliceDrawer, prepare: seedOtherAddresses, settle: 1600 },
+  // The same addresses in alice's own profile, awaiting her confirmation.
+  { file: 'profile-other-addresses', as: 'alice', path: '/profile', settle: 1600 },
   { file: 'built-in-pages-theme', path: '/application/built-in-pages/theme', settle: 2000 },
   { file: 'built-in-pages-layout', path: '/application/built-in-pages/layout', settle: 2000 },
   { file: 'built-in-pages-branding', path: '/application/built-in-pages/branding', settle: 2000 },

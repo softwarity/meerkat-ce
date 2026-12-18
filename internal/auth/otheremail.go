@@ -26,7 +26,9 @@ import (
 //
 //   - nothing is held until the address is PROVED. A code, or a link, goes to
 //     the new address; until it comes back the address belongs to nobody, and
-//     typing somebody else's reserves nothing;
+//     typing somebody else's reserves nothing. What was asked is only noted on
+//     the account, so the profile shows it awaiting confirmation and lets the
+//     person take it back: the confirmation then finds nothing to confirm;
 //   - the confirmation is made SIGNED IN to the account. A link opened by
 //     whoever reads the mailbox proves the mailbox, not that its reader holds
 //     this account: an administrator's typo would otherwise hand the account
@@ -127,15 +129,55 @@ func (h *Handler) doProfileEmailAdd(w http.ResponseWriter, r *http.Request) {
 	if !h.currentPasswordGiven(w, r, sess) {
 		return
 	}
-	if rows, err := h.st.UserEmailRows(r.Context(), sess.UserID); err == nil && len(rows) >= store.MaxOtherEmails {
+	if rows := h.otherEmailsOf(r.Context(), sess.UserID); len(rows) >= store.MaxOtherEmails {
 		h.renderProfile(w, r, sess, fmt.Sprintf(h.tr(r, "errTooManyEmails"), store.MaxOtherEmails), http.StatusUnprocessableEntity)
 		return
+	}
+	// Noted whether the address is free or taken: the profile shows the same
+	// line either way.
+	if u, err := h.st.GetUserByID(r.Context(), sess.UserID); err != nil || !strings.EqualFold(u.Email, email) {
+		if err := h.st.AskUserEmail(r.Context(), sess.UserID, email); err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
 	}
 	h.askOtherEmail(w, r, sess, email, true)
 }
 
-// doProfileEmailConfirm sends the confirmation of an address the account
-// already holds unproved: one an administrator typed.
+// otherEmailsOf lists what the profile shows under the account's address: the
+// other addresses it holds, then the ones the person asked for and has not
+// proved, which wait like the ones an administrator typed.
+func (h *Handler) otherEmailsOf(ctx context.Context, userID string) []store.OtherEmail {
+	rows, _ := h.st.UserEmailRows(ctx, userID)
+	asked, _ := h.st.UserEmailAsks(ctx, userID)
+	for _, e := range asked {
+		held := false
+		for _, row := range rows {
+			held = held || row.Email == e
+		}
+		if !held {
+			rows = append(rows, store.OtherEmail{Email: e})
+		}
+	}
+	return rows
+}
+
+// awaitsProof reports whether the account waits for the proof of an address:
+// one it asked for - whoever holds the address meanwhile, which is not said
+// here - or one an administrator typed.
+func (h *Handler) awaitsProof(ctx context.Context, userID, email string) bool {
+	asked, _ := h.st.UserEmailAsks(ctx, userID)
+	for _, e := range asked {
+		if e == email {
+			return true
+		}
+	}
+	uid, own, confirmed, err := h.st.EmailHolder(ctx, email)
+	return err == nil && uid == userID && !own && !confirmed
+}
+
+// doProfileEmailConfirm sends again the confirmation of an address the
+// account waits on: one the person asked for, or one an administrator typed.
 func (h *Handler) doProfileEmailConfirm(w http.ResponseWriter, r *http.Request) {
 	sess, ok := h.profileSession(w, r)
 	if !ok {
@@ -146,8 +188,7 @@ func (h *Handler) doProfileEmailConfirm(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(r.PostFormValue("email")))
-	uid, own, confirmed, err := h.st.EmailHolder(r.Context(), email)
-	if err != nil || uid != sess.UserID || own || confirmed {
+	if !h.awaitsProof(r.Context(), sess.UserID, email) {
 		http.Redirect(w, r, "/profile", http.StatusSeeOther)
 		return
 	}
@@ -360,6 +401,11 @@ func (h *Handler) doConfirmAddress(w http.ResponseWriter, r *http.Request) {
 // applyOtherEmail records the address once proved. It is checked again, since
 // somebody may have taken it while the message sat in an inbox.
 func (h *Handler) applyOtherEmail(w http.ResponseWriter, r *http.Request, userID, email string) {
+	// Taken back from the profile, or off the account, since the message left.
+	if !h.awaitsProof(r.Context(), userID, email) {
+		h.renderLinkDead(w, r, "titleProfile", "errOtherEmailExpired", "/profile", "backToProfile", http.StatusUnprocessableEntity)
+		return
+	}
 	err := h.st.ConfirmUserEmail(r.Context(), userID, email)
 	switch {
 	case errors.Is(err, store.ErrEmailTaken):
@@ -386,6 +432,12 @@ func (h *Handler) doProfileEmailRemove(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.PostFormValue("email")))
 	removed, err := h.st.RemoveUserEmail(r.Context(), sess.UserID, email)
 	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	// An addition asked for and not proved is forgotten with it: nothing was
+	// held, so nothing is told.
+	if _, err := h.st.DropUserEmailAsk(r.Context(), sess.UserID, email); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

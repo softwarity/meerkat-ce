@@ -784,6 +784,17 @@ CREATE TABLE IF NOT EXISTS user_emails (
 );
 CREATE INDEX IF NOT EXISTS user_emails_user ON user_emails(user_id);
 
+-- The additions a person asked for and has not proved yet (v122, AUTH-26).
+-- They hold NOTHING: the address stays free for whoever proves it first, and
+-- two accounts may be waiting on the same one. They are only what the profile
+-- shows as awaiting confirmation, and what a confirmation must still find.
+CREATE TABLE IF NOT EXISTS user_email_asks (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email      TEXT NOT NULL,
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (user_id, email)
+);
+
 -- External authentication (v30, AUTH-19): one row per configured authority.
 -- Config is kind-specific JSON and may hold $name vault references, so a
 -- client secret or a bind password never sits here in clear.
@@ -1760,7 +1771,9 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 121 carries no step: user_emails.confirmed is filled in by the additive
 // pass, false - the addresses there were typed by an administrator, and
 // nobody has proved them.
-const schemaVersion = 121
+// 122 carries no step: user_email_asks is a new table - nothing was waiting
+// before.
+const schemaVersion = 122
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

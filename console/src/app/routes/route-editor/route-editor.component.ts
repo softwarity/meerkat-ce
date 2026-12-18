@@ -793,9 +793,16 @@ export class RouteEditorComponent {
   protected readonly positions = USER_BUTTON_POSITIONS;
 
   // Editable copy, reseeded whenever the drawer is (re)opened on another route.
-  protected readonly draft = linkedSignal(() =>
-    draftOf(this.route(), this.customFields()),
-  );
+  // The STORED VALUE is the source, not the object: the list hands over a new
+  // object at every reload, equal or not, and a reload already on its way
+  // when the first key is typed would otherwise take the typing with it.
+  protected readonly draft = linkedSignal<string, ReturnType<typeof draftOf>>({
+    source: () => JSON.stringify(draftOf(this.route(), this.customFields())),
+    computation: (now, previous) =>
+      previous && previous.source === now
+        ? previous.value
+        : draftOf(this.route(), this.customFields()),
+  });
 
   // Whether anything was touched. Compared against a draft rebuilt from the
   // stored route by the SAME function, so the two objects carry their keys in
