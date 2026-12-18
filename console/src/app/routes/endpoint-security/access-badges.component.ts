@@ -104,7 +104,7 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
         border: 1px solid var(--mat-sys-outline-variant);
       }
       .lvl.on {
-        color: #d98420;
+        color: light-dark(#a85400, #d98420);
         border-color: currentColor;
       }
       .n {
@@ -119,7 +119,7 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
         opacity: 0.32;
       }
       .d-users.on {
-        color: #2f6feb;
+        color: light-dark(#1565c0, #2f6feb);
         opacity: 1;
       }
       .d-roles.on {
@@ -127,7 +127,7 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
         opacity: 1;
       }
       .d-endpoints.on {
-        color: #2f6feb;
+        color: light-dark(#1565c0, #2f6feb);
         opacity: 1;
       }
       // A badge that is a door looks like one. Here and not in the screen

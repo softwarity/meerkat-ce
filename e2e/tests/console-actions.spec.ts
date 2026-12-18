@@ -460,3 +460,33 @@ test('console-actions: another address is added to an account with the + beside 
   await root.dispose();
 });
 
+
+test('console-actions: the rail\'s icon turns the console light, dark or to the system\'s scheme, and the choice is kept', async ({ browser }) => {
+  const { context, page, errors } = await consolePage(browser);
+  await page.goto(ADMIN_URL + '/infra/routes');
+  const scheme = () => page.evaluate(() => document.documentElement.style.colorScheme);
+  const resolved = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  const entry = page.locator('app-scheme-switch rail-nav-item');
+  await expect(entry).toBeVisible();
+  // Nothing chosen: the stylesheet's own value, and no inline one over it.
+  expect(await resolved()).toBe('dark');
+  await expect(entry.locator('mat-icon')).toHaveText('dark_mode');
+
+  await entry.click();
+  await expect(entry.locator('mat-icon')).toHaveText('brightness_auto');
+  expect(await scheme()).toBe('light dark');
+  await entry.click();
+  await expect(entry.locator('mat-icon')).toHaveText('light_mode');
+  expect(await scheme()).toBe('light');
+
+  // Kept: the page comes back light, set before the application starts.
+  await page.reload();
+  await expect(page.locator('app-scheme-switch mat-icon')).toHaveText('light_mode');
+  expect(await scheme()).toBe('light');
+
+  await page.locator('app-scheme-switch rail-nav-item').click();
+  await expect(page.locator('app-scheme-switch mat-icon')).toHaveText('dark_mode');
+  expect(await scheme()).toBe('dark');
+  expectNoErrors(errors, 'the colour scheme');
+  await context.close();
+});

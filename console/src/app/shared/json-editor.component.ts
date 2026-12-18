@@ -74,7 +74,7 @@ export class JsonEditorComponent implements FormValueControl<string> {
           doc: this.value(),
           extensions: [
             basicSetup,
-            catppuccin,
+            catppuccin(),
             editorSurface,
             json(),
             EditorView.lineWrapping,

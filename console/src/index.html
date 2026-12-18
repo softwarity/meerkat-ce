@@ -6,8 +6,18 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="meerkat.svg">
-  <!-- Fonts are self-hosted (styles/_fonts.scss + public/fonts): the gateway
+  <!-- Fonts are self-hosted (they come with the theme package): the gateway
        must run offline, so NO Google Fonts / external <link>s here. -->
+  <!-- Light or dark, before the first paint: the choice kept by
+       ColorSchemeService, applied here so a console chosen light does not
+       open dark for a frame. Nothing kept is the stylesheet's own value. -->
+  <script>
+    try {
+      var s = localStorage.getItem('meerkat.console.scheme');
+      if (s === 'light' || s === 'dark') document.documentElement.style.colorScheme = s;
+      else if (s === 'system') document.documentElement.style.colorScheme = 'light dark';
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <app-root></app-root>

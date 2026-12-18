@@ -2437,6 +2437,20 @@
    "fr": "Coupée, la gateway n'appelle rien. Activée, elle lit la liste une fois, et une version plus récente allume le voyant des consoles ouvertes avec ce que son installation ferait à la licence et à la base."
   },
   {
+   "id": "CONSOLE-17",
+   "priority": "P2",
+   "feasibility": "easy",
+   "targets": [
+    "C1"
+   ],
+   "editions": [
+    "CE",
+    "EE"
+   ],
+   "en": "The rail's icon goes from dark to the system's scheme, to light and back, the page's color-scheme following each click, and the choice is still there after a reload.",
+   "fr": "L'icône du rail passe du sombre au thème du système, au clair et retour, le color-scheme de la page suivant chaque clic, et le choix est toujours là après un rechargement."
+  },
+  {
    "id": "LIFE-01",
    "priority": "P0",
    "feasibility": "easy",

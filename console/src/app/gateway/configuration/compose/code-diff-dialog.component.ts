@@ -91,7 +91,7 @@ export class CodeDiffDialogComponent implements OnDestroy {
         const ext = (): Extension[] => [
           basicSetup,
           p.lang === 'css' ? css() : p.lang === 'js' ? javascript() : [],
-          catppuccin,
+          catppuccin(),
           editorSurface,
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),

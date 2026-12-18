@@ -2,6 +2,10 @@
 
 ## NEXT RELEASE
 
+- **The console in light or in dark.** An icon in the rail, above the account, goes through three states at a click: the system's scheme, light, dark. The choice is kept in the browser; with none made the console opens dark, as it always has. The console's Material theme is now the `@softwarity/ng-m3-theme` package: Catppuccin, Latte in light and Macchiato in dark, so the accents move (teal, sapphire, mauve) and the code editors follow the same two flavours. The colours that are the product's own, the warning orange, the success green and a row under the pointer, have a value for each scheme.
+
+- **A capability clicked twice in a row on the users table is no longer refused.** A list asked for before the first click was saved could come back after it and put the row back at its earlier revision, so the second click was answered as a stale write. A row the screen holds at a later revision is kept.
+
 ---
 
 ## 1.37.0

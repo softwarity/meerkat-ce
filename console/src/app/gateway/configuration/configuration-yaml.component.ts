@@ -208,7 +208,7 @@ export class ConfigurationYamlComponent {
       extensions: [
         basicSetup,
         yaml(),
-        catppuccin,
+        catppuccin(),
         editorSurface,
         // At the TOP: a panel at the foot of a full-height drawer is a panel
         // under the buttons, and one nobody sees open.

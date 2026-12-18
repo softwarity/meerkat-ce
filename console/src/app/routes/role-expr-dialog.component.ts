@@ -407,7 +407,7 @@ export class RoleExprDialogComponent {
           doc: this.data.expr || defaultRoleExprFor(this.data.roleMap),
           extensions: [
             basicSetup,
-            catppuccin,
+            catppuccin(),
             editorSurface,
             highlight,
             EditorView.lineWrapping,

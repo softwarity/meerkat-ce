@@ -9,13 +9,21 @@ import { LiveWindowDataSource } from '@softwarity/livewire';
 import { throttleTime } from 'rxjs';
 import type { EChartsCoreOption } from 'echarts/core';
 
-// A colour the console's theme holds, for a chart that paints from code: read
-// off the document, the literal when the page has none (a test, a server).
-function houseColour(token: string, fallback: string): string {
-  const v = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-  return v || fallback;
+// A colour for a chart that paints from code. The canvas knows nothing of
+// CSS: a token, or a light-dark() pair, is resolved here to the colour it
+// comes to under the scheme in force - which is why every option below reads
+// the scheme first, and is drawn again when it turns.
+function paint(css: string): string {
+  if (typeof document === 'undefined') return css;
+  const probe = document.createElement('span');
+  probe.style.color = css;
+  document.body.appendChild(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour || css;
 }
 import { ChartComponent } from './chart.component';
+import { ColorSchemeService } from '../shared/color-scheme.service';
 import {
   EndpointsAnswer,
   quantile,
@@ -50,6 +58,9 @@ import { zoned } from '../shared/zoned-date.pipe';
 })
 export class MetricsPageComponent {
   private readonly traffic = inject(TrafficService);
+  // Read by the options: a chart is painted in resolved colours, so it is
+  // drawn again when the scheme turns.
+  private readonly scheme = inject(ColorSchemeService);
   private readonly zone = inject(MeService).timezone;
 
   // Built here rather than in the service, and that is the library's own rule:
@@ -159,6 +170,7 @@ export class MetricsPageComponent {
 
   // ── traffic, by status class ─────────────────────────────────────────────
   protected readonly trafficOption = computed<EChartsCoreOption>(() => {
+    this.scheme.dark();
     const samples = this.samples();
     const at = samples.map((s) => new Date(s.at).getTime());
     // Stacked, because the question is "how much, and how much of it went
@@ -168,17 +180,17 @@ export class MetricsPageComponent {
     return this.lines(at, [
       {
         name: $localize`:@@Metrics_ok:Succeeded`,
-        colour: '#4caf50',
+        colour: paint('var(--mk-success)'),
         data: samples.map((s) => classAt(s, 2) + classAt(s, 3)),
       },
       {
         name: $localize`:@@Metrics_refused:Refused`,
-        colour: houseColour('--mk-warning', '#ffa726'),
+        colour: paint('var(--mk-warning)'),
         data: samples.map((s) => classAt(s, 4)),
       },
       {
         name: $localize`:@@Metrics_failed:Failed`,
-        colour: '#ef5350',
+        colour: paint('light-dark(#c62828, #ef5350)'),
         data: samples.map((s) => classAt(s, 5)),
       },
     ]);
@@ -186,6 +198,7 @@ export class MetricsPageComponent {
 
   // ── latency ──────────────────────────────────────────────────────────────
   protected readonly latencyOption = computed<EChartsCoreOption>(() => {
+    this.scheme.dark();
     const samples = this.samples();
     const at = samples.map((s) => new Date(s.at).getTime());
     const mean = samples.map((s) => {
@@ -207,12 +220,12 @@ export class MetricsPageComponent {
     return this.lines(at, [
       {
         name: $localize`:@@Metrics_mean_latency:Mean`,
-        colour: '#42a5f5',
+        colour: paint('light-dark(#1565c0, #42a5f5)'),
         data: mean,
       },
       {
         name: $localize`:@@Metrics_p95_latency:p95`,
-        colour: '#ab47bc',
+        colour: paint('light-dark(#7b1fa2, #ab47bc)'),
         data: p95,
       },
     ]);
@@ -347,23 +360,24 @@ export class MetricsPageComponent {
     series: { name: string; colour: string; data: (number | null)[] }[],
   ): EChartsCoreOption {
     const zone = this.zone();
+    const ink = paint('var(--mat-sys-on-surface-variant)');
     return {
       animation: false,
       grid: { left: 48, right: 12, top: 24, bottom: 24 },
       tooltip: { trigger: 'axis' },
-      legend: { top: 0, textStyle: { color: '#9aa4c0' } },
+      legend: { top: 0, textStyle: { color: ink } },
       // The chart library writes times in the browser's zone: the reader's
       // own one is given to it, the clock on the axis, the moment on hover.
       xAxis: {
         type: 'time',
-        axisLabel: { color: '#9aa4c0', formatter: (v: number) => zoned(v / 1000, zone, 'time') },
+        axisLabel: { color: ink, formatter: (v: number) => zoned(v / 1000, zone, 'time') },
         axisPointer: { label: { formatter: (p: { value: number }) => zoned(p.value / 1000, zone, 'long') } },
         splitLine: { show: false },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#9aa4c0' },
-        splitLine: { lineStyle: { color: 'rgba(154,164,192,0.15)' } },
+        axisLabel: { color: ink },
+        splitLine: { lineStyle: { color: paint('color-mix(in srgb, var(--mat-sys-on-surface-variant) 15%, transparent)') } },
       },
       series: series.map((s) => {
         const stacked = series.length > 1;

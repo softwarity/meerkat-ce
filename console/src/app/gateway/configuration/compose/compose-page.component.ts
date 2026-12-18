@@ -77,13 +77,9 @@ function base64(file: File): Promise<string> {
         /* Three hues, one per column: blue for what runs (the primary),
            green for the result, orange for the other side. */
         --mk-left: var(--mat-sys-primary);
-        --mk-center: #2e6b3a;
-        --mk-right: #9a4a00;
+        --mk-center: light-dark(#2e6b3a, #8fd39b);
+        --mk-right: light-dark(#9a4a00, #ffb787);
         --mk-mono: 'Roboto Mono', ui-monospace, Menlo, monospace;
-      }
-      :host-context(.dark) {
-        --mk-center: #8fd39b;
-        --mk-right: #ffb787;
       }
       .filters {
         display: flex;

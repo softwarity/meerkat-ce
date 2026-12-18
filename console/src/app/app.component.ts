@@ -22,6 +22,7 @@ import { TenantsService } from './shared/tenants.service';
 import { MeService } from './me.service';
 import { SessionWatchService } from './session';
 import { UserMenuComponent } from './shared/user-menu.component';
+import { SchemeSwitchComponent } from './shared/scheme-switch.component';
 import { PauseService } from './shared/pause.service';
 import { InfrastructureService } from './shared/infrastructure.service';
 import { VaultService } from './shared/vault.service';
@@ -51,6 +52,7 @@ import { errorText } from './shared/http-error';
     RailnavSpacerComponent,
     LiveIndicatorComponent,
     UserMenuComponent,
+    SchemeSwitchComponent,
   ],
   styleUrl: './app.component.scss',
   templateUrl: './app.component.html',

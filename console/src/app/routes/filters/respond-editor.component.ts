@@ -143,7 +143,7 @@ export class RespondEditorComponent {
             // is not enough, it has to be one SETUP too, or the two editors of
             // the same product show different gutters.
             basicSetup,
-            catppuccin,
+            catppuccin(),
             editorSurface,
             highlight,
             EditorView.lineWrapping,

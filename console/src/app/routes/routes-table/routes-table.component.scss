@@ -42,7 +42,7 @@ mat-row.clickable {
   height: 16px;
   /* M3 has no success token; this is the green the traffic screen already
      draws "Answered" with. */
-  color: #4caf50;
+  color: var(--mk-success);
 }
 .heart.degraded {
   /* The house orange, the traffic chart's "Refused": answering, not fully. */

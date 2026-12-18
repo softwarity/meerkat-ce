@@ -1242,6 +1242,9 @@ export interface RouteProbeResult {
 // ADMIN membership type - ownership is decoupled from membership (TENANT-02).
 export interface User {
   id: string;
+  // The revision the gateway holds: sent back with a write, which is refused
+  // when the account moved since it was read.
+  rev?: number;
   username: string;
   fullname: string;
   email: string;

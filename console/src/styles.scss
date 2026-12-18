@@ -1,110 +1,53 @@
-@use './styles/fonts';
-@use '@angular/material' as mat;
-@use './styles/icon';
+@use 'sass:meta';
+@use '@softwarity/ng-m3-theme' as theme;
 @use '@softwarity/timezone-select/timezone-select-theme' as timezone-select;
-@use './styles/theme-colors' as brand;
 @use './styles/roles' as roles;
-@use './styles/modes';
-@use './styles/base';
-@use './styles/overrides';
-@use './styles/material-overrides';
-@use './styles/utilities';
 
 // ── Meerkat console - "The Sentinel's Watch" ─────────────────────────────────
-// Night-blue field, mint-signal accent (the meerkat's alarm call), dark by
-// default. Everything is driven by M3 tokens (--mat-sys-*); the brand palette is
-// generated from primary #1e3856 / secondary #00e9bc via the Angular Material
-// theme-color schematic - never hard-coded colours in components. CSS is split
-// by function under styles/: theme-colors, roles, base, utilities, overrides.
+// The Material 3 theme is @softwarity/ng-m3-theme: Catppuccin, Latte in light
+// and Macchiato in dark, every --mat-sys-* role, the fonts, the utility
+// classes, the icon animations and the Material fixes. What is written here
+// and under styles/ is what belongs to this product: its own tokens (--mk-*),
+// its field, its modes and its screens. Never a hard-coded colour in a
+// component: a Material role, or a house token.
+//
+// The console keeps watch in the dark. (The tokens hold both modes: the
+// vanilla flow pages follow the user's color-scheme.)
+@include theme.core($color-scheme: dark);
+
+// ── Role-based visibility (UIF-06) ───────────────────────────────────────────
+// The list lives in styles/_roles.scss, the mechanism in the theme. Elements
+// carry `any-role="root dev"` (space = OR); they show only when <body> has a
+// matching role class, and the superuser role lets every gated element
+// through. Pure CSS, so it also holds on content Angular never rendered (the
+// injections of UIF-06), and it only ever HIDES: an element that shows keeps
+// its own display.
+@include theme.roles(roles.$known-roles, $superuser-role: roles.$superuser-role);
+
+// The product's own sheets, AFTER the theme: the field drawn in base (its
+// glows, its grain) has to win over the plain background the theme gives the
+// page. Loaded rather than @use'd for that reason - a @use emits where it is
+// written, which is above everything.
+@include meta.load-css('./styles/modes');
+@include meta.load-css('./styles/base');
+@include meta.load-css('./styles/overrides');
+@include meta.load-css('./styles/material-overrides');
+
 html {
-  @include mat.theme(
-    (
-      color: (
-        primary: brand.$primary-palette,
-        tertiary: brand.$tertiary-palette,
-      ),
-      typography: (
-        plain-family: 'Roboto',
-        brand-family: '"Bricolage Grotesque"',
-        bold-weight: 700,
-        medium-weight: 500,
-        regular-weight: 400,
-      ),
-      density: (
-        scale: 0,
-      ),
-    )
-  );
   @include timezone-select.theme();
-
-  // The console keeps watch in the dark. (Light tokens still exist for the
-  // vanilla flow pages, which follow the user's color-scheme.)
-  color-scheme: dark;
-
-  // Surfaces: keep Softwarity teal/cyan for primary/accent, but swap M3's
-  // near-black dark neutrals for Catppuccin Macchiato's blue-tinted darks - a
-  // warmer, less black field. (Accent tokens stay from the generated palette.)
-  --mat-sys-background: #24273a;
-  // The ink that goes with it. Swapping the field without swapping this left
-  // M3's generated on-background in place, and Material writes with it in one
-  // spot: `.mat-drawer-content`. Every screen built around a drawer (Issues,
-  // Routes, Roles, Users, Authentication) was therefore a shade off from the
-  // rest of the console - a difference nobody could name while looking at one
-  // page alone.
-  --mat-sys-on-background: #cad3f5;
-  --mat-sys-surface: #24273a;
-  --mat-sys-surface-dim: #1e2030;
-  --mat-sys-surface-bright: #3a3e54;
-  --mat-sys-surface-container-lowest: #181926;
-  --mat-sys-surface-container-low: #1e2030;
-  --mat-sys-surface-container: #282b3e;
-  --mat-sys-surface-container-high: #363a4f;
-  --mat-sys-surface-container-highest: #414559;
-  --mat-sys-surface-variant: #494d64;
-  --mat-sys-on-surface: #cad3f5;
-  --mat-sys-on-surface-variant: #a5adcb;
-  --mat-sys-outline: #6e738d;
-  --mat-sys-outline-variant: #494d64;
 
   // House tokens layered on top of M3.
   --mk-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
-  --mk-signal: var(--mat-sys-secondary); // mint - used sparingly, as an accent
+  --mk-signal: var(--mat-sys-secondary); // used sparingly, as an accent
   // "Some, not all": a service partly up, a request refused. M3 has no warning
-  // token and the theme's tertiary is a lilac, so the orange is the house's.
-  --mk-warning: #ffa726;
+  // token, so the orange is the house's - and it has two values like every
+  // token of the theme: the orange that reads on the dark field is 1.7:1 on
+  // the light one.
+  --mk-warning: light-dark(#a85400, #ffa726);
+  // And no success token either: the green of "Answered" and of an upstream
+  // that responds.
+  --mk-success: light-dark(#2e7d32, #4caf50);
   --mk-radius: 12px;
-}
-
-// ── Role-based visibility (UIF-06) ───────────────────────────────────────────
-// Config lives in styles/_roles.scss. Elements carry `any-role="root dev"`
-// (space = OR); they show only when <body> has a matching role class. The
-// superuser role lets every gated element through (admin sees all).
-//
-// Pure CSS on purpose: no directive and no runtime, so the same mechanism works
-// on content Angular never rendered (the injections of UIF-06) and cannot go
-// out of step with a second implementation.
-//
-// HIDE only, never reveal: an element is hidden when no role on <body> lets it
-// through, and otherwise left exactly as its own styles draw it. It used to be
-// the other way round - hidden by default, then revealed with a `display`
-// restated per Material family, `revert` for the rest - and `revert` is the
-// browser's default, not the element's: an <a mat-menu-item> came back
-// `inline` instead of Material's `flex`. Every new component was one more
-// family to remember, and forgetting one broke it silently.
-//
-// "No role lets it through" is a conjunction, one :not() per known role, which
-// the cascade expresses directly: the list of roles is already closed
-// (_roles.scss), so nothing has to enumerate combinations.
-@function gate($attr) {
-  $not: ':not(body.#{roles.$superuser-role} *)';
-  @each $role in roles.$known-roles {
-    $not: $not + ':not(body.#{$role} [#{$attr}~="#{$role}"])';
-  }
-  @return '[#{$attr}]#{$not}';
-}
-#{gate('any-role')},
-#{gate('anyrole')} {
-  display: none !important;
 }
 
 // A control floating OVER the preview: the template picker at its top edge,
@@ -167,8 +110,13 @@ rail-nav .rail-items {
   // told apart from the banding at a glance, and a hover that lightened an
   // already-lighter row said nothing on every second line.
   --mk-row-band: color-mix(in srgb, var(--mat-sys-on-surface) 2.5%, transparent);
-  --mk-row-hover: color-mix(in srgb, #000 14%, transparent);
-  --mk-row-hover-opaque: color-mix(in srgb, #000 14%, var(--mat-sys-surface));
+  // (How much black it takes depends on the field: 14% of it on a light
+  // surface is a slab.)
+  --mk-row-hover: light-dark(color-mix(in srgb, #000 6%, transparent), color-mix(in srgb, #000 14%, transparent));
+  --mk-row-hover-opaque: light-dark(
+    color-mix(in srgb, #000 6%, var(--mat-sys-surface)),
+    color-mix(in srgb, #000 14%, var(--mat-sys-surface))
+  );
   --mk-row-band-opaque: color-mix(in srgb, var(--mat-sys-on-surface) 2.5%, var(--mat-sys-surface));
 }
 // The one surface that has to stop the light: rows pass UNDER a sticky header,

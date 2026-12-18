@@ -228,7 +228,17 @@ export class UsersPageComponent {
       settings: this.api.settings(),
     }).subscribe({
       next: ({ users, settings }) => {
-        this.users.set(users);
+        // A list asked for BEFORE a click on this screen was saved can come
+        // back after it: it would put the row back at the revision it had,
+        // and the next click on it would be refused as a stale write. A row
+        // this screen holds at a later revision is kept.
+        const held = new Map(this.users().map((u) => [u.id, u]));
+        this.users.set(
+          users.map((u) => {
+            const mine = held.get(u.id);
+            return mine && (mine.rev ?? 0) > (u.rev ?? 0) ? mine : u;
+          }),
+        );
         this.settings.set(settings);
         this.loadError.set("");
         this.loading.set(false);

@@ -145,7 +145,7 @@ export class SnippetComponent implements AfterViewInit, OnDestroy {
         // product whose YAML is one palette here and another there reads as
         // two products, which is the argument template-highlight.ts already
         // makes for its own.
-        catppuccin,
+        catppuccin(),
         editorSurface,
         this.lang.of(this.language()),
         // Read-only, and no basicSetup: this is a thing to copy, not a thing

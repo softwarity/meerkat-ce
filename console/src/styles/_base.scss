@@ -1,10 +1,8 @@
 // Base layer - "The Sentinel's Watch" atmosphere. Consumes M3 tokens only.
+// The page box, the text colour and the font are the theme's; this is the
+// field, drawn over the plain background it gives the page.
 html,
 body {
-  height: 100%;
-  margin: 0;
-  font-family: 'Roboto', system-ui, sans-serif;
-  color: var(--mat-sys-on-surface);
   // Two faint glows - a night-blue watch light top-right, a mint signal bleeding
   // up from the burrow bottom-left - over the base surface.
   background:

@@ -90,7 +90,7 @@ export class CodeDialogComponent {
         extensions: [
           basicSetup,
           this.data.language === 'css' ? css() : javascript(),
-          catppuccin,
+          catppuccin(),
           editorSurface,
           EditorView.theme({ '&': { height: '420px' } }),
           saveKey(() => this.apply()),
