@@ -15,6 +15,14 @@ export const ADMIN_URL = 'http://localhost:19092';
 // the scheduler's API).
 export const INTERNAL_URL = 'http://localhost:17072';
 export const ROOT_PASSWORD = 'e2e-Root-Password-1';
+// How a container started below is stopped when the run ends. The default is
+// to kill the command, and killing `docker run` leaves its container running:
+// they piled up for hours behind a suite that had long finished. Asked to
+// terminate, the command hands the signal to the container, which stops and,
+// started with --rm, goes. Only what THIS run started is stopped: one found
+// already answering is reused and left as it was.
+const CONTAINER_STOP = { signal: 'SIGTERM' as const, timeout: 15_000 };
+
 // The local go-httpbin every seeded route answers from (see webServer below).
 export const HTTPBIN_URL = 'http://localhost:18099';
 
@@ -129,6 +137,7 @@ export default defineConfig({
       url: 'http://localhost:5556/dex/.well-known/openid-configuration',
       reuseExistingServer: true,
       timeout: 120_000,
+      gracefulShutdown: CONTAINER_STOP,
     },
     {
       // The upstream the demo routes proxy to, run HERE rather than reached on
@@ -140,6 +149,7 @@ export default defineConfig({
       url: 'http://localhost:18099/status/200',
       reuseExistingServer: true,
       timeout: 120_000,
+      gracefulShutdown: CONTAINER_STOP,
     },
     {
       command: 'node scripts/start-gateway.mjs',
