@@ -26827,7 +26827,7 @@
         ],
         "summary": "List a user's other addresses",
         "operationId": "listUserEmails",
-        "description": "The addresses the account is also known by at the authorities it signs in through. They only recognise it at sign-in: no mail goes to them. Its own address is the user's `email`. Root or app-admin.",
+        "description": "The addresses the account is also known by at the authorities it signs in through, each with whether the person confirmed it. They only recognise it at sign-in: no mail goes to them apart from their confirmation. Its own address is the user's `email`. Root or app-admin.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -26835,13 +26835,27 @@
         ],
         "responses": {
           "200": {
-            "description": "Addresses, lower-cased and sorted",
+            "description": "Addresses, sorted, with their state",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "object",
+                    "required": [
+                      "email",
+                      "confirmed"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "The address, lower-cased."
+                      },
+                      "confirmed": {
+                        "type": "boolean",
+                        "description": "Whether the person proved the address is theirs. Confirmed, an arrival through an authority that vouches for it enters the account; not confirmed, the account proves it is theirs first."
+                      }
+                    }
                   }
                 }
               }
@@ -26864,7 +26878,7 @@
         ],
         "summary": "Replace a user's other addresses",
         "operationId": "setUserEmails",
-        "description": "The whole list. An address another account holds, as its own or as one of its others, is refused. Root or app-admin.",
+        "description": "The whole list, five addresses at most. An address another account holds, as its own or as one of its others, is refused. An address added here is not confirmed: it is mailed a link its holder confirms it with, signed in to the account, when a link can be mailed. An address that stays keeps its state. Root or app-admin.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -26886,13 +26900,27 @@
         },
         "responses": {
           "200": {
-            "description": "The addresses as stored",
+            "description": "The addresses as stored, with their state",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "object",
+                    "required": [
+                      "email",
+                      "confirmed"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "The address, lower-cased."
+                      },
+                      "confirmed": {
+                        "type": "boolean",
+                        "description": "Whether the person proved the address is theirs. Confirmed, an arrival through an authority that vouches for it enters the account; not confirmed, the account proves it is theirs first."
+                      }
+                    }
                   }
                 }
               }

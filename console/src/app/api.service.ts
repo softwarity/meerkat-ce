@@ -1595,6 +1595,13 @@ export interface RestorePoint {
 // typed.
 export type UserFieldKind = 'text' | 'number' | 'date' | 'choice' | 'multichoice' | 'list' | 'bool';
 
+// One of the other addresses of an account, and whether the person proved it
+// is theirs (confirmed) or an administrator typed it and nobody has yet.
+export interface OtherEmail {
+  email: string;
+  confirmed: boolean;
+}
+
 export interface UserFieldDef {
   name: string;
   label?: string;
@@ -3739,12 +3746,12 @@ export class ApiService {
 
   // The OTHER addresses of an account: what it is also known by at the
   // authorities it signs in through. Its own address is the account's `email`.
-  userEmails(id: string): Observable<string[]> {
-    return this.http.get<string[]>(`/api/users/${encodeURIComponent(id)}/emails`);
+  userEmails(id: string): Observable<OtherEmail[]> {
+    return this.http.get<OtherEmail[]>(`/api/users/${encodeURIComponent(id)}/emails`);
   }
   // Replaces them whole; answers the list as stored.
-  setUserEmails(id: string, emails: string[]): Observable<string[]> {
-    return this.http.put<string[]>(`/api/users/${encodeURIComponent(id)}/emails`, emails);
+  setUserEmails(id: string, emails: string[]): Observable<OtherEmail[]> {
+    return this.http.put<OtherEmail[]>(`/api/users/${encodeURIComponent(id)}/emails`, emails);
   }
 
   userLogins(id: string): Observable<LoginEvent[]> {

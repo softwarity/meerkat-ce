@@ -198,6 +198,14 @@ func (h *Handler) completeExternal(w http.ResponseWriter, r *http.Request,
 			h.askLinkProof(w, r, p, identity, user, next)
 			return
 		}
+		if errors.Is(err, errLinkConfirmed) {
+			// The person already proved this address is theirs, signed in:
+			// no code, the account's second factor and the join.
+			h.joinProved(w, r, user, p, linkClaim{
+				Provider: p.ID, Subject: identity.Subject, Groups: identity.Groups, Next: next, Email: identity.Email,
+			})
+			return
+		}
 		slog.Error("external account resolution failed", "provider", p.ID, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -257,6 +265,11 @@ var errNoAutoCreate = errors.New("auth: this provider does not create accounts")
 // already holds: nothing is joined until that account proves it is theirs.
 var errLinkProof = errors.New("auth: an account here holds this address and must prove it is theirs first")
 
+// errLinkConfirmed marks an identity whose verified address is one the account
+// CONFIRMED as its own (AUTH-26): the proof was given once, by the person,
+// signed in, and is not asked again.
+var errLinkConfirmed = errors.New("auth: an account here confirmed this address as its own")
+
 // linkOrCreate resolves an authenticated identity to a local account, in the
 // only order that is safe:
 //
@@ -269,7 +282,9 @@ var errLinkProof = errors.New("auth: an account here holds this address and must
 //     them on that word alone made every authority with loose address
 //     checks a way into the accounts it could name, the root's included.
 //     The account proves it is theirs first (linkproof.go): a code mailed to
-//     the address, then its own second factor;
+//     the address, then its own second factor. One exception, returned with
+//     errLinkConfirmed: an other address the PERSON confirmed, signed in,
+//     with a code read in that mailbox - that is the proof, given already;
 //  3. a new account, pending, when the provider is allowed to create.
 //
 // An UNVERIFIED address never matches at all: it is a new account (or none).
@@ -288,10 +303,13 @@ func (h *Handler) linkOrCreate(ctx context.Context, p store.AuthProvider, id idp
 	}
 
 	if id.Email != "" && id.EmailVerified {
-		if uid, err := h.st.UserIDByAnyEmail(ctx, id.Email); err == nil {
+		if uid, own, confirmed, err := h.st.EmailHolder(ctx, id.Email); err == nil {
 			u, err := h.st.GetUserByID(ctx, uid)
 			if err != nil {
 				return store.User{}, false, err
+			}
+			if !own && confirmed {
+				return u, false, errLinkConfirmed
 			}
 			return u, false, errLinkProof
 		}

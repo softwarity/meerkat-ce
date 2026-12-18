@@ -337,6 +337,134 @@ func (s *Store) UserIDByAnyEmail(ctx context.Context, email string) (string, err
 
 func normalEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
+// OtherEmail is one of the other addresses of an account, and whether the
+// person proved it is theirs.
+type OtherEmail struct {
+	Email     string `json:"email"`
+	Confirmed bool   `json:"confirmed"`
+}
+
+// MaxOtherEmails bounds the other addresses of one account: each is a name
+// the account answers to at an authority, and nobody has more than a handful.
+const MaxOtherEmails = 5
+
+// ErrTooManyEmails is returned when an account already holds MaxOtherEmails.
+var ErrTooManyEmails = fmt.Errorf("an account holds at most %d other addresses", MaxOtherEmails)
+
+// EmailHolder says who an address designates and on what footing: the
+// account's own address, one of its others the person confirmed, or one
+// nobody has proved yet. sql.ErrNoRows when nobody holds it.
+func (s *Store) EmailHolder(ctx context.Context, email string) (userID string, own, confirmed bool, err error) {
+	if id, err := s.UserIDByEmail(ctx, email); err == nil {
+		return id, true, false, nil
+	} else if err != sql.ErrNoRows {
+		return "", false, false, err
+	}
+	err = s.db.QueryRowContext(ctx,
+		`SELECT user_id, confirmed FROM user_emails WHERE email = ?`, normalEmail(email)).Scan(&userID, &confirmed)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", false, false, err
+		}
+		return "", false, false, fmt.Errorf("store: holder of an address: %w", err)
+	}
+	return userID, false, confirmed, nil
+}
+
+// UserEmailRows lists the other addresses of an account with their state,
+// sorted.
+func (s *Store) UserEmailRows(ctx context.Context, userID string) ([]OtherEmail, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT email, confirmed FROM user_emails WHERE user_id = ? ORDER BY email`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("store: other emails of %q: %w", userID, err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []OtherEmail{}
+	for rows.Next() {
+		var e OtherEmail
+		if err := rows.Scan(&e.Email, &e.Confirmed); err != nil {
+			return nil, fmt.Errorf("store: other emails of %q: %w", userID, err)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ConfirmUserEmail records that the person proved an address is theirs: the
+// address becomes one of the account's others if it was not, and is marked
+// confirmed either way. Refused when it is the account's own address, when
+// another account holds it, or when the account is full.
+func (s *Store) ConfirmUserEmail(ctx context.Context, userID, email string) error {
+	email = normalEmail(email)
+	if a, err := netmail.ParseAddress(email); err != nil || a.Address != email {
+		return fmt.Errorf("%q is not an e-mail address", email)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: confirm an address: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var holder string
+	err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE LOWER(email) = ?`, email).Scan(&holder)
+	if err == nil {
+		if holder == userID {
+			return fmt.Errorf("%q is already this account's own address", email)
+		}
+		return fmt.Errorf("%q: %w", email, ErrEmailTaken)
+	}
+	if err != sql.ErrNoRows {
+		return fmt.Errorf("store: confirm an address: %w", err)
+	}
+	err = tx.QueryRowContext(ctx, `SELECT user_id FROM user_emails WHERE email = ?`, email).Scan(&holder)
+	switch {
+	case err == nil && holder != userID:
+		return fmt.Errorf("%q: %w", email, ErrEmailTaken)
+	case err == nil:
+		if _, err := tx.ExecContext(ctx, `UPDATE user_emails SET confirmed = ? WHERE email = ?`, true, email); err != nil {
+			return fmt.Errorf("store: confirm an address: %w", err)
+		}
+	case err == sql.ErrNoRows:
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_emails WHERE user_id = ?`, userID).Scan(&n); err != nil {
+			return fmt.Errorf("store: confirm an address: %w", err)
+		}
+		if n >= MaxOtherEmails {
+			return ErrTooManyEmails
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO user_emails (email, user_id, created_at, confirmed) VALUES (?, ?, ?, ?)`,
+			email, userID, time.Now().Unix(), true); err != nil {
+			return fmt.Errorf("store: confirm an address: %w", err)
+		}
+	default:
+		return fmt.Errorf("store: confirm an address: %w", err)
+	}
+	return tx.Commit()
+}
+
+// MarkUserEmailConfirmed records the proof of an address the account already
+// holds as one of its others; nothing happens when it does not hold it.
+func (s *Store) MarkUserEmailConfirmed(ctx context.Context, userID, email string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE user_emails SET confirmed = ? WHERE user_id = ? AND email = ?`, true, userID, normalEmail(email)); err != nil {
+		return fmt.Errorf("store: confirm an address: %w", err)
+	}
+	return nil
+}
+
+// RemoveUserEmail takes one of its other addresses off an account; false when
+// the account did not hold it.
+func (s *Store) RemoveUserEmail(ctx context.Context, userID, email string) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM user_emails WHERE user_id = ? AND email = ?`, userID, normalEmail(email))
+	if err != nil {
+		return false, fmt.Errorf("store: remove an address: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // UserOtherEmails lists the other addresses of an account, sorted.
 func (s *Store) UserOtherEmails(ctx context.Context, userID string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx,
@@ -356,7 +484,8 @@ func (s *Store) UserOtherEmails(ctx context.Context, userID string) ([]string, e
 var ErrEmailTaken = errors.New("address already held by another account")
 
 // SetUserOtherEmails replaces the other addresses of an account, in one
-// transaction. An address is refused when it is not an address, when it is
+// transaction: what an administrator does. An address added this way is not
+// confirmed; one that stays keeps its state. An address is refused when it is not an address, when it is
 // the account's own, or when another account holds it - as its own address or
 // as one of its others: an address recognises ONE person.
 func (s *Store) SetUserOtherEmails(ctx context.Context, userID string, emails []string) ([]string, error) {
@@ -381,6 +510,9 @@ func (s *Store) SetUserOtherEmails(ctx context.Context, userID string, emails []
 		clean = append(clean, e)
 	}
 	sort.Strings(clean)
+	if len(clean) > MaxOtherEmails {
+		return nil, ErrTooManyEmails
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("store: set other emails: %w", err)
@@ -401,13 +533,33 @@ func (s *Store) SetUserOtherEmails(ctx context.Context, userID string, emails []
 			return nil, fmt.Errorf("store: set other emails: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM user_emails WHERE user_id = ?`, userID); err != nil {
+	// What stays keeps its row, and with it whether the person confirmed it:
+	// the list is written whole, and an administrator adding a second
+	// address must not undo the proof of the first.
+	held := map[string]bool{}
+	rows, err := tx.QueryContext(ctx, `SELECT email FROM user_emails WHERE user_id = ?`, userID)
+	if err != nil {
 		return nil, fmt.Errorf("store: set other emails: %w", err)
+	}
+	before, err := scanStrings(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store: set other emails: %w", err)
+	}
+	for _, e := range before {
+		held[e] = true
+		if !seen[e] {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM user_emails WHERE user_id = ? AND email = ?`, userID, e); err != nil {
+				return nil, fmt.Errorf("store: set other emails: %w", err)
+			}
+		}
 	}
 	now := time.Now().Unix()
 	for _, e := range clean {
+		if held[e] {
+			continue
+		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO user_emails (email, user_id, created_at) VALUES (?, ?, ?)`, e, userID, now); err != nil {
+			`INSERT INTO user_emails (email, user_id, created_at, confirmed) VALUES (?, ?, ?, ?)`, e, userID, now, false); err != nil {
 			return nil, fmt.Errorf("store: set other emails: %w", err)
 		}
 	}

@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **A person adds their own other addresses, and a confirmed one needs no further proof.** The other addresses of an account, what the person is known by at GitHub or in a directory, are now on the account's form under Email (the + at the end of Email adds one) and in the person's profile (the + beside their address). From the profile the current password is asked, a code or a link goes to the new address, and nothing is held until it comes back; the account's own address is told of every addition asked for and every removal. An address confirmed this way enters the account on a sign-in through an authority that vouches for it with no code, the account's second factor still asked; one an administrator typed is confirmed by nobody, is mailed a link the person answers signed in, and until then the account proves it is theirs as before. The account's own address is also told each time a sign-in is joined to it, and stays the only one a reset, a sign-in link or a second-factor code is sent to. An account holds five other addresses at most. `GET` and `PUT /api/users/{id}/emails` now answer `{email, confirmed}` objects where they answered strings.
+
 ---
 
 ## 1.36.0

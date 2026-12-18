@@ -423,8 +423,8 @@
     "CE",
     "EE"
    ],
-   "en": "A first sign-in through an authority that vouches for one of an account's other addresses names that account and asks it for its proof, an address another account holds is refused, no mail goes to an other address.",
-   "fr": "Une première connexion par une autorité qui se porte garante d'une autre adresse d'un compte désigne ce compte et lui demande sa preuve, une adresse détenue par un autre compte est refusée, aucun courrier ne part à une autre adresse."
+   "en": "A first sign-in through an authority that vouches for one of an account's other addresses names that account: with no further code when the person confirmed the address, after the account's proof otherwise. The person adds an address from the profile with the password and a code mailed to it, an address another account holds is refused, and no reset or sign-in mail goes to an other address.",
+   "fr": "Une première connexion par une autorité qui se porte garante d'une autre adresse d'un compte désigne ce compte : sans autre code quand la personne a confirmé l'adresse, après la preuve du compte sinon. La personne ajoute une adresse depuis le profil avec son mot de passe et un code envoyé à cette adresse, une adresse détenue par un autre compte est refusée, et aucun courrier de réinitialisation ou de connexion ne part à une autre adresse."
   },
   {
    "id": "MFA-01",

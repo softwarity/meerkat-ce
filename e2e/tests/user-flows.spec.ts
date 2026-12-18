@@ -463,6 +463,48 @@ test('uf-reset: a mailed code resets the password; sent again on request; an unk
   expect(mailsTo(ghost), 'nothing is mailed to an address nobody uses').toHaveLength(0);
 });
 
+// ── another address on the account ───────────────────────────────────────────
+
+test('uf-other-address: an address is added from the profile with a mailed code, shown, and removed', async ({ page }) => {
+  const root = await rootApi();
+  await relayToSink(root);
+  const u = await readyAccount(root, 'uf-other');
+  const other = `uf-other-${Date.now().toString(36)}@home.e2e.test`;
+  const held = async (): Promise<Array<{ email: string; confirmed: boolean }>> =>
+    (await (await root.get(`/api/users/${u.id}/emails`)).json()) as Array<{ email: string; confirmed: boolean }>;
+
+  await signIn(page, u.username, PASSWORD);
+  await page.goto(DATA_URL + '/profile');
+  await page.locator('#em-add').click();
+  const add = page.locator('#em-add-dialog');
+  await add.locator('input[name=email]').fill(other);
+  await add.locator('input[name=current]').fill(PASSWORD);
+  await add.locator('button[type=submit]').click();
+
+  // Nothing is held until the code read in that mailbox comes back, and the
+  // account's own address is told meanwhile.
+  await expect(page.locator('.sent-to')).toContainText(other);
+  expect(await held(), 'before the code').toEqual([]);
+  const mail = await mailNumber(other, 1);
+  await mailNumber(u.email, 1);
+  await page.fill('input[name=code]', codeIn(mail));
+  await page.locator('button[type=submit]').first().click();
+  await expect(page).toHaveURL(/\/profile/);
+  await expect(page.locator('.em-other .em-value')).toHaveText(other);
+  await expect(page.locator('.em-pending')).toHaveCount(0);
+  expect(await held()).toEqual([{ email: other, confirmed: true }]);
+
+  // Removed with the password, the address named in the dialog.
+  await page.locator('.em-drop').click();
+  const drop = page.locator('#em-drop-dialog');
+  await expect(drop.locator('#em-drop-which')).toHaveText(other);
+  await drop.locator('input[name=current]').fill(PASSWORD);
+  await drop.locator('button[type=submit]').click();
+  await expect(page.locator('.em-other')).toHaveCount(0);
+  expect(await held()).toEqual([]);
+  await root.dispose();
+});
+
 // ── what a signed-in person may not open ─────────────────────────────────────
 
 test('uf-refused: a page a person may not open says so, and offers the contact', async ({ page }) => {

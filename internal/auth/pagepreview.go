@@ -171,8 +171,9 @@ var previewErrors = map[string][]string{
 	"forgot-code":         {"errSigninCode", "errTooManyAttempts"},
 	"register-code":       {"errSigninCode", "errTooManyAttempts"},
 	"email-change-code":   {"errSigninCode", "errTooManyAttempts"},
+	"other-email-code":    {"errSigninCode", "errTooManyAttempts"},
 	"register":            {"errRegisterMissing", "errPwMismatch", "errBadEmail", "errTooManyAttempts", "errCaptcha"},
-	"profile":             {"errBadEmail", "errEmailTaken", "errBadTimezone", "errBadCurrency", "errAvatarSize", "errAvatarType", "errPwCurrentWrong", "errTooManyAttempts"},
+	"profile":             {"errBadEmail", "errEmailTaken", "errTooManyEmails", "errBadTimezone", "errBadCurrency", "errAvatarSize", "errAvatarType", "errPwCurrentWrong", "errTooManyAttempts"},
 	"profile-password":    {"errPwCurrentWrong", "errPwPolicy", "errPwMismatch", "errPwReused", "errTooManyAttempts"},
 	"profile-authorities": {"errSignInUnavailable", "errIdentityTaken", "errLastWayIn", "errStepUpExpired"},
 	"profile-tokens":      {"errTokenName"},
@@ -187,7 +188,7 @@ var previewErrors = map[string][]string{
 	"link-code": {"errSigninCode", "errTooManyAttempts"},
 	// A mailed link that can no longer do its job. These were plain text
 	// once, with no screen to read them on.
-	"link-dead": {"errConfirmExpired", "errResetExpired", "errEmailChangeExpired", "errEmailTaken"},
+	"link-dead": {"errConfirmExpired", "errResetExpired", "errEmailChangeExpired", "errOtherEmailExpired", "errEmailTaken"},
 }
 
 // PreviewPages is the catalogue, in the order the picker walks it: the sign-in
@@ -393,6 +394,13 @@ var PreviewPages = []PreviewPage{
 			SentTo:     "alice@acme.example",
 			flowChrome: c, Error: c.PreviewErrors,
 			Hint: fmt.Sprintf(c.T["emailChangeCodeHint"], minutesLabel(c.T, signinCodeTTL)),
+		}
+	}},
+	{"other-email-code", cAccount, "Other address code sent", "titleProfile", func(c flowChrome) (*template.Template, any) {
+		return otherEmailCodePage, codeData{
+			SentTo:     "alice@home.example",
+			flowChrome: c, Error: c.PreviewErrors,
+			Hint: fmt.Sprintf(c.T["otherEmailCodeHint"], minutesLabel(c.T, signinCodeTTL)),
 		}
 	}},
 	{"profile-password", cAccount, "Change password", "titleChangePassword", func(c flowChrome) (*template.Template, any) {

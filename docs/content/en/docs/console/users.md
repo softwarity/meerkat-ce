@@ -107,10 +107,7 @@ Three pages in one drawer, and the first is the only one you **fill**.
   further with it, which saves a phone call per person. An account born at an
   authority holds no local password, so the button reads *Set a password*: doing
   it opens a second way in, deliberately.
-- **External authorities** - which authorities are linked to this account, and above
-  them its **Other addresses**: what the person is also known by at those
-  authorities, when that is not the address their mail goes to (see
-  [An account's other addresses](#an-accounts-other-addresses)).
+- **External authorities** - which authorities are linked to this account.
 - **Paired phones** (Enterprise) - the phones and tablets paired with the account
   through the Meerkat app, in every tenant, with when each was paired and last
   seen. **Remove** unpairs one and ends the web session its app had opened: the
@@ -126,31 +123,47 @@ its tokens. The audit trail keeps an anonymised trace.
 
 ## An account's other addresses
 
-![The Security page of an account: two other addresses above its linked authorities](img/console/user-other-addresses.webp)
+![The form of an account: its address, and two other addresses under it](img/console/user-other-addresses.webp)
 
 A person is rarely known by one address. The account holds the one their mail
 goes to; GitHub knows a private one, the company directory a third. Without help,
 a first sign-in through such an authority finds no account behind the address it
 vouches for, and either opens a second account or is refused.
 
-**Other addresses**, on the account's Security page, lists the addresses the
-account is also known by. Type one and press Enter; the cross on a chip removes
-it. Each change is saved at once.
+The other addresses sit on the account's form, under **Email**. The **+** at the
+end of Email opens a line: type an address and press Enter. The cross at the end
+of a line removes it. Each change is saved at once, and an account holds five of
+them at most.
+
+The person adds and removes their own from their profile, with the **+** beside
+their address: the current password is asked, a code or a link goes to the new
+address, and the address counts once that comes back. Their own address is told
+of every addition asked for and every removal. This needs a mail relay; without
+one, only an administrator adds addresses.
 
 - **They recognise, and nothing else.** A sign-in through an authority that
-  vouches for one of them names this account. The account still
+  vouches for one of them names this account.
+- **Confirmed or not.** An address the person confirmed, signed in, enters the
+  account with no further code: the proof was given. One an administrator typed
+  is confirmed by nobody, and the form says so: it is mailed a link the person
+  answers signed in to their account, and until then the account still
   [proves it is theirs](/docs/auth/overview#joining-an-authority-to-an-existing-account)
-  before the two are joined, and the code for that goes to the account's own address.
-- **No mail is ever sent to them.** A password reset, a sign-in link or an
-  invitation only follows the account's own address.
+  on a first arrival, with a code sent to its own address. That proof confirms
+  the address too.
+- **No other mail is ever sent to them.** A password reset, a sign-in link, a
+  code for the second factor or an invitation only follows the account's own
+  address, which is also told each time a sign-in is joined to the account.
 - **An address belongs to one account.** One that another account holds, as its
   own or as one of its others, is refused, and so is taking it at sign-up or as
-  a new address in the profile.
+  a new address in the profile. Asked from a profile, the answer is the same
+  whether the address is free or taken.
 - **Only a verified address counts.** An authority that does not say the address
   is verified recognises nobody by it.
 
-An account's other address that later becomes its own address leaves the list by
-itself.
+A confirmed address is a way into the account through any authority that vouches
+for it: a mailbox given up or taken over opens the account to whoever holds it,
+short of the account's second factor. Remove the addresses that are no longer
+the person's.
 
 ## Infra > Model: the fields an account carries
 

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -821,27 +822,29 @@ type identitiesView struct {
 // mapping would be written against, so they are shown verbatim, upstream's own
 // names, rather than translated into anything of ours.
 // userEmails lists the OTHER addresses of an account (AUTH-26): what it is
-// also known by at the authorities it signs in through. Its own address, the
-// one mail goes to, is the account's `email`.
+// also known by at the authorities it signs in through, each with whether the
+// person confirmed it is theirs. Its own address, the one mail goes to, is
+// the account's `email`.
 func (a *API) userEmails(w http.ResponseWriter, r *http.Request, _ store.User) {
 	userID := r.PathValue("id")
 	if _, err := a.st.GetUserByID(r.Context(), userID); err != nil {
 		writeErr(w, http.StatusNotFound, "user not found")
 		return
 	}
-	emails, err := a.st.UserOtherEmails(r.Context(), userID)
+	rows, err := a.st.UserEmailRows(r.Context(), userID)
 	if err != nil {
 		a.internal(w, err)
 		return
 	}
-	if emails == nil {
-		emails = []string{}
-	}
-	writeJSON(w, http.StatusOK, emails)
+	writeJSON(w, http.StatusOK, rows)
 }
 
 // putUserEmails replaces them, whole. An address another account holds is
-// refused: an address recognises one person.
+// refused: an address recognises one person. One typed here is not confirmed
+// - an administrator typing it proves nothing about who reads it - so it is
+// mailed a confirmation the person answers signed in to their account, when a
+// link can be mailed; until then an arrival through an authority that vouches
+// for it still names the account, which proves it is theirs the long way.
 func (a *API) putUserEmails(w http.ResponseWriter, r *http.Request, actor store.User) {
 	userID := r.PathValue("id")
 	u, err := a.st.GetUserByID(r.Context(), userID)
@@ -871,7 +874,40 @@ func (a *API) putUserEmails(w http.ResponseWriter, r *http.Request, actor store.
 			Changes: []store.FieldChange{{Field: "otherEmails", From: orEmpty(old), To: saved}},
 		})
 	}
-	writeJSON(w, http.StatusOK, saved)
+	for _, e := range saved {
+		if !slices.Contains(old, e) {
+			a.askAddressConfirmation(r, u, e)
+		}
+	}
+	rows, err := a.st.UserEmailRows(r.Context(), userID)
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+// askAddressConfirmation mails an address just typed on an account the link
+// its holder confirms it with. Best effort, and silent when no link can be
+// mailed (no relay, no public name the gateway vouches for): the address is
+// stored either way, unconfirmed, and the person can ask for the confirmation
+// from their profile.
+func (a *API) askAddressConfirmation(r *http.Request, u store.User, email string) {
+	ctx := r.Context()
+	if a.Mailer == nil || !a.st.GetSMTP(ctx).Configured() {
+		return
+	}
+	origin := a.vouchedDataOrigin(ctx)
+	if origin == "" {
+		return
+	}
+	msg, err := auth.OtherEmailMail(ctx, a.st, u, email, origin, r.Header.Get("Accept-Language"))
+	if err == nil {
+		err = a.Mailer(ctx, msg)
+	}
+	if err != nil {
+		slog.Warn("address confirmation not mailed", "user", u.Username, "err", err)
+	}
 }
 
 func (a *API) userIdentities(w http.ResponseWriter, r *http.Request, _ store.User) {

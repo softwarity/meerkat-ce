@@ -426,3 +426,37 @@ test('console-actions: the working hours of a tenant save themselves, and leave 
   await root.dispose();
 });
 
+test('console-actions: another address is added to an account with the + beside Email, and removed', async ({ browser }) => {
+  const root = await rootAPI();
+  const username = `e2e-mail-${uniq()}`;
+  const created = await root.post('/api/users', { data: { username, email: `${username}@work.example`, enabled: true } });
+  expect(created.status(), await created.text()).toBe(201);
+  const userId = ((await created.json()) as { user: { id: string } }).user.id;
+  const emails = new RegExp(`/api/users/${userId}/emails$`);
+  const other = `${username}@home.example`;
+
+  const { context, page, errors } = await consolePage(browser);
+  await page.goto(`${ADMIN_URL}/application/users/${userId}`);
+  const drawer = page.locator('app-user-editor');
+  await drawer.getByRole('button', { name: 'Add another address', exact: true }).click();
+  const line = drawer.locator('app-other-emails textarea').last();
+  await expect(line).toBeFocused();
+  await line.fill(other.toUpperCase());
+  let saved = nextWrite(page, 'PUT', emails);
+  await line.press('Enter');
+  // Typed by an administrator: stored, and confirmed by nobody yet.
+  expect(await (await expectOK(saved, 'adding the address')).json()).toEqual([{ email: other, confirmed: false }]);
+  const row = drawer.locator('app-other-emails mat-form-field', { hasText: 'Not confirmed by the person yet' });
+  await expect(row.locator('textarea')).toHaveValue(other);
+
+  saved = nextWrite(page, 'PUT', emails);
+  await row.getByRole('button', { name: 'Remove this address', exact: true }).click();
+  expect(await (await expectOK(saved, 'removing the address')).json()).toEqual([]);
+  await expect(drawer.locator('app-other-emails mat-form-field')).toHaveCount(0);
+
+  expectNoErrors(errors, 'the addresses of an account');
+  await context.close();
+  await root.delete(`/api/users/${userId}`);
+  await root.dispose();
+});
+

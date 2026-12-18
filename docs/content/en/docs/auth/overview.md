@@ -107,8 +107,11 @@ An authority that vouches for an address does not prove that the person in
 front of it is the one who holds the account here. So a first sign-in through an
 authority **never joins** an existing account just because the verified address
 matches - for every account, root included. The address that matches is the account's
-own, or one of its [other addresses](/docs/console/users#an-accounts-other-addresses).
-The account proves it is theirs first:
+own, or one of its [other addresses](/docs/console/users#an-accounts-other-addresses)
+that nobody has confirmed. An other address the person confirmed themselves,
+signed in and with a code read in that mailbox, is the one exception: that was
+the proof, and only the account's second factor is asked. Otherwise the account
+proves it is theirs first:
 
 - **With a mail relay**, a six-digit code goes to the account's own address, valid
   ten minutes and only in that browser. Then the account's second factor is asked,

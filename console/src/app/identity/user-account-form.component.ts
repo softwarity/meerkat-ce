@@ -1,4 +1,7 @@
-import { Component, model } from '@angular/core';
+import { booleanAttribute, Component, input, model, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
@@ -11,7 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 // only be set at creation would leave every typo permanent.
 @Component({
   selector: 'app-user-account-form',
-  imports: [MatFormFieldModule, MatInputModule],
+  imports: [MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatTooltipModule],
   template: `
     <div class="grid">
       <!-- One line, never resizable: an identity field on a textarea looks like
@@ -59,6 +62,20 @@ import { MatInputModule } from '@angular/material/input';
           (input)="email.set($any($event.target).value)"
           (keydown.enter)="$event.preventDefault()"
         ></textarea>
+        <!-- Another address the person is known by, under this one: only on
+             an account that exists, since it is saved on its own. -->
+        @if (otherEmails()) {<button
+            matSuffix
+            matIconButton
+            type="button"
+            (click)="addEmail.emit()"
+            i18n-matTooltip="@@Add_another_address"
+            matTooltip="Add another address"
+            i18n-aria-label="@@Add_another_address"
+            aria-label="Add another address"
+          >
+            <mat-icon>add</mat-icon>
+          </button>}
       </mat-form-field>
     </div>
   `,
@@ -83,4 +100,7 @@ export class UserAccountFormComponent {
   readonly username = model('');
   readonly fullname = model('');
   readonly email = model('');
+  // Whether the + that adds another address is offered, and the click on it.
+  readonly otherEmails = input(false, { transform: booleanAttribute });
+  readonly addEmail = output<void>();
 }

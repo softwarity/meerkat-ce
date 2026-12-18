@@ -156,6 +156,78 @@
         "security": []
       }
     },
+    "/confirm-address": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "summary": "Confirm another address",
+        "description": "The link of the mail that confirms another address of an account: the address becomes one the account is known by. Opened signed in to that account; somebody not signed in is sent to sign in and comes back.",
+        "operationId": "confirmOtherAddress",
+        "responses": {
+          "303": {
+            "description": "Confirmed: to `/profile?email=confirmed`; not signed in: to `/login` with this link as `next`",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "404": {
+            "description": "No token",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Address used by another account (a page)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Link expired, used, or opened signed in to another account (a page)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Address not saved",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "description": "Token from the mail",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
     "/confirm-email": {
       "get": {
         "tags": [

@@ -1490,6 +1490,21 @@ const profileBody = `    <style>
         color: var(--mk-on-surface-variant); cursor: pointer; font-size: .8rem; line-height: 1;
       }
       .em-edit:hover { color: var(--mk-secondary); filter: none; box-shadow: none; transform: none; }
+      /* The other addresses, under the account's own: the same line, lighter,
+         each with what can be done to it before it. */
+      .em-other { flex-wrap: wrap; }
+      .em-other .em-value { color: var(--mk-on-surface-variant); overflow-wrap: anywhere; text-align: right; }
+      /* What an unconfirmed address still waits for, on a line of its own
+         under it: beside the address it squeezed it into a column of letters. */
+      .em-state { flex: 0 0 100%; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+      .em-other form { display: contents; }
+      .em-pending { font-size: .7rem; font-style: italic; color: var(--mk-on-surface-variant); white-space: nowrap; }
+      .em-send {
+        flex: none; margin: 0; padding: 2px 8px; font-size: .7rem; background: transparent; color: inherit;
+        border: 1px solid var(--mk-outline); box-shadow: none; white-space: nowrap;
+      }
+      .em-send:hover { filter: none; box-shadow: none; border-color: var(--mk-secondary); }
+      .em-which { margin: 0 0 14px; font-size: .85rem; overflow-wrap: anywhere; }
       .em-dialog {
         border: 1px solid var(--mk-outline); border-radius: var(--mk-radius);
         background: var(--mk-surface-container); color: var(--mk-on-surface);
@@ -1546,9 +1561,24 @@ const profileBody = `    <style>
            line is always there, empty and editable, rather than hidden until
            an administrator fills it in for them. -->
       <div><dt>{{.T.factEmail}}</dt><dd class="em-line">
+        {{if .CanAddEmail}}<button type="button" class="em-edit" id="em-add" aria-label="{{.T.otherEmailAdd}}" title="{{.T.otherEmailAdd}}">+</button>{{end}}
         <button type="button" class="em-edit" id="em-open" aria-label="{{.T.emailEdit}}" title="{{.T.emailEdit}}">&#9998;</button>
         {{if .Email}}<span class="em-value">{{.Email}}</span>{{else}}<span class="em-none">{{.T.emailNone}}</span>{{end}}
       </dd></div>
+      <!-- The other addresses the account is known by (AUTH-26): they
+           recognise the person at an authority, and no mail goes to them. One
+           an administrator typed waits for the person to confirm it. -->
+      {{range .OtherEmails}}<div><dt></dt><dd class="em-line em-other">
+        <button type="button" class="em-edit em-drop" data-email="{{.Email}}" aria-label="{{$.T.otherEmailRemove}}" title="{{$.T.otherEmailRemove}}">&#10005;</button>
+        <span class="em-value">{{.Email}}</span>
+        {{if not .Confirmed}}<span class="em-state">
+          <span class="em-pending">{{$.T.otherEmailPending}}</span>
+          {{if $.MailReady}}<form method="post" action="/profile/emails/confirm">
+            <input type="hidden" name="email" value="{{.Email}}">
+            <button type="submit" class="em-send">{{$.T.otherEmailConfirm}}</button>
+          </form>{{end}}
+        </span>{{end}}
+      </dd></div>{{end}}
       {{if .TenantName}}<div><dt>{{.T.factOrganisation}}</dt><dd>{{.TenantName}}</dd></div>{{end}}
     </dl>
     </div>
@@ -1600,6 +1630,39 @@ const profileBody = `    <style>
         </div>
       </form>
     </dialog>
+    {{if .CanAddEmail}}<dialog id="em-add-dialog" class="em-dialog">
+      <form method="post" action="/profile/emails">
+        <p class="em-title">{{.T.otherEmailAdd}}</p>
+        <label class="field">
+          <span>{{.T.email}}</span>
+          <input name="email" type="email" autocomplete="email" required>
+        </label>
+        {{if .HasPassword}}<label class="field">
+          <span>{{.T.currentPassword}}</span>
+          <input name="current" type="password" autocomplete="current-password" required>
+        </label>{{end}}
+        <p class="em-hint">{{.T.otherEmailHint}}</p>
+        <div class="em-actions">
+          <button type="button" class="em-cancel" data-close>{{.T.cancel}}</button>
+          <button type="submit" class="em-save">{{.T.mailEmailChangeCta}}</button>
+        </div>
+      </form>
+    </dialog>{{end}}
+    {{if .OtherEmails}}<dialog id="em-drop-dialog" class="em-dialog">
+      <form method="post" action="/profile/emails/remove">
+        <p class="em-title">{{.T.otherEmailRemove}}</p>
+        <p class="em-which" id="em-drop-which"></p>
+        <input type="hidden" name="email" id="em-drop-email">
+        {{if .HasPassword}}<label class="field">
+          <span>{{.T.currentPassword}}</span>
+          <input name="current" type="password" autocomplete="current-password" required>
+        </label>{{end}}
+        <div class="em-actions">
+          <button type="button" class="em-cancel" data-close>{{.T.cancel}}</button>
+          <button type="submit" class="em-save">{{.T.issueRemove}}</button>
+        </div>
+      </form>
+    </dialog>{{end}}
     <script>
     (() => {
       // A native <dialog>: modal, focus-trapped and Escape-closable without a
@@ -1609,6 +1672,21 @@ const profileBody = `    <style>
       if (!dlg || !open) return;
       open.addEventListener('click', () => dlg.showModal());
       document.getElementById('em-cancel').addEventListener('click', () => dlg.close());
+      // The other addresses: one dialog to add, one to remove, the address
+      // being removed named in it.
+      const add = document.getElementById('em-add-dialog');
+      const plus = document.getElementById('em-add');
+      if (add && plus) plus.addEventListener('click', () => add.showModal());
+      const drop = document.getElementById('em-drop-dialog');
+      if (drop) {
+        document.querySelectorAll('.em-drop').forEach((b) => b.addEventListener('click', () => {
+          document.getElementById('em-drop-email').value = b.dataset.email;
+          document.getElementById('em-drop-which').textContent = b.dataset.email;
+          drop.showModal();
+        }));
+      }
+      document.querySelectorAll('.em-dialog [data-close]').forEach((b) =>
+        b.addEventListener('click', () => b.closest('dialog').close()));
     })();
     </script>
     <!-- The zone is what renders this person's dates, on BOTH planes: an
@@ -2588,6 +2666,11 @@ func (h *Handler) Register(raw Mux) {
 	mux.HandleFunc("POST /profile/currency", h.doProfileCurrency)
 	mux.HandleFunc("POST /profile/email", h.doProfileEmail)
 	mux.HandleFunc("POST /profile/email/code", h.doEmailChangeCode)
+	mux.HandleFunc("POST /profile/emails", h.doProfileEmailAdd)
+	mux.HandleFunc("POST /profile/emails/confirm", h.doProfileEmailConfirm)
+	mux.HandleFunc("POST /profile/emails/code", h.doOtherEmailCode)
+	mux.HandleFunc("POST /profile/emails/remove", h.doProfileEmailRemove)
+	mux.HandleFunc("GET /confirm-address", h.doConfirmAddress)
 	mux.HandleFunc("GET /profile/password", h.showProfilePassword)
 	mux.HandleFunc("POST /profile/password", h.doProfilePassword)
 	mux.HandleFunc("GET /profile/security", h.showProfileSecurity)
@@ -3404,6 +3487,13 @@ type profileData struct {
 	// who came here to add a passkey has finished, and the browser's back
 	// button is not an answer a product gives.
 	Console bool
+	// OtherEmails are the other addresses the account is known by (AUTH-26),
+	// each with whether the person confirmed it. MailReady says a confirmation
+	// can be sent; CanAddEmail that the person may add one - a relay to prove
+	// it with, and room left on the account.
+	OtherEmails []store.OtherEmail
+	MailReady   bool
+	CanAddEmail bool
 	// HasPassword asks for the current password before the address changes:
 	// the address is where a reset lands, so changing it is changing a way
 	// in, and a session alone - a borrowed laptop, a stolen cookie - must not
@@ -3905,6 +3995,9 @@ func (h *Handler) renderProfileWith(w http.ResponseWriter, r *http.Request, sess
 		data.Fullname = u.Fullname
 		data.Email = u.Email
 		data.HasPassword = u.PasswordHash != ""
+		data.OtherEmails, _ = h.st.UserEmailRows(r.Context(), u.ID)
+		data.MailReady = h.mailRelayed(r.Context())
+		data.CanAddEmail = data.MailReady && len(data.OtherEmails) < store.MaxOtherEmails
 		data.Initials = initials(u)
 		// A preference switched off is not offered, and its value stops
 		// deciding anything.

@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ApiService, User } from '../api.service';
+import { OtherEmailsComponent } from './other-emails.component';
 import { UserAccountFormComponent } from './user-account-form.component';
 import { UserFieldsFormComponent } from './user-fields-form.component';
 import { errorText } from '../shared/http-error';
@@ -20,6 +21,7 @@ import { errorText } from '../shared/http-error';
   imports: [
     MatButtonModule,
     MatIconModule,
+    OtherEmailsComponent,
     UserAccountFormComponent,
     UserFieldsFormComponent,
   ],
@@ -31,7 +33,10 @@ import { errorText } from '../shared/http-error';
       (fullnameChange)="edit({ fullname: $event })"
       [email]="email()"
       (emailChange)="edit({ email: $event })"
+      otherEmails
+      (addEmail)="others.startAdding()"
     />
+    <app-other-emails #others [userId]="user().id" />
 
     <app-user-fields-form
       [fields]="fields()"

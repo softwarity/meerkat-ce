@@ -100,7 +100,7 @@ func (h *Handler) completeConnect(w http.ResponseWriter, r *http.Request,
 		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errStepUpExpired"), http.StatusForbidden)
 		return
 	}
-	if err := h.joinIdentity(r, sess.UserID, p.ID, identity.Subject, identity.Groups); err != nil {
+	if err := h.joinIdentity(r, sess.UserID, p.ID, identity.Subject, identity.Groups, ""); err != nil {
 		slog.Error("identity link failed", "provider", p.ID, "err", err)
 		h.renderAuthorities(w, r, sess.UserID, h.tr(r, "errSignInUnavailable"), http.StatusInternalServerError)
 		return

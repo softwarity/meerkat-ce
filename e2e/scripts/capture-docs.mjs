@@ -1532,16 +1532,8 @@ const SHOTS = [
   { file: 'general', path: '/application/general' },
   { file: 'roles', path: '/application/roles' },
   { file: 'users', path: '/application/users' },
-  // An account's Security page: the addresses it is also known by, above the
-  // authorities that are linked to it.
-  {
-    file: 'user-other-addresses', path: () => aliceDrawer, prepare: seedOtherAddresses, settle: 1600,
-    act: async (page) => {
-      await page.getByRole('button', { name: /Security/ }).first().click();
-      await page.getByText('Other addresses').first().scrollIntoViewIfNeeded();
-      await page.waitForTimeout(600);
-    },
-  },
+  // An account's form: the addresses it is also known by, under its own.
+  { file: 'user-other-addresses', path: () => aliceDrawer, prepare: seedOtherAddresses, settle: 1600 },
   { file: 'built-in-pages-theme', path: '/application/built-in-pages/theme', settle: 2000 },
   { file: 'built-in-pages-layout', path: '/application/built-in-pages/layout', settle: 2000 },
   { file: 'built-in-pages-branding', path: '/application/built-in-pages/branding', settle: 2000 },

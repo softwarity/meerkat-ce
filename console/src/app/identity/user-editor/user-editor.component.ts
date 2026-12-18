@@ -15,7 +15,6 @@ import { DialogsService } from '../../shared/dialogs.service';
 import { EeLockComponent } from '../../shared/ee-lock.component';
 import { BusinessAccessFormComponent } from '../business-access-form.component';
 import { ExternalIdentitiesComponent } from '../external-identities.component';
-import { OtherEmailsComponent } from '../other-emails.component';
 import { LoginHistoryComponent } from '../login-history.component';
 import { MfaSelectComponent } from '../mfa-select.component';
 import { PairedPhonesComponent } from '../paired-phones.component';
@@ -47,7 +46,6 @@ export type UserEditorView = 'account' | 'security' | 'history';
     BusinessAccessFormComponent,
     EeLockComponent,
     ExternalIdentitiesComponent,
-    OtherEmailsComponent,
     LoginHistoryComponent,
     MfaSelectComponent,
     PairedPhonesComponent,

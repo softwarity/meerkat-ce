@@ -61,6 +61,8 @@ type linkClaim struct {
 	Subject  string   `json:"subject"`
 	Groups   []string `json:"groups,omitempty"`
 	Next     string   `json:"next,omitempty"`
+	// Email is the address the authority vouched for: what named the account.
+	Email string `json:"email,omitempty"`
 }
 
 // mailRelayed says a message can leave the gateway.
@@ -103,7 +105,7 @@ func (h *Handler) mailLinkCode(w http.ResponseWriter, r *http.Request, p store.A
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(linkClaim{Provider: p.ID, Subject: id.Subject, Groups: id.Groups, Next: next})
+	raw, err := json.Marshal(linkClaim{Provider: p.ID, Subject: id.Subject, Groups: id.Groups, Next: next, Email: id.Email})
 	if err != nil {
 		return err
 	}
@@ -176,7 +178,22 @@ func (h *Handler) doLinkAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := h.st.GetUserByID(ctx, userID)
-	if err != nil || !u.Enabled {
+	if err != nil {
+		h.security(r, secSigninRefused, u, refusedDisabled)
+		h.render(w, r, c.Next, h.tr(r, "errInvalidCreds"), http.StatusUnauthorized)
+		return
+	}
+	h.joinProved(w, r, u, p, c)
+}
+
+// joinProved is what follows the proof that the account is theirs - the code
+// just typed, or an address the person confirmed beforehand: the account's
+// second factor when it has one, and the identity is joined only once that is
+// given; without one, it is joined now and the sign-in goes on as through
+// the authority.
+func (h *Handler) joinProved(w http.ResponseWriter, r *http.Request, u store.User, p store.AuthProvider, c linkClaim) {
+	ctx := r.Context()
+	if !u.Enabled {
 		h.security(r, secSigninRefused, u, refusedDisabled)
 		h.render(w, r, c.Next, h.tr(r, "errInvalidCreds"), http.StatusUnauthorized)
 		return
@@ -189,7 +206,7 @@ func (h *Handler) doLinkAccount(w http.ResponseWriter, r *http.Request) {
 		h.askLinkFactor(w, r, u, p, c)
 		return
 	}
-	if err := h.joinIdentity(r, u.ID, p.ID, c.Subject, c.Groups); err != nil {
+	if err := h.joinIdentity(r, u.ID, p.ID, c.Subject, c.Groups, c.Email); err != nil {
 		slog.Error("identity link failed", "provider", p.ID, "user", u.Username, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -214,7 +231,7 @@ func (h *Handler) askLinkFactor(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	if err := h.saveStepUp(ctx, hashTrust(token), u.ID, stepUp{
-		For: stepUpLink, Provider: p.ID, Subject: c.Subject, Groups: c.Groups,
+		For: stepUpLink, Provider: p.ID, Subject: c.Subject, Groups: c.Groups, Email: c.Email,
 	}); err != nil {
 		slog.Error("step-up could not be recorded", "user", u.Username, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -223,14 +240,53 @@ func (h *Handler) askLinkFactor(w http.ResponseWriter, r *http.Request, u store.
 	http.Redirect(w, r, "/"+stepVerify, http.StatusSeeOther)
 }
 
-// joinIdentity records the link, and says so in the account's trail.
-func (h *Handler) joinIdentity(r *http.Request, userID, providerID, subject string, groups []string) error {
-	if err := h.st.LinkIdentity(r.Context(), providerID, subject, userID, groups); err != nil {
+// joinIdentity records the link, and says so in the account's trail. email is
+// the address the authority vouched for when that is what named the account:
+// the proof just given is the proof of that address too, so an other address
+// an administrator typed is confirmed by it; and the account's own address is
+// told, since a new way into the account now exists.
+func (h *Handler) joinIdentity(r *http.Request, userID, providerID, subject string, groups []string, email string) error {
+	ctx := r.Context()
+	if err := h.st.LinkIdentity(ctx, providerID, subject, userID, groups); err != nil {
 		return err
 	}
 	h.securityOf(r, secIdentityLink, userID, providerID)
 	slog.Info("authority joined to an account", "provider", providerID, "user", userID)
+	if email == "" {
+		return nil
+	}
+	if err := h.st.MarkUserEmailConfirmed(ctx, userID, email); err != nil {
+		slog.Warn("address not marked confirmed after the join", "user", userID, "err", err)
+	}
+	h.tellJoined(r, userID, providerID, email)
 	return nil
+}
+
+// tellJoined mails the account's own address that a sign-in was joined to it.
+// Best effort: the join is made, and the trail holds it whatever happens here.
+func (h *Handler) tellJoined(r *http.Request, userID, providerID, email string) {
+	ctx := r.Context()
+	if !h.mailRelayed(ctx) {
+		return
+	}
+	u, err := h.st.GetUserByID(ctx, userID)
+	if err != nil || u.Email == "" {
+		return
+	}
+	name := providerID
+	if p, err := h.st.GetAuthProvider(ctx, providerID); err == nil && p.Name != "" {
+		name = p.Name
+	}
+	t := messagesFor(u.Locale)
+	_, brand, _ := h.chrome()
+	subject := fmt.Sprintf(t["mailLinkedSubject"], brand.AppName)
+	if err := h.sendMail(ctx, h.buildMail(ctx, u.Email, mail.Spec{
+		Subject: subject, Preheader: subject, Heading: subject,
+		Intro: []string{fmt.Sprintf(t["mailLinkedIntro"], brand.AppName, name, email)},
+		Outro: []string{t["mailEmailChangingOutro"]},
+	})); err != nil {
+		slog.Warn("account not told of the joined sign-in", "user", u.Username, "err", err)
+	}
 }
 
 // joinWaitingLink joins the identity that waits on this half sign-in, once
@@ -258,7 +314,7 @@ func (h *Handler) joinWaitingLink(w http.ResponseWriter, r *http.Request, sess s
 	if other, err := h.st.UserByIdentity(ctx, p.ID, s.Subject); err == nil && other.ID != sess.UserID {
 		return stop("errIdentityTaken", http.StatusConflict)
 	}
-	if err := h.joinIdentity(r, sess.UserID, p.ID, s.Subject, s.Groups); err != nil {
+	if err := h.joinIdentity(r, sess.UserID, p.ID, s.Subject, s.Groups, s.Email); err != nil {
 		slog.Error("identity link failed", "provider", p.ID, "user", sess.UserID, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return false

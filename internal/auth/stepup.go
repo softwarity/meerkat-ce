@@ -96,6 +96,9 @@ type stepUp struct {
 	Provider string   `json:"provider,omitempty"`
 	Subject  string   `json:"subject,omitempty"`
 	Groups   []string `json:"groups,omitempty"`
+	// Email is the address the authority vouched for, when that is what
+	// named the account (link).
+	Email string `json:"email,omitempty"`
 }
 
 var stepUpPage = flowPage("verify-identity", stepUpBody)

@@ -776,7 +776,11 @@ CREATE TABLE IF NOT EXISTS email_tokens (
 CREATE TABLE IF NOT EXISTS user_emails (
   email      TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at BIGINT NOT NULL
+  created_at BIGINT NOT NULL,
+  -- Whether the PERSON proved the address is theirs (v121): a code typed from
+  -- that mailbox while signed in, or the account's proof on a first arrival
+  -- through an authority. An administrator typing an address proves nothing.
+  confirmed  BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX IF NOT EXISTS user_emails_user ON user_emails(user_id);
 
@@ -1753,7 +1757,10 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // 119 carries no step: user_emails is a new table - no account had a second
 // address before (AUTH-26).
 // 120 carries a step: the groups left behind by removed members are dropped.
-const schemaVersion = 120
+// 121 carries no step: user_emails.confirmed is filled in by the additive
+// pass, false - the addresses there were typed by an administrator, and
+// nobody has proved them.
+const schemaVersion = 121
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()

@@ -109,8 +109,10 @@ d'elle est celle qui détient le compte ici. Une première connexion par une aut
 **rattache donc jamais** un compte existant au seul motif que l'adresse vérifiée
 correspond - pour tous les comptes, root compris. L'adresse qui correspond est l'adresse
 propre du compte, ou l'une de ses
-[autres adresses](/docs/console/users#les-autres-adresses-dun-compte). Le compte prouve
-d'abord qu'il est le sien :
+[autres adresses](/docs/console/users#les-autres-adresses-dun-compte) que personne n'a
+confirmée. Une autre adresse que la personne a confirmée elle-même, connectée et par un
+code lu dans cette boîte, est la seule exception : c'était la preuve, et seul le second
+facteur du compte est demandé. Sinon le compte prouve d'abord qu'il est le sien :
 
 - **Avec un relais de messagerie**, un code à six chiffres part à l'adresse du compte,
   valable dix minutes et seulement dans ce navigateur. Puis le second facteur du compte

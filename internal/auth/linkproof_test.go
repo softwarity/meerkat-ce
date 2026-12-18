@@ -119,8 +119,12 @@ func TestALinkIsJoinedOnceTheAddressIsProved(t *testing.T) {
 	if ok.Code != http.StatusSeeOther || !linked(st) || sessionCookieOf(ok) == nil {
 		t.Fatalf("the right code: %d %q, linked %v", ok.Code, ok.Header().Get("Location"), linked(st))
 	}
-	// Next time, the link is the stable answer: no code.
-	if again := arrive(t, h); again.Code != http.StatusSeeOther || len(*sent) != 1 {
+	// The account's own address is told a sign-in was joined to it.
+	if len(*sent) != 2 || strings.Join((*sent)[1].To, ",") != "admin@example.com" || !strings.Contains(strings.ToLower((*sent)[1].Text), "admin@example.com") {
+		t.Fatalf("the account was not told of the join: %+v", *sent)
+	}
+	// Next time, the link is the stable answer: no code, and nothing to tell.
+	if again := arrive(t, h); again.Code != http.StatusSeeOther || len(*sent) != 2 {
 		t.Fatalf("the second sign-in through the joined authority: %d, %d mails", again.Code, len(*sent))
 	}
 }
