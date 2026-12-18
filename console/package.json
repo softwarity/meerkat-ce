@@ -46,7 +46,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
-    "@material-symbols/svg-400": "^0.50.0",
+    "@material-symbols/svg-400": "^0.51.0",
     "@types/luxon": "^3.7.6",
     "typescript": "~6.0.0"
   },
