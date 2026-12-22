@@ -3,7 +3,7 @@
 // being typed, keystroke by keystroke, with nothing to ask.
 
 const NAME = '[A-Za-z][A-Za-z0-9_.-]*';
-const WHOLE_REF = new RegExp(`^(?:\\$\\{(${NAME})\\}|\\$(${NAME}))$`);
+const WHOLE_REF = new RegExp(`^\\$\\{(${NAME})\\}$`);
 
 // The name a value points at when the value is NOTHING BUT that reference,
 // '' otherwise.
@@ -15,14 +15,14 @@ const WHOLE_REF = new RegExp(`^(?:\\$\\{(${NAME})\\}|\\$(${NAME}))$`);
 // (bcrypt hashes do) are literals by this rule, which is the safe way round.
 export function refName(value: string): string {
   const m = WHOLE_REF.exec(value.trim());
-  return m ? (m[1] ?? m[2]) : '';
+  return m ? m[1] : '';
 }
 
 export function isRef(value: string): boolean {
   return refName(value) !== '';
 }
 
-// The form that survives anything written after it.
+// The one way a reference is written: a bare '$name' is plain text.
 export function vaultRef(name: string): string {
   return `\${${name}}`;
 }

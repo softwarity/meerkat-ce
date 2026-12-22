@@ -71,7 +71,7 @@ function freeId(wanted: string, taken: string[]): string {
 // nothing, and pretending otherwise would mean fifteen fields of which four
 // apply.
 //
-// Secrets are meant to be $name vault references rather than literals, which
+// Secrets are meant to be ${name} vault references rather than literals, which
 // is why every credential field offers the vault picker.
 @Component({
   selector: 'app-auth-provider-editor',

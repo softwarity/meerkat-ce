@@ -1873,7 +1873,7 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request, actor store.Us
 	// Nothing about the relay is written here: the address belongs to the relay
 	// an infra admin owns, the display name is the application's own name
 	// (Branding), and GetSMTP resolves vault references - storing what it
-	// returns would replace "$smtp-password" with the secret itself.
+	// returns would replace "${smtp-password}" with the secret itself.
 	if err := a.st.SetSettings(r.Context(),
 		store.Setting{Key: store.SettingBusinessAccess, Value: p.BusinessAccess},
 		store.Setting{Key: store.SettingSessionTTL, Value: p.SessionTTL},

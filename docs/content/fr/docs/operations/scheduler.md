@@ -592,11 +592,11 @@ personne ne regarde la réponse.
 
 **`headers`** porte ce que le service a demandé à recevoir, en plus de ce que la
 gateway écrit d'elle-même. Dix au maximum. Une valeur peut être une **référence
-au coffre** - `${stations-key}` ou `$stations-key` - résolue au moment de l'appel,
+au coffre** - `${stations-key}` - résolue au moment de l'appel,
 dans la portée de l'application, ou dans celle du tenant quand la
 planification en a un : la ligne conserve la référence, si bien que le secret
 n'apparaît ni dans les réponses de cette API ni dans la console. Un nom absent du
-coffre part **tel quel**, `$typo`, au lieu de devenir un en-tête vide, dont l'échec
+coffre part **tel quel**, `${typo}`, au lieu de devenir un en-tête vide, dont l'échec
 serait bien plus déroutant.
 
 Cinq noms sont refusés dès l'écriture de la planification, chacun avec sa raison :

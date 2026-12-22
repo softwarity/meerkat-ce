@@ -215,7 +215,7 @@ func TestAnExportThatSendsNothingIsRefused(t *testing.T) {
 func TestTheSettingsHoldBackALiteralCollectorHeader(t *testing.T) {
 	f := setup(t)
 	cfg := store.DefaultTelemetry()
-	cfg.Headers = map[string]string{"Authorization": "Bearer plain-token", "X-Tenant": "$otlp-tenant"}
+	cfg.Headers = map[string]string{"Authorization": "Bearer plain-token", "X-Tenant": "${otlp-tenant}"}
 	if err := f.api.st.SetSetting(context.Background(), store.SettingTelemetry, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestTheSettingsHoldBackALiteralCollectorHeader(t *testing.T) {
 	if strings.Contains(out, "plain-token") {
 		t.Errorf("a plain account read a literal collector header: %s", out)
 	}
-	if !strings.Contains(out, "$otlp-tenant") {
+	if !strings.Contains(out, "${otlp-tenant}") {
 		t.Errorf("a reference is public and should still be shown: %s", out)
 	}
 }

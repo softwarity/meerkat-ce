@@ -1,5 +1,5 @@
 // Package vault is Meerkat's value store (VAULT-01): named entries the rest of
-// the configuration references by $name instead of carrying the value inline.
+// the configuration references by ${name} instead of carrying the value inline.
 //
 // Two kinds of entry share one namespace:
 //
@@ -93,7 +93,7 @@ func ResolutionOrder(scope string) []string {
 // creation would never resolve.
 const namePattern = `[A-Za-z][A-Za-z0-9_.-]*`
 
-// NameOK bounds an entry name: it must survive being written as $name inside a
+// NameOK bounds an entry name: it must survive being written as ${name} inside a
 // configuration, so no spaces and no punctuation that could end the reference.
 var NameOK = regexp.MustCompile(`^` + namePattern + `$`)
 
@@ -120,12 +120,15 @@ type Entry struct {
 
 // ── references ───────────────────────────────────────────────────────────────
 
-// refRe matches $name and ${name} - the second form lets a reference sit flush
-// against following text ("${host}:8080"). A doubled $$ escapes a literal $.
-var refRe = regexp.MustCompile(`\$\$|\$\{(` + namePattern + `)\}|\$(` + namePattern + `)`)
+// refRe matches ${name}, the ONE way to write a reference. The braces say where
+// the name ends, so a reference sits flush against what follows
+// ("${host}:8080"), and a bare dollar is never one: "$host", a bcrypt hash or a
+// price are plain text. A doubled dollar in front keeps the braces literal:
+// "$${name}" is the text "${name}".
+var refRe = regexp.MustCompile(`\$(\$?)\{(` + namePattern + `)\}`)
 
 // wholeRefRe matches a value that is ENTIRELY one reference, nothing else.
-var wholeRefRe = regexp.MustCompile(`^(?:\$\{(` + namePattern + `)\}|\$(` + namePattern + `))$`)
+var wholeRefRe = regexp.MustCompile(`^\$\{(` + namePattern + `)\}$`)
 
 // RefName returns the entry a value points at when the value is nothing but
 // that reference, "" otherwise.
@@ -133,7 +136,7 @@ var wholeRefRe = regexp.MustCompile(`^(?:\$\{(` + namePattern + `)\}|\$(` + name
 // The distinction matters for SECRETS, and only for them. An upstream is built
 // around its references ("http://${host}:8080"), so a fragment is normal there.
 // A password is not a fragment: it either IS what the vault holds, or it is a
-// literal sitting in the configuration. "${a}${b}" and "x-$token" are literals
+// literal sitting in the configuration. "${a}${b}" and "x-${token}" are literals
 // by this rule, which is the safe way round - a value we cannot certify as a
 // reference is treated as a secret to protect.
 func RefName(s string) string {
@@ -141,17 +144,14 @@ func RefName(s string) string {
 	if m == nil {
 		return ""
 	}
-	if m[1] != "" {
-		return m[1]
-	}
-	return m[2]
+	return m[1]
 }
 
 // IsRef reports whether s is entirely one reference (see RefName).
 func IsRef(s string) bool { return RefName(s) != "" }
 
-// Ref writes the reference to name in the form that survives anything following
-// it, which is what the console inserts and what a stash writes back.
+// Ref writes the reference to name: what the console inserts and what a stash
+// writes back.
 func Ref(name string) string { return "${" + name + "}" }
 
 // Refs returns the entry names s references, in order, without duplicates.
@@ -159,11 +159,8 @@ func Refs(s string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range refRe.FindAllStringSubmatch(s, -1) {
-		name := m[1]
-		if name == "" {
-			name = m[2]
-		}
-		if name == "" || seen[name] { // $$ escape, or already collected
+		name := m[2]
+		if m[1] != "" || seen[name] { // escaped, or already collected
 			continue
 		}
 		seen[name] = true
@@ -172,16 +169,16 @@ func Refs(s string) []string {
 	return out
 }
 
-// Expand substitutes every $name / ${name} in s with what lookup returns. A
-// name lookup cannot resolve is left VERBATIM and reported in missing, so a
-// typo shows up as itself rather than silently becoming an empty string (an
-// empty upstream or an empty secret fails in far more confusing ways).
+// Expand substitutes every ${name} in s with what lookup returns. A name lookup
+// cannot resolve is left VERBATIM and reported in missing, so a typo shows up
+// as itself rather than silently becoming an empty string (an empty upstream or
+// an empty secret fails in far more confusing ways).
 func Expand(s string, lookup func(string) (string, bool)) (out string, missing []string) {
 	out = refRe.ReplaceAllStringFunc(s, func(match string) string {
-		if match == "$$" {
-			return "$"
+		if strings.HasPrefix(match, "$$") {
+			return match[1:]
 		}
-		name := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(match, "$"), "{"), "}")
+		name := match[2 : len(match)-1]
 		if v, ok := lookup(name); ok {
 			return v
 		}

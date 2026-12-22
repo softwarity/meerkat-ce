@@ -427,7 +427,7 @@ func (s *Store) RawTLS(ctx context.Context) certs.Settings {
 
 // TLSSettings reads them RESOLVED, which is what the supervisor runs on. The
 // external-account HMAC key of each authority is the one secret here, and it follows the rule
-// every secret follows: stored as a $name, expanded only when used.
+// every secret follows: stored as a ${name}, expanded only when used.
 func (s *Store) TLSSettings(ctx context.Context) certs.Settings {
 	cfg := s.RawTLS(ctx)
 	for i := range cfg.ACME.Authorities {

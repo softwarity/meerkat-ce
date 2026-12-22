@@ -36,7 +36,7 @@ import { VaultService } from './vault.service';
 //   </app-form-field>
 //
 // allowVault adds the vault picker (VAULT-01): a key button listing the entries
-// of the accepted kinds, inserting the chosen one as $name at the caret, and
+// of the accepted kinds, inserting the chosen one as ${name} at the caret, and
 // offering to declare a new entry without leaving the screen.
 //
 //   <app-form-field label="Upstream" allowVault="secret/values">
@@ -149,7 +149,6 @@ export class FormFieldComponent {
   protected insertRef(entry: VaultEntry): void {
     const el = this.native;
     if (!el) return;
-    // ${name} when the name could run into what follows, $name otherwise.
     const ref = `\${${entry.name}}`;
     if (this.vaultReplace()) {
       el.value = ref;

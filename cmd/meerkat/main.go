@@ -274,7 +274,7 @@ func run(o options) error {
 	if err := settleTenancy(ctx, st, tenancy); err != nil {
 		return err
 	}
-	// The VAULT first (VAULT-03): a configuration references $names, and a
+	// The VAULT first (VAULT-03): a configuration references ${name} entries, and a
 	// route saved before its reference resolves comes up inert. Ingested once,
 	// then never replayed.
 	passphrase, err := config.PassphraseFrom(

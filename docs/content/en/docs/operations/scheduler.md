@@ -567,11 +567,11 @@ looks at.
 
 **`headers`** carries what the service asked to be told, beyond what the
 gateway writes by itself. Ten at most. A value may be a **vault reference** -
-`${stations-key}` or `$stations-key` - resolved at the moment of the call,
+`${stations-key}` - resolved at the moment of the call,
 against the application's scope or the tenant's when the schedule has
 one: the row keeps the reference, so the secret appears neither in this API's
 answers nor in the console. A name the vault does not hold goes out
-**verbatim**, `$typo`, rather than becoming an empty header, which would fail
+**verbatim**, `${typo}`, rather than becoming an empty header, which would fail
 in a far more confusing way.
 
 Five names are refused as the schedule is written, each with its reason:

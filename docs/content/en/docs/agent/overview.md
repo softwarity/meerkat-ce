@@ -227,7 +227,7 @@ What stays closed is short, and each refusal gives its reason:
 
 - the **certificates** and their private keys, the **ACME** accounts (opening one
   accepts an authority's terms) and the **trusted authorities**;
-- the **vault**: an agent works with `$names`, a secret is typed by a person;
+- the **vault**: an agent works with `${name}` references, a secret is typed by a person;
 - minting **control-plane tokens**;
 - the **backups** (a file to download, a database copy);
 - the **TLS doors and ports** and the switch that lets agents in: a change there can

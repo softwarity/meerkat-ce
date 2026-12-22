@@ -83,7 +83,7 @@ De retour dans le tiroir :
 |---|---|
 | Issuer | l'émetteur du fournisseur, d'après le tableau ci-dessus |
 | Client ID | le client que le fournisseur vous a attribué |
-| Client secret | son secret. Collez-le, puis cliquez sur **Move into the vault** : un secret saisi en clair bloque **Create** tant qu'il n'est pas rangé, et le champ contient alors une référence comme `$acme-sso-secret` |
+| Client secret | son secret. Collez-le, puis cliquez sur **Move into the vault** : un secret saisi en clair bloque **Create** tant qu'il n'est pas rangé, et le champ contient alors une référence comme `${acme-sso-secret}` |
 | Allowed e-mail domains | séparés par des virgules, par exemple `acme.io`. Vide, toutes les adresses connues du fournisseur sont acceptées |
 
 Cliquez sur **Create**. Une nouvelle autorité est créée **désactivée**.
@@ -191,7 +191,7 @@ de champ dans la console. Ils vivent dans la `config` de l'autorité, telle que 
   "config": {
     "issuer": "https://sso.acme.io/realms/main",
     "clientId": "meerkat",
-    "clientSecret": "$acme-sso-secret",
+    "clientSecret": "${acme-sso-secret}",
     "allowedDomains": ["acme.io"],
     "scopes": ["openid", "profile", "email", "groups"],
     "usernameClaim": "upn",

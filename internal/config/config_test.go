@@ -140,7 +140,7 @@ func TestExportIsStable(t *testing.T) {
 }
 
 // TestALiteralNeverTravels is the property the whole design rests on: an export
-// is public. A secret that is not a $name reference is left behind, and said
+// is public. A secret that is not a ${name} reference is left behind, and said
 // out loud rather than dropped in silence.
 func TestALiteralNeverTravels(t *testing.T) {
 	ctx := context.Background()

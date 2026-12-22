@@ -83,7 +83,7 @@ export interface TelemetryConfig {
   // The collector's BASE address; the /v1/traces path is added by the
   // exporter, so pasting a vendor's full endpoint is not a second one.
   endpoint: string;
-  // Values may be vault references (`$name`): a collector's api key reaches it
+  // Values may be vault references (`${name}`): a collector's api key reaches it
   // without ever being stored here, returned by this API or drawn on a screen.
   headers?: Record<string, string>;
   // The share of journeys THIS GATEWAY OPENS that get recorded. A journey a
@@ -624,7 +624,7 @@ export interface IdentityPreview {
 }
 
 // A vault entry (VAULT-01): a named value the configuration references by
-// $name. A secret is encrypted at rest and its value NEVER comes back from the
+// ${name}. A secret is encrypted at rest and its value NEVER comes back from the
 // server (hasValue says it holds one); a plain value is readable.
 export interface VaultEntry {
   name: string;
@@ -649,7 +649,7 @@ export interface VaultEntry {
   expiresAt?: number;
   // The reminder date has come: the value is known to have lapsed at its source.
   expired?: boolean;
-  // Inherited from a wider scope: visible so one knows what $name resolves to,
+  // Inherited from a wider scope: visible so one knows what ${name} resolves to,
   // but only shadowable, not editable.
   readOnly?: boolean;
   // Where the entry is referenced ("route: api"), so a leftover is obvious.
@@ -791,7 +791,7 @@ export interface ConfigChange {
   fields?: string[];
 }
 
-// A $name the file points at that this vault does not hold. The import creates
+// A ${name} the file points at that this vault does not hold. The import creates
 // it EMPTY rather than refusing, so the hole is visible instead of being
 // discovered in production.
 export interface ConfigMissingRef {
@@ -2434,7 +2434,7 @@ export interface TrustedBrowserPolicy {
 // stored one; passwordSet says whether one exists).
 // The mail RELAY (infra plane): transport only. The password is write-only.
 // One authority people may sign in through (AUTH-19). Config is kind-specific
-// and may hold $name vault references, so a client secret or a bind password
+// and may hold ${name} vault references, so a client secret or a bind password
 // never has to sit in it. The 'local' kind is the accounts held HERE (AUTH-24):
 // seeded, unique, without configuration - disabling it is what closes password
 // sign-in on the data plane, and it never affects this console.
@@ -4264,7 +4264,7 @@ export class ApiService {
 
   // Where this gateway's traces go (OBS-04). `enterprise` is read-only: which
   // image is running is decided by what was deployed, never by a request. What comes back is RAW: a
-  // header value of `$otlp-token` is the reference as written, never the
+  // header value of `${otlp-token}` is the reference as written, never the
   // secret behind it - the exporter resolves it at the moment of the call.
   telemetrySetting(): Observable<TelemetrySetting> {
     return this.http.get<TelemetrySetting>('/api/settings/telemetry');

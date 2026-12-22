@@ -336,12 +336,12 @@ export class VaultEntryFormComponent implements OnInit {
   });
 
   // Shows the reference the entry will answer to, updating as the name is typed:
-  // "toto" -> "Use it as $toto wherever it is needed". Generic while empty.
+  // "toto" -> "Use it as ${toto} wherever it is needed". Generic while empty.
   protected readonly nameRefHint = computed(() => {
     const n = this.name().trim();
     return n && this.nameOK.test(n)
-      ? $localize`:@@Vault_name_ref_named:Use it in a field as $${n}:name:`
-      : $localize`:@@Vault_name_ref_hint:Use it in a field as $name`;
+      ? $localize`:@@Vault_name_ref_named:Use it in a field as \${${n}:name:}`
+      : $localize`:@@Vault_name_ref_hint:Use it in a field as \${name}`;
   });
 
   protected readonly canSave = computed(

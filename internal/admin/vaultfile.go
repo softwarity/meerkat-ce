@@ -134,7 +134,7 @@ func (a *API) importVault(w http.ResponseWriter, r *http.Request, actor store.Us
 		fmt.Sprintf("%d created, %d filled, %d replaced, %d left alone",
 			len(report.Created), len(report.Filled), len(report.Replaced),
 			len(report.Conflicts)+len(report.Skipped)))
-	// New entries change what an already-written $name resolves to, and a route
+	// New entries change what an already-written ${name} resolves to, and a route
 	// that was inert because its reference held nothing can now serve.
 	if err := a.reloadRouting(r.Context()); err != nil {
 		a.internal(w, fmt.Errorf("imported, but the routing table could not be reloaded: %w", err))

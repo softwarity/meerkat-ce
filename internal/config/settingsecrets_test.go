@@ -11,7 +11,7 @@ import (
 
 // The two settings that TRAVEL and said their credential would not: the
 // telemetry's auth header (OBS-04) and the ACME external-account key. Both
-// carry a $name in the ordinary case, which is why nobody noticed that a
+// carry a ${name} in the ordinary case, which is why nobody noticed that a
 // literal - posted by the API, or left by a bootstrap file - went with the
 // document.
 func TestASettingsLiteralDoesNotTravel(t *testing.T) {

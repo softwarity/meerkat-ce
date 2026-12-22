@@ -86,7 +86,7 @@ the four.
 - **Gates still apply.** A route answering by itself has as much reason to refuse an oversized body as one that proxies.
 
 > [!TIP]
-> Any argument may hold a vault reference, written `$name`, resolved when the
+> Any argument may hold a vault reference, written `${name}`, resolved when the
 > route is loaded - which is how a shared secret stays out of the exported
 > configuration. Two arguments are taken verbatim and never expanded: the
 > [respond](/docs/filters/respond) template and the

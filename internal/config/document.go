@@ -8,7 +8,7 @@
 // personal tokens, the audit trail - and it never carries the vault.
 //
 // The rule that makes the whole thing usable: a declared secret field travels
-// as its $name reference or not at all. An export is therefore PUBLIC by
+// as its ${name} reference or not at all. An export is therefore PUBLIC by
 // construction - it goes into a ticket, a mail to support or a git repository
 // without anyone having to wonder what is inside. The day an export may hold a
 // secret, nobody dares share one and the feature dies of its own caution. An
@@ -201,7 +201,7 @@ var ExportedSettings = []string{
 	// also why they live in their own table rather than in a setting. What
 	// lands with this is the intent; the material is obtained where it is used,
 	// by an authority that fetches it or by a hand that imports it. The
-	// external-account secret rides as a $name (VAULT-05), so even the
+	// external-account secret rides as a ${name} (VAULT-05), so even the
 	// authority's credentials stay behind.
 	store.SettingTLS,
 	// The issuer of the identity JWT (AUTH-06): what every service behind the

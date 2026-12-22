@@ -27,7 +27,7 @@ import (
 // pretending the switch does nothing - a screen whose toggle does not stick is
 // worse than one that says it cannot.
 //
-// WHAT COMES BACK IS RAW: `$otlp-token` as written, never the value behind it.
+// WHAT COMES BACK IS RAW: `${otlp-token}` as written, never the value behind it.
 // The exporter resolves at the moment of the call, so the credential is not in
 // this response, not in the audit trail and not on the screen (VAULT-05).
 

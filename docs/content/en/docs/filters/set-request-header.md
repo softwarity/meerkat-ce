@@ -36,5 +36,5 @@ For the signed-in user, use the route's identity forwarding rather than this
 filter - it runs after the filters and overwrites the headers it writes itself, so
 a `set-request-header` on one of those names has no effect.
 
-A vault reference (`$name`) is expanded here, which is how a shared API key
+A vault reference (`${name}`) is expanded here, which is how a shared API key
 reaches a service without being written into the exported configuration.

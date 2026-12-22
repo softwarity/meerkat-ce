@@ -96,7 +96,7 @@ test('console-stale: an imported route asking for a role the catalogue lacks is 
 test('console-stale: an imported route reading a vault entry that is not there can still be paused', async ({ browser }) => {
   const root = await rootAPI();
   const id = `e2e-stale-${uniq()}`;
-  await importRoute(root, routeNamed(id, { upstream: `$e2e_never_stored_${uniq()}` }));
+  await importRoute(root, routeNamed(id, { upstream: `\${e2e_never_stored_${uniq()}}` }));
 
   const { context, page, errors } = await consolePage(browser);
   await pauseAndStart(page, id, 'a route that reads a missing vault entry', false);

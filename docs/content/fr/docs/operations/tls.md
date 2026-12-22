@@ -424,7 +424,7 @@ le premier visiteur subisse tout l'échange, ou son échec. Le nœud qui a fait 
 garde la trace de ce qui s'est passé (demande en cours, ou refus de l'autorité, avec
 son explication) pour que l'écran l'affiche ; le certificat lui-même arrive dans le
 cache partagé, que tous les nœuds lisent. Les commandes et les autorités voyagent avec
-un export de configuration - la clé HMAC d'un compte sous la forme d'un `$name`, jamais
+un export de configuration - la clé HMAC d'un compte sous la forme d'un `${name}`, jamais
 d'un littéral ; ce que l'autorité a émis reste dans le cache.
 
 ## Un certificat depuis le système de fichiers

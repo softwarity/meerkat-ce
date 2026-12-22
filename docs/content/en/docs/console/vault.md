@@ -2,7 +2,7 @@
 title: Vault
 section: The console
 order: 180
-summary: Every named value and secret the configuration points at, referenced as $name.
+summary: Every named value and secret the configuration points at, referenced as ${name}.
 ---
 
 # Vault
@@ -15,7 +15,7 @@ one place. Two kinds live in one namespace:
 | **Secret** | Never. Encrypted at rest, and the API says it is set, not what it is | A client secret, an SMTP password, an HMAC key |
 | **Value** | Yes, in the clear | A URL, a base DN, a client id - anything that is not a secret but changes per environment |
 
-Both are referenced the same way, **`$name`**, wherever a field accepts one. That
+Both are referenced the same way, **`${name}`**, wherever a field accepts one. That
 is the point: promoting a value to a secret never touches what points at it.
 
 ![The Vault screen: three entries - two secrets and a value - with their kind, their value and what uses them](img/console/vault.webp)
@@ -52,7 +52,7 @@ reads *git location: platform, billing, storefront +2*, the full list under the 
 
 An entry carries:
 
-- **Name** - what `$name` will say.
+- **Name** - what `${name}` will say.
 - **Kind** - value or secret, chosen on a toggle.
 - **Value** - typed once for a secret. A stored secret's box stays closed, since
   the value never comes back to the console; its **pencil** opens it to type a new
@@ -60,7 +60,7 @@ An entry carries:
 - **Description** - for whoever finds it in six months.
 - **Reminder date** - the day the secret expires at its source. **It is purely a
   reminder**: the gateway cannot know a token was renewed at the provider, so
-  `$name` goes on resolving. The date feeds the
+  `${name}` goes on resolving. The date feeds the
   [daily digest](/docs/console/mail-relay), which lists what is coming and what
   has just passed - never the value.
 
@@ -74,19 +74,19 @@ offers the same for values.
 Which means the usual order is the opposite of what you might expect: you fill in
 a relay, an authority or a certificate, and the vault entry appears as a result.
 
-A reference is written `$` and the entry's name, wherever a field accepts one.
+A reference is written `${`, the entry's name, then `}`, wherever a field accepts one.
 Here the *Billing* route sends the value `support-email` to its service as a
-request header: the field reads `$support-email`, and the gateway puts
+request header: the field reads `${support-email}`, and the gateway puts
 `support@acme.example` in the header on each request.
 
-![The Incoming section of the Billing route: a set-request-header filter whose value is the vault reference $support-email](img/console/route-editor-filters.webp)
+![The Incoming section of the Billing route: a set-request-header filter whose value is the vault reference ${support-email}](img/console/route-editor-filters.webp)
 
 ### Create an entry by hand
 
 For a value no field offers to file, a URL several routes share for instance:
 
 1. Open **Vault** in the rail and click the **+** button (*New entry*).
-2. Type the **Name**, `support-email`: it is what `$support-email` will say.
+2. Type the **Name**, `support-email`: it is what `${support-email}` will say.
 3. Choose the **Kind**: **Value** for something readable, **Secret** for something that must never come back.
 4. Type the value, and a **Description** for whoever finds it in six months.
 5. Click **Save**. Check: the entry is in the list, and its **Used by** reads *not used* until a field refers to it.
@@ -112,7 +112,7 @@ that holds entries.
 
 ## Traps
 
-- **A reference is public, a literal never is.** `$stripe-key` can appear in an
+- **A reference is public, a literal never is.** `${stripe-key}` can appear in an
   export, a diff or a screenshot without consequence. That is the whole reason the
   vault exists.
 - **A secret cannot be read back**, by you or by the API. Losing it means

@@ -89,7 +89,7 @@ appelé. Ils sont quatre : [redirect](/docs/filters/redirect),
 - **Les gates s'appliquent toujours.** Une route qui répond elle-même a autant de raisons de refuser un corps trop volumineux qu'une route qui transmet à un upstream.
 
 > [!TIP]
-> Tout argument peut contenir une référence au coffre, écrite `$name` et résolue
+> Tout argument peut contenir une référence au coffre, écrite `${name}` et résolue
 > au chargement de la route - c'est ainsi qu'un secret partagé reste hors de la
 > configuration exportée. Deux arguments sont pris tels quels et ne sont jamais
 > développés : le gabarit de [respond](/docs/filters/respond) et le motif de

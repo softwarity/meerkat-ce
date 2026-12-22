@@ -118,7 +118,7 @@ The **Logs** tab has three modes (see [logs](/docs/operations/logs)):
 |---|---|---|
 | Collector address | the **base** address: `/v1/traces` and `/v1/metrics` are appended, and a pasted path is trimmed | - |
 | Auth header | the header name, such as `Authorization`. Usually needed only by a hosted collector | - |
-| Header value | stored in the vault: the configuration keeps only the reference (`Bearer $otlp-token`) | - |
+| Header value | stored in the vault: the configuration keeps only the reference (`Bearer ${otlp-token}`) | - |
 | Traces recorded (%) | the share of traces **started here**. A caller's own sampling decision is kept | **10%** |
 | Max traces per second | at most this many traces recorded per second, whoever decided. 0 for no limit | **200/s** |
 

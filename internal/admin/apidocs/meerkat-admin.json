@@ -1163,7 +1163,7 @@
           },
           "upstream": {
             "type": "string",
-            "description": "Target base URL; may hold `$name` vault references. Unused with a terminal filter."
+            "description": "Target base URL; may hold `${name}` vault references. Unused with a terminal filter."
           },
           "predicates": {
             "type": "array",
@@ -1252,7 +1252,7 @@
           },
           "literal": {
             "type": "boolean",
-            "description": "Taken as is: `$name` vault references are not resolved."
+            "description": "Taken as is: `${name}` vault references are not resolved."
           }
         },
         "required": [
@@ -4556,7 +4556,7 @@
               "type": "string"
             },
             "maxProperties": 8,
-            "description": "Sent with each export; values may be vault references ($otlp-token). content-type, content-length and host are reserved"
+            "description": "Sent with each export; values may be vault references (${otlp-token}). content-type, content-length and host are reserved"
           },
           "sample": {
             "type": "number",
@@ -6870,7 +6870,7 @@
           },
           "eabHmacKey": {
             "type": "string",
-            "description": "External account binding HMAC key: vault reference ($name) or literal. Blank on update keeps it"
+            "description": "External account binding HMAC key: vault reference (${name}) or literal. Blank on update keeps it"
           },
           "cachePrefix": {
             "type": "string",
@@ -7520,7 +7520,7 @@
           },
           "ref": {
             "type": "string",
-            "description": "Reference now in the field, e.g. $corp-ad-bind-password"
+            "description": "Reference now in the field, e.g. ${corp-ad-bind-password}"
           }
         },
         "required": [
@@ -7736,7 +7736,7 @@
           "config": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Settings of the kind. Secret fields (clientSecret, bindPassword, spKey) take a vault reference ($name, returned) or a literal (never returned). Keys: oidc: issuer, clientId, clientSecret, scopes, usernameClaim, groupsClaim, useUserinfo, allowedDomains; github: clientId, clientSecret, allowedOrgs; ldap: url, dialect, bindDn, bindPassword, baseDn, userFilter, usernameAttr, nameAttr, emailAttr, upnSuffix, memberOfAttr, groupBaseDn, groupFilter, groupIdAttr, nestedGroups, insecureSkipVerify, startTls (ldap:// only: switch to TLS before the bind, refused when the directory does not offer it); saml: metadataUrl, metadataXml, entityId, nameIdFormat, signRequests, spCert, spKey, subjectAttribute, usernameAttribute, nameAttribute, emailAttribute, groupsAttribute, allowedDomains; local: none (null).",
+            "description": "Settings of the kind. Secret fields (clientSecret, bindPassword, spKey) take a vault reference (${name}, returned) or a literal (never returned). Keys: oidc: issuer, clientId, clientSecret, scopes, usernameClaim, groupsClaim, useUserinfo, allowedDomains; github: clientId, clientSecret, allowedOrgs; ldap: url, dialect, bindDn, bindPassword, baseDn, userFilter, usernameAttr, nameAttr, emailAttr, upnSuffix, memberOfAttr, groupBaseDn, groupFilter, groupIdAttr, nestedGroups, insecureSkipVerify, startTls (ldap:// only: switch to TLS before the bind, refused when the directory does not offer it); saml: metadataUrl, metadataXml, entityId, nameIdFormat, signRequests, spCert, spKey, subjectAttribute, usernameAttribute, nameAttribute, emailAttribute, groupsAttribute, allowedDomains; local: none (null).",
             "nullable": true
           },
           "mfaExempt": {
@@ -8937,7 +8937,7 @@
       },
       "ConfigMissingRef": {
         "type": "object",
-        "description": "A $name missing from the vault. An import creates it empty.",
+        "description": "A ${name} missing from the vault. An import creates it empty.",
         "properties": {
           "name": {
             "type": "string"
@@ -10067,7 +10067,7 @@
           },
           "tenantId": {
             "type": "string",
-            "description": "Tenant the call is made in; also where `$name` vault references resolve. Empty for none."
+            "description": "Tenant the call is made in; also where `${name}` vault references resolve. Empty for none."
           },
           "routeId": {
             "type": "string",
@@ -10110,7 +10110,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Extra headers, 10 at most. Values may be vault references (`$name`). Authorization, Host and the Meerkat-Job headers are refused."
+            "description": "Extra headers, 10 at most. Values may be vault references (`${name}`). Authorization, Host and the Meerkat-Job headers are refused."
           },
           "every": {
             "type": "string",
@@ -10294,7 +10294,7 @@
           },
           "tenantId": {
             "type": "string",
-            "description": "Tenant the call is made in; also where `$name` vault references resolve. Empty for none."
+            "description": "Tenant the call is made in; also where `${name}` vault references resolve. Empty for none."
           },
           "routeId": {
             "type": "string",
@@ -10333,7 +10333,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Extra headers, 10 at most. Values may be vault references (`$name`). Authorization, Host and the Meerkat-Job headers are refused."
+            "description": "Extra headers, 10 at most. Values may be vault references (`${name}`). Authorization, Host and the Meerkat-Job headers are refused."
           },
           "every": {
             "type": "string",
@@ -11583,7 +11583,7 @@
     },
     {
       "name": "Vault",
-      "description": "Secrets and values, referenced as $name. Each scope is managed by its administrators."
+      "description": "Secrets and values, referenced as ${name}. Each scope is managed by its administrators."
     },
     {
       "name": "Authentication",

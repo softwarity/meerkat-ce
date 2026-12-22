@@ -218,7 +218,7 @@ What it does **not** carry is as much of the design as what it does:
  secrets and passkeys;
 - **no certificate**, no signing key, no simulation key - they are generated where
  they are used;
-- **no secret value.** A declared secret field travels as its `$name` reference or
+- **no secret value.** A declared secret field travels as its `${name}` reference or
  not at all.
 
 So an export is **public by construction**. It goes into a ticket, a mail to

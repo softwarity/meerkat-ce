@@ -38,7 +38,7 @@ type TelemetryConfig struct {
 	// by the exporter: a caller writing it themselves writes it wrong once.
 	Endpoint string `json:"endpoint"`
 	// Headers travel with every export. Values may be vault references
-	// (`$name`), which is how a SaaS key reaches a collector without ever
+	// (`${name}`), which is how a SaaS key reaches a collector without ever
 	// being stored here.
 	Headers map[string]string `json:"headers,omitempty"`
 	// Sample is the share of journeys OPENED HERE that get recorded, wherever

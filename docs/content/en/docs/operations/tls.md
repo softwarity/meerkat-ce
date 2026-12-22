@@ -401,7 +401,7 @@ first visitor to meet the whole exchange or its failure. The node that asked kee
 what happened (requesting, or the authority's refusal, explained) for the screen to
 show; the certificate itself lands in the shared cache every node reads. The orders
 and authorities travel with a configuration export - an account's HMAC key as a
-`$name`, never as a literal; what the authority issued stays in the cache.
+`${name}`, never as a literal; what the authority issued stays in the cache.
 
 ## A certificate from the file system
 

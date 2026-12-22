@@ -17,7 +17,7 @@ import (
 // Seeding the VAULT from an encrypted file at startup (VAULT-03).
 //
 // This is what makes an unattended start possible. A configuration references
-// $names; without their values the gateway comes up with inert routes. Waiting
+// ${name} references; without their values the gateway comes up with inert routes. Waiting
 // for an admin to open the console and type a passphrase works for a first
 // install with a human in front of it, and not at all for a compose that comes
 // back up at four in the morning - which is the case that matters.

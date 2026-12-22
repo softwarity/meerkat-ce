@@ -2,7 +2,7 @@
 title: Coffre
 section: La console
 order: 180
-summary: Toutes les valeurs et tous les secrets nommés auxquels la configuration fait référence, sous la forme $name.
+summary: Toutes les valeurs et tous les secrets nommés auxquels la configuration fait référence, sous la forme ${name}.
 ---
 
 # Coffre
@@ -15,7 +15,7 @@ la configuration fait référence. Deux types d'entrée partagent le même espac
 | **Secret** | Jamais. Il est chiffré au repos, et l'API indique qu'il est défini, pas ce qu'il contient | Un secret client, un mot de passe SMTP, une clé HMAC |
 | **Valeur** | Oui, en clair | Une URL, un DN de base, un identifiant client - tout ce qui n'est pas secret mais change d'un environnement à l'autre |
 
-Les deux se référencent de la même manière, par **`$name`**, partout où un champ accepte
+Les deux se référencent de la même manière, par **`${name}`**, partout où un champ accepte
 une référence. C'est tout l'intérêt : transformer une valeur en secret ne change rien à
 ce qui pointe dessus.
 
@@ -54,7 +54,7 @@ partagent affiche *git location: platform, billing, storefront +2*, la liste com
 
 Une entrée comprend :
 
-- **Name** - ce que désignera `$name`.
+- **Name** - ce que désignera `${name}`.
 - **Kind** - valeur ou secret, à choisir avec un bouton à bascule.
 - **Value** - saisie une seule fois dans le cas d'un secret. Le champ d'un secret
   enregistré reste fermé, puisque la valeur ne revient jamais vers la console ; son
@@ -62,7 +62,7 @@ Une entrée comprend :
 - **Description** - pour la personne qui retrouvera l'entrée dans six mois.
 - **Reminder date** - le jour où le secret expire chez celui qui l'a émis. **Ce n'est
   qu'un rappel** : la gateway ne peut pas savoir qu'un jeton a été renouvelé chez le
-  fournisseur, et `$name` continue donc d'être résolu. Cette date alimente le
+  fournisseur, et `${name}` continue donc d'être résolu. Cette date alimente le
   [récapitulatif quotidien](/docs/console/mail-relay), qui liste les échéances proches
   et celles qui viennent de passer - jamais la valeur.
 
@@ -77,12 +77,12 @@ L'ordre habituel est donc l'inverse de celui que vous pourriez attendre : vous
 renseignez un relais de messagerie, une autorité ou un certificat, et l'entrée du coffre
 en découle.
 
-Une référence s'écrit `$` suivi du nom de l'entrée, partout où un champ en accepte une.
+Une référence s'écrit `${`, le nom de l'entrée, puis `}`, partout où un champ en accepte une.
 Ici, la route *Billing* envoie la valeur `support-email` à son service dans un en-tête
-de requête : le champ contient `$support-email`, et la gateway met
+de requête : le champ contient `${support-email}`, et la gateway met
 `support@acme.example` dans l'en-tête à chaque requête.
 
-![La section Incoming de la route Billing : un filtre set-request-header dont la valeur est la référence au coffre $support-email](img/console/route-editor-filters.webp)
+![La section Incoming de la route Billing : un filtre set-request-header dont la valeur est la référence au coffre ${support-email}](img/console/route-editor-filters.webp)
 
 ### Créer une entrée à la main
 
@@ -90,7 +90,7 @@ Pour une valeur qu'aucun champ ne propose de ranger, une URL que partagent plusi
 routes par exemple :
 
 1. Ouvrez **Vault** dans le rail et cliquez sur le bouton **+** (*New entry*).
-2. Saisissez le **Name**, `support-email` : c'est ce que dira `$support-email`.
+2. Saisissez le **Name**, `support-email` : c'est ce que dira `${support-email}`.
 3. Choisissez le **Kind** : **Value** pour une donnée lisible, **Secret** pour une donnée qui ne doit jamais revenir.
 4. Saisissez la valeur, et une **Description** pour la personne qui la retrouvera dans six mois.
 5. Cliquez sur **Save**. Vérifiez : l'entrée est dans la liste, et sa colonne **Used by** indique *not used* tant qu'aucun champ n'y fait référence.
@@ -117,7 +117,7 @@ L'écran est ouvert à quiconque administre un plan qui contient des entrées.
 
 ## Pièges
 
-- **Une référence est publique, un littéral ne l'est jamais.** `$stripe-key` peut
+- **Une référence est publique, un littéral ne l'est jamais.** `${stripe-key}` peut
   apparaître dans un export, un diff ou une capture d'écran sans conséquence. C'est
   toute la raison d'être du coffre.
 - **Un secret ne peut pas être relu**, ni par vous ni par l'API. Si vous le perdez, il

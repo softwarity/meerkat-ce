@@ -2,7 +2,7 @@
 title: Le coffre
 section: Exploitation
 order: 227
-summary: Des secrets chiffrés et des valeurs en clair dans un même espace de noms, les références $name, et le piège de la clé maîtresse en cluster.
+summary: Des secrets chiffrés et des valeurs en clair dans un même espace de noms, les références ${name}, et le piège de la clé maîtresse en cluster.
 ---
 
 # Le coffre
@@ -32,11 +32,11 @@ Le mot de passe du relais de mail, pour l'exemple :
 
 1. Ouvrez **Vault** (`/vault`) et appuyez sur **New entry** (le bouton **+**).
 2. Choisissez **Secret**, la portée **Application**, le nom `smtp-password`, et tapez le mot de passe comme **Value**. Enregistrez.
-3. Ouvrez **Infra, Mail relay** (`/infra/mail-relay`) et tapez `$smtp-password` dans son champ **Password**. Enregistrez.
+3. Ouvrez **Infra, Mail relay** (`/infra/mail-relay`) et tapez `${smtp-password}` dans son champ **Password**. Enregistrez.
 4. De retour sur **Vault**, la colonne **Used by** de l'entrée nomme maintenant le relais de mail. Une entrée que rien ne désigne affiche *not used*.
 
 L'autre sens marche aussi : collez le mot de passe directement dans le champ **Password**,
-puis appuyez sur **Move into the vault**. Le champ ne garde que `$smtp-password`.
+puis appuyez sur **Move into the vault**. Le champ ne garde que `${smtp-password}`.
 
 ## Références
 
@@ -44,12 +44,14 @@ Dans la configuration, une valeur désigne une entrée par son nom :
 
 ```yaml
 upstream: "http://${checkout-host}:8080"
-password: "$smtp-password"
+password: "${smtp-password}"
 ```
 
-- `$name` et `${name}` sont la même référence ; les accolades permettent de l'accoler à
- ce qui suit.
-- `$$` donne un `$` littéral.
+- `${name}` est la seule façon d'écrire une référence. Les accolades disent où le nom
+ s'arrête, une référence peut donc être accolée à ce qui suit.
+- Un `$` sans accolades est du texte ordinaire : `$name`, un prix ou un mot de passe qui
+ commence par un dollar sont laissés tels quels.
+- `$${name}` donne le texte littéral `${name}`.
 - Un nom qui ne correspond à aucune entrée est laissé **tel quel** et signalé : une
  faute de frappe apparaît ainsi pour ce qu'elle est. La remplacer en silence par une
  chaîne vide produirait un upstream vide ou un mot de passe vide, dont les échecs sont bien
@@ -58,7 +60,7 @@ password: "$smtp-password"
 Les **secrets** obéissent à une règle supplémentaire : seule une valeur constituée
 *entièrement* d'une unique référence compte comme une référence. Un upstream se construit
 autour de ses références, un fragment y est donc normal ; un mot de passe, lui, n'est
-pas un fragment. `${a}${b}` et `x-$token` sont par conséquent des littéraux - c'est le
+pas un fragment. `${a}${b}` et `x-${token}` sont par conséquent des littéraux - c'est le
 choix prudent, puisqu'une valeur dont on ne peut pas garantir qu'elle est une référence
 est traitée comme un secret à protéger.
 
@@ -87,7 +89,7 @@ Dans la console, un champ qui contient un secret a quatre états :
 | État | Le champ contient | Ce que fait la console |
 |---|---|---|
 | vide | rien | un champ ordinaire |
-| référence | `$nom` | valide : il nomme l'entrée qu'il désigne |
+| référence | `${nom}` | valide : il nomme l'entrée qu'il désigne |
 | saisi | une valeur qui vient d'être tapée ou collée | **bloque l'enregistrement**, avec **Move into the vault** dans le message |
 | détenu | une valeur stockée en clair sur le serveur, héritée d'un fichier d'amorçage ou d'un enregistrement plus ancien | un avertissement, et un clic la range dans le coffre |
 
@@ -172,7 +174,7 @@ Une entrée peut porter une **date de rappel** : le jour où l'on sait que son s
 expire à la source - un jeton, un certificat.
 
 Ce n'est qu'un rappel, qui ne change rien. La gateway ne peut pas savoir si un jeton
-a été renouvelé chez le fournisseur : la référence `$name` continue donc d'être
+a été renouvelé chez le fournisseur : la référence `${name}` continue donc d'être
 résolue. La date alimente seulement le récapitulatif quotidien, qui liste ce qui arrive
 à échéance et ce qui vient d'y arriver, jamais la valeur.
 

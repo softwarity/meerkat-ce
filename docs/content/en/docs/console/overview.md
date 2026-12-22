@@ -114,7 +114,7 @@ Learn these five and the console stops surprising you.
 ### Across both
 
 - **[Tenants](/docs/console/tenants)** - one tenant's own administration.
-- **[Vault](/docs/console/vault)** - secrets and values, referenced as `$name`.
+- **[Vault](/docs/console/vault)** - secrets and values, referenced as `${name}`.
 - **[Sessions](/docs/auth/sessions#seeing-the-sessions)** - under Data plane, who is signed in to the applications, and signing a session out; under Meerkat (root), who is signed in to the console.
 - **[Metrics](/docs/console/traffic)** - traffic, latency, the ranking of routes.
 - **[Scheduler](/docs/operations/scheduler)** - the scheduled calls and their runs.

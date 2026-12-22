@@ -403,7 +403,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- v27 the vault (VAULT-01): named entries the configuration references by
--- $name. The value column holds clear text for a "value" entry, and the sealed
+-- ${name}. The value column holds clear text for a "value" entry, and the sealed
 -- blob (base64 nonce||ciphertext, AES-256-GCM) for a "secret" one.
 CREATE TABLE IF NOT EXISTS vault_entries (
   name        TEXT NOT NULL,
@@ -796,7 +796,7 @@ CREATE TABLE IF NOT EXISTS user_email_asks (
 );
 
 -- External authentication (v30, AUTH-19): one row per configured authority.
--- Config is kind-specific JSON and may hold $name vault references, so a
+-- Config is kind-specific JSON and may hold ${name} vault references, so a
 -- client secret or a bind password never sits here in clear.
 CREATE TABLE IF NOT EXISTS auth_providers (
   id            TEXT PRIMARY KEY,

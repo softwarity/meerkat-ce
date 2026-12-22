@@ -2,7 +2,7 @@
 title: The vault
 section: Operations
 order: 227
-summary: Encrypted secrets and plain values under one namespace, the $name references, and the master key trap on a cluster.
+summary: Encrypted secrets and plain values under one namespace, the ${name} references, and the master key trap on a cluster.
 ---
 
 # The vault
@@ -31,11 +31,11 @@ The mail relay's password, as an example:
 
 1. Open **Vault** (`/vault`) and press **New entry** (the **+** button).
 2. Choose **Secret**, the scope **Application**, the name `smtp-password`, and type the password as its **Value**. Save.
-3. Open **Infra, Mail relay** (`/infra/mail-relay`) and type `$smtp-password` in its **Password** field. Save.
+3. Open **Infra, Mail relay** (`/infra/mail-relay`) and type `${smtp-password}` in its **Password** field. Save.
 4. Back on **Vault**, the entry's **Used by** column now names the mail relay. An entry nobody refers to reads *not used*.
 
 The other way works too: paste the password straight into the **Password** field,
-then press **Move into the vault**. The field keeps only `$smtp-password`.
+then press **Move into the vault**. The field keeps only `${smtp-password}`.
 
 ## References
 
@@ -43,19 +43,21 @@ A value in the configuration refers to an entry by name:
 
 ```yaml
 upstream: "http://${checkout-host}:8080"
-password: "$smtp-password"
+password: "${smtp-password}"
 ```
 
-- `$name` and `${name}` are the same reference; the braces let it sit flush against what
- follows.
-- `$$` is a literal `$`.
+- `${name}` is the only way to write a reference. The braces say where the name ends, so
+ a reference can sit flush against what follows.
+- A `$` without braces is plain text: `$name`, a price or a password that starts with a
+ dollar are left alone.
+- `$${name}` is the literal text `${name}`.
 - A name that does not resolve is left **verbatim** and reported, so a typo shows up as
  itself. Turning it silently into an empty string would produce an empty upstream or an
  empty password, which fail in far more confusing ways.
 
 For a **secret** there is one extra rule: only a value that is *entirely* one reference
 counts as a reference. An upstream is built around its references, so a fragment is normal
-there; a password is not a fragment. `${a}${b}` and `x-$token` are therefore literals - the
+there; a password is not a fragment. `${a}${b}` and `x-${token}` are therefore literals - the
 safe way round, since a value that cannot be certified as a reference is treated as a secret
 to protect.
 
@@ -83,7 +85,7 @@ A field that holds a secret has four states in the console:
 | State | The field holds | What the console does |
 |---|---|---|
 | empty | nothing | an ordinary field |
-| reference | `$name` | valid: it names the entry it points at |
+| reference | `${name}` | valid: it names the entry it points at |
 | typed | a value just typed or pasted | **blocks the save**, with **Move into the vault** in the message |
 | held | a value stored in clear on the server, inherited from a bootstrap file or an older save | a warning, and one click moves it into the vault |
 
@@ -162,7 +164,7 @@ An entry can carry a **reminder date**: the day its secret is known to lapse at 
 token, a certificate.
 
 It is purely a reminder and changes nothing. The gateway cannot tell whether a token was renewed
-at the provider, so the `$name` reference goes on resolving. The date only feeds the daily digest,
+at the provider, so the `${name}` reference goes on resolving. The date only feeds the daily digest,
 which lists what is coming and what has just passed, never the value.
 
 On the **Vault** screen, an entry past its date is flagged, and a banner above the list

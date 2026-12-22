@@ -226,7 +226,7 @@ Ce qui reste fermé est court, et chaque refus donne sa raison :
 
 - les **certificats** et leurs clés privées, les comptes **ACME** (en ouvrir un,
   c'est accepter les conditions d'une autorité) et les **autorités de confiance** ;
-- le **coffre** : un agent travaille avec des `$noms`, un secret est saisi par une
+- le **coffre** : un agent travaille avec des références `${nom}`, un secret est saisi par une
   personne ;
 - la création de **jetons du plan de contrôle** ;
 - les **sauvegardes** (un fichier à télécharger, une copie de base) ;

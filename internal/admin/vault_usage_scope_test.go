@@ -34,7 +34,7 @@ func TestTheVaultListingKeepsOtherTenantsSchedulesOut(t *testing.T) {
 		{ID: "sch_2", Name: "globex-secret-plan", TenantID: "t2"},
 	} {
 		sc.RouteID, sc.Method, sc.Path, sc.Every, sc.Overlap = "r1", "POST", "/", "PT1H", "skip"
-		sc.Headers = map[string]string{"X-Key": "$svc-key"}
+		sc.Headers = map[string]string{"X-Key": "${svc-key}"}
 		if err := f.api.st.CreateSchedule(ctx, sc); err != nil {
 			t.Fatal(err)
 		}

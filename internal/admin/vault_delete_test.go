@@ -30,7 +30,7 @@ func TestAVaultDeletionAsksTheRightFirst(t *testing.T) {
 
 // A reference is to a name IN A SCOPE: a route reads the infra entries, a
 // schedule its organisation's then the application's. So a route naming
-// $shared holds the infra "shared" and not the application one of the same
+// ${shared} holds the infra "shared" and not the application one of the same
 // name, and a schedule's header holds the application entry it resolves to.
 func TestAVaultReferenceHoldsTheEntryItResolvesTo(t *testing.T) {
 	f := setupBare(t)
@@ -50,7 +50,7 @@ func TestAVaultReferenceHoldsTheEntryItResolvesTo(t *testing.T) {
 	}
 	if err := f.api.st.CreateSchedule(ctx, store.Schedule{
 		ID: "sch_1", Name: "poll", RouteID: "r1", Method: "POST", Path: "/", Every: "PT1H", Overlap: "skip",
-		Headers: map[string]string{"X-Key": "$svc-key"},
+		Headers: map[string]string{"X-Key": "${svc-key}"},
 	}); err != nil {
 		t.Fatal(err)
 	}

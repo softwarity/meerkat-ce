@@ -27,7 +27,7 @@ const SHOWN_USES = 3;
 
 // The vault (VAULT-01/02): every named value the configuration refers to, in
 // one place. Secrets are encrypted at rest and never shown again; plain values
-// are readable. Both are referenced the same way, by $name, so promoting a
+// are readable. Both are referenced the same way, by ${name}, so promoting a
 // value to a secret never touches what points at it. The "used by" column is
 // what tells a live entry from a leftover.
 @Component({
@@ -48,6 +48,10 @@ const SHOWN_USES = 3;
   templateUrl: './vault-page.component.html',
 })
 export class VaultPageComponent {
+  // How a reference is written. Held here because braces and a dollar inside a
+  // translated template text are read as syntax, by the compiler then by the
+  // message itself.
+  protected readonly refSample = '${name}';
   private readonly api = inject(ApiService);
   private readonly vault = inject(VaultService);
   private readonly dialog = inject(MatDialog);

@@ -1773,21 +1773,21 @@ func TestLocaleQueryFollowsThePerson(t *testing.T) {
 	}
 }
 
-// Code is not a vault reference. A script writes $translate and $rootScope, a
-// stylesheet writes a $ in a selector, and the expansion read them as names to
-// resolve: saving was refused for "unknown vault entries: translate.use,
-// rootScope.". The two syntaxes share the dollar and code owns it here - the
-// same call already made for a template's own $i and $r.
+// Code is not a vault reference. A script writes ${locale} inside a template
+// literal, exactly the shape of a reference, and the expansion would read it
+// as a name to resolve and refuse the save for an unknown vault entry. The two
+// syntaxes share the form and code owns it here - the same call already made
+// for a respond template.
 func TestCodeBlocksAreNotVaultReferences(t *testing.T) {
 	r := pathRoute("ui", "ui", 1, "/app/**", "http://up")
 	r.IsUI = true
 	r.UI = &store.RouteUI{Injections: []store.Injection{
-		{Kind: "js", Code: "if ($rootScope.ready) { $translate.use('fr'); }", Position: "head-end"},
+		{Kind: "js", Code: "if ($rootScope.ready) { $translate.use('fr'); console.log(`lang ${locale}`); }", Position: "head-end"},
 		{Kind: "css", Code: "a[href$='.pdf'] { color: red }", Position: "head-end"},
 	}}
 	r.Locales = &store.LocalesConfig{
 		Mechanism: store.LocaleScript,
-		OnChange:  "$translate.use(locale);\n$rootScope.$applyAsync();",
+		OnChange:  "$translate.use(locale);\nconsole.log(`now ${locale}`);\n$rootScope.$applyAsync();",
 	}
 
 	expanded, missing, err := ExpandRoute(r, map[string]string{})
@@ -1805,7 +1805,7 @@ func TestCodeBlocksAreNotVaultReferences(t *testing.T) {
 	}
 
 	// What is NOT code still resolves: the upstream keeps its reference.
-	r.Upstream = "$api-host"
+	r.Upstream = "${api-host}"
 	expanded, missing, err = ExpandRoute(r, map[string]string{"api-host": "http://real:8080"})
 	if err != nil {
 		t.Fatal(err)

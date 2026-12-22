@@ -37,5 +37,5 @@ la route plutôt que par ce filtre : il s'exécute après les filtres et écrase
 en-têtes qu'il écrit lui-même, si bien qu'un `set-request-header` sur l'un de ces
 noms reste sans effet.
 
-Une référence au coffre (`$name`) est résolue ici : c'est ainsi qu'une clé d'API
+Une référence au coffre (`${name}`) est résolue ici : c'est ainsi qu'une clé d'API
 partagée parvient à un service sans être écrite dans la configuration exportée.

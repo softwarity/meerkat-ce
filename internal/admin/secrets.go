@@ -277,7 +277,7 @@ func (a *API) stashSecret(w http.ResponseWriter, r *http.Request, actor store.Us
 		a.internal(w, fmt.Errorf("the entry was created but %s could not be updated: %w", req.Holder, err))
 		return
 	}
-	// A new entry changes what an already-written $name resolves to, same as
+	// A new entry changes what an already-written ${name} resolves to, same as
 	// saving one from the vault screen does.
 	if err := a.reloadRouting(ctx); err != nil {
 		a.internal(w, fmt.Errorf("moved, but reload failed: %w", err))

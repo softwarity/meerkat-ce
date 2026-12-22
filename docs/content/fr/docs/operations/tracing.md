@@ -123,7 +123,7 @@ L'onglet **Logs** propose trois modes (voir les [journaux](/docs/operations/logs
 |---|---|---|
 | Collector address | l'adresse **de base** : `/v1/traces` et `/v1/metrics` y sont ajoutés, et un chemin collé avec l'adresse est retiré | - |
 | Auth header | le nom de l'en-tête, par exemple `Authorization`. En général, seul un collecteur hébergé en a besoin | - |
-| Header value | stockée dans le coffre : la configuration ne garde que la référence (`Bearer $otlp-token`) | - |
+| Header value | stockée dans le coffre : la configuration ne garde que la référence (`Bearer ${otlp-token}`) | - |
 | Traces recorded (%) | la part des traces **démarrées ici**. La décision d'échantillonnage prise par un appelant est respectée | **10 %** |
 | Max traces per second | le nombre maximal de traces enregistrées par seconde, quel que soit celui qui a décidé. 0 pour ne pas limiter | **200/s** |
 

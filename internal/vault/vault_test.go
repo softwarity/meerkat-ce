@@ -72,13 +72,13 @@ func TestMasterKeyFile(t *testing.T) {
 }
 
 func TestRefsAndExpand(t *testing.T) {
-	const s = `https://$host:8080/${path}?k=$host&lit=$$notaref`
+	const s = `https://${host}:8080/${path}?k=${host}&lit=$${notaref}&bare=$host&price=5$$`
 	if got, want := Refs(s), []string{"host", "path"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("Refs = %v, want %v", got, want)
 	}
 	vals := map[string]string{"host": "api.internal", "path": "v1"}
 	out, missing := Expand(s, func(n string) (string, bool) { v, ok := vals[n]; return v, ok })
-	if want := `https://api.internal:8080/v1?k=api.internal&lit=$notaref`; out != want {
+	if want := `https://api.internal:8080/v1?k=api.internal&lit=${notaref}&bare=$host&price=5$$`; out != want {
 		t.Fatalf("Expand = %q, want %q", out, want)
 	}
 	if len(missing) != 0 {
@@ -87,9 +87,16 @@ func TestRefsAndExpand(t *testing.T) {
 
 	// An unknown reference stays VERBATIM and is reported: a typo must not
 	// quietly become an empty upstream.
-	out, missing = Expand("http://$nope/x", func(string) (string, bool) { return "", false })
-	if out != "http://$nope/x" || !reflect.DeepEqual(missing, []string{"nope"}) {
+	out, missing = Expand("http://${nope}/x", func(string) (string, bool) { return "", false })
+	if out != "http://${nope}/x" || !reflect.DeepEqual(missing, []string{"nope"}) {
 		t.Fatalf("Expand(missing) = %q, %v", out, missing)
+	}
+
+	// A bare dollar is text, whatever follows it: it is neither looked up nor
+	// reported missing.
+	out, missing = Expand("http://$host/x", func(string) (string, bool) { return "never", true })
+	if out != "http://$host/x" || len(missing) != 0 {
+		t.Fatalf("Expand(bare dollar) = %q, %v", out, missing)
 	}
 }
 
@@ -97,17 +104,19 @@ func TestRefsAndExpand(t *testing.T) {
 // contains a reference is a literal, because what would leak is the rest of it.
 func TestRefName(t *testing.T) {
 	for in, want := range map[string]string{
-		"$smtp-password":   "smtp-password",
 		"${smtp-password}": "smtp-password",
-		"$a.b_c":           "a.b_c",
+		"${a.b_c}":         "a.b_c",
 		// Literals, every one of them: a fragment, a concatenation, an escaped
-		// $, and a password that simply happens to start with a dollar.
+		// reference, and a password that simply happens to start with a dollar -
+		// the short form included, which is a value like any other.
+		"$smtp-password":      "",
 		"http://${host}:8080": "",
 		"${a}${b}":            "",
-		"x-$token":            "",
-		"$$notaref":           "",
+		"x-${token}":          "",
+		"$${notaref}":         "",
 		"$2y$10$abcdefg":      "",
-		" $host":              "",
+		" ${host}":            "",
+		"${}":                 "",
 		"":                    "",
 	} {
 		if got := RefName(in); got != want {

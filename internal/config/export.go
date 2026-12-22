@@ -15,7 +15,7 @@ import (
 )
 
 // Literal is a secret field that was left OUT of the export because it held a
-// value instead of a $name reference.
+// value instead of a ${name} reference.
 //
 // The document stays valid - the field is simply absent from it - and the
 // export stays public, which is the point. Saying so is what keeps the omission
@@ -407,7 +407,7 @@ func stripSecrets(doc *Document) []Literal {
 //
 // TWO SETTINGS SAID THEIR CREDENTIAL WOULD NOT TRAVEL and nothing made it so:
 // the telemetry's auth header (OBS-04) and the ACME external-account key
-// (TLS). Both carry a $name in the ordinary case, which is exactly why the
+// (TLS). Both carry a ${name} in the ordinary case, which is exactly why the
 // hole stayed invisible - a literal only arrives through the API or a
 // bootstrap file, and then it left with the document.
 var settingSecrets = []struct {
@@ -644,7 +644,7 @@ func Refs(doc *Document) ([]string, error) {
 
 // dropLiteralArgs removes, from a document read as a JSON tree, the filter and
 // predicate arguments a brick declared literal. They reach it verbatim, so
-// whatever looks like a $reference in them is not one.
+// whatever looks like a ${reference} in them is not one.
 func dropLiteralArgs(tree any) {
 	doc, ok := tree.(map[string]any)
 	if !ok {

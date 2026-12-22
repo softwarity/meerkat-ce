@@ -1482,8 +1482,8 @@
     "CE",
     "EE"
    ],
-   "en": "A $name reference resolves at use, the value never travels back.",
-   "fr": "Une référence $nom est résolue au moment de l'usage, et la valeur ne revient jamais vers l'appelant."
+   "en": "A ${name} reference resolves at use, the value never travels back.",
+   "fr": "Une référence ${nom} est résolue au moment de l'usage, et la valeur ne revient jamais vers l'appelant."
   },
   {
    "id": "VAULT-02",

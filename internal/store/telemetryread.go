@@ -8,7 +8,7 @@ import (
 
 // Reading the telemetry setting, in the two ways the two readers need it.
 //
-// The SCREEN reads it raw - references as references, so `$otlp-token` is what
+// The SCREEN reads it raw - references as references, so `${otlp-token}` is what
 // an operator sees and what the audit records. The EXPORTER reads it resolved,
 // at the moment it is about to use it. That split is the whole rule: a
 // reference is public, a literal never is (VAULT-05).
@@ -28,7 +28,7 @@ func (s *Store) RawTelemetry(ctx context.Context) TelemetryConfig {
 // the same reasoning as the SMTP relay's password.
 //
 // A reference the vault does not hold is left AS IT STANDS rather than
-// becoming empty: a header whose value is literally `$otlp-token` fails at the
+// becoming empty: a header whose value is literally `${otlp-token}` fails at the
 // collector with something an operator can search for, where an empty header
 // fails with a 401 that names nothing.
 func (s *Store) ResolvedTelemetry(ctx context.Context) TelemetryConfig {

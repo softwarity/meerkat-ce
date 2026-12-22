@@ -361,7 +361,7 @@ func (a *API) configuration(w http.ResponseWriter, r *http.Request) (store.Confi
 }
 
 // liveDocument renders what the gateway is running as a portable file - the
-// same bytes the export hands over, secrets left behind as $names.
+// same bytes the export hands over, secrets left behind as ${name} references.
 func (a *API) liveDocument(w http.ResponseWriter, r *http.Request) (string, bool) {
 	_, file, err := a.runningDocument(r.Context())
 	if err != nil {

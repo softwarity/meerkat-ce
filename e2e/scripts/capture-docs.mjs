@@ -525,10 +525,10 @@ async function seedEverythingElse(api) {
   await soft('ldap authority', () => api.put('/api/auth-providers/corp-ldap', {
     data: { id: 'corp-ldap', kind: 'ldap', name: 'Corporate directory', enabled: true,
       config: { url: 'ldap://ldap.acme.internal:389', baseDn: 'dc=acme,dc=internal',
-        bindDn: 'cn=gateway,ou=services,dc=acme,dc=internal', bindPassword: '$ldap-bind' } } }));
+        bindDn: 'cn=gateway,ou=services,dc=acme,dc=internal', bindPassword: '${ldap-bind}' } } }));
   await soft('github authority', () => api.put('/api/auth-providers/github', {
     data: { id: 'github', kind: 'github', name: 'GitHub', enabled: false,
-      config: { clientId: 'Iv1.capture', clientSecret: '$stripe-key', allowedOrgs: 'acme' } } }));
+      config: { clientId: 'Iv1.capture', clientSecret: '${stripe-key}', allowedOrgs: 'acme' } } }));
   if (TENANT && group?.id) {
     const rule = await json(await soft('group rule', () => api.post(`/api/tenants/${TENANT}/group-rules`, {
       data: { providerId: 'corp-ldap', external: 'finance', groupId: group.id } })));
@@ -539,7 +539,7 @@ async function seedEverythingElse(api) {
   // tracker switched on.
   await soft('mail relay', () => api.put('/api/settings/mail-relay', {
     data: { host: 'smtp.acme.example', port: 587, security: 'starttls', auth: 'password',
-      username: 'gateway@acme.example', password: '$stripe-key', passwordSet: false, from: 'noreply@acme.example' } }));
+      username: 'gateway@acme.example', password: '${stripe-key}', passwordSet: false, from: 'noreply@acme.example' } }));
   // The export to a collector, with the audit sent: the OpenTelemetry screen
   // and the route's section read as they do once it is set up.
   await soft('telemetry', () => api.put('/api/settings/telemetry', {
@@ -605,11 +605,14 @@ async function seedEverythingElse(api) {
     } }));
   // A request header read from the vault, now that the entry exists.
   const billing = ROUTES.find((rt) => rt.id === 'billing');
-  await soft('billing vault header', () => api.put('/api/routes/billing', { data: { ...billing, filters: [
+  // Written onto the fixture's own route: the route is saved again further
+  // down, and a copy made here would be undone by that save.
+  billing.filters = [
     ...billing.filters.slice(0, 2),
-    { type: 'set-request-header', args: { name: 'X-Acme-Support', value: '$support-email' } },
+    { type: 'set-request-header', args: { name: 'X-Acme-Support', value: '${support-email}' } },
     ...billing.filters.slice(2),
-  ] } }));
+  ];
+  await soft('billing vault header', () => api.put('/api/routes/billing', { data: billing }));
 
   // Three calls through the orders API: a cadence, a cron line and one date.
   // Written the way a service writes them: its own token, on the internal
@@ -1241,7 +1244,7 @@ async function seedGithubSecret(page) {
 async function dropGithubSecret(page) {
   await page.request.put(`${ADMIN}/api/auth-providers/github`, {
     data: { id: 'github', kind: 'github', name: 'GitHub', enabled: false,
-      config: { clientId: 'Iv1.capture', clientSecret: '$stripe-key', allowedOrgs: 'acme' } } });
+      config: { clientId: 'Iv1.capture', clientSecret: '${stripe-key}', allowedOrgs: 'acme' } } });
   await page.request.delete(`${ADMIN}/api/vault/infra/github-oauth-secret`);
 }
 

@@ -14,7 +14,7 @@ import (
 )
 
 // TestVaultReferenceReachesTheDataPlane is the whole point of the vault: a
-// route stores "$name", the database never holds the value, and the data plane
+// route stores "${name}", the database never holds the value, and the data plane
 // still reaches the real upstream because the gateway expands the reference
 // when it loads the configuration.
 func TestVaultReferenceReachesTheDataPlane(t *testing.T) {
@@ -42,7 +42,7 @@ func TestVaultReferenceReachesTheDataPlane(t *testing.T) {
 	  "predicates":[{"type":"path","args":{"patterns":["/api/**"]}}],
 	  "filters":[
 	    {"type":"strip-prefix","args":{"parts":1}},
-	    {"type":"add-request-header","args":{"name":"X-Api-Key","value":"$api-key"}}
+	    {"type":"add-request-header","args":{"name":"X-Api-Key","value":"${api-key}"}}
 	  ]
 	}`
 	if code, out := f.call(t, "PUT", "/api/routes/r1", route, f.rootC); code != http.StatusOK {
@@ -54,7 +54,7 @@ func TestVaultReferenceReachesTheDataPlane(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("get route: %d %s", code, stored)
 	}
-	if !strings.Contains(stored, "$api-key") || strings.Contains(stored, "s3cr3t-key") {
+	if !strings.Contains(stored, "${api-key}") || strings.Contains(stored, "s3cr3t-key") {
 		t.Fatalf("the stored route should keep the reference, not the secret: %s", stored)
 	}
 
@@ -89,7 +89,7 @@ func TestVaultReferenceReachesTheDataPlane(t *testing.T) {
 	}
 
 	// A typo in a reference is caught when the route is saved, not at runtime.
-	bad := strings.Replace(route, "$api-key", "$api-kye", 1)
+	bad := strings.Replace(route, "${api-key}", "${api-kye}", 1)
 	if code, out := f.call(t, "PUT", "/api/routes/r2", bad, f.rootC); code != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown reference: %d %s, want 422", code, out)
 	}

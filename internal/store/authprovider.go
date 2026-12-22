@@ -54,7 +54,7 @@ type AuthProvider struct {
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
 	Order   int    `json:"order"`
-	// Config is kind-specific (see internal/idp). It may hold $name vault
+	// Config is kind-specific (see internal/idp). It may hold ${name} vault
 	// references: they are resolved when the provider is USED, never stored
 	// expanded.
 	Config map[string]any `json:"config"`
@@ -261,7 +261,7 @@ func (s *Store) GetAuthProvider(ctx context.Context, id string) (AuthProvider, e
 	return p, nil
 }
 
-// ResolvedAuthProvider returns one authority ready to USE: its $name
+// ResolvedAuthProvider returns one authority ready to USE: its ${name}
 // references expanded in the INFRA scope, in memory only. Infra, because that
 // is the plane an authority belongs to: it is a third-party service reached by
 // URL with credentials, configured by an infra admin, who creates their

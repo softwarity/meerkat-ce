@@ -118,7 +118,7 @@ Retenez ces cinq principes et la console ne vous surprendra plus.
 ### Communs aux deux plans
 
 - **[Tenants](/docs/console/tenants)** - l'administration propre à un tenant.
-- **[Vault](/docs/console/vault)** - les secrets et les valeurs, référencés sous la forme `$name`.
+- **[Vault](/docs/console/vault)** - les secrets et les valeurs, référencés sous la forme `${name}`.
 - **[Sessions](/docs/auth/sessions#voir-les-sessions)** - sous Data plane, qui est connecté aux applications, et comment fermer une session ; sous Meerkat (root), qui est connecté à la console.
 - **[Metrics](/docs/console/traffic)** - le trafic, la latence, le classement des routes.
 - **[Scheduler](/docs/operations/scheduler)** - les appels planifiés et leurs exécutions.

@@ -632,8 +632,8 @@ func isInvalid(err error) bool {
 }
 
 // validateRoute compiles the route the ENGINE will run: the stored route with
-// its $name references expanded (VAULT-01). Validating the raw form would
-// reject a perfectly good "upstream: $api-host"; validating the expansion also
+// its ${name} references expanded (VAULT-01). Validating the raw form would
+// reject a perfectly good "upstream: ${api-host}"; validating the expansion also
 // catches a typo in a reference at save time rather than at reload time.
 //
 // prev is the route as it is stored, empty for a new one: what it already

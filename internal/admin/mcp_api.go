@@ -45,7 +45,7 @@ var agentClosedSections = map[string]string{
 	"acme": "an ACME account is opened by accepting an authority's terms - a legal act, taken by a person",
 	"trusted-authorities": "which authorities this gateway trusts when it calls out is the other half of " +
 		"TLS, decided by the person who knows which PKI signs what",
-	"vault": "the vault answers references, never values: an agent works with $names, " +
+	"vault": "the vault answers references, never values: an agent works with ${name} references, " +
 		"and a secret is typed by a person",
 	"admin-tokens": "minting a control-plane token from an agent holding one is how a perimeter " +
 		"stops meaning anything",

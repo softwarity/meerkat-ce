@@ -105,7 +105,7 @@ func TestConfigPreviewWritesNothing(t *testing.T) {
 }
 
 // TestConfigMissingSecretsAreReported: the import preview is the one moment an
-// admin still knows what $ldap-bind was. It has to say what the vault is
+// admin still knows what ${ldap-bind} was. It has to say what the vault is
 // missing, and what kind of entry each one has to be.
 func TestConfigMissingSecretsAreReported(t *testing.T) {
 	f := setup(t)

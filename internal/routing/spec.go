@@ -49,7 +49,7 @@ type Param struct {
 	// instead of a text field someone has to guess the spelling for - and so
 	// the two never disagree about what is allowed.
 	Options []string `json:"options,omitempty"`
-	// Literal marks an argument taken VERBATIM: the vault's $name expansion
+	// Literal marks an argument taken VERBATIM: the vault's ${name} expansion
 	// must leave it alone. A Go template writes $i and $r for its own loop
 	// variables, and the gateway read those as vault references - the route was
 	// refused for "unknown vault entries: i, r". A template has no business

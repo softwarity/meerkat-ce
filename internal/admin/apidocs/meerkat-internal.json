@@ -2060,7 +2060,7 @@
           },
           "tenantId": {
             "type": "string",
-            "description": "Tenant the call is made in; also where `$name` vault references resolve. Empty for none."
+            "description": "Tenant the call is made in; also where `${name}` vault references resolve. Empty for none."
           },
           "routeId": {
             "type": "string",
@@ -2103,7 +2103,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Extra headers, 10 at most. Values may be vault references (`$name`). Authorization, Host and the Meerkat-Job headers are refused."
+            "description": "Extra headers, 10 at most. Values may be vault references (`${name}`). Authorization, Host and the Meerkat-Job headers are refused."
           },
           "every": {
             "type": "string",
@@ -2287,7 +2287,7 @@
           },
           "tenantId": {
             "type": "string",
-            "description": "Tenant the call is made in; also where `$name` vault references resolve. Empty for none."
+            "description": "Tenant the call is made in; also where `${name}` vault references resolve. Empty for none."
           },
           "routeId": {
             "type": "string",
@@ -2326,7 +2326,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Extra headers, 10 at most. Values may be vault references (`$name`). Authorization, Host and the Meerkat-Job headers are refused."
+            "description": "Extra headers, 10 at most. Values may be vault references (`${name}`). Authorization, Host and the Meerkat-Job headers are refused."
           },
           "every": {
             "type": "string",

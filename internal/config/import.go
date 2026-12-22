@@ -25,7 +25,7 @@ import (
 // Importing a configuration, in two steps: what WOULD happen, then what
 // happens. The preview exists because an import is the one moment an admin can
 // still change their mind, and because it is where the missing secrets are
-// asked for - later, nobody remembers what $ldap-bind was.
+// asked for - later, nobody remembers what ${ldap-bind} was.
 
 // The actions a change can carry.
 const (
@@ -48,7 +48,7 @@ type Change struct {
 	Fields []string `json:"fields,omitempty"`
 }
 
-// MissingRef is a $name the document points at that the vault does not hold.
+// MissingRef is a ${name} the document points at that the vault does not hold.
 // The import goes through anyway and creates the entry EMPTY: a hole listed on
 // the vault screen gets found, whereas a reference resolving to nothing is
 // discovered in production, by a route that stops working.
@@ -216,7 +216,7 @@ func run(ctx context.Context, st *store.Store, doc *Document, prune, commit, who
 	plan.Unbound = oidcNotes
 
 	// The vault first: the objects about to be written reference it, and a
-	// route saved before its $name exists reloads with an unresolved reference.
+	// route saved before its ${name} exists reloads with an unresolved reference.
 	if commit {
 		missing, err := missingRefs(ctx, st, doc)
 		if err != nil {
@@ -1153,7 +1153,7 @@ func mergeBrandingImages(incoming, stored json.RawMessage) (json.RawMessage, err
 	return out, nil
 }
 
-// missingRefs lists the $names the document expects and the vault does not
+// missingRefs lists the ${name} references the document expects and the vault does not
 // hold. Configuration resolves in the INFRA scope - routes, authorities and the
 // relay transport all read it - so that is where a missing entry belongs.
 func missingRefs(ctx context.Context, st *store.Store, doc *Document) ([]MissingRef, error) {
@@ -1186,7 +1186,7 @@ func missingRefs(ctx context.Context, st *store.Store, doc *Document) ([]Missing
 }
 
 // usage maps a reference to the objects that mention it, so the preview can say
-// "$ldap-bind, used by the Paris LDAP authority" rather than just a name.
+// "${ldap-bind}, used by the Paris LDAP authority" rather than just a name.
 func usage(doc *Document) (map[string][]string, error) {
 	out := map[string][]string{}
 	add := func(label string, values ...string) {

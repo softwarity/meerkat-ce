@@ -113,7 +113,7 @@ func (s *Store) EmptyVaultSecrets(ctx context.Context, scopes []string) (map[str
 }
 
 // VaultValues resolves the entries OF ONE SCOPE to their plain value, secrets
-// decrypted. This is the lookup used when expanding $name while loading the
+// decrypted. This is the lookup used when expanding ${name} while loading the
 // configuration - it never leaves the process. Scoping the resolution is what
 // keeps an application value out of a route: an app admin cannot repoint an
 // upstream by naming an entry a route happens to reference.
@@ -297,7 +297,7 @@ func (s *Store) ExportVaultEntries(ctx context.Context, scopes []string) ([]vaul
 // leaves it untouched when it is taken. It reports whether it created one.
 //
 // It exists for the configuration import (CFG-05). A document references
-// $names, and the ones this vault does not hold have to become something an
+// ${name} references, and the ones this vault does not hold have to become something an
 // admin can find: an empty entry sitting on the vault screen is a hole someone
 // fills, where a reference resolving to nothing is a route that stops working
 // in production, weeks later.

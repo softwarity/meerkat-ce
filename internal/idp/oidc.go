@@ -36,7 +36,7 @@ type AuthRequest struct {
 	ProviderID  string `json:"providerId"`
 }
 
-// oidcConfig is what an admin fills in. Every field may hold a $name vault
+// oidcConfig is what an admin fills in. Every field may hold a ${name} vault
 // reference; the store resolves them before the driver is built.
 type oidcConfig struct {
 	Issuer       string

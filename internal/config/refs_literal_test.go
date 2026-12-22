@@ -9,9 +9,10 @@ import (
 	"github.com/softwarity/meerkat/internal/store"
 )
 
-// A respond template writes Go range variables - $i, $r - and they are not
-// vault references. Reading them as such reserved two empty entries at the
-// first start, on a gateway nobody had asked anything of.
+// A respond template is its own language, and what it writes is never a vault
+// reference - not even something shaped exactly like one. Reading it as such
+// reserved empty entries at the first start, on a gateway nobody had asked
+// anything of.
 func TestRefsIgnoresLiteralArguments(t *testing.T) {
 	doc := &Document{
 		Version: Version,
@@ -23,7 +24,7 @@ func TestRefsIgnoresLiteralArguments(t *testing.T) {
 				Args: map[string]any{
 					"contentType": "application/json",
 					"body": `{"name": {{json .Username}}, "authorities": ` +
-						`[{{range $i, $r := .Roles}}{{if $i}},{{end}}{"authority": {{json $r}}}{{end}}]}`,
+						`[{{range $i, $r := .Roles}}{{if $i}},{{end}}{"authority": {{json $r}}}{{end}}], "note": "${not-a-reference}"}`,
 				},
 			}},
 		}},
@@ -38,7 +39,7 @@ func TestRefsIgnoresLiteralArguments(t *testing.T) {
 
 	// The rest of the same filter is still read: only the declared literal is
 	// out of scope, not the whole spec.
-	doc.Routes[0].Filters[0].Args["contentType"] = "$mediaType"
+	doc.Routes[0].Filters[0].Args["contentType"] = "${mediaType}"
 	refs, err = Refs(doc)
 	if err != nil {
 		t.Fatalf("Refs: %v", err)

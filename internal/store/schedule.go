@@ -98,7 +98,7 @@ type Schedule struct {
 	Body        json.RawMessage `json:"body,omitempty"`
 	ContentType string          `json:"contentType,omitempty"`
 	// Headers the call carries beyond the ones the gateway sets. Values may be
-	// vault references (`$name`), resolved at the moment of the call - which is
+	// vault references (`${name}`), resolved at the moment of the call - which is
 	// how a service's own key reaches it without ever being stored, returned
 	// by this API, or drawn in the console.
 	//

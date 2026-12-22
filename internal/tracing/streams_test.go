@@ -44,7 +44,7 @@ func TestTheServiceIsTheUpstreamsHost(t *testing.T) {
 		"https://meerkat.softwarity.dev":                     "meerkat",
 		"http://10.0.0.5:9000":                               "10.0.0.5",
 		"":                                                   "Orders REST",
-		"http://$orders-host:8080":                           "Orders REST",
+		"http://${orders-host}:8080":                         "Orders REST",
 	} {
 		if got := ServiceOf(upstream, "Orders REST"); got != want {
 			t.Errorf("%q: %q, want %q", upstream, got, want)

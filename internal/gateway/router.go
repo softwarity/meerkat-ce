@@ -322,7 +322,7 @@ func (rt *Router) Reload(ctx context.Context) error {
 		streams.Routes[r.Name] = tracing.RouteStreams{Audit: r.AuditStream, Service: tracing.ServiceOf(r.Upstream, r.Name)}
 	}
 	tracing.SetStreams(streams)
-	// Vault values feed the $name expansion below. A vault that cannot be read
+	// Vault values feed the ${name} expansion below. A vault that cannot be read
 	// is not a reason to stop serving: routes without references still work,
 	// and the ones with references will report their unresolved names.
 	values, err := rt.st.VaultValues(ctx, vault.ScopeInfra)
@@ -649,7 +649,7 @@ func (rt *Router) ServeJWKS(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// ExpandRoute resolves the $name references a route carries (VAULT-01) against
+// ExpandRoute resolves the ${name} references a route carries (VAULT-01) against
 // values, returning the route the engine will actually run plus the names that
 // did not resolve. The expansion is IN MEMORY only: the stored route keeps its
 // references, so a secret never lands in the database or in an export.

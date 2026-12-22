@@ -59,7 +59,7 @@ func TestOIDCRoutesAreTheServedOnes(t *testing.T) {
 	paths := []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []string{"/a/**"}}}}
 	for _, r := range []store.Route{
 		{ID: "second", Name: "second", Order: 2, Enabled: true, Upstream: "http://up", Predicates: paths, Identity: id("two")},
-		{ID: "first", Name: "first", Order: 1, Enabled: true, Upstream: "http://up", Predicates: paths, Identity: id("$level")},
+		{ID: "first", Name: "first", Order: 1, Enabled: true, Upstream: "http://up", Predicates: paths, Identity: id("${level}")},
 		{ID: "off", Name: "off", Order: 3, Enabled: false, Upstream: "http://up", Predicates: paths, Identity: id("off")},
 		{ID: "other", Name: "other", Order: 4, Enabled: true, Upstream: "http://up", Predicates: paths,
 			Identity: &store.IdentityForward{Mechanism: store.IdentityOIDC, Client: "else"}},

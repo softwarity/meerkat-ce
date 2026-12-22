@@ -83,7 +83,7 @@ Back in the drawer:
 |---|---|
 | Issuer | the provider's issuer, from the table above |
 | Client ID | the client the provider gave you |
-| Client secret | its secret. Paste it, then click **Move into the vault**: a secret typed in clear blocks **Create** until it is put away, and the field then holds a reference such as `$acme-sso-secret` |
+| Client secret | its secret. Paste it, then click **Move into the vault**: a secret typed in clear blocks **Create** until it is put away, and the field then holds a reference such as `${acme-sso-secret}` |
 | Allowed e-mail domains | comma separated, for instance `acme.io`. Empty accepts every address the provider knows |
 
 Click **Create**. A new authority is created **switched off**.
@@ -191,7 +191,7 @@ have no box in the console. They live in the authority's `config`, as
   "config": {
     "issuer": "https://sso.acme.io/realms/main",
     "clientId": "meerkat",
-    "clientSecret": "$acme-sso-secret",
+    "clientSecret": "${acme-sso-secret}",
     "allowedDomains": ["acme.io"],
     "scopes": ["openid", "profile", "email", "groups"],
     "usernameClaim": "upn",

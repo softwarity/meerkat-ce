@@ -92,7 +92,7 @@ the one stored):
     "url": "ldaps://dc1.acme.io:636",
     "baseDn": "dc=acme,dc=io",
     "bindDn": "cn=meerkat,ou=Services,dc=acme,dc=io",
-    "bindPassword": "$ad-bind-password",
+    "bindPassword": "${ad-bind-password}",
     "usernameAttr": "sAMAccountName",
     "emailAttr": "mail",
     "nameAttr": "displayName",

@@ -49,7 +49,7 @@ func (a *API) vaultScopes(ctx context.Context, u store.User) []string {
 
 // visibleFrom adds to the scopes a caller may write (vaultScopes) what they
 // may READ without editing: a tenant admin sees the application entries their
-// tenant inherits, so they can tell what a $name will resolve to (and shadow
+// tenant inherits, so they can tell what a ${name} will resolve to (and shadow
 // it on purpose).
 func visibleFrom(writable []string) []string {
 	scopes := slices.Clone(writable)
@@ -215,7 +215,7 @@ func (a *API) deleteVaultEntry(w http.ResponseWriter, r *http.Request, actor sto
 		return
 	}
 	// Refuse to delete something the configuration still points at: the routes
-	// would silently keep an unresolved $name.
+	// would silently keep an unresolved ${name}.
 	usage, err := a.vaultUsage(r.Context(), nil)
 	if err != nil {
 		a.internal(w, err)
@@ -249,7 +249,7 @@ func vaultKey(scope, name string) string { return scope + "/" + name }
 // Completeness is the point: this is what refuses the deletion of a live entry,
 // and a holder missing from here is a holder whose secret can be deleted from
 // under it, leaving an authority to fail at the next sign-in with an
-// unresolved $name.
+// unresolved ${name}.
 //
 // showSchedule, when set, keeps out the schedules the reader may not know of;
 // nil keeps them all, which is what a deletion's refusal counts.

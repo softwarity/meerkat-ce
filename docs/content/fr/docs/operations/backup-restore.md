@@ -223,7 +223,7 @@ Ce qu'il ne contient **pas** relève de la conception autant que ce qu'il contie
 - **aucun certificat**, aucune clé de signature, aucune clé de simulation - ils sont générés
   là où ils servent ;
 - **aucune valeur secrète.** Un champ déclaré secret voyage sous la forme de sa référence
-  `$name`, ou ne voyage pas.
+  `${name}`, ou ne voyage pas.
 
 Un export est donc **public par construction**. Il se glisse dans un ticket, dans un e-mail
 au support ou dans un dépôt git sans que personne ait à se demander ce qu'il renferme. Le

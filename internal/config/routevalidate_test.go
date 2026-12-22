@@ -35,7 +35,7 @@ func TestAnImportedRouteThatWouldNotCompileIsRefused(t *testing.T) {
 
 	// A reference the vault cannot resolve yet is left to the reload: the
 	// import reserves the entry for somebody to fill.
-	ref := &Document{Routes: []store.Route{route("good", "http://svc:8080"), route("later", "$api-host")}}
+	ref := &Document{Routes: []store.Route{route("good", "http://svc:8080"), route("later", "${api-host}")}}
 	if _, err := Apply(ctx, s, ref, false); err != nil {
 		t.Fatalf("a route with a reference to come: %v", err)
 	}

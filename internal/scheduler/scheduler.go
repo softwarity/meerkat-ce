@@ -576,7 +576,7 @@ func requestBody(sc store.Schedule) ([]byte, string) {
 }
 
 // secrets resolves the vault references a header value carries. A name the
-// vault does not hold is left VERBATIM - `$typo` arrives as `$typo`, and the
+// vault does not hold is left VERBATIM - `${typo}` arrives as `${typo}`, and the
 // service says no - rather than silently becoming an empty header, which
 // fails in a far more confusing way.
 func (s *Scheduler) secrets(ctx context.Context, sc store.Schedule, value string) string {
@@ -712,7 +712,7 @@ func (s *Scheduler) call(sc store.Schedule) {
 	}
 	// What the SERVICE asked to be told, beyond what the gateway says by
 	// itself. Vault references are resolved HERE, at the moment of the call:
-	// the row holds `$stations-key`, the wire holds the key, and nothing in
+	// the row holds `${stations-key}`, the wire holds the key, and nothing in
 	// between - not this API's answers, not the console - ever saw it.
 	for name, value := range sc.Headers {
 		req.Header.Set(name, s.secrets(callCtx, sc, value))

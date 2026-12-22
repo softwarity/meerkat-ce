@@ -19,7 +19,7 @@ import (
 // only today - external providers will carry their own knob).
 
 // GetSMTP reads the SMTP config; an unset key means "not configured" (zero
-// value), which mail.Send refuses explicitly. Vault references ($name) are
+// value), which mail.Send refuses explicitly. Vault references (${name}) are
 // expanded here, so the stored setting keeps the reference and the password
 // never sits in the settings table.
 //
