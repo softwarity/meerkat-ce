@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.39.0
+
+<!-- release: built=2026-12-23T10:12:08Z migrates=false -->
+
 - **plug 3.0.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway. A major version of plug: during a session on a name already deployed, the workload is really stopped and a stand-in takes its place under its name, so it no longer consumes its queues, and its pods restart at both ends of the session. What the local process prints is also written to the stand-in's logs. The Helm chart's Role now covers `statefulsets` beside `deployments`: upgrade the chart with the image. Beside Argo CD, the rule on the Service (`/spec/selector`, `/spec/ports`) is no longer what holds a session: where a chart declares `command`, set `managedFieldsManagers: [plug]` on the workload with `RespectIgnoreDifferences=true`. The Plug page of the documentation is rewritten accordingly.
 - **A vault reference is written `${name}`, and only that way.** The short form `$name` is no longer a reference: it is plain text, like any value that holds a dollar. Two spellings for one thing made a configuration file harder to read, and a password that happened to look like `$word` was taken for a reference and left in an export. A reference written the short way in a stored configuration no longer resolves; write it again with braces. `$${name}` gives the literal text `${name}`, and a doubled dollar anywhere else is now left as it is.
 
