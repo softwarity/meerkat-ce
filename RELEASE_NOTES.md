@@ -2,6 +2,7 @@
 
 ## NEXT RELEASE
 
+- **plug 3.1.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 ---
 
 ## 1.39.0
