@@ -265,7 +265,7 @@ Ce que le chart accorde au ServiceAccount de cette gateway pour le tunnel dével
 | `services` | get, list, create, update, patch, delete | faire pointer un nom du cluster vers la machine d'un développeur, puis le rétablir |
 | `endpoints` | get, create, update, delete | l'adresse derrière ce nom |
 | `endpointslices` | list, deletecollection | supprimer la slice que Kubernetes garde pour le pod déployé derrière un Service à port nommé - sans cela, une requête sur deux atteint encore ce pod |
-| `deployments` | get, list, patch | son propre redémarrage, et le nettoyage qui rétablit un Service mis de côté |
+| `deployments`, `statefulsets` | get, list, patch | remplacer les pods d'un workload par le remplaçant le temps d'une session puis les remettre, son propre redémarrage, et le nettoyage qui rétablit un workload mis de côté |
 | `pods` | get, list, create, delete | hériter de l'environnement du service remplacé, et faire tourner - le temps d'une session - le pod qui sert ses volumes à la machine du développeur |
 | `pods/exec` | get, create | lire cet environnement dans le pod mis de côté, comme le fait mirrord |
 | `persistentvolumeclaims` | get | refuser un volume `ReadWriteOncePod` en donnant la raison, plutôt qu'avec un pod qui ne démarre jamais |

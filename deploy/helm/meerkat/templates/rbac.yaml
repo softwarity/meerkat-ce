@@ -9,8 +9,10 @@
 #                 it falls back to an `app: plug` selector that Argo CD
 #                 overwrites, and a parked Service stays dead after a session
 #                 is killed (plug 2.12)
-#   deployments   `plug update`, and the periodic sweep that restores a parked
-#                 Service without restarting the agent (plug 2.15)
+#   deployments,  the takeover itself since plug 3.0: for a session the pods of
+#   statefulsets  the workload behind a name are replaced by a stand-in, and put
+#                 back afterwards. Also `plug update`, and the periodic sweep
+#                 that restores a parked workload without restarting the agent
 #   pods, exec    the plugged process inherits the environment of the workload
 #                 it replaces, read with `exec cat /proc/1/environ` in the
 #                 parked pod - the same trick as mirrord. The pod has already
@@ -59,7 +61,7 @@ rules:
     resources: ["endpointslices"]
     verbs: ["list", "deletecollection"]
   - apiGroups: ["apps"]
-    resources: ["deployments"]
+    resources: ["deployments", "statefulsets"]
     verbs: ["get", "list", "patch"]
   # create/delete beside get/list: the live mount starts a HELPER POD next to
   # the workload - the agent's own image, with the workload's claim mounted,

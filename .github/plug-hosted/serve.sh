@@ -3,8 +3,9 @@
 # by the cluster and starts being answered from HERE.
 #
 # Three things are asserted, and the third is the one that has no other way of
-# being checked: the deployed service is PARKED (plug scaled it to zero), a
-# workload inside the cluster reaching `checkout` lands on this runner, and the
+# being checked: the deployed service is PARKED (since plug 3.0 its container is
+# replaced by plug's stand-in, under the same name, rather than scaled to zero),
+# a workload inside the cluster reaching `checkout` lands on this runner, and the
 # gateway names the developer who did it - which is what the Enterprise half of
 # the tunnel adds and what the labels on a signpost could never say.
 set -euo pipefail
@@ -12,8 +13,15 @@ set -euo pipefail
 admin=http://localhost:19090
 password=tunnel-Root-Password-1
 
-before=$(docker service inspect tunnel_checkout --format '{{.Spec.Mode.Replicated.Replicas}}')
-echo "the deployed service runs $before replica(s)"
+# What the service runs is how a takeover is told from the outside: the image
+# of its container, the whole reference, digest included - what comes back at
+# the end has to be exactly what was there.
+runs() {
+  docker service inspect tunnel_checkout \
+    --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null
+}
+before=$(runs)
+echo "the deployed service runs $before"
 
 # Something that says who answered. The port is plug's to choose - a pinned one
 # on a shared runner is a race with whatever else is bound.
@@ -51,9 +59,15 @@ echo "the cluster reaches this runner by name"
 
 # Parked, not merely shadowed: leaving the real one up would mean two answers
 # to one name and a coin toss between them.
-during=$(docker service inspect tunnel_checkout --format '{{.Spec.Mode.Replicated.Replicas}}')
-[ "$during" = "0" ] || { echo "the deployed service was left running ($during)"; exit 1; }
-echo "the deployed service is parked"
+during=$(runs)
+[ -n "$during" ] && [ "$during" != "$before" ] || { echo "the deployed service was left running ($during)"; exit 1; }
+# plug pins its stand-in by digest when the node already holds the image, and
+# the reference then carries no tag.
+case "$during" in
+  softwarity/plug:*|softwarity/plug@*) ;;
+  *) echo "the service runs neither its own image nor plug's stand-in ($during)"; exit 1 ;;
+esac
+echo "the deployed service is parked: $during stands in for it"
 
 # And the gateway says WHO. This is the Enterprise half: plug's own labels name
 # the agent that holds a session, never the person.
@@ -67,8 +81,8 @@ echo "the gateway names what is served"
 # name back is an outage with a nice name.
 kill $plug_pid; trap - EXIT
 for i in $(seq 1 40); do
-  after=$(docker service inspect tunnel_checkout --format '{{.Spec.Mode.Replicated.Replicas}}' 2>/dev/null || echo "?")
+  after=$(runs || echo "?")
   [ "$after" = "$before" ] && { echo "the cluster has its service back"; exit 0; }
   sleep 3
 done
-echo "the deployed service was never scaled back (still $after, was $before)"; exit 1
+echo "the deployed service was never put back (still $after, was $before)"; exit 1

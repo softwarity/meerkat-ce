@@ -261,7 +261,7 @@ namespace only**, is what the agent needs and nothing more:
 | `services` | get, list, create, update, patch, delete | point a cluster name at a developer's machine, and put it back |
 | `endpoints` | get, create, update, delete | the address behind that name |
 | `endpointslices` | list, deletecollection | drop the slice Kubernetes keeps for the deployed pod behind a Service with a named port - without it one request in two still reaches that pod |
-| `deployments` | get, list, patch | its own restart, and the sweep that restores a parked Service |
+| `deployments`, `statefulsets` | get, list, patch | replace a workload's pods with the stand-in for a session and put them back, its own restart, and the sweep that restores a parked workload |
 | `pods` | get, list, create, delete | inherit the replaced service's environment, and run - for the length of a session - the pod that serves its volumes to the developer's machine |
 | `pods/exec` | get, create | read that environment inside the parked pod, the way mirrord does |
 | `persistentvolumeclaims` | get | refuse a `ReadWriteOncePod` volume with a reason, rather than with a pod that never starts |

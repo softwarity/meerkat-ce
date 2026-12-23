@@ -14,7 +14,7 @@ same name is parked for the session and put back afterwards. What this is for,
 and how everyone looking at the application is told who is serving it, is on
 [Dev mode](/product/dev-mode). This page is how to open it and how to install it;
 everything else plug does - profiles, several clusters at once, volumes,
-environments - is in [plug's documentation](https://softwarity.github.io/plug/).
+environments - is in [plug's documentation](https://plug.softwarity.dev/).
 
 > [!NOTE] **Enterprise edition.**
 > The tunnel is built into the Enterprise image, and so is the plug client it
@@ -142,20 +142,33 @@ Plug** with the name it serves (see [Who is plugged in](#who-is-plugged-in)).
 
 A cluster driven by a continuous-deployment controller - Argo CD, Flux, Rancher
 Fleet, Crossplane - keeps every object equal to what a repository declares, and
-undoes whatever differs. `-s` does the opposite on purpose: for the session, it
-changes the Service's `spec.selector` and `spec.ports` so the name points at the
-developer's machine. The controller sees drift and puts it back, usually within
-minutes. Consuming the cluster's services is not affected: only `-s` is.
+undoes whatever differs. For the length of a session, `-s` edits one object: the
+Deployment or the StatefulSet behind the name, whose pods it replaces with a
+stand-in that carries the workload's name, labels, files and volumes. The
+deployed workload is really stopped: it answers nothing and consumes no queue
+until the session ends. The Service is not touched. Consuming the cluster's
+services is not affected: only `-s` on a name already deployed is.
 
-Nothing fails on either side, which is what makes it easy to miss. When the
-deployed workload is running, the name goes back to it: the application
-answers, the page loads, and it is simply not the developer's code answering.
-A session that works for a few minutes and then stops reflecting changes is
-the first sign. plug checks the path in the background and warns: the name *is
-answered by something else*, or *is not reachable inside the cluster* when
-nothing is deployed.
+In the workload, plug adds an init container, a volume and an annotation, which
+a controller leaves alone since the repository does not declare them, and it
+sets the container's `command`. So everything comes down to one question: does
+the chart declare `command`?
 
-Who manages a Service is in its metadata (`kubectl describe svc <name>`):
+| The chart | What happens | What to set |
+|---|---|---|
+| does not declare `command` (the image's own runs) | the session holds through every sync, self-heal on, and the application stays Synced | nothing |
+| declares `command` | the controller puts it back within seconds, and plug says so, with the reason | the rule below |
+
+A chart that only declares `args` is in the first line. A new image deployed
+during a session is taken in: the stand-in stays, and the new version is what
+comes back at the end.
+
+When the controller took the workload back, the session warns that *the deployed
+workload is back and runs beside this session*. The workload is then exactly
+what the repository says, and it runs: it consumes its queues and answers its
+name.
+
+Who manages a workload is in its metadata (`kubectl describe deploy <name>`):
 
 | Controller | What to look for |
 |---|---|
@@ -165,62 +178,77 @@ Who manages a Service is in its metadata (`kubectl describe svc <name>`):
 | Crossplane, operators | `crossplane.io/composite`, or an `ownerReferences` entry with `controller: true` |
 
 `app.kubernetes.io/managed-by: Helm` alone means nothing here: Helm acts on an
-upgrade and does not reconcile, so a Service deployed by a chart can be taken.
+upgrade and does not reconcile, so a workload deployed by a chart needs no rule.
 
-**Argo CD**: tell the Application not to compare the two fields plug changes;
-everything else about the Service keeps being reconciled. This goes in the
-Application, not in the chart:
+**Argo CD**: tell the Application to leave what plug writes alone. The API
+server records who wrote each field, and plug writes under the name `plug`.
+This goes in the Application, not in the chart:
 
 ```yaml
 spec:
   ignoreDifferences:
-    - group: ""
-      kind: Service
-      name: my-service
-      namespace: my-namespace
-      jsonPointers:
-        - /spec/selector
-        - /spec/ports
+    - group: apps
+      kind: Deployment
+      managedFieldsManagers: [plug]
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
 ```
 
-On a cluster where plug is used routinely, set it once for every Service in the
-`argocd-cm` ConfigMap:
+Both parts are needed. The first keeps self-heal from undoing the session;
+without the second, any other sync of the application writes the command back.
+Add a second entry for `StatefulSet` where there are some. The rule costs
+nothing between sessions: when one ends, nothing is plug's any more, and the
+next change of `command` in git is deployed as ever.
+
+On a cluster where plug is used routinely, the first part can be set once for
+every application in the `argocd-cm` ConfigMap; the sync option stays per
+Application:
 
 ```yaml
 data:
-  resource.customizations.ignoreDifferences._Service: |
-    jsonPointers:
-      - /spec/selector
-      - /spec/ports
+  resource.customizations.ignoreDifferences.apps_Deployment: |
+    managedFieldsManagers: [plug]
+  resource.customizations.ignoreDifferences.apps_StatefulSet: |
+    managedFieldsManagers: [plug]
 ```
 
-Turning Self Heal off also works for a one-off, but it suspends drift
-correction for the whole Application, and it is easy to forget to turn back on.
+> [!NOTE] **Coming from plug 2.x.**
+> The rule used to be on the Service (`/spec/selector`, `/spec/ports`), which
+> plug no longer edits for a Deployment or a StatefulSet. Remove it, or keep it
+> for the names whose workload is something else (a DaemonSet, a bare pod),
+> which plug still serves by repointing their Service.
 
 **Flux** takes the instruction on the resource itself, so the chart is the place:
-the annotation `kustomize.toolkit.fluxcd.io/reconcile: disabled` on the Service.
-It stops reconciling the whole object, not two fields.
+the annotation `kustomize.toolkit.fluxcd.io/reconcile: disabled` on the
+workload. It stops reconciling the whole object, image included, until the
+annotation is removed.
 
-**Rancher Fleet** compares with `diff.comparePatches` in the bundle's
-`fleet.yaml`, removing `/spec/selector` and `/spec/ports`. **Crossplane**: an
-Object switched to `managementPolicies: ["Observe"]` is no longer re-applied.
-An in-house operator rarely offers an equivalent: suspend it for the session, or
-plug in a name it does not own.
+**Rancher Fleet** only puts a drifted object back when the bundle asks for it
+(`correctDrift.enabled: true`); to keep it quiet, compare with
+`diff.comparePatches` in the bundle's `fleet.yaml`, removing
+`/spec/template/spec/containers/0/command`. **Crossplane**: an Object switched to
+`managementPolicies: ["Observe"]` is no longer re-applied. An in-house operator
+rarely offers an equivalent: suspend it for the session, or plug in a name it
+does not own.
 
-> [!WARNING] **End a session with Ctrl-C.**
-> Ctrl-C is what puts the Service back, from a receipt plug stored on it. A
-> session killed with `kill -9` leaves it parked until the agent's sweep, once a
-> minute, finds the session gone and restores it: the Helm chart grants the
-> `deployments` right that sweep needs. Under a controller, a Service can still
-> keep an extra `app: plug` key in its selector, which the controller does not
-> remove since it only manages the fields it knows: the Service then selects no
-> pod, and the name answers nobody. If it still does after a couple of minutes,
-> remove that key by hand. The chart also grants `endpoints`, so the agent
-> writes the Endpoints itself when a selector cannot be repointed, rather than
-> falling back to that key.
+> [!WARNING] **The pods restart at both ends of a session.**
+> The workload's pods are replaced when a session starts and come back when it
+> ends, which shows in the supervision as two restarts. The workload is put back
+> field by field from a receipt plug left on it: by the session as it ends, or
+> by the agent's sweep, within a minute or so, when the session disappears
+> without a word (a closed laptop, a `kill -9`). The Helm chart grants the
+> `deployments` and `statefulsets` rights this needs. What the controller
+> deployed in the meantime is kept.
+
+What the local process prints is also written to the stand-in's logs: a
+collector that reads the workload's logs reads those of the developer's
+process. `--no-logs` keeps them on the developer's machine. A workload that has
+to keep running beside the local process is served under another name, with its
+configuration taken by `--env-of <name>`.
 
 The details, and the other symptoms, are in plug's documentation:
-[Continuous deployment & GitOps](https://softwarity.github.io/plug/#/continuous-deployment).
+[Continuous deployment & GitOps](https://plug.softwarity.dev/continuous-deployment/).
 
 ## Who is plugged in
 
