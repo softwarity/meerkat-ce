@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.39.1
+
+<!-- release: built=2026-12-23T17:32:44Z migrates=false -->
+
 - **plug 3.1.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway. Taking the place of a workload whose health checks have long delays is much faster. Beside Argo CD there is now one instruction whatever the chart declares: ignore what `plug` writes (`managedFieldsManagers: [plug]` on Deployments and StatefulSets, with `RespectIgnoreDifferences=true`); a chart with HTTPS health checks no longer fails its sync during a session. The Plug page of the documentation says so.
 
 ---
