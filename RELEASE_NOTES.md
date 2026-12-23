@@ -2,6 +2,7 @@
 
 ## NEXT RELEASE
 
+- **plug 3.0.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A vault reference is written `${name}`, and only that way.** The short form `$name` is no longer a reference: it is plain text, like any value that holds a dollar. Two spellings for one thing made a configuration file harder to read, and a password that happened to look like `$word` was taken for a reference and left in an export. A reference written the short way in a stored configuration no longer resolves; write it again with braces. `$${name}` gives the literal text `${name}`, and a doubled dollar anywhere else is now left as it is.
 
 ---
