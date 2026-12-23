@@ -152,23 +152,17 @@ workload déployé est réellement arrêté : il ne répond plus et ne consomme 
 file jusqu'à la fin de la session. Le Service n'est pas touché. Consommer les services
 du cluster n'est pas concerné : seul `-s` sur un nom déjà déployé l'est.
 
-Dans le workload, plug ajoute un conteneur d'initialisation, un volume et une
-annotation, qu'un contrôleur laisse en place puisque le dépôt ne les déclare pas, et il
-fixe la `command` du conteneur. Tout se ramène donc à une question : le chart
-déclare-t-il `command` ?
-
-| Le chart | Ce qui se passe | Ce qu'il faut régler |
-|---|---|---|
-| ne déclare pas `command` (celle de l'image s'exécute) | la session tient à travers chaque synchronisation, self-heal actif, et l'application reste Synced | rien |
-| déclare `command` | le contrôleur la remet en quelques secondes, et plug le dit, avec la raison | la règle ci-dessous |
-
-Un chart qui ne déclare que `args` relève de la première ligne. Une nouvelle image
-déployée pendant une session est prise en compte : le remplaçant reste, et c'est la
+Tout ce que plug écrit dans le workload, il l'écrit sous un seul nom, `plug`,
+et le serveur d'API retient qui a écrit chaque champ. Il y a donc une seule
+consigne à donner au contrôleur, quoi que déclare le chart : ignorer ce que
+`plug` écrit. Aucune liste de champs à tenir à jour. Une nouvelle image déployée
+pendant une session est prise en compte : le remplaçant reste, et c'est la
 nouvelle version qui revient à la fin.
 
-Quand le contrôleur a repris le workload, la session avertit que *the deployed
-workload is back and runs beside this session*. Le workload est alors exactement ce
-que dit le dépôt, et il tourne : il consomme ses files et répond à son nom.
+Sans cette consigne, le contrôleur reprend le workload en quelques secondes, et
+la session prévient que *le workload déployé est revenu et tourne à côté de
+cette session*. Le workload est alors exactement ce que dit le dépôt, et il
+tourne : il consomme ses files et répond à son nom.
 
 Qui gère un workload se lit dans ses métadonnées (`kubectl describe deploy <nom>`) :
 
@@ -183,30 +177,9 @@ Qui gère un workload se lit dans ses métadonnées (`kubectl describe deploy <n
 upgrade et ne réconcilie pas, un workload déployé par un chart n'a donc besoin
 d'aucune règle.
 
-**Argo CD** : dites à l'Application de laisser en place ce que plug écrit. Le serveur
-d'API retient qui a écrit chaque champ, et plug écrit sous le nom `plug`. Cela se
-règle dans l'Application, pas dans le chart :
-
-```yaml
-spec:
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      managedFieldsManagers: [plug]
-  syncPolicy:
-    syncOptions:
-      - RespectIgnoreDifferences=true
-```
-
-Les deux parties sont nécessaires. La première empêche self-heal de défaire la
-session ; sans la seconde, toute autre synchronisation de l'application réécrit la
-commande. Ajoutez une seconde entrée pour `StatefulSet` s'il y en a. La règle ne coûte
-rien entre deux sessions : quand une session se termine, plus rien n'appartient à
-plug, et le prochain changement de `command` dans git est déployé comme toujours.
-
-Sur un cluster où plug sert couramment, la première partie se règle une fois pour
-toutes les applications dans la ConfigMap `argocd-cm` ; l'option de synchronisation
-reste par Application :
+**Argo CD** : deux parties, et les deux sont nécessaires. La première se pose
+une fois pour toutes les applications, dans le ConfigMap `argocd-cm`
+(`configs.cm` dans le chart argo-cd) :
 
 ```yaml
 data:
@@ -215,6 +188,36 @@ data:
   resource.customizations.ignoreDifferences.apps_StatefulSet: |
     managedFieldsManagers: [plug]
 ```
+
+La seconde est une option de synchronisation sur chaque Application, ou sur
+l'ApplicationSet qui les génère :
+
+```yaml
+spec:
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+```
+
+La première empêche le self-heal de défaire la session ; sans la seconde, toute
+autre synchronisation de l'application, un commit sans rapport avec ce workload,
+la défait. Avec les deux, l'application reste Synced pendant une session. La
+règle ne coûte rien entre deux sessions : quand une session se termine, plus
+rien n'appartient à plug, et le prochain changement dans git se déploie comme
+toujours.
+
+Là où le ConfigMap est hors de portée, la même règle va dans l'Application
+elle-même, pas dans le chart :
+
+```yaml
+spec:
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      managedFieldsManagers: [plug]
+```
+
+avec une seconde entrée pour `StatefulSet` là où il y en a.
 
 > [!NOTE] **En venant de plug 2.x.**
 > La règle portait sur le Service (`/spec/selector`, `/spec/ports`), que plug ne
@@ -227,10 +230,11 @@ endroit : l'annotation `kustomize.toolkit.fluxcd.io/reconcile: disabled` sur le
 workload. Elle arrête la réconciliation de tout l'objet, image comprise, jusqu'à son
 retrait.
 
-**Rancher Fleet** ne remet un objet qui a dérivé que si le bundle le demande
-(`correctDrift.enabled: true`) ; pour qu'il reste silencieux, comparez avec
-`diff.comparePatches` dans le `fleet.yaml` du bundle, en retirant
-`/spec/template/spec/containers/0/command`. **Crossplane** : un Object passé en
+**Rancher Fleet** ne remet un objet dérivé en place que si le bundle le demande
+(`correctDrift.enabled: true`) : le laisser éteint là où plug sert. Fleet ne
+sait pas ignorer un auteur, seulement des champs ; un bundle qui doit corriger
+la dérive les énumère sous `diff.comparePatches` dans son `fleet.yaml`, tels que
+la documentation de plug les donne. **Crossplane** : un Object passé en
 `managementPolicies: ["Observe"]` n'est plus réappliqué. Un opérateur maison offre
 rarement un équivalent : suspendez-le le temps de la session, ou branchez un nom
 qu'il ne possède pas.

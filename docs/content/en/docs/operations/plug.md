@@ -149,24 +149,16 @@ deployed workload is really stopped: it answers nothing and consumes no queue
 until the session ends. The Service is not touched. Consuming the cluster's
 services is not affected: only `-s` on a name already deployed is.
 
-In the workload, plug adds an init container, a volume and an annotation, which
-a controller leaves alone since the repository does not declare them, and it
-sets the container's `command`. So everything comes down to one question: does
-the chart declare `command`?
+Everything plug writes in the workload, it writes under one name, `plug`, and
+the API server records who wrote each field. So there is one instruction to give
+the controller, whatever the chart declares: ignore what `plug` writes. No list
+of fields to keep up to date. A new image deployed during a session is taken in:
+the stand-in stays, and the new version is what comes back at the end.
 
-| The chart | What happens | What to set |
-|---|---|---|
-| does not declare `command` (the image's own runs) | the session holds through every sync, self-heal on, and the application stays Synced | nothing |
-| declares `command` | the controller puts it back within seconds, and plug says so, with the reason | the rule below |
-
-A chart that only declares `args` is in the first line. A new image deployed
-during a session is taken in: the stand-in stays, and the new version is what
-comes back at the end.
-
-When the controller took the workload back, the session warns that *the deployed
-workload is back and runs beside this session*. The workload is then exactly
-what the repository says, and it runs: it consumes its queues and answers its
-name.
+Without that instruction, the controller takes the workload back within seconds,
+and the session warns that *the deployed workload is back and runs beside this
+session*. The workload is then exactly what the repository says, and it runs: it
+consumes its queues and answers its name.
 
 Who manages a workload is in its metadata (`kubectl describe deploy <name>`):
 
@@ -180,30 +172,8 @@ Who manages a workload is in its metadata (`kubectl describe deploy <name>`):
 `app.kubernetes.io/managed-by: Helm` alone means nothing here: Helm acts on an
 upgrade and does not reconcile, so a workload deployed by a chart needs no rule.
 
-**Argo CD**: tell the Application to leave what plug writes alone. The API
-server records who wrote each field, and plug writes under the name `plug`.
-This goes in the Application, not in the chart:
-
-```yaml
-spec:
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      managedFieldsManagers: [plug]
-  syncPolicy:
-    syncOptions:
-      - RespectIgnoreDifferences=true
-```
-
-Both parts are needed. The first keeps self-heal from undoing the session;
-without the second, any other sync of the application writes the command back.
-Add a second entry for `StatefulSet` where there are some. The rule costs
-nothing between sessions: when one ends, nothing is plug's any more, and the
-next change of `command` in git is deployed as ever.
-
-On a cluster where plug is used routinely, the first part can be set once for
-every application in the `argocd-cm` ConfigMap; the sync option stays per
-Application:
+**Argo CD**: two parts, and both are needed. The first is set once for every
+application, in the `argocd-cm` ConfigMap (`configs.cm` in the argo-cd chart):
 
 ```yaml
 data:
@@ -212,6 +182,35 @@ data:
   resource.customizations.ignoreDifferences.apps_StatefulSet: |
     managedFieldsManagers: [plug]
 ```
+
+The second is a sync option on each Application, or on the ApplicationSet that
+generates them:
+
+```yaml
+spec:
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+```
+
+The first keeps self-heal from undoing the session; without the second, any
+other sync of the application, a commit that has nothing to do with this
+workload, undoes it. With both, the application stays Synced during a session.
+The rule costs nothing between sessions: when one ends, nothing is plug's any
+more, and the next change in git is deployed as ever.
+
+Where the ConfigMap is out of reach, the same rule goes in the Application
+itself, not in the chart:
+
+```yaml
+spec:
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      managedFieldsManagers: [plug]
+```
+
+with a second entry for `StatefulSet` where there are some.
 
 > [!NOTE] **Coming from plug 2.x.**
 > The rule used to be on the Service (`/spec/selector`, `/spec/ports`), which
@@ -225,9 +224,10 @@ workload. It stops reconciling the whole object, image included, until the
 annotation is removed.
 
 **Rancher Fleet** only puts a drifted object back when the bundle asks for it
-(`correctDrift.enabled: true`); to keep it quiet, compare with
-`diff.comparePatches` in the bundle's `fleet.yaml`, removing
-`/spec/template/spec/containers/0/command`. **Crossplane**: an Object switched to
+(`correctDrift.enabled: true`): leave that off where plug is used. Fleet cannot
+ignore a writer, only fields; a bundle that has to correct drift lists them
+under `diff.comparePatches` in its `fleet.yaml`, as plug's documentation gives
+them. **Crossplane**: an Object switched to
 `managementPolicies: ["Observe"]` is no longer re-applied. An in-house operator
 rarely offers an equivalent: suspend it for the session, or plug in a name it
 does not own.
