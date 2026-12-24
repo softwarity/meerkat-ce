@@ -500,11 +500,29 @@
         <app-filters [formField]="f.filters" [entries]="filterEntries()" phase="response" />
       }
       @case ('identity') {
+        <!-- The section owns the panel's height: under the tabs, one list
+             scrolls. Three tabs for three origins - what the person is, what
+             their tenant is, what the route says of everyone - each with the
+             count of what it sends. -->
+        <div class="identity-pane">
         <p class="section-hint" i18n="@@Identity_section_hint2">
           What this route passes on about the signed-in user, and under which name. Auth forward sends it to the service, User info puts it on the page.
         </p>
+        <nav mat-tab-nav-bar [tabPanel]="identityPanel" mat-stretch-tabs="false" class="identity-tabs">
+          <a mat-tab-link [active]="identityTab() === 'user'" (click)="identityTab.set('user')">
+            <span i18n="@@User">User</span><span class="tab-count">{{ identityCounts().user }}</span>
+          </a>
+          <a mat-tab-link [active]="identityTab() === 'tenant'" (click)="identityTab.set('tenant')">
+            <span i18n="@@Tenant">Tenant</span><span class="tab-count">{{ identityCounts().tenant }}</span>
+          </a>
+          <a mat-tab-link [active]="identityTab() === 'route'" (click)="identityTab.set('route')">
+            <span i18n="@@Route">Route</span><span class="tab-count">{{ identityCounts().route }}</span>
+          </a>
+        </nav>
+        <mat-tab-nav-panel #identityPanel class="identity-panel">
+        <ng-template #factRows let-fields>
           <div class="id-attrs">
-            @for (field of identityFields(); track field) {
+            @for (field of fields; track field) {
               <!-- A single-organisation instance still SHOWS the two
                    organisation facts, frozen: hiding them left them ticked,
                    so they travelled while the screen said nothing. -->
@@ -529,9 +547,6 @@
                     [matTooltip]="frozen(field) ? frozenTip() : ''"
                     (change)="toggleAttr(field, $event.checked)"
                   >{{ field }}</mat-checkbox>
-                  @if (tenantFields().has(field)) {
-                    <span class="field-origin" i18n="@@Tenant_field_tag">tenant</span>
-                  }
                   @if (frozen(field)) {
                     <app-ee-lock
                       feature="multi-tenant"
@@ -544,16 +559,18 @@
                      field's own hint: they are about what THIS row sends, and
                      a column of their own at the end of the row left every
                      other row with an empty one. -->
+                <span class="id-as" i18n="@@as_lower">as</span>
                 <app-form-field
-                  class="id-map"
+                  class="id-map dense"
                   subscriptSizing="dynamic"
-                  i18n-label="@@As"
-                  label="As"
-                  [hint]="alsoSends(field)"
-                  [info]="alsoSends(field) ? remoteUserWhy : ''"
+                  [clearable]="false"
+                  [info]="alsoSends(field) ? alsoSends(field) + '. ' + remoteUserWhy : ''"
                 >
                   <input
                     matInput
+                    spellcheck="false"
+                    autocapitalize="off"
+                    [attr.aria-label]="asLabel + ' ' + field"
                     [placeholder]="field"
                     [disabled]="frozen(field) || !draft().identityAttrs[field].selected"
                     [value]="draft().identityAttrs[field].as"
@@ -566,6 +583,132 @@
               </div>
             }
           </div>
+        </ng-template>
+        @switch (identityTab()) {
+          @case ('user') {
+            <div class="identity-scroll">
+              <ng-container [ngTemplateOutlet]="factRows" [ngTemplateOutletContext]="{ $implicit: userFacts() }" />
+            </div>
+        <div class="identity-roles">
+          <!-- The roles are a fact like the others, shaped here where they are
+               ticked: the expression is what the header or the claim holds.
+               The page injection never uses it - roles land there as the
+               plain list (see the Roles block in User info). -->
+          <h3 class="sub" i18n="@@Shape_of_the_roles">Shape of the roles</h3>
+          <p class="section-hint id-hint" i18n="@@Roles_shape_hint2">
+            By default, every role of the person, comma-separated. Shape them to send only what the
+            application reads: filter by name or tag, change the prefix or case, write a list, a JSON array
+            or a single value.
+          </p>
+          <div class="btn-row">
+            <button
+              matButton="tonal"
+              type="button"
+              [disabled]="!draft().identityAttrs['roles'].selected"
+              (click)="openRoleExpr()"
+            >
+              <mat-icon>wand_shine</mat-icon>
+              <span i18n="@@Shape_the_roles_btn">Shape the roles</span>
+            </button>
+            @if (!draft().identityAttrs['roles'].selected) {
+              <span class="section-hint" i18n="@@Roles_not_included"
+                >Select roles in Identity first.</span
+              >
+            }
+          </div>
+          <p class="id-weight">
+            <code [tpl]="draft().identityAttrs['roles'].expr || defaultRoleExpr()" [syntax]="SYNTAX"></code>
+          </p>
+          <!-- Where .Declared reads from: the mapping is the Endpoint security
+               screen's, this one only shows what it gives. -->
+          @if (mapsDeclared()) {
+            <p class="section-hint" i18n="@@Roles_declared_mapping_hint">
+              The roles the application declares are mapped on
+              <a routerLink="/infra/endpoint-security" [queryParams]="{ route: route()?.id }">Endpoint security</a>.
+            </p>
+          }
+          <!-- What that expression gives today, on this catalogue: the person
+               who holds every role is the widest case, so the filter shows what
+               it keeps and the format shows what it costs. -->
+          @if (draft().identityAttrs['roles'].selected && rolesExample(); as ex) {
+            <div class="roles-example">
+              <span class="section-hint" i18n="@@Roles_example_lead"
+                >For a user with all {{ ex.total }} roles, it sends {{ ex.count }}:</span
+              >
+              <code class="roles-out">{{ ex.text || '""' }}</code>
+            </div>
+          }
+        </div>
+          }
+          @case ('tenant') {
+            <div class="identity-scroll">
+              <p class="section-hint id-hint" i18n="@@Tenant_facts_hint">
+                What the person's tenant is: the same for all its members.
+              </p>
+              <ng-container [ngTemplateOutlet]="factRows" [ngTemplateOutletContext]="{ $implicit: tenantFacts() }" />
+            </div>
+          }
+          @case ('route') {
+            <div class="identity-scroll">
+          <p class="section-hint id-hint" i18n="@@Fixed_values_hint">
+            A header or a claim every caller gets, the same for all: what the application expects and no fact of the person fills.
+          </p>
+          @if (draft().identityFixed.length) {
+            <div class="fixed-rows">
+              @for (c of draft().identityFixed; track $index; let i = $index) {
+                <div class="fixed-row">
+                  <app-form-field class="dense" subscriptSizing="dynamic" [clearable]="false">
+                    <input
+                      matInput
+                      spellcheck="false"
+                      autocapitalize="off"
+                      i18n-placeholder="@@Name"
+                      placeholder="Name"
+                      i18n-aria-label="@@Name"
+                      aria-label="Name"
+                      [value]="c.name"
+                      (input)="setFixed(i, { name: $any($event.target).value })"
+                    />
+                  </app-form-field>
+                  <span class="id-eq">=</span>
+                  <app-form-field class="dense" subscriptSizing="dynamic" [clearable]="false">
+                    <input
+                      matInput
+                      spellcheck="false"
+                      i18n-placeholder="@@Value"
+                      placeholder="Value"
+                      i18n-aria-label="@@Value"
+                      aria-label="Value"
+                      [value]="c.value"
+                      (input)="setFixed(i, { value: $any($event.target).value })"
+                    />
+                  </app-form-field>
+                  <button
+                    matIconButton
+                    type="button"
+                    (click)="removeFixed(i)"
+                    i18n-matTooltip="@@Remove"
+                    matTooltip="Remove"
+                    i18n-aria-label="@@Remove"
+                    aria-label="Remove"
+                  >
+                    <mat-icon>remove_circle_outline</mat-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+          <div class="btn-row">
+            <button matButton type="button" (click)="addFixed()">
+              <mat-icon>add</mat-icon>
+              <span i18n="@@Add_a_fixed_value">Add a fixed value</span>
+            </button>
+          </div>
+            </div>
+          }
+        }
+        </mat-tab-nav-panel>
+        </div>
       }
       @case ('rolemap') {
         <!-- The section owns the panel's height so that ONE thing scrolls, the
@@ -756,71 +899,23 @@
             </button>
           </div>
 
+          <!-- Read from Identity, not chosen here: the tokens say what a JWT
+               of this route would, each fact under the name Identity gives it. -->
           <h3 class="sub" i18n="@@Claims_sent">Claims sent</h3>
-          <p class="section-hint id-hint" i18n="@@Claims_sent_hint">
-            What the tokens say about the person: a fact declared in Identity, or a fixed value.
+          <p class="section-hint id-hint" i18n="@@Claims_sent_from_identity">
+            What the tokens say about the person: the facts ticked in Identity, under the names given there, and its fixed values.
           </p>
-          @if (draft().identityClaims.length) {
-            <div class="claims">
-              @for (c of draft().identityClaims; track $index; let i = $index) {
-                <div class="claim">
-                  <app-form-field class="claim-name" subscriptSizing="dynamic" i18n-label="@@Claim" label="Claim" [clearable]="false">
-                    <input
-                      matInput
-                      spellcheck="false"
-                      autocapitalize="off"
-                      [value]="c.name"
-                      (input)="setClaim(i, { name: $any($event.target).value })"
-                    />
-                  </app-form-field>
-                  <span class="id-eq">=</span>
-                  <mat-form-field class="claim-from" subscriptSizing="dynamic">
-                    <mat-label i18n="@@Source">Source</mat-label>
-                    <mat-select [value]="c.from" (selectionChange)="setClaim(i, { from: $event.value })">
-                      <mat-option value="" i18n="@@Fixed_value">Fixed value</mat-option>
-                      @for (f of oidcFacts(); track f) {
-                        <mat-option [value]="f">{{ f }}</mat-option>
-                      }
-                      <!-- A fact Identity no longer declares: kept visible, and
-                           named among what stands between the route and Save. -->
-                      @if (c.from && !oidcFacts().includes(c.from)) {
-                        <mat-option [value]="c.from">{{ c.from }}</mat-option>
-                      }
-                    </mat-select>
-                  </mat-form-field>
-                  @if (c.from) {
-                    <code class="id-sample">{{ mappedExample(c.from) }}</code>
-                  } @else {
-                    <app-form-field class="claim-value" subscriptSizing="dynamic" i18n-label="@@Value" label="Value" [clearable]="false">
-                      <input
-                        matInput
-                        spellcheck="false"
-                        [value]="c.value"
-                        (input)="setClaim(i, { value: $any($event.target).value })"
-                      />
-                    </app-form-field>
-                  }
-                  <button
-                    matIconButton
-                    type="button"
-                    (click)="removeClaim(i)"
-                    i18n-matTooltip="@@Remove"
-                    matTooltip="Remove"
-                    i18n-aria-label="@@Remove"
-                    aria-label="Remove"
-                  >
-                    <mat-icon>remove_circle_outline</mat-icon>
-                  </button>
-                </div>
+          @if (oidcRecap().length) {
+            <div class="claims-recap">
+              @for (c of oidcRecap(); track c.name) {
+                <code class="recap-name">{{ c.name }}</code>
+                <span class="id-eq">=</span>
+                <code class="id-sample" [class.constant]="c.fixed">{{ c.sample }}</code>
               }
             </div>
+          } @else {
+            <p class="section-hint" i18n="@@Claims_sent_none">Nothing yet: tick facts in Identity.</p>
           }
-          <div class="btn-row">
-            <button matButton type="button" (click)="addClaim()">
-              <mat-icon>add</mat-icon>
-              <span i18n="@@Add_a_claim">Add a claim</span>
-            </button>
-          </div>
         }
 
         @if (draft().identityMechanism === 'jwt' || draft().identityMechanism === 'signed-jwt') {
@@ -895,64 +990,6 @@
           </div>
         }
 
-        @if (draft().identityMechanism) {
-          <!-- The roles, and only here: the expression shapes a HEADER or a
-               claim, which is a question about sending rather than about what
-               a role is. The page injection never uses it - roles land there
-               as the plain list (see the Roles block in User info). -->
-          <h3 class="sub" i18n="@@Shape_of_the_roles">Shape of the roles</h3>
-          @if (draft().identityMechanism === 'oidc') {
-            <p class="section-hint id-hint" i18n="@@Roles_shape_hint_oidc">
-              By default, every role of the person, comma-separated. Shape them to send only what the
-              application reads: filter by name or tag, change the prefix or case, write a list, a JSON array
-              or a single value.
-            </p>
-          } @else {
-            <p class="section-hint id-hint" i18n="@@Roles_shape_hint">
-              Sent on every request: by default, every role of the person, comma-separated. Shape them to send
-              only what the service reads: filter by name or tag, change the prefix or case, write a list, a
-              JSON array or a single value.
-            </p>
-          }
-          <div class="btn-row">
-            <button
-              matButton="tonal"
-              type="button"
-              [disabled]="!draft().identityAttrs['roles'].selected"
-              (click)="openRoleExpr()"
-            >
-              <mat-icon>wand_shine</mat-icon>
-              <span i18n="@@Shape_the_roles_btn">Shape the roles</span>
-            </button>
-            @if (!draft().identityAttrs['roles'].selected) {
-              <span class="section-hint" i18n="@@Roles_not_included"
-                >Select roles in Identity first.</span
-              >
-            }
-          </div>
-          <p class="id-weight">
-            <code [tpl]="draft().identityAttrs['roles'].expr || defaultRoleExpr()" [syntax]="SYNTAX"></code>
-          </p>
-          <!-- Where .Declared reads from: the mapping is the Endpoint security
-               screen's, this one only shows what it gives. -->
-          @if (mapsDeclared()) {
-            <p class="section-hint" i18n="@@Roles_declared_mapping_hint">
-              The roles the application declares are mapped on
-              <a routerLink="/infra/endpoint-security" [queryParams]="{ route: route()?.id }">Endpoint security</a>.
-            </p>
-          }
-          <!-- What that expression gives today, on this catalogue: the person
-               who holds every role is the widest case, so the filter shows what
-               it keeps and the format shows what it costs. -->
-          @if (draft().identityAttrs['roles'].selected && rolesExample(); as ex) {
-            <div class="roles-example">
-              <span class="section-hint" i18n="@@Roles_example_lead"
-                >For a user with all {{ ex.total }} roles, it sends {{ ex.count }}:</span
-              >
-              <code class="roles-out">{{ ex.text || '""' }}</code>
-            </div>
-          }
-        }
       }
       @case ('scheme') {
         <h3 class="sub" i18n="@@Color_scheme">Color scheme</h3>

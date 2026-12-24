@@ -256,12 +256,11 @@ app-form-field.height-field {
 .id-attrs {
   margin-top: 10px;
   display: grid;
-  /* FOUR, and the count is not decoration: a row is display:contents, so its
+  /* FIVE, and the count is not decoration: a row is display:contents, so its
      children are placed one per column and a row that emits fewer than the
-     grid declares lets the next one continue in its leftovers. The wand that
-     held the fifth moved to Auth forward - with it gone and the count left at
-     five, every row after the first flowed into the one above. */
-  grid-template-columns: max-content max-content min-content 1fr;
+     grid declares lets the next one continue in its leftovers. The name, the
+     word "as", the field, the equals sign, the sample. */
+  grid-template-columns: max-content max-content max-content min-content 1fr;
   /* CENTRED, like any table. It was aligned to the top with two margins
      pushing the name and the equals sign down to meet the field - which held
      while every row was the same height and fell apart on the one that carries
@@ -283,22 +282,32 @@ app-form-field.height-field {
 .id-attr.off .id-sample {
   opacity: 0.4;
 }
-/* One line: the hint names two headers, and wrapped it made the username row
-   half again as tall as every other. */
-.id-attr .id-map ::ng-deep mat-hint {
-  white-space: nowrap;
-}
 .id-attr .id-map {
-  /* Wide enough for the hint the username row carries, which on 200px took two
-     lines and made that row taller than the rest. */
-  width: 272px;
+  width: 220px;
   display: inline-block;
+}
+/* The word in front of the field, where a floating label used to sit inside
+   it: with nothing to float, the field can be as low as a line of text. */
+.id-attr .id-as {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.85rem;
+}
+.id-attr.off .id-as {
+  opacity: 0.4;
+}
+/* A field with no label of its own, lowered: Material's density, through its
+   tokens. */
+.dense {
+  --mat-form-field-container-height: 36px;
+  --mat-form-field-container-vertical-padding: 6px;
+  --mat-form-field-container-text-size: 0.85rem;
+  display: block;
 }
 .id-attr .id-eq {
   color: var(--mat-sys-outline);
 }
 .id-attr .id-sample,
-.claim .id-sample {
+.claims-recap .id-sample {
   font-family: monospace;
   font-size: 0.82rem;
   padding: 2px 8px;
@@ -310,29 +319,92 @@ app-form-field.height-field {
   text-overflow: ellipsis;
   max-width: 240px;
 }
-/* OIDC "Claims sent": one row per claim - its name, where it comes from, then
-   the fixed value or a sample of the fact. A grid on the list, rows as
-   display:contents, for the same reason as the Identity table above: every
-   column as wide as its widest cell. FIVE columns, one per child of a row. */
-.claims {
+/* OIDC "Claims sent": what Identity declares, read only - a name, then a
+   sample of the fact or the fixed value. */
+.claims-recap {
   margin-top: 4px;
   display: grid;
-  grid-template-columns: 200px min-content 200px minmax(0, 1fr) min-content;
+  grid-template-columns: max-content min-content minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
-  row-gap: 8px;
+  row-gap: 4px;
 }
-.claim {
-  display: contents;
+.claims-recap .recap-name {
+  font-family: monospace;
+  font-size: 0.85rem;
 }
-.claim .id-eq {
+.claims-recap .id-eq {
   color: var(--mat-sys-outline);
 }
-.claim .id-sample {
+.claims-recap .id-sample {
   justify-self: start;
 }
-.claim app-form-field {
-  display: block;
+.claims-recap .id-sample.constant {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+/* Identity's fixed values: a name, a value, and the way out. */
+.fixed-rows {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: 220px min-content minmax(0, 320px) min-content;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+}
+.fixed-row {
+  display: contents;
+}
+.fixed-row .id-eq {
+  color: var(--mat-sys-outline);
+}
+/* The Identity section owns the panel's height so that ONE thing scrolls: the
+   list of the tab shown. Its tabs stay at the top, and on the User tab the
+   shape of the roles stays at the bottom. */
+.identity-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.identity-pane > * {
+  flex: none;
+}
+.identity-pane > .identity-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.identity-panel > * {
+  flex: none;
+}
+.identity-panel > .identity-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-inline-end: 4px;
+}
+/* How many things a tab sends, beside its name. */
+.tab-count {
+  margin-inline-start: 8px;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  line-height: 20px;
+  text-align: center;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+}
+.identity-roles {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  margin-top: 8px;
+}
+/* The block's own top border already separates it: a second rule beside the
+   title, a few pixels under the first, only doubled it. */
+.identity-roles .sub::after {
+  display: none;
 }
 .oidc-client-row {
   align-items: center;
@@ -504,16 +576,6 @@ mat-selection-list .ui-toggle {
   align-items: center;
   gap: 6px;
 }
-/* Which list a custom field comes from (Infra > Model): an organisation's
-   travels beside the account's, and reads the same otherwise. */
-.field-origin {
-  font-size: 0.72rem;
-  color: var(--mat-sys-on-surface-variant);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 6px;
-  padding: 0 6px;
-}
-
 
 // The Locales section owns the panel's height so that ONE thing scrolls: the
 // list of languages. Full or not, it takes the whole area above the forwarding

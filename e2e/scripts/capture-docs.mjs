@@ -853,13 +853,11 @@ const WIKI = {
   predicates: [{ type: 'path', args: { patterns: ['/wiki/**'] } }],
   identity: {
     mechanism: 'oidc', client: 'wiki',
-    attributes: [{ field: 'username' }, { field: 'fullname' }, { field: 'email' }, { field: 'roles' }],
-    claims: [
-      { name: 'preferred_username', field: 'username' },
-      { name: 'name', field: 'fullname' },
-      { name: 'email', field: 'email' },
-      { name: 'groups', field: 'roles' },
+    attributes: [
+      { field: 'username', as: 'preferred_username' }, { field: 'fullname', as: 'name' },
+      { field: 'email' }, { field: 'roles', as: 'groups' },
     ],
+    fixed: [{ name: 'level', value: 'editor' }],
   },
 };
 async function seedOidc(page) {

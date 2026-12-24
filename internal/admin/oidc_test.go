@@ -12,7 +12,9 @@ import (
 	"github.com/softwarity/meerkat/internal/store"
 )
 
-// oidcRoute is a route bound to a client with the oidc mechanism.
+// oidcRoute is a route bound to a client with the oidc mechanism. Its claims
+// are written the former way, as a list of their own: the API still reads
+// it, into the Identity section.
 func oidcRoute(name, client string, order int) string {
 	return fmt.Sprintf(`{
   "name": %q, "order": %d, "enabled": true, "upstream": "http://app.invalid",
@@ -65,7 +67,7 @@ func TestOIDCClientsLifeCycle(t *testing.T) {
 		t.Fatalf("a route naming an undeclared client: %d %s", code, out)
 	}
 	if code, out := f.call(t, "PUT", "/api/routes/reserved", strings.Replace(oidcRoute("reserved", "billing", 3), `"tier"`, `"iss"`, 1), f.rootC); code != http.StatusUnprocessableEntity ||
-		!strings.Contains(out, `oidc claim \"iss\" is not allowed`) {
+		!strings.Contains(out, `identity claim \"iss\" for a fixed value is not allowed`) {
 		t.Fatalf("a reserved claim: %d %s", code, out)
 	}
 

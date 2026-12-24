@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -49,7 +48,7 @@ func oidcRouteOf(r store.Route) *OIDCRoute {
 	}
 	id := *r.Identity
 	id.Attributes = slices.Clone(id.Attributes)
-	id.Claims = slices.Clone(id.Claims)
+	id.Fixed = slices.Clone(id.Fixed)
 	return &OIDCRoute{ID: r.ID, Name: r.Name, Access: r.Access, Identity: id,
 		hosts: routing.HostNames(r.Predicates), paths: routing.PathHeads(r.Predicates),
 		roleMap: maps.Clone(r.RoleMap())}
@@ -136,45 +135,35 @@ func (p Person) Through(route OIDCRoute) Person {
 	return p
 }
 
-// OIDCClaims renders a route's oidc claims for a person: a fixed value as it
-// is written, a field as the jwt mechanism renders that fact of the route's
-// Identity section - the roles through its expression, an array staying an
-// array. A fact the person does not have is left out rather than sent empty.
+// OIDCClaims renders what a route's tokens say about a person: what a JWT of
+// the route would carry - the Identity section's facts under their names, the
+// roles through their expression, the fixed values - less the claims the
+// provider writes itself. A fact the person does not have is left out rather
+// than sent empty.
 func (rt *Router) OIDCClaims(cfg store.IdentityForward, p Person) map[string]any {
-	out := make(map[string]any, len(cfg.Claims))
-	for _, c := range cfg.Claims {
-		if c.Field == "" {
-			out[c.Name] = c.Value
-			continue
-		}
-		var attr *store.IdentityAttr
-		for i := range cfg.Attributes {
-			if cfg.Attributes[i].Field == c.Field {
-				attr = &cfg.Attributes[i]
-				break
-			}
-		}
-		if attr == nil {
-			continue
-		}
-		if c.Field == "roles" {
-			v, err := renderRoles(attr.Expr, p.d)
-			if err != nil || v == "" {
-				continue
-			}
-			var arr []string
-			if json.Unmarshal([]byte(v), &arr) == nil {
-				out[c.Name] = arr
-			} else {
-				out[c.Name] = v
-			}
-			continue
-		}
-		if v, ok := fieldClaim(p.d, c.Field); ok {
-			out[c.Name] = v
+	out := forwardedClaims(cfg, p.d)
+	for k, v := range out {
+		if s, isString := v.(string); (isString && s == "") || slices.Contains(store.OIDCReservedClaims, k) {
+			delete(out, k)
 		}
 	}
 	return out
+}
+
+// OIDCClaimNames lists the claims a route's tokens may carry, for discovery.
+func OIDCClaimNames(cfg store.IdentityForward) []string {
+	names := make([]string, 0, len(cfg.Attributes)+len(cfg.Fixed))
+	for _, a := range cfg.Attributes {
+		if a.As != "" {
+			names = append(names, a.As)
+		} else {
+			names = append(names, a.Field)
+		}
+	}
+	for _, f := range cfg.Fixed {
+		names = append(names, f.Name)
+	}
+	return names
 }
 
 // errNoSigningKeys is what signing answers before any key exists: the keys

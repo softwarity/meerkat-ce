@@ -11,31 +11,30 @@ import (
 	"github.com/softwarity/meerkat/internal/vault"
 )
 
-// A route's oidc claims render as the jwt mechanism renders the same facts:
-// a field from the Identity section, the roles through their expression - an
+// A route's oidc tokens say what a jwt of the route would: a fact of the
+// Identity section under its name, the roles through their expression - an
 // array staying an array - and a fixed value as written. A fact the person
-// lacks is left out.
+// lacks is left out, and so is a claim the provider writes itself.
 func TestOIDCClaimsRenderLikeTheJWTMechanism(t *testing.T) {
 	cfg := store.IdentityForward{Mechanism: store.IdentityOIDC, Client: "app",
-		Attributes: []store.IdentityAttr{{Field: "username"}, {Field: "fullname"},
-			{Field: "roles", Expr: `{{.Roles | json}}`}, {Field: "tenant"}},
-		Claims: []store.OIDCClaim{
-			{Name: "preferred_username", Field: "username"},
-			{Name: "roles", Field: "roles"},
-			{Name: "org", Field: "tenant"},
-			{Name: "name", Field: "fullname"},
-			{Name: "level", Value: "admin"},
-		}}
-	p := Person{d: identityData{UserID: "u1", Username: "jdoe", Tenant: "acme", Roles: []string{"A", "B"}}}
+		Attributes: []store.IdentityAttr{{Field: "username", As: "preferred_username"}, {Field: "fullname", As: "name"},
+			{Field: "roles", Expr: `{{.Roles | json}}`}, {Field: "tenant", As: "org"}, {Field: "email", As: "iss"}},
+		Fixed: []store.FixedValue{{Name: "level", Value: "admin"}}}
+	p := Person{d: identityData{UserID: "u1", Username: "jdoe", Email: "j@example.com", Tenant: "acme", Roles: []string{"A", "B"}}}
 	got := (&Router{}).OIDCClaims(cfg, p)
 	want := map[string]any{"preferred_username": "jdoe", "roles": []string{"A", "B"}, "org": "acme", "level": "admin"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v, want %#v", got, want)
 	}
-	// The same fact through the jwt mechanism, for comparison.
-	jwt := identityClaims(store.IdentityForward{Attributes: cfg.Attributes}, "", "iss", p.d)
-	if !reflect.DeepEqual(jwt["roles"], got["roles"]) || jwt["username"] != got["preferred_username"] {
-		t.Fatalf("oidc %v and jwt %v disagree", got, jwt)
+	// The same facts through the jwt mechanism, for comparison.
+	jwt := identityClaims(cfg, "", "iss", p.d)
+	for _, name := range []string{"preferred_username", "roles", "org", "level"} {
+		if !reflect.DeepEqual(jwt[name], got[name]) {
+			t.Fatalf("%s: oidc %v and jwt %v disagree", name, got, jwt)
+		}
+	}
+	if names := OIDCClaimNames(cfg); !reflect.DeepEqual(names, []string{"preferred_username", "name", "roles", "org", "iss", "level"}) {
+		t.Fatalf("claim names: %v", names)
 	}
 }
 
@@ -54,7 +53,7 @@ func TestOIDCRoutesAreTheServedOnes(t *testing.T) {
 	}
 	id := func(v string) *store.IdentityForward {
 		return &store.IdentityForward{Mechanism: store.IdentityOIDC, Client: "app",
-			Claims: []store.OIDCClaim{{Name: "level", Value: v}}}
+			Fixed: []store.FixedValue{{Name: "level", Value: v}}}
 	}
 	paths := []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []string{"/a/**"}}}}
 	for _, r := range []store.Route{
@@ -76,7 +75,7 @@ func TestOIDCRoutesAreTheServedOnes(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "first" || got[1].ID != "second" {
 		t.Fatalf("routes: %+v", got)
 	}
-	if v := got[0].Identity.Claims[0].Value; v != "gold" {
+	if v := got[0].Identity.Fixed[0].Value; v != "gold" {
 		t.Fatalf("the vault reference was not expanded: %q", v)
 	}
 }

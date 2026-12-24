@@ -966,24 +966,21 @@
           "field"
         ]
       },
-      "OIDCClaim": {
+      "FixedValue": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Claim name. Registered claims (iss, aud, exp, iat, nbf, nonce, azp, auth_time, at_hash, jti, client_id, scope) are refused."
-          },
-          "field": {
-            "type": "string",
-            "description": "Field of an identity attribute."
+            "description": "The header or the claim. A claim the gateway writes itself is refused."
           },
           "value": {
             "type": "string",
-            "description": "Fixed value. Not with field."
+            "description": "What it holds, the same for every caller."
           }
         },
         "required": [
-          "name"
+          "name",
+          "value"
         ]
       },
       "IdentityForward": {
@@ -1032,12 +1029,12 @@
             "type": "string",
             "description": "oidc only: OIDC client id."
           },
-          "claims": {
+          "fixed": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OIDCClaim"
+              "$ref": "#/components/schemas/FixedValue"
             },
-            "description": "oidc only: extra claims."
+            "description": "Headers or claims every caller gets, whatever the mechanism. An oidc token carries what a jwt of the route would: each attribute under its as name, and these."
           }
         },
         "description": "Sends the caller's identity upstream."

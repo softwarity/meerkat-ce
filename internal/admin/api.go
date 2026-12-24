@@ -510,6 +510,7 @@ func (a *API) putRoute(w http.ResponseWriter, r *http.Request, actor store.User)
 // because a second implementation would be a second set of rules about what a
 // route may be - and the one an agent uses would be the one nobody reviews.
 func (a *API) saveRoute(ctx context.Context, actor store.User, route store.Route) (store.Route, error) {
+	route.Identity.Fold()
 	if strings.TrimSpace(route.ID) == "" {
 		return route, invalid("a route needs an id: it is what names it in an export and in the audit")
 	}

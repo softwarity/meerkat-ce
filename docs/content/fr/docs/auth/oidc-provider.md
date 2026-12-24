@@ -39,7 +39,7 @@ Des recettes pour des applications courantes, une par mécanisme, sont dans
 
 1. Déclarez le nom public du plan applicatif dans **Infra > Domains & TLS**, onglet **Application** : il devient l'émetteur ([plus bas](#avant-tout-une-adresse-publique)).
 2. **Infra > Routes**, **OIDC / JWT**, **New client** : un **Client id** et l'origine de son secret ([Déclarer le client](#dclarer-le-client)).
-3. Ouvrez la route de l'application, **Auth forward**, mécanisme **OIDC (the service signs in through Meerkat)**, choisissez le client et les **Claims sent**, et réglez qui peut se connecter dans sa section **Security** ([Y lier une route](#y-lier-une-route)).
+3. Ouvrez la route de l'application, **Auth forward**, mécanisme **OIDC (the service signs in through Meerkat)**, choisissez le client, dites dans sa section **Identity** ce que portent les jetons, et réglez qui peut se connecter dans sa section **Security** ([Y lier une route](#y-lier-une-route)).
 4. Donnez à l'application l'émetteur, l'identifiant du client et, pour un client confidentiel, le secret ([recettes](/docs/auth/connect-an-application)).
 5. Cliquez sur **Try a sign-in** sur la ligne du client, pour une personne : il montre la route qui la laisse entrer et les claims de ses jetons ([Essayer une connexion](#essayer-une-connexion)). Puis connectez-vous à l'application pour de vrai.
 
@@ -187,24 +187,32 @@ de secret**, et sa ligne le dit : l'icône de clé tire le premier.
 ## Y lier une route
 
 Dans l'éditeur de route, **Auth forward**, mécanisme **OIDC (the service signs in
-through Meerkat)**. Choisissez le **Client** - ou créez-le sur place avec **New
-client** - et remplissez **Claims sent** : ce que les jetons disent de la personne.
-Chaque claim est un nom et une source :
+through Meerkat)**. Choisissez le **Client**, ou créez-le sur place avec **New
+client**.
 
-- **un fait** que déclare la section **Identity** de la route : le nom
-  d'utilisateur, l'e-mail, le nom complet, le tenant, les rôles... rendu
-  comme le mécanisme JWT le rend, les rôles par l'expression que leur donne
-  Identity ;
-- **une valeur fixe**, la même pour tous ceux qui se connectent par cette route.
+Ce que les jetons disent de la personne ne se choisit pas ici : c'est la section
+**Identity** de la route, lue comme la lit le mécanisme JWT. **Claims sent** en
+montre le résultat, chaque claim avec ce qu'il dit pour la personne qui édite.
+
+- **Un fait coché dans Identity** est un claim, sous le nom que lui donne son
+  champ **as** : `username` as `preferred_username`, `fullname` as `name`. Sans
+  nom donné, le fait voyage sous le sien. Les rôles passent par l'expression que
+  leur donne **Shape of the roles**, sur le même onglet.
+- **Une valeur fixe**, sur l'onglet **Route** d'Identity, est un claim que tout
+  le monde reçoit, le même pour tous ceux qui se connectent par cette route.
+
+Un fait qui n'est pas coché n'est pas envoyé : décochez ce dont l'application n'a
+pas l'usage. Les champs propres du tenant et du membre voyagent aussi, dans leur
+espace de noms, comme dans un JWT.
 
 ![Une route liée à un client, les claims que portent ses jetons et ce que chacun dit pour la personne qui l'édite](img/console/route-editor-oidc.webp)
 
-Une nouvelle configuration part des noms que toute bibliothèque OpenID lit
-d'abord, chacun gardé seulement si Identity déclare son fait : `sub` (l'identifiant
-du compte), `preferred_username`, `email`, `name`. Un fait que la personne n'a pas
-est omis plutôt qu'envoyé vide.
+Choisir le mécanisme nomme deux faits comme toute bibliothèque OpenID les lit,
+sauf si vous les avez déjà nommés : `username` as `preferred_username`,
+`fullname` as `name`. Un fait que la personne n'a pas est omis plutôt qu'envoyé
+vide.
 
-Le fournisseur écrit certains claims lui-même, et ils sont refusés par leur nom :
+Le fournisseur écrit certains claims lui-même, et ils sont refusés comme nom :
 `iss`, `aud`, `exp`, `iat`, `nbf`, `nonce`, `azp`, `auth_time`, `at_hash`, `jti`,
 `client_id`, `scope`. `sub` fait exception : il vaut par défaut l'identifiant du
 compte et peut être fixé, par exemple à une valeur constante quand une application
@@ -268,10 +276,10 @@ Deux niveaux pour une application - par exemple les administrateurs et les
 lecteurs - sont **deux routes sur les mêmes chemins avec le même client**, chacune
 avec sa règle d'accès et ses claims :
 
-| Ordre | Route | Règle d'accès | Claims envoyés |
+| Ordre | Route | Règle d'accès | Valeur fixe dans Identity |
 |---|---|---|---|
-| 1 | *Supervision - admins* | rôle `MONITORING_ADMIN` | `roles` = `admin` |
-| 2 | *Supervision - lecteurs* | connecté | `roles` = `viewer` |
+| 1 | *Supervision - admins* | rôle `MONITORING_ADMIN` | `level` = `admin` |
+| 2 | *Supervision - lecteurs* | connecté | `level` = `viewer` |
 
 La **première** route qui accorde la personne décide, exactement comme le routage
 le fait pour les requêtes : un administrateur correspond à la première, tous les

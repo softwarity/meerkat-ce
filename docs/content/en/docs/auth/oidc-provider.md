@@ -35,7 +35,7 @@ The list also offers **JWT**, the same token unsigned: it is left out here, and
 
 1. Declare the application plane's public name in **Infra > Domains & TLS**, **Application** tab: it becomes the issuer ([below](#before-anything-a-public-address)).
 2. **Infra > Routes**, **OIDC / JWT**, **New client**: a **Client id** and where its secret comes from ([Declare the client](#declare-the-client)).
-3. Open the application's route, **Auth forward**, mechanism **OIDC (the service signs in through Meerkat)**, pick the client and the **Claims sent**, and set who may sign in in its **Security** section ([Bind a route to it](#bind-a-route-to-it)).
+3. Open the application's route, **Auth forward**, mechanism **OIDC (the service signs in through Meerkat)**, pick the client, say in its **Identity** section what the tokens carry, and set who may sign in in its **Security** section ([Bind a route to it](#bind-a-route-to-it)).
 4. Give the application the issuer, the client id and, for a confidential client, the secret ([recipes](/docs/auth/connect-an-application)).
 5. Click **Try a sign-in** on the client's row, for one person: it shows the route that lets them in and the claims of their tokens ([Try a sign-in](#try-a-sign-in)). Then sign in to the application for real.
 
@@ -180,23 +180,30 @@ its row says so: the key icon draws the first.
 ## Bind a route to it
 
 In the route editor, **Auth forward**, mechanism **OIDC (the service signs in
-through Meerkat)**. Pick the **Client** - or make one there with **New client** -
-and fill **Claims sent**: what the tokens say about the person. Each claim is a
-name and a source:
+through Meerkat)**. Pick the **Client**, or make one there with **New client**.
 
-- **a fact** that the route's **Identity** section declares: the username, the
-  e-mail, the full name, the tenant, the roles... rendered as the JWT
-  mechanism renders it, the roles through the expression Identity gives them;
-- **a fixed value**, the same for everyone who signs in through this route.
+What the tokens say about the person is not chosen here: it is the route's
+**Identity** section, read as the JWT mechanism reads it. **Claims sent** shows
+the result, each claim with what it says for the person editing.
+
+- **A fact ticked in Identity** is a claim, under the name its **as** field
+  gives it: `username` as `preferred_username`, `fullname` as `name`. Left
+  alone, the fact travels under its own name. The roles go through the
+  expression **Shape of the roles** gives them, on the same tab.
+- **A fixed value**, on Identity's **Route** tab, is a claim every person gets,
+  the same for all who sign in through this route.
+
+A fact that is not ticked is not sent: untick what the application has no use
+for. The tenant's and the member's own fields travel too, in their own
+namespace, as in a JWT.
 
 ![A route bound to a client, the claims its tokens carry and what each says for the person editing](img/console/route-editor-oidc.webp)
 
-A new setup starts with the names every OpenID library reads first, each kept
-only if Identity declares its fact: `sub` (the account id), `preferred_username`,
-`email`, `name`. A fact the person does not have is left out rather than sent
-empty.
+Choosing the mechanism names two facts the way every OpenID library reads them,
+unless you named them already: `username` as `preferred_username`, `fullname` as
+`name`. A fact the person does not have is left out rather than sent empty.
 
-The provider writes some claims itself, and they are refused by name: `iss`,
+The provider writes some claims itself, and they are refused as a name: `iss`,
 `aud`, `exp`, `iat`, `nbf`, `nonce`, `azp`, `auth_time`, `at_hash`, `jti`,
 `client_id`, `scope`. `sub` is the exception: it defaults to the account id and
 may be set, for instance to a fixed value when an application should see one
@@ -258,10 +265,10 @@ Two levels for one application - say administrators and readers - are **two
 routes on the same paths with the same client**, each with its own access rule
 and its own claims:
 
-| Order | Route | Access rule | Claims sent |
+| Order | Route | Access rule | Fixed value in Identity |
 |---|---|---|---|
-| 1 | *Monitoring - admins* | role `MONITORING_ADMIN` | `roles` = `admin` |
-| 2 | *Monitoring - readers* | signed in | `roles` = `viewer` |
+| 1 | *Monitoring - admins* | role `MONITORING_ADMIN` | `level` = `admin` |
+| 2 | *Monitoring - readers* | signed in | `level` = `viewer` |
 
 The **first** route that grants the person decides, exactly as routing does for
 requests: an administrator matches the first, everyone else falls through to the

@@ -1376,47 +1376,40 @@ func Validate(r store.Route) error {
 	return validateRouteType(r)
 }
 
-// validateOIDCIdentity guards the oidc mechanism: a client named, and claims
-// the provider can write. Whether the client EXISTS is not asked here - this
-// is a pure function on a route, and the store answers it where there is one
-// (admin saveRoute).
+// validateOIDCIdentity guards the oidc mechanism: a client named. Whether the
+// client EXISTS is not asked here - this is a pure function on a route, and
+// the store answers it where there is one (admin saveRoute). What the tokens
+// carry is the Identity section's, checked with it.
 func validateOIDCIdentity(id store.IdentityForward) error {
 	if strings.TrimSpace(id.Client) == "" {
 		return errors.New("identity mechanism oidc needs a client: the OIDC client this route signs people into")
 	}
-	declared := make(map[string]bool, len(id.Attributes))
-	for _, a := range id.Attributes {
-		declared[a.Field] = true
-	}
-	seen := make(map[string]bool, len(id.Claims))
-	for _, c := range id.Claims {
-		if !claimNameOK.MatchString(c.Name) {
-			return fmt.Errorf("oidc claim %q is not allowed: letters, digits, and _ - . only", c.Name)
+	return nil
+}
+
+// identityNameErr refuses a name the mechanism cannot write: what a header or
+// a claim may be called, and the claims the gateway writes itself.
+func identityNameErr(mechanism, name, what string) error {
+	switch mechanism {
+	case "headers":
+		if !headerNameOK.MatchString(name) {
+			return fmt.Errorf("identity header %q for %s is not allowed: letters, digits and - only", name, what)
 		}
-		if slices.Contains(store.OIDCReservedClaims, c.Name) {
-			return fmt.Errorf("oidc claim %q is not allowed: the provider writes it itself. Reserved claims are %s",
-				c.Name, strings.Join(store.OIDCReservedClaims, ", "))
+	case "jwt", "signed-jwt":
+		if !claimNameOK.MatchString(name) {
+			return fmt.Errorf("identity claim %q for %s is not allowed: letters, digits, and _ - . only", name, what)
 		}
-		if seen[c.Name] {
-			return fmt.Errorf("oidc claim %q is set twice", c.Name)
+		if slices.Contains(reservedClaims, name) {
+			return fmt.Errorf("identity claim %q for %s is not allowed: %s are written by the gateway itself; give it another name",
+				name, what, strings.Join(reservedClaims, ", "))
 		}
-		seen[c.Name] = true
-		switch {
-		case c.Field == "" && c.Value == "":
-			return fmt.Errorf("oidc claim %q says nothing: give it a field of the Identity section or a fixed value", c.Name)
-		case c.Field != "" && c.Value != "":
-			return fmt.Errorf("oidc claim %q has both a field and a value: one or the other", c.Name)
-		case c.Field != "" && !declared[c.Field]:
-			fields := make([]string, 0, len(id.Attributes))
-			for _, a := range id.Attributes {
-				fields = append(fields, a.Field)
-			}
-			allowed := "none - select facts in the Identity section first"
-			if len(fields) > 0 {
-				allowed = strings.Join(fields, ", ")
-			}
-			return fmt.Errorf("oidc claim %q names field %q, which the Identity section does not declare: declared fields are %s",
-				c.Name, c.Field, allowed)
+	case store.IdentityOIDC:
+		if !claimNameOK.MatchString(name) {
+			return fmt.Errorf("identity claim %q for %s is not allowed: letters, digits, and _ - . only", name, what)
+		}
+		if slices.Contains(store.OIDCReservedClaims, name) {
+			return fmt.Errorf("identity claim %q for %s is not allowed: the provider writes it itself. Reserved claims are %s",
+				name, what, strings.Join(store.OIDCReservedClaims, ", "))
 		}
 	}
 	return nil
@@ -1483,10 +1476,14 @@ func validateRouteType(r store.Route) error {
 				return fmt.Errorf("identity %w", err)
 			}
 		}
-		if id.Mechanism != store.IdentityOIDC && (id.Client != "" || len(id.Claims) > 0) {
-			return fmt.Errorf("identity mechanism %q takes no client and no claims: they belong to the oidc mechanism", id.Mechanism)
+		if id.Mechanism != store.IdentityOIDC && id.Client != "" {
+			return fmt.Errorf("identity mechanism %q takes no client: it belongs to the oidc mechanism", id.Mechanism)
+		}
+		if len(id.Claims) > 0 {
+			return errors.New("identity claims are no longer a list of their own: name a fact with \"as\" in attributes, and put a fixed value in fixed")
 		}
 		seen := make(map[string]bool, len(id.Attributes))
+		sent := make(map[string]bool, len(id.Attributes)+len(id.Fixed))
 		for _, a := range id.Attributes {
 			if !slices.Contains(store.IdentityFields, a.Field) && !store.ValidFieldName(a.Field) {
 				return fmt.Errorf("identity attribute %q is not allowed: allowed attributes are %s",
@@ -1506,24 +1503,33 @@ func validateRouteType(r store.Route) error {
 					return err
 				}
 			}
-			if a.As != "" {
-				if id.Mechanism == "headers" && !headerNameOK.MatchString(a.As) {
-					return fmt.Errorf("identity header %q for %s is not allowed: letters, digits and - only", a.As, a.Field)
-				}
-				if (id.Mechanism == "jwt" || id.Mechanism == "signed-jwt") && !claimNameOK.MatchString(a.As) {
-					return fmt.Errorf("identity claim %q for %s is not allowed: letters, digits, and _ - . only", a.As, a.Field)
+			name := a.As
+			if name == "" {
+				name = a.Field
+			}
+			// A fact left under its own name is a catalogue name: only a name
+			// written by hand, or one a token reserves, can be refused.
+			if a.As != "" || id.Mechanism != "headers" {
+				if err := identityNameErr(id.Mechanism, name, a.Field); err != nil {
+					return err
 				}
 			}
-			if id.Mechanism == "jwt" || id.Mechanism == "signed-jwt" {
-				name := a.As
-				if name == "" {
-					name = a.Field
-				}
-				if slices.Contains(reservedClaims, name) {
-					return fmt.Errorf("identity claim %q for %s is not allowed: %s are written by the gateway itself; give it another name",
-						name, a.Field, strings.Join(reservedClaims, ", "))
-				}
+			sent[sentName(id.Mechanism, name)] = true
+		}
+		for _, f := range id.Fixed {
+			if strings.TrimSpace(f.Name) == "" {
+				return errors.New("an identity fixed value needs a name: the header or the claim it is sent under")
 			}
+			if err := identityNameErr(id.Mechanism, f.Name, "a fixed value"); err != nil {
+				return err
+			}
+			if f.Value == "" {
+				return fmt.Errorf("identity fixed value %q says nothing: give it a value", f.Name)
+			}
+			if sent[sentName(id.Mechanism, f.Name)] {
+				return fmt.Errorf("identity name %q is set twice: a fact and a fixed value, or two fixed values, cannot share a name", f.Name)
+			}
+			sent[sentName(id.Mechanism, f.Name)] = true
 		}
 		if id.TTL != "" {
 			if _, err := store.ParseISODuration(id.TTL); err != nil {
@@ -3124,6 +3130,9 @@ func (rt *Router) identityForwardFilter(cfg store.IdentityForward, routeName str
 				pr.Out.Header.Del(a.Field)
 			}
 		}
+		for _, f := range cfg.Fixed {
+			pr.Out.Header.Del(f.Name)
+		}
 		purgeTenantHeaders(pr.Out.Header)
 		ctx, endForward := tracing.Step(pr.In.Context(), "identity forward",
 			tracing.String("meerkat.identity.mechanism", "headers"),
@@ -3253,6 +3262,9 @@ func identityHeaderPairs(cfg store.IdentityForward, d identityData) []IdentityHe
 		if v := userFieldValue(d, a.Field); v != "" {
 			out = append(out, IdentityHeader{Name: name, Value: v})
 		}
+	}
+	for _, f := range cfg.Fixed {
+		out = append(out, IdentityHeader{Name: f.Name, Value: f.Value})
 	}
 	// The tenant's own fields, all of them, whatever the route selected. A
 	// header the route named itself keeps its value, as in a token.
@@ -3384,6 +3396,42 @@ func identityClaims(cfg store.IdentityForward, routeName, issuer string, d ident
 			ttl = parsed
 		}
 	}
+	claims := forwardedClaims(cfg, d)
+	// The attributes FIRST, the registered claims after: an attribute named
+	// "exp" or "sub" (refused at validation, but a route saved before that
+	// rule still carries it) must never stretch a token's life or change whom
+	// it names.
+	for _, c := range reservedClaims {
+		delete(claims, c)
+	}
+	claims["iss"] = issuer
+	claims["iat"] = now.Unix()
+	claims["exp"] = now.Add(ttl).Unix()
+	if cfg.Audience != "" {
+		claims["aud"] = cfg.Audience
+	} else if routeName != "" {
+		claims["aud"] = routeName
+	}
+	if d.UserID != "" {
+		claims["sub"] = d.UserID
+	}
+	return claims
+}
+
+// sentName is a name as the mechanism tells two apart: a header whatever its
+// case, a claim to the letter.
+func sentName(mechanism, name string) string {
+	if mechanism == "headers" {
+		return http.CanonicalHeaderKey(name)
+	}
+	return name
+}
+
+// forwardedClaims is what a route's Identity section says about d, as claims:
+// each attribute under its name, the tenant's and the member's own fields in
+// their namespaces, then the fixed values. One function for the jwt
+// mechanisms and for oidc, so a token says the same thing whichever asks.
+func forwardedClaims(cfg store.IdentityForward, d identityData) map[string]any {
 	claims := map[string]any{}
 	for _, a := range cfg.Attributes {
 		name := a.As
@@ -3414,23 +3462,8 @@ func identityClaims(cfg store.IdentityForward, routeName, issuer string, d ident
 	// word, the tenant's fields are the tenant's.
 	addOwnClaims(claims, store.TenantOwnClaim, d.OwnFields, d.OwnArrays)
 	addOwnClaims(claims, store.MemberClaim, d.MemberFields, d.MemberArrays)
-	// The attributes FIRST, the registered claims after: an attribute named
-	// "exp" or "sub" (refused at validation, but a route saved before that
-	// rule still carries it) must never stretch a token's life or change whom
-	// it names.
-	for _, c := range reservedClaims {
-		delete(claims, c)
-	}
-	claims["iss"] = issuer
-	claims["iat"] = now.Unix()
-	claims["exp"] = now.Add(ttl).Unix()
-	if cfg.Audience != "" {
-		claims["aud"] = cfg.Audience
-	} else if routeName != "" {
-		claims["aud"] = routeName
-	}
-	if d.UserID != "" {
-		claims["sub"] = d.UserID
+	for _, f := range cfg.Fixed {
+		claims[f.Name] = f.Value
 	}
 	return claims
 }

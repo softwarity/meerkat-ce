@@ -515,7 +515,7 @@ export interface IdentityAttr {
 //
 // oidc is the other way round: nothing rides on the request, the application
 // signs its users in through Meerkat as an OpenID Connect client. client names
-// the OIDC client it signs in as, claims what its tokens say about the person.
+// the OIDC client it signs in as; its tokens say what Identity declares.
 // ttl and algorithm do not apply: the client carries the token lifetime.
 export interface IdentityForward {
   mechanism?: IdentityMechanism;
@@ -525,20 +525,24 @@ export interface IdentityForward {
   audience?: string;
   algorithm?: string;
   client?: string;
-  claims?: OIDCClaim[];
+  // Values every caller gets, the same for all: a header or a claim.
+  fixed?: FixedValue[];
   // The tokens' iss (jwt, signed-jwt, oidc); absent means the gateway's own.
   issuer?: string;
 }
 
 export type IdentityMechanism = '' | 'headers' | 'jwt' | 'signed-jwt' | 'oidc';
 
-// One claim of the tokens an OIDC client receives: a fact the route's Identity
-// section declares (field), or a fixed value - exactly one of the two.
-export interface OIDCClaim {
+// One value a route sends for every caller: the header or the claim, and what
+// it holds.
+export interface FixedValue {
   name: string;
-  field?: string;
-  value?: string;
+  value: string;
 }
+
+// The claims the gateway writes in a route's JWT: no fact and no fixed value
+// may take their name.
+export const JWT_RESERVED_CLAIMS = ['iss', 'sub', 'aud', 'exp', 'iat', 'nbf', 'jti'];
 
 // The claims the provider writes itself: a route may not set them. sub is not
 // among them, a route may fix it.

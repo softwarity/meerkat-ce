@@ -183,16 +183,16 @@ test('oidc provider: an application signs two people in through two routes, and 
         id: ROUTES[0], name: ROUTES[0], order: 20, enabled: true, upstream: HTTPBIN_URL, predicates: path, filters: [],
         access: { level: 'deny', users: [tadmin.username] },
         identity: {
-          mechanism: 'oidc', client: CLIENT, attributes: [{ field: 'username' }],
-          claims: [{ name: 'level', value: 'admin' }, { name: 'preferred_username', field: 'username' }],
+          mechanism: 'oidc', client: CLIENT, attributes: [{ field: 'username', as: 'preferred_username' }],
+          fixed: [{ name: 'level', value: 'admin' }],
         },
       },
       {
         id: ROUTES[1], name: ROUTES[1], order: 21, enabled: true, upstream: HTTPBIN_URL, predicates: path, filters: [],
         access: { level: 'auth' },
         identity: {
-          mechanism: 'oidc', client: CLIENT, attributes: [{ field: 'fullname' }],
-          claims: [{ name: 'level', value: 'user' }, { name: 'name', field: 'fullname' }],
+          mechanism: 'oidc', client: CLIENT, attributes: [{ field: 'fullname', as: 'name' }],
+          fixed: [{ name: 'level', value: 'user' }],
         },
       },
     ];

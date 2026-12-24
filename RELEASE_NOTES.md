@@ -2,6 +2,9 @@
 
 ## NEXT RELEASE
 
+- **One place says what a route sends: Identity.** An OIDC route had a list of claims of its own beside the Identity section, so a fact was ticked in one and named in the other. The tokens now carry what a JWT of the route would: each fact ticked in Identity under the name its "as" field gives it. The OIDC block of Auth forward only shows the result. A route written the former way is read as before, its claims moved into Identity; a fact that was sent under two names keeps the first. **Look at your OIDC routes after upgrading**: every fact ticked in Identity is now in the tokens, where only the listed claims were, and the tenant's own fields travel too. Untick what the application has no use for.
+- **Fixed values, for every mechanism.** A header or a claim every caller gets, the same for all, is written in Identity and sent by headers, JWT and OIDC alike. In a configuration file it is `fixed` under `identity`; the former `claims` is still read.
+- **Identity in three tabs.** User, Tenant and Route, each with the count of what it sends. The fields are lower, with "as" written in front of them, and the shape of the roles is set there, at the bottom of the User tab, no longer in Auth forward.
 - **Console touches.** A group's column header shows its full name on hover, on Members and on Groups.
 
 ---

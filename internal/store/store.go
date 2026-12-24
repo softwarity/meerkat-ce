@@ -2686,8 +2686,8 @@ var IdentityFields = []string{"username", "userid", "fullname", "tenant", "tenan
 //
 // The "oidc" mechanism is the other way round: nothing is added to the
 // request. The application signs its users in against this gateway as an
-// OpenID provider (SAUTH-05), through Client, and Claims say what its tokens
-// carry. The Authorization header it sends is its own access token, so it
+// OpenID provider (SAUTH-05), through Client, and its tokens carry what a
+// JWT of this route would: the Attributes under their names, and Fixed. The Authorization header it sends is its own access token, so it
 // travels untouched.
 type IdentityForward struct {
 	Mechanism  string         `json:"mechanism,omitempty"` // "" (off) | headers | jwt | signed-jwt | oidc
@@ -2708,8 +2708,13 @@ type IdentityForward struct {
 	// OIDCClient id. Several routes may name the same client - one per level
 	// of access - and the first whose access rule grants the person wins.
 	Client string `json:"client,omitempty"`
-	// Claims are what the oidc tokens carry beyond the registered ones (oidc
-	// only), in order.
+	// Fixed are values every caller gets, the same for all: a header or a
+	// claim the application expects, which no fact of the person fills (a
+	// level of access, a tier). Every mechanism sends them, beside Attributes.
+	Fixed []FixedValue `json:"fixed,omitempty"`
+	// Claims is how the oidc mechanism used to say what its tokens carry: a
+	// second mapping beside Attributes. Still read, never written: Fold moves
+	// it into Attributes and Fixed.
 	Claims []OIDCClaim `json:"claims,omitempty"`
 	// Issuer replaces the "iss" of this route's tokens (jwt, signed-jwt,
 	// oidc). Empty, the gateway's own: the internal issuer for a route's JWT
@@ -2726,18 +2731,57 @@ const IdentityOIDC = "oidc"
 // IdentityMechanisms is the roster, named in every refusal.
 var IdentityMechanisms = []string{"headers", "jwt", "signed-jwt", IdentityOIDC}
 
-// OIDCClaim is one claim the oidc tokens of a route carry: either a fact about
-// the person or a fixed Value - never both.
+// FixedValue is one value a route sends for every caller: Name is the header
+// or the claim, Value what it holds.
+type FixedValue struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// OIDCClaim is one claim of the former oidc mapping (see IdentityForward.Claims
+// and Fold): a fact of the Identity section under a name, or a fixed Value.
 type OIDCClaim struct {
-	// Name is the claim's name in the tokens.
-	Name string `json:"name"`
-	// Field is a fact the route's Identity section declares: the Field of one
-	// of its Attributes, rendered as the jwt mechanism renders it - the roles
-	// through that attribute's Expr. The section stays the one place a route
-	// says what it knows about the caller; a claim only names one of them.
+	Name  string `json:"name"`
 	Field string `json:"field,omitempty"`
-	// Value is a fixed value, the same for every person.
 	Value string `json:"value,omitempty"`
+}
+
+// Fold rewrites the former oidc mapping into the one every mechanism reads: a
+// claim that named a fact becomes that attribute's As, a fixed one a Fixed
+// value. A fact that was sent under two names keeps the first; a name already
+// taken is not written twice. Called wherever a route is read - the store, a
+// configuration, the API - so nothing downstream sees Claims.
+func (id *IdentityForward) Fold() {
+	if id == nil || len(id.Claims) == 0 {
+		return
+	}
+	renamed := map[string]bool{}
+	taken := map[string]bool{}
+	for _, f := range id.Fixed {
+		taken[f.Name] = true
+	}
+	for _, c := range id.Claims {
+		if c.Name == "" || taken[c.Name] {
+			continue
+		}
+		if c.Field == "" {
+			id.Fixed = append(id.Fixed, FixedValue{Name: c.Name, Value: c.Value})
+			taken[c.Name] = true
+			continue
+		}
+		for i := range id.Attributes {
+			if id.Attributes[i].Field == c.Field && !renamed[c.Field] {
+				id.Attributes[i].As = c.Name
+				if c.Name == c.Field {
+					id.Attributes[i].As = ""
+				}
+				renamed[c.Field] = true
+				taken[c.Name] = true
+				break
+			}
+		}
+	}
+	id.Claims = nil
 }
 
 // OIDCReservedClaims are the claims the provider writes itself. A route that
@@ -3141,6 +3185,7 @@ func decodeRouteOptions(r *Route, c routeColumns) error {
 		if err := json.Unmarshal([]byte(identity), r.Identity); err != nil {
 			return fmt.Errorf("bad identity options: %w", err)
 		}
+		r.Identity.Fold()
 	}
 	// The page's own field list, written before 1.32: read once more from
 	// the column, now that the struct no longer has it.

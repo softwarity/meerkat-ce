@@ -423,6 +423,10 @@ func Unmarshal(data []byte) (*Document, error) {
 			store.LiftPageFields(&doc.Routes[i], fields)
 		}
 	}
+	// The oidc mechanism's former claims, into the Identity section.
+	for i := range doc.Routes {
+		doc.Routes[i].Identity.Fold()
+	}
 	if doc.Version > Version {
 		return nil, fmt.Errorf("config: this file is version %d, and this Meerkat reads up to %d: "+
 			"upgrade the gateway, or export the configuration again from the older one",

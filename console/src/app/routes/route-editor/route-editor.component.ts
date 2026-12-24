@@ -31,6 +31,8 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatMenuModule } from "@angular/material/menu";
 import { MatInputModule } from "@angular/material/input";
 import { MatListModule } from "@angular/material/list";
+import { MatTabsModule } from "@angular/material/tabs";
+import { NgTemplateOutlet } from "@angular/common";
 import { MatSelectModule } from "@angular/material/select";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatTooltipModule } from "@angular/material/tooltip";
@@ -51,8 +53,9 @@ import {
   IdentityMechanism,
   Injection,
   LocaleMechanism,
-  OIDCClaim,
+  FixedValue,
   OIDCClient,
+  JWT_RESERVED_CLAIMS,
   OIDC_RESERVED_CLAIMS,
   PAGE_USER_FIELDS,
   RateLimit,
@@ -355,31 +358,21 @@ const IDENTITY_TTL_CHOICES = [
   "PT1H",
 ];
 
-// The claims a new OIDC setup starts with, each kept only when Identity
-// declares its fact: the names every OIDC library reads first.
-const OIDC_DEFAULT_CLAIMS: [string, string][] = [
-  ["sub", "userid"],
-  ["preferred_username", "username"],
-  ["email", "email"],
-  ["name", "fullname"],
-];
+// The names a new OIDC setup gives two facts, the ones every OIDC library
+// reads first. sub needs nothing: it is the account unless a route fixes it.
+const OIDC_DEFAULT_NAMES: Record<string, string> = {
+  username: "preferred_username",
+  fullname: "name",
+};
 
-// One row of the "Claims sent" table, as edited: `from` is the Identity fact
-// it carries, or "" for a fixed value written in `value`. The wire shape
-// (OIDCClaim) has one of field or value; the row keeps both so switching the
-// source back and forth does not lose what was typed.
-interface ClaimRow {
+// One fixed value, as edited: the header or the claim, and what it holds.
+interface FixedRow {
   name: string;
-  from: string;
   value: string;
 }
 
-function claimRows(claims: OIDCClaim[] | undefined): ClaimRow[] {
-  return (claims ?? []).map((c) => ({
-    name: c.name,
-    from: c.field ?? "",
-    value: c.value ?? "",
-  }));
+function fixedRows(fixed: FixedValue[] | undefined): FixedRow[] {
+  return (fixed ?? []).map((f) => ({ name: f.name, value: f.value }));
 }
 
 // The route's base Access as the editor's non-optional shape.
@@ -495,9 +488,10 @@ function draftOf(r: Route | null, custom: readonly string[] = []) {
     identityAudience: r?.identity?.audience ?? "",
     identityIssuer: r?.identity?.issuer ?? "",
     identityAlgorithm: r?.identity?.algorithm || "ES256",
-    // OIDC: the client the application signs in as, and what its tokens say.
+    // OIDC: the client the application signs in as.
     identityClient: r?.identity?.client ?? "",
-    identityClaims: claimRows(r?.identity?.claims),
+    // What every caller gets, whatever the mechanism.
+    identityFixed: fixedRows(r?.identity?.fixed),
     // One row per forwardable fact. On a route that already forwards, a fact is
     // selected when it appears in attributes (with its stored mapping); on a
     // fresh route everything is selected by default (nothing hidden from the
@@ -563,6 +557,8 @@ const APP_ROLE_OK = /^[A-Za-z0-9_.:/-]+$/;
     MatIconModule,
     MatInputModule,
     MatListModule,
+    MatTabsModule,
+    NgTemplateOutlet,
     MatMenuModule,
     MatSelectModule,
     MatSlideToggleModule,
@@ -1089,18 +1085,18 @@ export class RouteEditorComponent {
   private readonly me = inject(MeService);
 
   protected setMechanism(v: string): void {
-    this.draft.update((d) => ({
-      ...d,
-      identityMechanism: v as IdentityMechanism,
-      // A first OIDC setup starts from the claims every library reads, among
-      // the facts Identity declares. One already written is kept as it is.
-      identityClaims:
-        v === "oidc" && !d.identityClaims.length
-          ? OIDC_DEFAULT_CLAIMS.filter(([, f]) =>
-              this.oidcFacts().includes(f),
-            ).map(([name, from]) => ({ name, from, value: "" }))
-          : d.identityClaims,
-    }));
+    this.draft.update((d) => {
+      // A first OIDC setup names two facts the way every library reads them.
+      // A name already written is kept as it is.
+      const attrs = { ...d.identityAttrs };
+      if (v === "oidc" && d.identityMechanism !== "oidc") {
+        for (const [field, name] of Object.entries(OIDC_DEFAULT_NAMES)) {
+          const a = attrs[field];
+          if (a && (!a.as.trim() || a.as === field)) attrs[field] = { ...a, as: name };
+        }
+      }
+      return { ...d, identityMechanism: v as IdentityMechanism, identityAttrs: attrs };
+    });
   }
 
   // OIDC: the application signs in through Meerkat.
@@ -1120,14 +1116,6 @@ export class RouteEditorComponent {
   // The provider is Enterprise: on the community image the block says so.
   protected readonly enterprise = computed(() => this.me.enterprise());
 
-  // The facts a claim may carry: what Identity declares, as it declares it.
-  protected readonly oidcFacts = computed(() => {
-    const declared = this.draft().identityAttrs;
-    return this.identityFields().filter(
-      (f) => declared[f]?.selected && !this.frozen(f),
-    );
-  });
-
   // The same editor as the OIDC / JWT drawer's, and the new client chosen at
   // once: it was made for this route.
   protected async newOidcClient(): Promise<void> {
@@ -1142,28 +1130,45 @@ export class RouteEditorComponent {
     this.draft.update((d) => ({ ...d, identityClient: saved.id }));
   }
 
-  protected addClaim(): void {
+  protected addFixed(): void {
     this.draft.update((d) => ({
       ...d,
-      identityClaims: [...d.identityClaims, { name: "", from: "", value: "" }],
+      identityFixed: [...d.identityFixed, { name: "", value: "" }],
     }));
   }
 
-  protected removeClaim(i: number): void {
+  protected removeFixed(i: number): void {
     this.draft.update((d) => ({
       ...d,
-      identityClaims: d.identityClaims.filter((_, j) => j !== i),
+      identityFixed: d.identityFixed.filter((_, j) => j !== i),
     }));
   }
 
-  protected setClaim(i: number, change: Partial<ClaimRow>): void {
+  protected setFixed(i: number, change: Partial<FixedRow>): void {
     this.draft.update((d) => ({
       ...d,
-      identityClaims: d.identityClaims.map((c, j) =>
+      identityFixed: d.identityFixed.map((c, j) =>
         j === i ? { ...c, ...change } : c,
       ),
     }));
   }
+
+  // The facts this route sends, each under the name it travels by.
+  private sentFacts(): { field: string; name: string }[] {
+    const d = this.draft();
+    return this.identityFields()
+      .filter((f) => d.identityAttrs[f]?.selected && !this.frozen(f))
+      .map((f) => ({ field: f, name: d.identityAttrs[f].as.trim() || f }));
+  }
+
+  // What the tokens of an OIDC route say, read from Identity: nothing is
+  // chosen here any more, this only shows it where the client is picked.
+  protected readonly oidcRecap = computed(() => [
+    ...this.sentFacts().map((f) => ({ name: f.name, sample: this.mappedExample(f.field), fixed: false })),
+    ...this.draft()
+      .identityFixed.filter((f) => f.name.trim())
+      .map((f) => ({ name: f.name.trim(), sample: f.value, fixed: true })),
+  ]);
 
   // What stands between the OIDC setup and Save. The rules mirror the
   // server's (gateway.Validate): it stays the authority, this only spares the
@@ -1171,49 +1176,59 @@ export class RouteEditorComponent {
   private oidcProblems(): string[] {
     const d = this.draft();
     if (d.identityMechanism !== "oidc") return [];
-    const out: string[] = [];
-    if (!d.identityClient) {
-      out.push($localize`:@@Gap_oidc_client:an OIDC client`);
-    } else if (
+    if (!d.identityClient) return [$localize`:@@Gap_oidc_client:an OIDC client`];
+    if (
       this.oidcRes.hasValue() &&
       !this.oidcClients().some((c) => c.id === d.identityClient)
     ) {
-      out.push(
+      return [
         $localize`:@@Gap_oidc_client_gone:the OIDC client ${d.identityClient}:client: no longer exists`,
-      );
+      ];
     }
-    const facts = this.oidcFacts();
+    return [];
+  }
+
+  // What stands between the names Identity sends and Save, for the mechanism
+  // chosen: a claim the tokens reserve, a name given twice, a fixed value
+  // half written.
+  private sentProblems(): string[] {
+    const d = this.draft();
+    const out: string[] = [];
+    const headers = d.identityMechanism === "headers";
+    const reserved: readonly string[] =
+      d.identityMechanism === "oidc"
+        ? OIDC_RESERVED_CLAIMS
+        : d.identityMechanism === "jwt" || d.identityMechanism === "signed-jwt"
+          ? JWT_RESERVED_CLAIMS
+          : [];
+    const key = (n: string) => (headers ? n.toLowerCase() : n);
     const seen = new Set<string>();
-    const reserved: readonly string[] = OIDC_RESERVED_CLAIMS;
-    for (const c of d.identityClaims) {
-      const name = c.name.trim();
+    for (const f of this.sentFacts()) {
+      if (reserved.includes(f.name)) {
+        out.push($localize`:@@Gap_claim_reserved:claim ${f.name}:claim: is reserved`);
+      }
+      seen.add(key(f.name));
+    }
+    for (const f of d.identityFixed) {
+      const name = f.name.trim();
       if (!name) {
-        out.push($localize`:@@Gap_claim_name:a name for every claim`);
+        out.push($localize`:@@Gap_fixed_name:a name for every fixed value`);
         continue;
       }
       if (/[\s"\\]/.test(name)) {
         out.push(
-          $localize`:@@Gap_claim_name_shape:claim ${name}:claim:: no space, quote or backslash in a name`,
+          $localize`:@@Gap_fixed_name_shape:fixed value ${name}:name:: no space, quote or backslash in a name`,
         );
       }
       if (reserved.includes(name)) {
-        out.push(
-          $localize`:@@Gap_claim_reserved:claim ${name}:claim: is reserved`,
-        );
+        out.push($localize`:@@Gap_claim_reserved:claim ${name}:claim: is reserved`);
       }
-      if (seen.has(name)) {
-        out.push($localize`:@@Gap_claim_twice:claim ${name}:claim: is sent twice`);
+      if (seen.has(key(name))) {
+        out.push($localize`:@@Gap_name_twice:${name}:name: is sent twice`);
       }
-      seen.add(name);
-      if (c.from && !facts.includes(c.from)) {
-        out.push(
-          $localize`:@@Gap_claim_fact:claim ${name}:claim: carries ${c.from}:fact:, which Identity does not declare`,
-        );
-      }
-      if (!c.from && !c.value.trim()) {
-        out.push(
-          $localize`:@@Gap_claim_value:claim ${name}:claim: needs a fact or a fixed value`,
-        );
+      seen.add(key(name));
+      if (!f.value.trim()) {
+        out.push($localize`:@@Gap_fixed_value:fixed value ${name}:name: needs a value`);
       }
     }
     return out;
@@ -1533,8 +1548,11 @@ export class RouteEditorComponent {
       }
       return [];
     });
-    validate(p.identityClaims, () =>
+    validate(p.identityClient, () =>
       this.oidcProblems().map((m) => gapError("authforward", m)),
+    );
+    validate(p.identityFixed, () =>
+      this.sentProblems().map((m) => gapError("identity", m)),
     );
   });
 
@@ -1766,6 +1784,32 @@ export class RouteEditorComponent {
   // THIS row sends, and a column of its own left every other row with an empty
   // one.
   protected readonly remoteUserWhy = $localize`:@@Remote_user_why:Also sent for services that read these headers. Any the caller sends are removed.`;
+
+  protected readonly asLabel = $localize`:@@As:As`;
+
+  // Identity's three tabs: what the person is, what their tenant is, what the
+  // route says of everyone.
+  protected readonly identityTab = signal<"user" | "tenant" | "route">("user");
+  private isTenantFact(f: string): boolean {
+    return f === "tenant" || f === "tenantid" || this.tenantFields().has(f);
+  }
+  protected readonly userFacts = computed(() =>
+    this.identityFields().filter((f) => !this.isTenantFact(f)),
+  );
+  protected readonly tenantFacts = computed(() =>
+    this.identityFields().filter((f) => this.isTenantFact(f)),
+  );
+  // What each tab sends: the facts ticked, the fixed values named.
+  protected readonly identityCounts = computed(() => {
+    const d = this.draft();
+    const sent = (fields: string[]) =>
+      fields.filter((f) => d.identityAttrs[f]?.selected && !this.frozen(f)).length;
+    return {
+      user: sent(this.userFacts()),
+      tenant: sent(this.tenantFacts()),
+      route: d.identityFixed.filter((f) => f.name.trim()).length,
+    };
+  });
 
   protected alsoSends(field: string): string {
     return field === "username" && this.draft().identityMechanism === "headers"
@@ -2664,16 +2708,13 @@ export class RouteEditorComponent {
     if (d.identityMechanism !== "headers" && d.identityIssuer.trim()) {
       identity.issuer = d.identityIssuer.trim();
     }
-    // OIDC carries its client and its claims, and nothing of the token
-    // settings above: the client holds the lifetime, the provider the keys.
-    if (d.identityMechanism === "oidc") {
-      identity.client = d.identityClient;
-      identity.claims = d.identityClaims.map((c) =>
-        c.from
-          ? { name: c.name.trim(), field: c.from }
-          : { name: c.name.trim(), value: c.value.trim() },
-      );
-    }
+    const fixed = d.identityFixed
+      .map((f) => ({ name: f.name.trim(), value: f.value.trim() }))
+      .filter((f) => f.name || f.value);
+    if (fixed.length) identity.fixed = fixed;
+    // OIDC carries its client, and nothing of the token settings above: the
+    // client holds the lifetime, the provider the keys.
+    if (d.identityMechanism === "oidc") identity.client = d.identityClient;
     return identity;
   }
 
