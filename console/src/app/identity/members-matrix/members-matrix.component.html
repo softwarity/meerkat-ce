@@ -76,7 +76,7 @@
           <mat-header-cell *matHeaderCellDef class="grp-head">
             <!-- A group is edited on the Groups screen; here it only heads its
                  column. -->
-            <span class="col-name" [title]="g.description">{{ g.name }}</span>
+            <span class="col-name" [matTooltip]="g.description ? g.name + ': ' + g.description : g.name">{{ g.name }}</span>
           </mat-header-cell>
           <mat-cell *matCellDef="let u">
             <!-- Never disabled: ticking a group is how someone becomes a

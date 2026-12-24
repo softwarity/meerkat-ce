@@ -60,7 +60,7 @@
             <button
               [matButton]="drawer.groupId() === g.id ? 'filled' : 'tonal'"
               class="col-name"
-              [title]="g.description"
+              [matTooltip]="g.description ? g.name + ': ' + g.description : g.name"
               (click)="editGroup(g)"
             >
               <span class="name">{{ g.name }}</span>

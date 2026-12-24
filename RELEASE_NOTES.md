@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **Console touches.** A group's column header shows its full name on hover, on Members and on Groups.
+
 ---
 
 ## 1.39.1
