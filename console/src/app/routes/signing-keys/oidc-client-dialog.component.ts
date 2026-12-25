@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormField, disabled, form, readonly, required, validate } from '@angular/forms/signals';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { FormField, disabled, form, readonly, validate } from '@angular/forms/signals';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,10 +14,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { catchError, firstValueFrom, of } from 'rxjs';
-import { ApiService, OIDCClient, OIDCSecretSource } from '../../api.service';
+import { ApiService, OIDCClient, OIDCClientCreate, OIDCDocument, OIDCSecretSource, Route } from '../../api.service';
 import { FormFieldComponent } from '../../shared/form-field.component';
 import { DurationChoice, humanIso, withCurrent } from '../../shared/iso-duration';
 import { errorText } from '../../shared/http-error';
+import { normalUpstream } from '../../shared/upstream';
 
 // Creating or editing an OIDC client: an application that signs its users in
 // through Meerkat. Opened from the OIDC / JWT drawer and from a route's Auth
@@ -39,15 +42,50 @@ import { errorText } from '../../shared/http-error';
 //     at each sign-in.
 //
 // No return address is asked: an application is served behind its routes,
-// and the provider sends a code back under the routes bound to the client,
+// and the provider sends a code back under the routes of the client,
 // nowhere else.
+//
+// A client is the application behind an upstream, one client an upstream,
+// and it is not named by hand: it is called by the host of its upstream, or
+// what its document says. One dialog, which keeps its size:
+//   - a NEW client is one form - the upstream first, then the secret, where
+//     it is told of sign-outs, the audience and the lifetime - then the
+//     routes of that upstream, to choose which sign their users in through
+//     it at once. The others keep what they forward;
+//   - to CONNECT a client there is a step before: the upstream and the path
+//     of the document the application publishes about itself, read on Next
+//     and then shown as it says instead of asked;
+//   - an existing client is edited on the form alone.
 export interface OidcClientDialogData {
   // The client to edit; absent for a new one.
   client?: OIDCClient;
-  // The ids already taken, so a new one is refused before the server does.
-  taken?: string[];
+  // The clients there are: their ids are taken, and so are their upstreams.
+  clients?: OIDCClient[];
   // Open on a new secret drawn by Meerkat: the list's Regenerate.
   redraw?: boolean;
+  // A new client read from the document its application publishes.
+  connect?: boolean;
+  // The upstream to start from: the route the dialog was opened on.
+  upstream?: string;
+}
+
+// The steps of a declaration.
+type Step = 'upstream' | 'details' | 'routes';
+
+// What a route forwards now, in the words of the route's own editor.
+function forwards(r: Route): string {
+  switch (r.identity?.mechanism ?? '') {
+    case 'oidc':
+      return $localize`:@@Forwards_oidc:OIDC`;
+    case 'signed-jwt':
+      return $localize`:@@Forwards_signed_jwt:Signed JWT`;
+    case 'jwt':
+      return $localize`:@@Forwards_jwt:JWT`;
+    case 'headers':
+      return $localize`:@@Forwards_headers:Headers`;
+    default:
+      return $localize`:@@Forwards_nothing:Nothing yet`;
+  }
 }
 
 // The rules mirror the server's (store/oidc.go): an id is a client_id, typed
@@ -90,11 +128,13 @@ function drawSecret(): string {
 @Component({
   selector: 'app-oidc-client-dialog',
   imports: [
+    NgTemplateOutlet,
     FormField,
     FormFieldComponent,
     MatAutocompleteModule,
     MatButtonModule,
     MatButtonToggleModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
@@ -119,24 +159,143 @@ function drawSecret(): string {
         display: block;
         color: var(--mat-sys-on-surface-variant);
       }
-      .problem {
+      /* One size for the three steps: the dialog does not jump. */
+      mat-dialog-content.steps {
+        box-sizing: border-box;
+        height: min(590px, 65vh);
+      }
+      .doc {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 16px;
+        margin: 0 0 12px;
+        font-size: 0.9rem;
+      }
+      .doc dt {
+        color: var(--mat-sys-on-surface-variant);
+      }
+      .doc dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .route-pick {
         display: flex;
         align-items: center;
+        gap: 8px;
+        margin: 0;
+      }
+      .route-pick small {
+        color: var(--mat-sys-on-surface-variant);
+      }
+      .problem {
+        display: flex;
+        align-items: flex-start;
         gap: 6px;
         color: var(--mat-sys-error);
         font-size: 0.85rem;
+      }
+      /* The icon keeps its width beside a sentence that wraps. */
+      .problem mat-icon {
+        flex: none;
+      }
+      .problem span {
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
     `,
   ],
   template: `
     <h2 mat-dialog-title>
       @if (editing()) {
-        <ng-container i18n="@@Edit_OIDC_client">Edit OIDC client</ng-container>
+        <ng-container i18n="@@Edit_OIDC_client_ID">Edit OIDC client {{ draft().id }}</ng-container>
+      } @else if (connect) {
+        <ng-container i18n="@@Connect_OIDC_client">Connect OIDC client</ng-container>
       } @else {
         <ng-container i18n="@@New_OIDC_client">New OIDC client</ng-container>
       }
     </h2>
-    <mat-dialog-content>
+    <mat-dialog-content class="steps">
+     @switch (step()) {
+     @case ('upstream') {
+      <p class="note" i18n="@@Oidc_upstream_note">
+        The application this client is: where its routes forward to. An application has one client.
+      </p>
+      <ng-container *ngTemplateOutlet="upstreamField" />
+      @if (connect) {
+        <p>
+          <app-form-field
+            i18n-label="@@Client_document_path"
+            label="Client document path"
+            i18n-hint="@@Client_document_path_hint"
+            hint="Where the application publishes its client document, on this upstream."
+            [error]="docPathMessage()"
+          >
+            <input matInput [formField]="f.docPath" spellcheck="false" autocapitalize="off" placeholder="/oauth-client.json" />
+          </app-form-field>
+        </p>
+      }
+     }
+     @case ('routes') {
+      <p class="note" i18n="@@Oidc_routes_note">
+        The routes of this application. Those ticked sign their users in through this client; the others keep what they forward.
+      </p>
+      @for (r of upstreamRoutes(); track r.id) {
+        <p class="route-pick">
+          <mat-checkbox [checked]="picked().includes(r.id)" (change)="pick(r.id, $event.checked)">{{ r.name }}</mat-checkbox>
+          <small>{{ forwards(r) }}</small>
+        </p>
+      } @empty {
+        <p class="note" i18n="@@Oidc_no_route_on_upstream">
+          No route forwards to this upstream yet. A route created on it will belong to this client.
+        </p>
+      }
+     }
+     @case ('details') {
+      @if (!doc()) {
+        <!-- Typed with the rest, for a client declared by hand or edited:
+             only a client being connected chooses it a step earlier, since
+             its document is read there. -->
+        <ng-container *ngTemplateOutlet="upstreamField" />
+      }
+      @if (doc(); as d) {
+        <!-- Read from the document: shown as it says, not typed. -->
+        <dl class="doc">
+          <dt i18n="@@Client_id">Client id</dt>
+          <dd>{{ d.clientId }}</dd>
+          @if (d.clientName) {
+            <dt i18n="@@Name">Name</dt>
+            <dd>{{ d.clientName }}</dd>
+          }
+          <dt i18n="@@Client_secret">Client secret</dt>
+          <dd>
+            @if (d.tokenEndpointAuthMethod === 'none') {
+              <ng-container i18n="@@No_secret_PKCE">no secret, PKCE</ng-container>
+            } @else {
+              {{ d.tokenEndpointAuthMethod }}
+            }
+          </dd>
+          <dt i18n="@@Told_of_sign_outs_at">Told of sign-outs at</dt>
+          <dd>
+            @if (d.backchannelLogoutUri) {
+              {{ d.backchannelLogoutUri }}
+            } @else {
+              <ng-container i18n="@@Nowhere">nowhere</ng-container>
+            }
+          </dd>
+          @if (d.redirectUris?.length) {
+            <dt i18n="@@Redirect_addresses">Redirect addresses</dt>
+            <dd>
+              @for (u of d.redirectUris; track u) {
+                <div>{{ u }}</div>
+              }
+              <small i18n="@@Redirect_addresses_shown_only">Shown only: a sign-in returns under the routes of this application.</small>
+            </dd>
+          }
+        </dl>
+      } @else if (asksId()) {
+      <!-- Not asked as a rule: a client is called after its upstream. Only
+           an upstream that names nothing (an address, a reference) leaves
+           the id to type. -->
       <p>
         <app-form-field
           i18n-label="@@Client_id"
@@ -149,6 +308,8 @@ function drawSecret(): string {
           <input matInput [formField]="f.id" spellcheck="false" autocapitalize="off" placeholder="my-app" />
         </app-form-field>
       </p>
+      }
+      @if (!secretless()) {
       <p>
         <mat-button-toggle-group
           [value]="draft().mode"
@@ -156,7 +317,9 @@ function drawSecret(): string {
           i18n-aria-label="@@Client_secret"
           aria-label="Client secret"
         >
-          <mat-button-toggle value="none" i18n="@@Oidc_secret_none">No secret</mat-button-toggle>
+          @if (!doc()) {
+            <mat-button-toggle value="none" i18n="@@Oidc_secret_none">No secret</mat-button-toggle>
+          }
           <mat-button-toggle value="application" i18n="@@Oidc_secret_application">Given by the application</mat-button-toggle>
           <mat-button-toggle value="meerkat" i18n="@@Oidc_secret_meerkat">Generated by Meerkat</mat-button-toggle>
         </mat-button-toggle-group>
@@ -238,6 +401,21 @@ function drawSecret(): string {
           }
         </mat-autocomplete>
       </p>
+      }
+      @if (!doc()) {
+        <p>
+          <app-form-field
+            i18n-label="@@Back_channel_logout"
+            label="Back-channel logout"
+            i18n-hint="@@Back_channel_logout_hint"
+            hint="A path of the application, called when a session ends. Empty: it is not told."
+            [error]="logoutMessage()"
+            clearable
+          >
+            <input matInput [formField]="f.backchannel" spellcheck="false" autocapitalize="off" placeholder="/backchannel-logout" />
+          </app-form-field>
+        </p>
+      }
 
       <p>
         <app-form-field
@@ -260,20 +438,77 @@ function drawSecret(): string {
           <mat-hint i18n="@@Oidc_ttl_hint">Of the ID and access tokens. A refresh renews them.</mat-hint>
         </mat-form-field>
       </p>
+     }
+     }
       @if (error(); as e) {
         <p class="problem"><mat-icon>error</mat-icon><span>{{ e }}</span></p>
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton mat-dialog-close i18n="@@Cancel">Cancel</button>
-      <button matButton="filled" [disabled]="f().invalid() || saving()" (click)="submit()">
-        @if (editing()) {
-          <ng-container i18n="@@Save">Save</ng-container>
-        } @else {
-          <ng-container i18n="@@Create">Create</ng-container>
+      @if (created(); as c) {
+        <!-- Declared, with something left to say about its routes. -->
+        <button matButton="filled" [mat-dialog-close]="c" i18n="@@Close">Close</button>
+      } @else {
+        <!-- An edit opens with the focus here: on the upstream, its list
+             would open over the whole form. -->
+        <button matButton mat-dialog-close [attr.cdkFocusInitial]="editing() ? '' : null" i18n="@@Cancel">Cancel</button>
+        @if (!editing() && (step() === 'routes' || (connect && step() === 'details'))) {
+          <button matButton [disabled]="saving()" (click)="back()" i18n="@@Back">Back</button>
         }
-      </button>
+        @if (editing()) {
+          <button matButton="filled" [disabled]="f().invalid() || saving()" (click)="submit()" i18n="@@Save">Save</button>
+        } @else if (step() === 'routes') {
+          <button matButton="filled" [disabled]="f().invalid() || saving()" (click)="submit()" i18n="@@Create">Create</button>
+        } @else {
+          <button matButton="filled" [disabled]="!canNext() || saving()" (click)="next()" i18n="@@Next">Next</button>
+        }
+      }
     </mat-dialog-actions>
+
+    <!-- The application: typed, or chosen among the upstreams of the routes. -->
+    <ng-template #upstreamField>
+      <p>
+        <app-form-field
+          i18n-label="@@Upstream"
+          label="Upstream"
+          i18n-hint="@@Oidc_upstream_hint"
+          hint="The address the application's routes forward to."
+          [error]="upstreamMessage()"
+          clearable
+          actionIcon="expand_more"
+          i18n-actionLabel="@@Show_upstreams"
+          actionLabel="Show the upstreams of the routes"
+          (action)="showUpstreams(upstreamList)"
+        >
+          <!-- Any address may be typed. The upstreams the routes forward to
+               are a help, shown when asked for (the chevron): opening on
+               focus, the list covered the form it belongs to. -->
+          <input
+            matInput
+            [formField]="f.upstream"
+            [matAutocomplete]="upstreamChoices"
+            [matAutocompleteDisabled]="!upstreamsShown()"
+            #upstreamList="matAutocompleteTrigger"
+            spellcheck="false"
+            autocapitalize="off"
+            placeholder="http://my-app.apps.svc:8080"
+          />
+        </app-form-field>
+        <mat-autocomplete #upstreamChoices="matAutocomplete" (closed)="upstreamsShown.set(false)">
+          @for (u of upstreams(); track u.upstream) {
+            <mat-option [value]="u.upstream" [disabled]="!!u.client">
+              <span>{{ u.upstream }}</span>
+              <small class="option-routes"
+                >{{ u.routes }}
+                @if (u.client) {
+                  <ng-container i18n="@@Upstream_has_client"> - client {{ u.client }}</ng-container>
+                }
+              </small>
+            </mat-option>
+          }
+        </mat-autocomplete>
+      </p>
+    </ng-template>
   `,
 })
 export class OidcClientDialogComponent {
@@ -282,6 +517,74 @@ export class OidcClientDialogComponent {
   private readonly data = inject<OidcClientDialogData>(MAT_DIALOG_DATA, { optional: true }) ?? {};
 
   protected readonly editing = signal(!!this.data.client);
+  protected readonly connect = !this.data.client && !!this.data.connect;
+  protected readonly forwards = forwards;
+
+  // A client being connected starts with the application, whose document is
+  // read on Next; one declared by hand, or edited, starts with the client,
+  // its upstream among the fields.
+  protected readonly step = signal<Step>(!this.data.client && this.data.connect ? 'upstream' : 'details');
+
+  // What the client's document says: read on Next for a client being
+  // connected, the client's own for one that was.
+  protected readonly doc = signal<OIDCDocument | undefined>(
+    this.data.client?.documentUrl ? (this.data.client.document ?? {}) : undefined,
+  );
+  // The id is typed only when the upstream gives none.
+  protected readonly asksId = computed(() => {
+    const upstream = this.draft().upstream.trim();
+    return !this.editing() && !!upstream && !this.idFromUpstream(upstream);
+  });
+  // A client whose document says it keeps no secret has none to type.
+  protected readonly secretless = computed(() => this.doc()?.tokenEndpointAuthMethod === 'none');
+
+  // Declared, with routes that could not be turned: said before closing.
+  protected readonly created = signal<OIDCClient | undefined>(undefined);
+
+  // The routes, for the upstreams there are and the routes of the one chosen.
+  private readonly routes = toSignal(this.api.listRoutes().pipe(catchError(() => of<Route[]>([]))), {
+    initialValue: [] as Route[],
+  });
+
+  // Every upstream the routes forward to, with those routes and the client
+  // it already has, if any: an application has one.
+  protected readonly upstreams = computed(() => {
+    const clientOf = new Map<string, string>();
+    for (const c of this.data.clients ?? []) {
+      if (c.upstream && c.id !== this.data.client?.id) clientOf.set(normalUpstream(c.upstream), c.id);
+    }
+    const byUpstream = new Map<string, string[]>();
+    for (const r of this.routes()) {
+      const u = normalUpstream(r.upstream);
+      if (!u) continue;
+      byUpstream.set(u, [...(byUpstream.get(u) ?? []), r.name]);
+    }
+    return [...byUpstream.entries()]
+      .map(([upstream, names]) => ({ upstream, routes: names.join(', '), client: clientOf.get(upstream) ?? '' }))
+      .sort((a, b) => a.upstream.localeCompare(b.upstream));
+  });
+
+  // The list is shown when asked for, never on focus.
+  protected readonly upstreamsShown = signal(false);
+
+  protected showUpstreams(list: MatAutocompleteTrigger): void {
+    this.upstreamsShown.set(true);
+    // Once the field has taken the list back: it was switched off.
+    setTimeout(() => list.openPanel());
+  }
+
+  // The routes of the application chosen, in routing order.
+  protected readonly upstreamRoutes = computed(() => {
+    const u = normalUpstream(this.draft().upstream);
+    return u ? this.routes().filter((r) => normalUpstream(r.upstream) === u) : [];
+  });
+
+  // The routes to turn to OIDC with the declaration.
+  protected readonly picked = signal<string[]>([]);
+
+  protected pick(id: string, on: boolean): void {
+    this.picked.update((ids) => (on ? [...ids.filter((x) => x !== id), id] : ids.filter((x) => x !== id)));
+  }
 
   // What the client's secret was when the dialog opened, and its visible
   // start: on an edit, a secret left as it is keeps working.
@@ -330,6 +633,9 @@ export class OidcClientDialogComponent {
   });
 
   protected readonly draft = signal({
+    upstream: normalUpstream(this.data.client?.upstream ?? this.data.upstream),
+    docPath: '/oauth-client.json',
+    backchannel: this.data.client?.documentUrl ? '' : (this.data.client?.backchannelLogoutUri ?? ''),
     id: this.data.client?.id ?? '',
     mode: this.initialMode,
     audience: this.data.client?.audience ?? '',
@@ -349,17 +655,53 @@ export class OidcClientDialogComponent {
     // The client_id is in the application's configuration: changing it here
     // would sign nobody in, so it is chosen once.
     disabled(p.id, () => this.editing());
-    required(p.id, { message: $localize`:@@Client_id_required:A client id is required.` });
     validate(p.id, ({ value }) => {
       const v = value();
-      if (this.editing() || !v) return [];
+      // A client read from its document is called what the document says,
+      // and any other after its upstream.
+      if (this.doc() || !this.asksId()) return [];
+      if (!v) return [{ kind: 'id', message: $localize`:@@Client_id_required:A client id is required.` }];
+      if (this.editing()) return [];
       if (!CLIENT_ID.test(v)) {
         return [{ kind: 'id', message: $localize`:@@Client_id_shape:Lower-case letters, digits, dot, dash or underscore, starting with a letter or a digit; 63 at most.` }];
       }
-      if (this.data.taken?.includes(v)) {
+      if (this.data.clients?.some((c) => c.id === v)) {
         return [{ kind: 'id', message: $localize`:@@Client_id_taken:Another client already has this id.` }];
       }
       return [];
+    });
+    // The application: one client each.
+    validate(p.upstream, ({ value }) => {
+      const v = normalUpstream(value());
+      if (!v) {
+        return this.editing() ? [] : [{ kind: 'upstream', message: $localize`:@@Oidc_upstream_required:Choose the application's upstream.` }];
+      }
+      if (/\s/.test(v)) return [{ kind: 'upstream', message: $localize`:@@Oidc_upstream_spaces:No spaces.` }];
+      const other = this.upstreams().find((u) => u.upstream === v)?.client;
+      if (other) {
+        return [{ kind: 'upstream', message: $localize`:@@Oidc_upstream_taken:This application already has the client ${other}:client:.` }];
+      }
+      return [];
+    });
+    validate(p.docPath, ({ value }) => {
+      if (!this.connect) return [];
+      const v = value().trim();
+      return v.startsWith('/') && v.length > 1 && !/\s/.test(v)
+        ? []
+        : [{ kind: 'path', message: $localize`:@@Client_document_path_shape:A path on the upstream, starting with /.` }];
+    });
+    // Where the application is told: a path of its own, or a whole address.
+    validate(p.backchannel, ({ value, valueOf }) => {
+      const v = value().trim();
+      if (!v || this.doc()) return [];
+      if (v.startsWith('/')) {
+        return valueOf(p.upstream).trim()
+          ? []
+          : [{ kind: 'logout', message: $localize`:@@Back_channel_needs_upstream:A path needs the application's upstream.` }];
+      }
+      return /^https?:\/\/[^\s#*]+$/.test(v)
+        ? []
+        : [{ kind: 'logout', message: $localize`:@@Back_channel_shape:A path starting with /, or a whole http address.` }];
     });
     // Off without a secret, and not typed over when Meerkat draws it.
     disabled(p.secret, ({ valueOf }) => valueOf(p.mode) === 'none');
@@ -395,6 +737,85 @@ export class OidcClientDialogComponent {
   }
 
   protected readonly idMessage = computed(() => this.f.id().errors()[0]?.message ?? '');
+  protected readonly upstreamMessage = computed(() => this.f.upstream().errors()[0]?.message ?? '');
+  protected readonly docPathMessage = computed(() => this.f.docPath().errors()[0]?.message ?? '');
+  protected readonly logoutMessage = computed(() => this.f.backchannel().errors()[0]?.message ?? '');
+
+  // Next is offered once the step it leaves is right.
+  protected readonly canNext = computed(() =>
+    this.step() === 'upstream'
+      ? this.f.upstream().valid() && this.f.docPath().valid()
+      : !this.f().invalid(),
+  );
+
+  protected back(): void {
+    this.error.set('');
+    this.step.update((s) => (s === 'routes' ? 'details' : this.connect ? 'upstream' : s));
+  }
+
+  protected next(): void {
+    this.error.set('');
+    if (this.step() === 'details') {
+      // Declared by hand: called after the application, the host of its
+      // upstream.
+      if (!this.doc()) {
+        const named = this.idFromUpstream(this.draft().upstream);
+        if (named) this.draft.update((d) => ({ ...d, id: named }));
+      }
+      // Ticked at first: the routes that forward nothing yet. One that
+      // already forwards something keeps it unless ticked.
+      this.picked.set(this.upstreamRoutes().filter((r) => !r.identity?.mechanism).map((r) => r.id));
+      this.step.set('routes');
+      return;
+    }
+    // The document is read now, so a refusal is said on the step that asked.
+    this.saving.set(true);
+    this.api.readOidcDocument(this.documentUrl()).subscribe({
+      next: (read) => {
+        this.saving.set(false);
+        if (read.known) {
+          this.error.set($localize`:@@Client_document_known:A client is already declared as ${read.document.clientId ?? ''}:client:.`);
+          return;
+        }
+        this.doc.set(read.document);
+        const secretless = read.document.tokenEndpointAuthMethod === 'none';
+        this.draft.update((d) => ({
+          ...d,
+          id: read.document.clientId ?? '',
+          mode: secretless ? 'none' : d.mode === 'none' ? 'meerkat' : d.mode,
+          secret: secretless ? '' : d.mode === 'none' || !d.secret ? drawSecret() : d.secret,
+        }));
+        this.step.set('details');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.error.set(errorText(e));
+      },
+    });
+  }
+
+  // A client id read off an upstream: its host, the name the application
+  // answers to in the cluster (http://my-app.apps.svc:8080 gives
+  // my-app.apps.svc). Empty when the host says nothing usable, or the id is
+  // taken.
+  private idFromUpstream(upstream: string): string {
+    let host = '';
+    try {
+      host = new URL(normalUpstream(upstream)).hostname;
+    } catch {
+      return '';
+    }
+    // An address is not a name.
+    if (/^[\d.]+$/.test(host) || host.includes(':')) return '';
+    const id = host.toLowerCase();
+    return CLIENT_ID.test(id) ? id : '';
+  }
+
+  // Where the document is read: the path, on the upstream.
+  private documentUrl(): string {
+    const d = this.draft();
+    return normalUpstream(d.upstream) + d.docPath.trim();
+  }
   protected readonly secretMessage = computed(() => this.f.secret().errors()[0]?.message ?? '');
 
   // The secret the client keeps, shown by its start while it is left as it is.
@@ -448,7 +869,11 @@ export class OidcClientDialogComponent {
       confidential: d.mode !== 'none',
       audience: d.audience.trim(),
       tokenTtl: d.tokenTtl,
+      upstream: normalUpstream(d.upstream),
     };
+    // What the document says is the document's: only a client typed by
+    // hand says where it is told.
+    if (!this.doc()) client.backchannelLogoutUri = d.backchannel.trim();
     // Whatever its origin, the server is handed the secret and keeps its hash
     // - or the Secret's key it reads it from.
     const ref = this.chosenRef();
@@ -465,8 +890,24 @@ export class OidcClientDialogComponent {
       },
     };
     if (!this.editing()) {
-      const body = newRef ? { ...client, secretRef: newRef } : secret ? { ...client, secret } : client;
-      this.api.createOidcClient(body).subscribe({ ...done, next: (out) => done.next(out.client) });
+      const body: OIDCClientCreate = { ...client, signInRoutes: this.picked() };
+      if (newRef) body.secretRef = newRef;
+      else if (secret) body.secret = secret;
+      if (this.connect) {
+        // Called what its document calls it: the server reads it again.
+        body.documentUrl = this.documentUrl();
+        body.id = '';
+      }
+      this.api.createOidcClient(body).subscribe({
+        ...done,
+        next: (out) => {
+          if (!out.notSwitched?.length) return done.next(out.client);
+          // Declared, but a route was not turned: said, then closed by hand.
+          this.saving.set(false);
+          this.created.set(out.client);
+          this.error.set(out.notSwitched.join(' '));
+        },
+      });
       return;
     }
     this.api.updateOidcClient(client).subscribe({
@@ -490,7 +931,7 @@ export function editOidcClient(dialog: MatDialog, data: OidcClientDialogData): P
     dialog
       .open<OidcClientDialogComponent, OidcClientDialogData, OIDCClient>(OidcClientDialogComponent, {
         data,
-        width: '600px',
+        width: '640px',
         maxWidth: '92vw',
         restoreFocus: true,
       })

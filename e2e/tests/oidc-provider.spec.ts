@@ -311,3 +311,72 @@ test('oidc provider: the community image refuses a client by name, and still sho
   await expect(drawer).toContainText('Declare a public name in Domains & TLS, Application tab');
   await context.close();
 });
+
+// A client is the application behind an upstream. The assistant declares one
+// from the upstream alone - it is called by the upstream's host, nobody types
+// an id - and turns the routes of that upstream that forward nothing yet to
+// the OIDC mechanism, without the routes naming anything.
+test('oidc provider: a client is declared from its upstream, and its routes sign in through it', async ({ browser }) => {
+  test.skip(!ENTERPRISE, 'the OpenID provider is Enterprise: the next test covers the community refusal');
+  const UPSTREAM = 'http://e2e-oidc-wizard.invalid:8080';
+  const NAMED = 'e2e-oidc-wizard.invalid';
+  const ROUTE = 'e2e-oidc-wizard';
+  const root = await request.newContext({ baseURL: ADMIN_URL, storageState: authFile('root') });
+  const drop = async () => {
+    await root.delete(`/api/routes/${ROUTE}`);
+    await root.delete(`/api/oidc/clients/${encodeURIComponent(NAMED)}`);
+  };
+  await drop();
+  try {
+    const made = await root.put(`/api/routes/${ROUTE}`, {
+      data: {
+        id: ROUTE, name: ROUTE, order: 30, enabled: true, upstream: UPSTREAM, filters: [],
+        predicates: [{ type: 'path', args: { patterns: ['/e2e-oidc-wizard/**'] } }],
+        access: { level: 'auth' },
+      },
+    });
+    expect(made.status(), await made.text()).toBe(200);
+
+    const context = await browser.newContext({ storageState: authFile('root') });
+    const page = await context.newPage();
+    await page.goto(ADMIN_URL + '/infra/routes');
+    await page.getByRole('button', { name: 'OIDC / JWT' }).click();
+    const clients = page.locator('app-signing-keys-panel section.clients');
+    await clients.getByRole('button', { name: 'New client' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    // No client id is asked: the upstream is the first field, and its list
+    // opens when asked for, not on focus.
+    await expect(dialog.getByLabel('Client id')).toHaveCount(0);
+    await expect(page.locator('mat-option')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Show the upstreams of the routes' }).click();
+    await page.locator('mat-option', { hasText: UPSTREAM }).click();
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    // The route forwards nothing yet: ticked, to sign in through the client.
+    const pick = dialog.locator('.route-pick', { hasText: ROUTE });
+    await expect(pick).toContainText('Nothing yet');
+    await expect(pick.getByRole('checkbox')).toBeChecked();
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Called after its upstream, and listed with the route it now signs in.
+    const row = clients.locator('mat-row', { hasText: NAMED });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(ROUTE);
+    await context.close();
+
+    const route = (await (await root.get(`/api/routes/${ROUTE}`)).json()) as {
+      identity?: { mechanism?: string; client?: string };
+    };
+    expect(route.identity?.mechanism).toBe('oidc');
+    expect(route.identity?.client).toBe(NAMED);
+
+    // One client an upstream, and a route does not choose: whatever it names.
+    const second = await root.post('/api/oidc/clients', { data: { id: 'e2e-oidc-second', upstream: UPSTREAM } });
+    expect(second.status()).toBe(422);
+    expect(await second.text()).toContain('already has the OIDC client');
+  } finally {
+    // The route first: a client is kept while a route signs in through it.
+    await drop();
+    await root.dispose();
+  }
+});

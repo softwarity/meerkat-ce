@@ -82,6 +82,12 @@ type scanner interface{ Scan(dest ...any) error }
 // means deleting it and declaring the new one, through the refusal that names
 // every rule still pointing at it.
 func (s *Store) SaveRole(ctx context.Context, r Role) error {
+	// A role that exists may already be in what an application was told: the
+	// roles it includes are about to change. A new one is in nobody's tokens.
+	var known int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM roles WHERE name = ?`, r.Name).Scan(&known); err == nil && known > 0 {
+		defer s.QueueOIDCLogoutsForAll(ctx)
+	}
 	r.Name = strings.TrimSpace(r.Name)
 	if r.Name == "" {
 		return fmt.Errorf("store: role name is required")
@@ -162,6 +168,7 @@ func (s *Store) ListRoles(ctx context.Context) ([]Role, error) {
 // to the top level (ON DELETE SET NULL) and the role drops out of every group
 // (group_roles cascade).
 func (s *Store) DeleteRole(ctx context.Context, name string) (bool, error) {
+	defer s.QueueOIDCLogoutsForAll(ctx)
 	r, err := s.GetRole(ctx, name)
 	if err != nil {
 		return false, nil //nolint:nilerr // absent = nothing to delete
@@ -367,6 +374,16 @@ func (s *Store) ListGroups(ctx context.Context, tenantID string) ([]Group, error
 
 // DeleteGroup removes a group (its role links and member assignments cascade).
 func (s *Store) DeleteGroup(ctx context.Context, id string) (bool, error) {
+	// Its members lose the roles it gave: read before the cascade takes
+	// the assignments away.
+	var tenantID string
+	var members []string
+	if err := s.db.QueryRowContext(ctx, `SELECT tenant_id FROM groups WHERE id = ?`, id).Scan(&tenantID); err == nil {
+		if rows, err := s.db.QueryContext(ctx, `SELECT user_id FROM member_groups WHERE group_id = ?`, id); err == nil {
+			members, _ = scanStrings(rows)
+		}
+	}
+	defer func() { s.rightsMovedFor(tenantID, members...) }()
 	res, err := s.db.ExecContext(ctx, `DELETE FROM groups WHERE id = ?`, id)
 	if err != nil {
 		return false, fmt.Errorf("store: delete group %q: %w", id, err)

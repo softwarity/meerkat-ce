@@ -382,6 +382,21 @@ func run(o options) error {
 	oidc := oidcprovider.New(oidcprovider.Deps{Store: st, Sessions: sessions, Router: router,
 		Refuse: authHandler.ServeAppRefused})
 	mux.Handle("/", oidc.WrapData(router))
+	// The applications are told when a session they were given ends (OpenID
+	// Connect Back-Channel Logout): the store queues a logout token where the
+	// session ends, and one node sends it - now, and again from the upkeep
+	// when the application did not answer. Never on the path of whoever
+	// ended the session.
+	deliverLogouts := func() {
+		ctx := context.Background()
+		if _, err := st.TryLock(ctx, "oidc-logout", func(ctx context.Context) error {
+			oidc.DeliverLogouts(ctx)
+			return nil
+		}); err != nil {
+			slog.Warn("OIDC logouts not delivered", "err", err)
+		}
+	}
+	st.OnOIDCLogoutQueued(func() { go deliverLogouts() })
 
 	// Control plane (:9090): admin API and the console. Keep this port off
 	// the public load balancer. Login/logout are mounted here too, so the
@@ -904,8 +919,14 @@ func run(o options) error {
 			}
 			ran, err := st.TryLock(ctx, "upkeep", func(ctx context.Context) error {
 				purge(ctx, sessions, st)
+				// The logout tokens an application did not take the first
+				// time, and those queued by a node that then stopped.
+				deliverLogouts()
 				// The phones' inbox at the relay, and whether the relay
 				// answers: every few minutes, by the node holding the lock.
+				// The documents the connected OIDC clients publish, read
+				// again when the last reading is an hour old.
+				adminAPI.RefreshOIDCDocuments(ctx, time.Hour)
 				if phoneUpkeep != nil {
 					phoneUpkeep(ctx)
 				}

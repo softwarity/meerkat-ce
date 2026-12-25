@@ -45,6 +45,9 @@ type API struct {
 	// server-to-server endpoints, and their place in the discovery document.
 	// Nil, or the community image's absent one, adds nothing.
 	OIDC oidcprovider.Provider
+	// oidcDocTried is when each connected client's document was last tried
+	// by the periodic reading (RefreshOIDCDocuments).
+	oidcDocTried sync.Map
 	// Notify is the notifications (NOTIF-05): their internal plane API, and
 	// what the console reads of them. Nil, or the community image's absent
 	// one, adds nothing.
@@ -511,6 +514,12 @@ func (a *API) putRoute(w http.ResponseWriter, r *http.Request, actor store.User)
 // route may be - and the one an agent uses would be the one nobody reviews.
 func (a *API) saveRoute(ctx context.Context, actor store.User, route store.Route) (store.Route, error) {
 	route.Identity.Fold()
+	// The OIDC client is not the route's to choose: it is the one declared
+	// for its upstream, whatever the body names. A body that names a client
+	// with no upstream yet - the way routes were written before - gives it
+	// this route's.
+	a.st.AdoptOIDCUpstream(ctx, route)
+	a.st.BindRouteClient(ctx, &route)
 	if strings.TrimSpace(route.ID) == "" {
 		return route, invalid("a route needs an id: it is what names it in an export and in the audit")
 	}

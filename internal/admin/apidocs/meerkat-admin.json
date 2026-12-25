@@ -7933,9 +7933,109 @@
           "groups"
         ]
       },
+      "OIDCDocument": {
+        "type": "object",
+        "description": "What a client read from a document says about itself",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "What the application calls itself: the client id"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shown, never honoured: a code only goes back under the routes of the client"
+          },
+          "postLogoutRedirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "description": "Where the application is told that a session ended: an address, or a path on its upstream"
+          },
+          "backchannelLogoutSessionRequired": {
+            "type": "boolean"
+          },
+          "tokenEndpointAuthMethod": {
+            "type": "string",
+            "enum": [
+              "none",
+              "client_secret_basic",
+              "client_secret_post"
+            ]
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "responseTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "OIDCDocumentRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The address of the document",
+            "example": "http://broker.apps.svc:8080/oauth-client.json"
+          }
+        }
+      },
+      "OIDCDocumentRead": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/OIDCDocument"
+          },
+          "route": {
+            "type": "string",
+            "description": "The route the document was read through, empty when it was read over the network"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "What the application reads the provider at"
+          },
+          "discovery": {
+            "type": "string",
+            "description": "The provider's discovery document"
+          },
+          "known": {
+            "type": "boolean",
+            "description": "A client is already declared under this client id"
+          }
+        }
+      },
       "OIDCRouteRef": {
         "type": "object",
         "properties": {
+          "mechanism": {
+            "type": "string",
+            "description": "oidc: the route signs people in to the client. jwt or signed-jwt: it forwards a token and has the client told when a session ends"
+          },
           "id": {
             "type": "string"
           },
@@ -7951,6 +8051,43 @@
       "OIDCClient": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the application is called, beside its id. The document's on a connected client"
+          },
+          "upstream": {
+            "type": "string",
+            "description": "The application the client is: the address its routes forward to. A route on this upstream is a route of this client, without naming it; one client an upstream",
+            "example": "http://broker.apps.svc:8080"
+          },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "description": "Where the application is told that a person's session ended (OpenID Connect Back-Channel Logout): a path on the upstream, or a whole address. Empty: it is told nothing. The document's on a connected client",
+            "example": "/backchannel-logout"
+          },
+          "documentUrl": {
+            "type": "string",
+            "description": "Where the client's document is read, for a client connected from one. Empty for a client declared by hand"
+          },
+          "document": {
+            "$ref": "#/components/schemas/OIDCDocument"
+          },
+          "documentReadAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds of the last good reading"
+          },
+          "documentError": {
+            "type": "string",
+            "description": "Why the last reading failed; the last good one is kept"
+          },
+          "redirectsOutside": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Redirect addresses of the document that no route of the client serves: a sign-in returning there is refused"
+          },
           "id": {
             "type": "string",
             "description": "client_id: 1 to 63 lower-case letters, digits, . _ - (not first). Cannot change",
@@ -8027,6 +8164,31 @@
       "OIDCClientInput": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the application is called, beside its id. The document's on a connected client"
+          },
+          "upstream": {
+            "type": "string",
+            "description": "The application the client is: the address its routes forward to. A route on this upstream is a route of this client, without naming it; one client an upstream",
+            "example": "http://broker.apps.svc:8080"
+          },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "description": "Where the application is told that a person's session ended (OpenID Connect Back-Channel Logout): a path on the upstream, or a whole address. Empty: it is told nothing. The document's on a connected client",
+            "example": "/backchannel-logout"
+          },
+          "documentUrl": {
+            "type": "string",
+            "description": "On a creation: connect the client from the document at this address. The client is then called what the document calls it (leave id out)"
+          },
+          "signInRoutes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "On a creation: ids of routes of the upstream to turn to the oidc mechanism at once"
+          },
           "id": {
             "type": "string",
             "description": "client_id: 1 to 63 lower-case letters, digits, . _ - (not first). Cannot change",
@@ -8091,6 +8253,20 @@
       "OIDCClientIssued": {
         "type": "object",
         "properties": {
+          "switchedRoutes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Routes turned to the oidc mechanism with the declaration, by name"
+          },
+          "notSwitched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Routes asked for that were not turned, each with why"
+          },
           "client": {
             "$ref": "#/components/schemas/OIDCClient"
           },
@@ -19596,6 +19772,165 @@
           },
           "500": {
             "description": "Data plane unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/oidc/clients/{id}/refresh": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Read a client's document again",
+        "operationId": "refreshOIDCClient",
+        "description": "Reads again the document a connected client was read from and keeps what it says now. The gateway does it by itself every hour. A reading that fails changes nothing: the client keeps what was read before, and the answer says why. Enterprise edition. Root or infra-admin.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client, as its document now says",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCClient"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not root or infra-admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The client was declared by hand, or its document cannot be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/oidc/document": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Read a client's document",
+        "operationId": "readOIDCClientDocument",
+        "description": "Reads the document an application publishes about itself (OAuth Client ID Metadata Document) and answers what it says. Nothing is declared or saved; a read-only token may call it. The address is one of the application: inside the cluster, as its upstream followed by a path, or public. Enterprise edition. Root or infra-admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the document says",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCDocumentRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body, or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not root or infra-admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The document cannot be read, or asks for something the provider does not offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {

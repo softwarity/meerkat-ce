@@ -267,13 +267,24 @@ pre.pem {
   font-size: 0.75rem;
   color: var(--mat-sys-on-surface-variant);
 }
-/* An id is short; what names a secret is not - a Secret's namespace/name/key
-   is the longest thing on the line, so it gets the room. */
+/* The id carries the application's upstream under it, which is the longest
+   thing on the line; the secret column only says its kind. */
 .clients .mat-column-id {
-  flex: 0.6;
+  flex: 1.6;
 }
 .clients .mat-column-secret {
-  flex: 1.6;
+  flex: 0.7;
+}
+/* The id, then what it is called and the application it is, one under the
+   other: a cell lays its children in a row otherwise. */
+.clients .ident {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0;
+}
+.clients .ident .sub-line {
+  overflow-wrap: anywhere;
 }
 .clients .ref {
   font-family: var(--mk-mono);
@@ -314,4 +325,24 @@ pre.pem {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
+}
+
+/* The id and its copy button on one line. */
+.clients .cid-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.clients .copy-id {
+  --mat-icon-button-state-layer-size: 28px;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+}
+.clients .copy-id mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
 }

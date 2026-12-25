@@ -146,11 +146,18 @@ func (s *Set) PublicKey(alg string) crypto.PublicKey {
 // SignJWT builds and signs a compact JWT for alg: the header carries alg/typ/kid,
 // the payload is claims, the signature is over the two base64url segments.
 func (s *Set) SignJWT(alg string, claims map[string]any) (string, error) {
+	return s.SignTyped(alg, "JWT", claims)
+}
+
+// SignTyped is SignJWT with the header's "typ" chosen: a token that is not an
+// access or ID token says so there ("logout+jwt"), so that it is never taken
+// for one.
+func (s *Set) SignTyped(alg, typ string, claims map[string]any) (string, error) {
 	k := s.active[alg]
 	if k == nil {
 		return "", fmt.Errorf("signing: no active key for algorithm %q: allowed algorithms are %s", alg, ES256+", "+EdDSA+", "+RS256)
 	}
-	hb, err := json.Marshal(map[string]string{"alg": alg, "typ": "JWT", "kid": k.kid})
+	hb, err := json.Marshal(map[string]string{"alg": alg, "typ": typ, "kid": k.kid})
 	if err != nil {
 		return "", err
 	}

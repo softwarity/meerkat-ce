@@ -83,7 +83,8 @@ var agentCovers = map[string][]string{
 	// other half of a route bound with the oidc mechanism, which an agent
 	// writes with save_route. The secret is shown once, in the answer of the
 	// call that drew it, and is never readable - by an agent or a person.
-	"oidc": {"list_oidc_clients", "save_oidc_client", "regenerate_oidc_client_secret", "delete_oidc_client", "try_oidc_sign_in"},
+	"oidc": {"list_oidc_clients", "save_oidc_client", "regenerate_oidc_client_secret", "delete_oidc_client", "try_oidc_sign_in",
+		"read_oidc_client_document", "refresh_oidc_client"},
 	// The public keys, the issuer and a draft's preview (mcp_identity.go).
 	// The private halves never leave the server - not to a person either.
 	"identity": {"get_signing_keys", "set_issuer", "renew_signing_keys", "preview_identity"},
@@ -263,8 +264,9 @@ func TestEveryWriteVerbIsClassified(t *testing.T) {
 		// The OIDC clients: declared, changed, a secret drawn, deleted.
 		"POST /api/oidc/clients": true, "PUT /api/oidc/clients/{id}": true,
 		"POST /api/oidc/clients/{id}/secret": true, "DELETE /api/oidc/clients/{id}": true,
-		"POST /api/plug/sessions/{id}/close": true,
-		"POST /api/issues/{id}/comments":     true, "PUT /api/issues/{id}/status": true,
+		"POST /api/oidc/clients/{id}/refresh": true,
+		"POST /api/plug/sessions/{id}/close":  true,
+		"POST /api/issues/{id}/comments":      true, "PUT /api/issues/{id}/status": true,
 		"DELETE /api/issues/{id}": true,
 		"POST /api/roles":         true, "PUT /api/roles/{name}": true, "DELETE /api/roles/{name}": true,
 		"POST /api/routes/reorder": true, "PUT /api/routes/{id}": true,
@@ -429,7 +431,9 @@ func TestTheToolSetIsWhatWeThinkItIs(t *testing.T) {
 		"read_audit",
 		"read_language",
 		"read_logs",
+		"read_oidc_client_document",
 		"read_traffic",
+		"refresh_oidc_client",
 		"regenerate_oidc_client_secret",
 		"renew_signing_keys",
 		"run_schedule",

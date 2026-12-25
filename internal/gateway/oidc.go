@@ -182,6 +182,16 @@ func (rt *Router) SignOIDC(claims map[string]any) (string, error) {
 	return set.SignJWT(signing.RS256, claims)
 }
 
+// SignOIDCLogout signs a logout token: the provider's key and algorithm, and
+// a "typ" of its own, as OpenID Connect Back-Channel Logout asks.
+func (rt *Router) SignOIDCLogout(claims map[string]any) (string, error) {
+	set := rt.currentSigning()
+	if set == nil {
+		return "", errNoSigningKeys
+	}
+	return set.SignTyped(signing.RS256, "logout+jwt", claims)
+}
+
 // VerifyOIDC checks the signature of a token SignOIDC produced and returns its
 // claims. What they say is the caller's to judge.
 func (rt *Router) VerifyOIDC(token string) (map[string]any, error) {

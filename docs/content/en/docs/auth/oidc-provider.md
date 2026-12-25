@@ -2,7 +2,7 @@
 title: Meerkat as an OpenID provider
 section: Authentication
 order: 118
-summary: Let the applications behind your routes sign their users in through Meerkat, as with any OpenID Connect provider - the client, the route, the claims, two levels of access, the addresses and the sign-out.
+summary: Let the applications behind your routes sign their users in through Meerkat, as with any OpenID Connect provider - the client of an upstream, the route, the claims, two levels of access, the addresses, the sign-out and back-channel logout.
 ---
 
 # Meerkat as an OpenID provider
@@ -34,9 +34,9 @@ The list also offers **JWT**, the same token unsigned: it is left out here, and
 ## Quick path
 
 1. Declare the application plane's public name in **Infra > Domains & TLS**, **Application** tab: it becomes the issuer ([below](#before-anything-a-public-address)).
-2. **Infra > Routes**, **OIDC / JWT**, **New client**: a **Client id** and where its secret comes from ([Declare the client](#declare-the-client)).
-3. Open the application's route, **Auth forward**, mechanism **OIDC (the service signs in through Meerkat)**, pick the client, say in its **Identity** section what the tokens carry, and set who may sign in in its **Security** section ([Bind a route to it](#bind-a-route-to-it)).
-4. Give the application the issuer, the client id and, for a confidential client, the secret ([recipes](/docs/auth/connect-an-application)).
+2. **Infra > Routes**, **OIDC / JWT**, **New client**: the application's **Upstream** and where its secret comes from, then the routes that sign in through it ([Declare the client](#declare-the-client)). An application that publishes a document describing its client is read with **Connect client** instead ([Connect a client from its document](#connect-a-client-from-its-document)).
+3. Open the application's route, **Auth forward**: with the mechanism **OIDC (the service signs in through Meerkat)** it shows the client of its upstream. Say in its **Identity** section what the tokens carry, and set who may sign in in its **Security** section ([On the route](#on-the-route)).
+4. Copy the client id from the **OIDC clients** list, and give the application the issuer, the client id and, for a confidential client, the secret ([recipes](/docs/auth/connect-an-application)).
 5. Click **Try a sign-in** on the client's row, for one person: it shows the route that lets them in and the claims of their tokens ([Try a sign-in](#try-a-sign-in)). Then sign in to the application for real.
 
 Recipes for common applications, one per mechanism, are in
@@ -48,8 +48,9 @@ Recipes for common applications, one per mechanism, are in
    as it always does: the application is not involved.
 2. The application sends the browser to Meerkat's **authorize** endpoint with its
    client id.
-3. Meerkat takes the routes bound to that client, in routing order, and the first
-   whose access rule lets the person in decides. It sends a code back to the
+3. Meerkat takes the routes of that client - the routes of its upstream that use
+   the OIDC mechanism - in routing order, and the first whose access rule lets
+   the person in decides. It sends a code back to the
    application, at the address it asked for, provided its routes serve it. No
    page, no consent screen.
 4. The application exchanges the code for an **ID token**, an **access token** and
@@ -100,20 +101,50 @@ internal issuer too ([The identity JWT](/docs/auth/service-jwt#the-issuer)).
 
 ## Declare the client
 
+A client is the application behind an **upstream**: the address the
+application's routes forward to, for instance `http://billing.apps.svc:8080`. An
+upstream has one client, and a route does not pick its client: it is the one of
+its upstream. Two routes on the same upstream share the client without naming
+anything ([Two levels of access](#two-levels-of-access)).
+
 **Infra > Routes**, the **OIDC / JWT** button beside **Global**. Under the keys,
-**OIDC clients**, then **New client**:
+**OIDC clients**, then **New client**. One form, then one step:
 
 | Field | What it decides |
 |---|---|
-| **Client id** | what the application calls its `client_id`: lower-case letters, digits, `.`, `_` and `-`, up to 63 characters. Fixed once the client exists |
+| **Upstream** | the address the application's routes forward to. Type it, or click the field's chevron to choose among the upstreams of the existing routes: one that already has a client is greyed there, with that client's name. An upstream no route uses yet may be typed: a route created on it later will be this client's |
 | **Client secret** | where the secret comes from, one choice of three (below) |
+| **Back-channel logout** | a path of the application, for instance `/backchannel-logout`, called on its upstream when a session ends ([Back-channel logout](#back-channel-logout)). A whole address is accepted too. Empty, the application is not told |
 | **Audience** | the `aud` of the access tokens: the name the application expects to find there. Empty, the client id. Any text up to 255 characters, with no control character; spaces at either end are dropped. The ID token's `aud` is always the client id |
 | **Token lifetime** | of the ID and access tokens: 5 minutes by default, from 1 minute to 24 hours. A refresh renews them |
 
-A client declares no return address: the routes bound to it say where the
-application lives ([Where the code may go](#where-the-code-may-go)).
+A client declares no return address: its routes say where the application lives
+([Where the code may go](#where-the-code-may-go)).
 
-![A new client, its secret drawn by Meerkat in the form](img/console/oidc-client.webp)
+![A new client: its upstream and its secret in the form](img/console/oidc-client.webp)
+
+**Next** leads to the routes of that upstream. Those that forward nothing yet are
+ticked: at **Create**, the ticked routes take the OIDC mechanism, and send
+`preferred_username`, `name` and `email` by default. The others keep what they
+forward; they may be ticked too. When no route is on that upstream, the page
+says so.
+
+![The routes of the upstream, those that forward nothing yet ticked](img/console/oidc-client-routes.webp)
+
+### The client id
+
+The client id is not typed: a client is named after the host of its upstream, so
+`http://billing.apps.svc:8080` gives `billing.apps.svc`. It is read in the
+**OIDC clients** list once the client exists, with a copy button beside it: that
+is where to copy it for the application's configuration. Once the client exists
+its id does not change.
+
+- An upstream that is an IP address or a reference to the vault gives no name: a
+  **Client id** field then appears, to type one - lower-case letters, digits,
+  `.`, `_` and `-`, up to 63 characters.
+- Through the API or an agent, an explicit `id` may still be given.
+- A client declared before clients had an upstream keeps its client id: when the
+  gateway started, it took the upstream of the route that named it.
 
 ### The client secret
 
@@ -164,12 +195,13 @@ leaves it working.
 
 ![The clients under the keys: a secret drawn by Meerkat, the application's own, and none](img/console/oidc-clients.webp)
 
-Each row of the list names the routes that use the client; a click opens one on
+Each row of the list gives the client id, with its copy button, and names the
+routes of the client; a click opens one on
 its **Auth forward** section. A warning mark says when one of them covers a whole
 host. The key icon, shown for a secret drawn by Meerkat or for none yet, opens the
 client on a **new secret** drawn by Meerkat, in force once saved; a secret the
-application gives, or a Secret it is read from, is changed with **Edit**. A client a route still uses cannot be deleted, and the
-refusal names the routes.
+application gives, or a Secret it is read from, is changed with **Edit**. A client cannot be deleted while a route signs its users in through it (the OIDC mechanism), and the
+refusal names those routes.
 
 The clients travel in a [configuration](/docs/console/configuration), the secret as
 its sha256 only (`secretHash`): imported on another gateway, a client keeps the
@@ -177,10 +209,71 @@ same secret. A client reading its secret from a Secret travels as the reference
 (`secretRef`): imported on another cluster, it reads that cluster's Secret. A confidential client imported without one has **no secret yet**, and
 its row says so: the key icon draws the first.
 
-## Bind a route to it
+In a configuration file a client carries its `upstream`, and a route's
+`identity.client` is read-only: it is deduced from the upstream. A document
+written before is taken as it is: a client without an upstream takes the one of
+the route that named it.
 
-In the route editor, **Auth forward**, mechanism **OIDC (the service signs in
-through Meerkat)**. Pick the **Client**, or make one there with **New client**.
+## Connect a client from its document
+
+Some applications publish a document describing their client - an "OAuth Client
+ID Metadata Document", in JSON. **Connect client**, beside **New client**, reads
+it rather than asking what it says. Three steps:
+
+1. **Upstream** and **Client document path**: the path of the document on that
+   upstream, for instance `/oauth-client.json`. **Next** reads the document.
+2. What the document says is shown, not asked (below). Left to set: the secret
+   when the document asks for one, **Audience** and **Token lifetime**.
+3. The routes of the upstream, as for **New client**.
+
+| In the document | What it gives |
+|---|---|
+| `client_id` | the client id: the name the application will send |
+| `client_name` | the client's name |
+| `token_endpoint_auth_method` | whether it keeps a secret: `none`, `client_secret_basic` or `client_secret_post`. Any other method is refused by its name, for instance `private_key_jwt` |
+| `backchannel_logout_uri` | the address where it is told that a session ended ([Back-channel logout](#back-channel-logout)) |
+| `redirect_uris` | its redirect addresses, shown only |
+
+The redirect addresses are **shown and authorize nothing**: a code goes back
+only under the client's routes ([Where the code may go](#where-the-code-may-go)).
+The list marks those no route serves.
+
+Refused, with a message that names the thing:
+
+- a document without `client_id`;
+- a grant type other than `authorization_code` and `refresh_token`, or a
+  response type other than `code`;
+- a redirect address in `http` (except `localhost`), with a wildcard `*` or with
+  a fragment `#`;
+- a document over 64 KiB;
+- an answer that is not JSON - an application that answers its home page at any
+  path: the message says to check the path, or to declare the client by hand;
+- a document that redirects the gateway to another host.
+
+The document is read on the upstream, inside the cluster, so the route's access
+rule is not in the way: that rule guards people, not the gateway.
+
+A connected client has a button in the list to read its document again (**Read
+its document again**), and the gateway reads it again every hour. A reading that
+fails changes nothing: the client keeps what was read, and the list shows why.
+
+Its name, its back-channel logout address and whether it keeps a secret are the
+document's: change the document, not the client.
+
+## On the route
+
+In the route editor, **Auth forward**, the mechanism **OIDC (the service signs in
+through Meerkat)** signs the route's users in through the client of its
+upstream. The **OIDC client** section shows that client. When the upstream has
+none, it offers **New client** and **Connect client**, opened on the route's
+upstream.
+
+On an upstream that has a client, a route may keep another mechanism:
+
+- In **JWT** or **Signed JWT**, it keeps sending its token on every request,
+  that token names the session (`sid`), and the client is told when that session
+  ends ([Back-channel logout](#back-channel-logout)).
+- In **Headers**, the route has no client.
 
 What the tokens say about the person is not chosen here: it is the route's
 **Identity** section, read as the JWT mechanism reads it. **Claims sent** shows
@@ -197,7 +290,7 @@ A fact that is not ticked is not sent: untick what the application has no use
 for. The tenant's and the member's own fields travel too, in their own
 namespace, as in a JWT.
 
-![A route bound to a client, the claims its tokens carry and what each says for the person editing](img/console/route-editor-oidc.webp)
+![A route in OIDC: the client of its upstream, the claims its tokens carry and what each says for the person editing](img/console/route-editor-oidc.webp)
 
 Choosing the mechanism names two facts the way every OpenID library reads them,
 unless you named them already: `username` as `preferred_username`, `fullname` as
@@ -205,7 +298,7 @@ unless you named them already: `username` as `preferred_username`, `fullname` as
 
 The provider writes some claims itself, and they are refused as a name: `iss`,
 `aud`, `exp`, `iat`, `nbf`, `nonce`, `azp`, `auth_time`, `at_hash`, `jti`,
-`client_id`, `scope`. `sub` is the exception: it defaults to the account id and
+`client_id`, `scope`, `sid`, `events`. `sub` is the exception: it defaults to the account id and
 may be set, for instance to a fixed value when an application should see one
 shared account.
 
@@ -222,9 +315,10 @@ where the application's own browser code sends its access token.
 
 With every sign-in the application names the address it wants the person back
 at (its `redirect_uri`), and the code goes there only if that address is the
-application's own. The application is served by the routes bound to its client,
-so those routes say where it lives, and nowhere else is accepted: an address is
-accepted when, for **one** enabled route bound to the client,
+application's own. The application is served by the routes of its client - the
+routes of its upstream that use the OIDC mechanism - so those routes say where
+it lives, and nowhere else is accepted: an address is accepted when, for **one**
+enabled route of the client,
 
 - its scheme and host are the gateway's **public address** (the issuer's), or a
   name of the route's **host** predicate (https, or the issuer's scheme), and
@@ -254,7 +348,7 @@ same origins: the gateway's public address and the routes' hosts.
 ## Who may sign in: the route's access rule
 
 The client says nothing about people. Who may sign in to the application is the
-**access rule** of the route bound to it, posed in **Security** like any other.
+**access rule** of its routes, each posed in **Security** like any other.
 Somebody it turns away gets the gateway's own answer: the tenant chooser
 when another tenant would let them in, otherwise the refusal page that
 names the rule.
@@ -262,8 +356,8 @@ names the rule.
 ### Two levels of access
 
 Two levels for one application - say administrators and readers - are **two
-routes on the same paths with the same client**, each with its own access rule
-and its own claims:
+routes on the same paths and the same upstream**, each with its own access rule
+and its own claims. They share the upstream's client without naming it:
 
 | Order | Route | Access rule | Fixed value in Identity |
 |---|---|---|---|
@@ -338,13 +432,74 @@ default lifetime is short. An application that ends only its own session leaves
 the person signed in at the gateway, and its next sign-in goes through without a
 page.
 
+### Back-channel logout
+
+The application keeps a session of its own, and a sign-out at the gateway does
+not end it: the gateway tells the application (OpenID Connect Back-Channel
+Logout 1.0). The discovery document announces it: `backchannel_logout_supported`
+and `backchannel_logout_session_supported`. The ID token carries `sid`, the name
+of the session.
+
+A client is told when it says where: **Back-channel logout** on a client
+declared by hand, the `backchannel_logout_uri` of its document for a connected
+client. Otherwise it receives nothing.
+
+It is told when the session ends:
+
+- the person signs out;
+- their session is revoked;
+- their account is disabled or deleted;
+- all their sessions are closed (a password reset);
+- their tenant is deleted.
+
+And, without the session ending, when what the application learnt no longer
+holds:
+
+- their groups or their membership change;
+- a group they have is deleted;
+- an existing role is changed or deleted;
+- they switch to another tenant or another active group.
+
+In these last cases the application ends its session and the person signs in
+again without typing anything, with their new rights.
+
+A session that expires by itself tells nobody: the refresh token stops working
+with it.
+
+The message is a `POST` in `application/x-www-form-urlencoded` with
+`logout_token=<JWT>`. The token is signed with the same keys as the others
+(RS256, to verify with the JWKS); its header carries `typ: logout+jwt` and the
+`kid`. Its claims:
+
+| Claim | What it says |
+|---|---|
+| `iss` | the same issuer as the tokens the application received |
+| `aud` | the client id |
+| `iat` | when it was issued |
+| `exp` | two minutes later |
+| `jti` | the token's own identifier |
+| `events` | `{"http://schemas.openid.net/event/backchannel-logout": {}}` |
+| `sub` | the person |
+| `sid` | the session, as in the ID token |
+| `tenant` | the name of the session's tenant, in addition to the standard |
+
+It never carries a `nonce`.
+
+The application answers 2xx. Otherwise the gateway tries again 30 seconds later,
+then 2 minutes later: three attempts in all. Sending never delays whoever ended
+the session. The audit trail keeps one line per token sent (`oidc.logout.sent`)
+or given up (`oidc.logout.failed`), on the client.
+
+An address under a route of the client is called through that route, directly at
+the application, without going through the access rule.
+
 ## Try a sign-in
 
 The **Try a sign-in** button on a client's row (its icon is a door with an
 arrow) tries a sign-in for anyone, without them and without issuing anything. Pick the person, and the tenant their session
 would be opened in (their only one by default):
 
-- the route that lets them in - the first bound to the client, in routing order,
+- the route that lets them in - the first of the client's routes, in routing order,
   whose rule does - or a refusal when none does;
 - the routes whose rule turned them away;
 - the claims of the **ID token**, the **access token** and **userinfo**, unsigned.
@@ -366,9 +521,10 @@ gives them a reference to pass on: the reference is in the first column.
 | Symptom | Cause |
 |---|---|
 | a page, reference `unknown-client` | the client id is not declared, or misspelt: declare it in Routes, **OIDC / JWT** |
-| a page, reference `return-address` | the address is under no enabled route bound to the client: bind the application's route to the client. The log line names what came (`redirect_uri`) and what would have been taken (`accepted_under`) |
-| `unauthorized_client` | no enabled route is bound to the client with the OIDC mechanism |
-| the refusal page, or `access_denied` with `prompt=none` | no route bound to the client lets this person in |
+| a page, reference `return-address` | the address is under no enabled route of the client: check that the application's route forwards to the client's upstream and uses the OIDC mechanism. The log line names what came (`redirect_uri`) and what would have been taken (`accepted_under`) |
+| `unauthorized_client` | no enabled route of the client's upstream uses the OIDC mechanism |
+| saving a route is refused | the route uses the OIDC mechanism on an upstream that has no client: the message says to declare one |
+| the refusal page, or `access_denied` with `prompt=none` | no route of the client lets this person in |
 | a page, reference `no-public-name`, or `temporarily_unavailable` | the application plane has no public name: declare one in Domains & TLS, Application tab |
 | a page, reference `unreadable-request` | the application sent no valid OpenID Connect authorization request |
 | `invalid_client` | a wrong secret, or a secret sent by a client declared without one |
@@ -385,11 +541,15 @@ gives them a reference to pass on: the reference is in the first column.
 | The provider's endpoints | not in the binary: the paths fall through to the routes | yes |
 
 The control-plane API is `/api/oidc/clients`, every change audited with the secret
-redacted, and an agent has the matching tools (`list_oidc_clients`,
+redacted, with two more endpoints: `POST /api/oidc/document`, which reads a
+document without declaring anything, and `POST /api/oidc/clients/{id}/refresh`.
+An agent has the matching tools (`list_oidc_clients`,
 `save_oidc_client`, `regenerate_oidc_client_secret`, `delete_oidc_client`,
-`try_oidc_sign_in`), and for the issuer and the keys (`get_signing_keys`,
+`try_oidc_sign_in`, `read_oidc_client_document`, `refresh_oidc_client`), and for
+the issuer and the keys (`get_signing_keys`,
 `set_issuer`, `renew_signing_keys`): an assistant can put an application behind
-the gateway end to end and prove it with a trial. Through
+the gateway end to end and prove it with a trial. `save_oidc_client` accepts
+`upstream`, `backchannelLogoutUri`, `documentUrl` and `signInRoutes`. Through
 the API or a tool, a confidential client given no `secret` has one drawn by the
 server and shown once in the answer; given one, the application's, it keeps it and
 sends nothing back.

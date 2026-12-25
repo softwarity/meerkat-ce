@@ -46,6 +46,8 @@ var readsNothing = map[string]bool{
 	// credential and resolve the vault, and a token that only reads must not
 	// make the gateway hand a secret to somebody else's server.
 	"POST /api/oidc/clients/{id}/try": true,
+	// Reads the document an application publishes and declares nothing.
+	"POST /api/oidc/document": true,
 	// Proving a git location answers and its credential is accepted (CFG-07):
 	// it reaches a repository and stores not one byte.
 	"POST /api/config-remotes/{id}/check": true,

@@ -258,15 +258,26 @@ func TestRoutesForOIDCClientInRoutingOrder(t *testing.T) {
 	s := openTemp(t)
 	ctx := context.Background()
 	preds := []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []any{"/**"}}}}
+	// A client is the application behind an upstream: its routes are the
+	// ones that forward there, and they name nothing.
+	for _, c := range []OIDCClient{{ID: "app", Upstream: "http://a/"}, {ID: "other", Upstream: "http://b"}} {
+		if _, err := s.CreateOIDCClient(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.CreateOIDCClient(ctx, OIDCClient{ID: "second", Upstream: "HTTP://A"}); err == nil ||
+		!strings.Contains(err.Error(), `already has the OIDC client "app"`) {
+		t.Fatalf("a second client on an upstream: %v", err)
+	}
 	for _, r := range []Route{
 		{ID: "admins", Name: "app-admins", Order: 2, Upstream: "http://a", Predicates: preds,
-			Identity: &IdentityForward{Mechanism: IdentityOIDC, Client: "app"}},
+			Identity: &IdentityForward{Mechanism: IdentityOIDC}},
 		{ID: "users", Name: "app-users", Order: 5, Upstream: "http://a", Predicates: preds,
-			Identity: &IdentityForward{Mechanism: IdentityOIDC, Client: "app"}},
-		{ID: "other", Name: "other", Order: 1, Upstream: "http://a", Predicates: preds,
-			Identity: &IdentityForward{Mechanism: IdentityOIDC, Client: "other"}},
-		{ID: "jwt", Name: "jwt", Order: 0, Upstream: "http://a", Predicates: preds,
-			Identity: &IdentityForward{Mechanism: "jwt"}},
+			Identity: &IdentityForward{Mechanism: IdentityOIDC, Client: "whatever a body names"}},
+		{ID: "other", Name: "other", Order: 1, Upstream: "http://b", Predicates: preds,
+			Identity: &IdentityForward{Mechanism: IdentityOIDC}},
+		{ID: "headers", Name: "headers", Order: 0, Upstream: "http://a", Predicates: preds,
+			Identity: &IdentityForward{Mechanism: "headers"}},
 	} {
 		if err := s.SaveRoute(ctx, r); err != nil {
 			t.Fatal(err)
@@ -279,8 +290,11 @@ func TestRoutesForOIDCClientInRoutingOrder(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "admins" || got[1].ID != "users" {
 		t.Errorf("routes for app: %+v", got)
 	}
-	if got[0].Identity.Client != "app" {
-		t.Error("the client did not survive the route's round trip")
+	if got[0].Identity.Client != "app" || got[1].Identity.Client != "app" {
+		t.Error("a route does not read back the client of its upstream")
+	}
+	if r, err := s.GetRoute(ctx, "headers"); err != nil || r.Identity.Client != "" {
+		t.Errorf("a route that sends headers has no client to tell: %+v %v", r.Identity, err)
 	}
 	none, err := s.RoutesForOIDCClient(ctx, "nobody")
 	if err != nil || none == nil || len(none) != 0 {

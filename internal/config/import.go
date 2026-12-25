@@ -402,7 +402,7 @@ func oidcBindings(ctx context.Context, st *store.Store, doc *Document, prune boo
 		listed[strings.TrimSpace(c.ID)] = true
 	}
 	bound := func(r store.Route) string {
-		if r.Identity == nil || r.Identity.Mechanism != store.IdentityOIDC {
+		if r.Identity == nil {
 			return ""
 		}
 		return r.Identity.Client
@@ -901,6 +901,11 @@ func importOIDCClients(ctx context.Context, st *store.Store, doc *Document, plan
 		}
 		seen[next.ID] = true
 		before, had := known[next.ID]
+		// A document written before a client carried its upstream: the one
+		// it took from its route stays.
+		if had && next.Upstream == "" {
+			next.Upstream = before.Upstream
+		}
 		if next.Confidential && next.SecretHash == "" && next.SecretRef == "" {
 			next.SecretPrefix = ""
 			if had && before.Confidential {

@@ -49,11 +49,14 @@ func (a *API) oidcTools() []mcp.Tool {
 				"the application's configuration, it cannot be read again (regenerate_oidc_client_secret " +
 				"draws a new one). When the application imposes its own secret (its chart generates it, " +
 				"its vendor fixed it), pass it as secret: it is kept as a hash and not sent back. A client declares no redirect uri: a code goes back to an address " +
-				"under the paths of the enabled routes bound to it, on their host - bind the " +
-				"application's route to the client with save_route. Enterprise edition only.",
+				"under the paths of the enabled routes of its upstream that use the oidc mechanism, on " +
+				"their host - give the client its upstream, and the route the mechanism with save_route. " +
+				"Enterprise edition only.",
 			Schema: object(map[string]any{
 				"id": str("The client_id, as the application's configuration will spell it: lower-case " +
-					"letters, digits, . _ -. It cannot be changed afterwards."),
+					"letters, digits, . _ -. It cannot be changed afterwards. Left out for a new client: " +
+					"it is then called by the host of its upstream (http://my-app.apps.svc:8080 gives " +
+					"my-app.apps.svc), or what its document says."),
 				"confidential": map[string]any{"type": "boolean",
 					"description": "True (the default for a new client) when the application keeps a secret " +
 						"on a server; false for code running in a browser or on a device, which proves " +
@@ -66,8 +69,50 @@ func (a *API) oidcTools() []mcp.Tool {
 				"secretRef": str("A NEW confidential client only, instead of secret: the key of a Kubernetes Secret " +
 					"the application's deployment writes, namespace/name/key, read at each sign-in - one of " +
 					"list_oidc_clients' readableSecrets."),
-			}, "id"),
+				"upstream": str("The application the client is: the address its routes forward to, as list_routes " +
+					"shows it (http://service.namespace.svc:8080). A route on this upstream is a route of this " +
+					"client, without naming it; one client an upstream."),
+				"signInRoutes": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+					"description": "A NEW client only: ids of routes of that upstream to turn to identity mechanism " +
+						"'oidc' at once, so they sign people in through this client. The others keep what they forward."},
+				"name": str("What the application is called, shown beside its id. Not on a client read from a document."),
+				"backchannelLogoutUri": str("Where the application is told that a person's session ended: a logout " +
+					"token (OpenID Connect Back-Channel Logout) is POSTed there when they sign out, their session is " +
+					"revoked, their account is disabled or removed, or their roles, groups or tenant change. An " +
+					"address of the application inside the cluster (one of the client's upstreamBases plus a path), " +
+					"or a public one under a route bound to the client. Empty: it is told nothing. Not on a client " +
+					"read from a document, where it is the document's."),
+				"documentUrl": str("A NEW client only: connect it from the document the application publishes " +
+					"(OAuth Client ID Metadata Document) at this address - inside the cluster, as an upstream plus " +
+					"a path, or public. The client is then called what the document calls it (leave id out), and " +
+					"its name, its back-channel logout address and whether it keeps a secret are the document's. " +
+					"read_oidc_client_document shows what a document says before connecting."),
+			}),
 			Call: a.toolSaveOIDCClient,
+		},
+		{
+			Name: "read_oidc_client_document", Allow: administersRouting, Title: "Read the document an OIDC client publishes", ReadOnly: true,
+			Description: "Read the document an application publishes about itself (OAuth Client ID Metadata " +
+				"Document) and answer what it says, declaring nothing: the client id, its name, whether it " +
+				"keeps a secret, its redirect addresses (shown, never honoured: a code only goes back under the " +
+				"routes bound to the client), where it is told of sign-outs, the route the document was read " +
+				"through when this gateway serves it, and the issuer the application is to read the provider " +
+				"at. Then save_oidc_client with documentUrl connects it. Enterprise edition only.",
+			Schema: object(map[string]any{
+				"url": str("The address of the document: inside the cluster (http://service.namespace.svc:8080/oauth-client.json) or public."),
+			}, "url"),
+			Call: a.toolReadOIDCDocument,
+		},
+		{
+			Name: "refresh_oidc_client", Allow: administersRouting, Title: "Read an OIDC client's document again",
+			Description: "Read again the document a connected client was read from, and keep what it says " +
+				"now. The gateway does it by itself every hour; do it after the application changed its " +
+				"document. A reading that fails changes nothing: the client keeps what was read before, and " +
+				"the answer says why. Enterprise edition only.",
+			Schema: object(map[string]any{
+				"id": str("The client id, as list_oidc_clients spells it."),
+			}, "id"),
+			Call: a.toolRefreshOIDCClient,
 		},
 		{
 			Name: "regenerate_oidc_client_secret", Allow: administersRouting, Title: "Replace the secret of an OIDC client",
@@ -145,28 +190,46 @@ func (a *API) toolSaveOIDCClient(ctx context.Context, args json.RawMessage) (any
 		TokenTTL     string   `json:"tokenTtl"`
 		Secret       string   `json:"secret"`
 		SecretRef    string   `json:"secretRef"`
+		Name         string   `json:"name"`
+		Backchannel  string   `json:"backchannelLogoutUri"`
+		DocumentURL  string   `json:"documentUrl"`
+		Upstream     string   `json:"upstream"`
+		SignInRoutes []string `json:"signInRoutes"`
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
 	}
 	in.ID = strings.TrimSpace(in.ID)
-	if in.ID == "" {
-		return nil, fmt.Errorf("which client: pass its id, the client_id the application's configuration spells")
+	if in.ID == "" && strings.TrimSpace(in.DocumentURL) == "" && strings.TrimSpace(in.Upstream) == "" {
+		return nil, fmt.Errorf("which client: pass its upstream (a new client is called by its host), its id, " +
+			"or documentUrl to connect one from the document it publishes")
 	}
 	body := oidcClientIn{ID: in.ID, Confidential: in.Confidential, RedirectURIs: in.RedirectURIs,
-		Audience: in.Audience, TokenTTL: in.TokenTTL, Secret: in.Secret, SecretRef: in.SecretRef}
-	if _, err := a.st.GetOIDCClient(ctx, in.ID); err == nil {
-		view, err := a.updateOIDCClient(ctx, mcpActor(ctx), body, given)
-		if err != nil {
-			return nil, err
+		Audience: in.Audience, TokenTTL: in.TokenTTL, Secret: in.Secret, SecretRef: in.SecretRef,
+		Name: in.Name, BackchannelLogoutURI: in.Backchannel, DocumentURL: in.DocumentURL,
+		Upstream: in.Upstream, SignInRoutes: in.SignInRoutes}
+	// Without an id the client is being connected from its document: nothing
+	// says yet what it is called, so it cannot be an existing one.
+	if in.ID != "" {
+		if _, err := a.st.GetOIDCClient(ctx, in.ID); err == nil {
+			view, err := a.updateOIDCClient(ctx, mcpActor(ctx), body, given)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"saved": true, "created": false, "client": view}, nil
 		}
-		return map[string]any{"saved": true, "created": false, "client": view}, nil
 	}
 	out, err := a.createOIDCClient(ctx, mcpActor(ctx), body)
 	if err != nil {
 		return nil, err
 	}
 	res := map[string]any{"saved": true, "created": true, "client": out.Client}
+	if len(out.SwitchedRoutes) > 0 {
+		res["switchedRoutes"] = out.SwitchedRoutes
+	}
+	if len(out.NotSwitched) > 0 {
+		res["notSwitched"] = out.NotSwitched
+	}
 	if out.Secret != "" {
 		res["secret"] = out.Secret
 		res["note"] = "the secret is shown this once: put it in the application's configuration now"
@@ -176,6 +239,34 @@ func (a *API) toolSaveOIDCClient(ctx context.Context, args json.RawMessage) (any
 		res["note"] = "the application's secret is kept, as a hash: nothing to copy"
 	}
 	return res, nil
+}
+
+func (a *API) toolReadOIDCDocument(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		URL string `json:"url"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	return a.readOIDCDocument(ctx, in.URL)
+}
+
+func (a *API) toolRefreshOIDCClient(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(in.ID)
+	if id == "" {
+		return nil, fmt.Errorf("which client: pass its id, as list_oidc_clients spells it")
+	}
+	view, err := a.refreshOIDCClient(ctx, mcpActor(ctx), id)
+	if err != nil {
+		return nil, oidcToolErr(id, err)
+	}
+	return map[string]any{"refreshed": true, "client": view}, nil
 }
 
 func (a *API) toolRegenerateOIDCSecret(ctx context.Context, args json.RawMessage) (any, error) {

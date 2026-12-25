@@ -87,6 +87,13 @@ type Provider interface {
 	// tokens and of userinfo - computed by the code that issues the real
 	// ones, so what an administrator reads is what the application gets.
 	Try(ctx context.Context, client store.OIDCClient, person gateway.Person) (Trial, error)
+	// DeliverLogouts sends the logout tokens that are due (OpenID Connect
+	// Back-Channel Logout): one POST per application to tell, tried again
+	// later when it fails. Called by one node at a time.
+	DeliverLogouts(ctx context.Context)
+	// ReadDocument reads the document a client publishes at address (OAuth
+	// Client ID Metadata Document) and answers what it says, checked.
+	ReadDocument(ctx context.Context, address string) (store.OIDCDocument, error)
 }
 
 // Trial is what a sign-in would give, tried without issuing anything.
@@ -211,4 +218,8 @@ func (absent) Endpoints(context.Context, string) (Endpoints, bool) {
 }
 func (absent) Try(context.Context, store.OIDCClient, gateway.Person) (Trial, error) {
 	return Trial{}, ErrNotLinked
+}
+func (absent) DeliverLogouts(context.Context) {}
+func (absent) ReadDocument(context.Context, string) (store.OIDCDocument, error) {
+	return store.OIDCDocument{}, ErrNotLinked
 }

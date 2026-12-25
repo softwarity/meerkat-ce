@@ -58,6 +58,10 @@ type Router struct {
 	AppLinks func(context.Context, store.Session) []auth.AppLink
 	st       *store.Store
 	sm       *session.Manager
+	// clientSessions remembers which sessions were already noted for which
+	// OIDC client (bindToClient): session hash and client, to the tenant the
+	// session was under. Emptied at each reload, which bounds it.
+	clientSessions sync.Map
 
 	// loaded is false until the first Reload has finished. See Ready.
 	loaded atomic.Bool
@@ -266,6 +270,7 @@ func New(st *store.Store, sm *session.Manager) *Router {
 // aborts the reload with a precise error - the previous snapshot keeps
 // serving.
 func (rt *Router) Reload(ctx context.Context) error {
+	rt.clientSessions.Clear()
 	rt.reloadMu.Lock()
 	defer rt.reloadMu.Unlock()
 	// The authorities first (SSL-09): the routes compiled below take their
@@ -1425,7 +1430,8 @@ func Validate(r store.Route) error {
 // carry is the Identity section's, checked with it.
 func validateOIDCIdentity(id store.IdentityForward) error {
 	if strings.TrimSpace(id.Client) == "" {
-		return errors.New("identity mechanism oidc needs a client: the OIDC client this route signs people into")
+		return errors.New("identity mechanism oidc needs an OIDC client on this route's upstream: " +
+			"declare one for it in OIDC / JWT, or connect it from the document the application publishes")
 	}
 	return nil
 }
@@ -1519,8 +1525,12 @@ func validateRouteType(r store.Route) error {
 				return fmt.Errorf("identity %w", err)
 			}
 		}
-		if id.Mechanism != store.IdentityOIDC && id.Client != "" {
-			return fmt.Errorf("identity mechanism %q takes no client: it belongs to the oidc mechanism", id.Mechanism)
+		// A client under a JWT is not who signs people in: it is the
+		// application told when the session of somebody this route forwarded
+		// ends. Headers carry no session an application could end.
+		if id.Client != "" && id.Mechanism != store.IdentityOIDC && id.Mechanism != "jwt" && id.Mechanism != "signed-jwt" {
+			return fmt.Errorf("identity mechanism %q takes no client: the oidc mechanism signs people into one, "+
+				"and the jwt and signed-jwt mechanisms may name the one told when a session ends", id.Mechanism)
 		}
 		if len(id.Claims) > 0 {
 			return errors.New("identity claims are no longer a list of their own: name a fact with \"as\" in attributes, and put a fixed value in fixed")
@@ -3109,6 +3119,46 @@ func (rt *Router) RouteIssuer(id store.IdentityForward) string {
 	return rt.InternalIssuer()
 }
 
+// bindToClient is what a JWT route bound to an OIDC client adds: the session
+// is named in the token ("sid", as an ID token names it), and the client is
+// noted as one this session reached - so it is sent a logout token naming
+// that session when it ends (OpenID Connect Back-Channel Logout).
+//
+// Only a person's session: a machine's token has no session an application
+// keeps, and a simulated or scheduled call has none at all. The note is
+// written once per session and client (and again when the session changes
+// tenant), off the request's path.
+func (rt *Router) bindToClient(req *http.Request, cfg store.IdentityForward, claims map[string]any, tenantID string) {
+	if rt.sm == nil {
+		return
+	}
+	if _, simulated := simulatedIdentity(req.Context()); simulated {
+		return
+	}
+	sess, err := rt.sm.Resolve(req.Context(), req)
+	if err != nil || sess.TokenHash == "" || sess.TokenName != "" || sess.Pending != "" {
+		return
+	}
+	if _, set := claims["sid"]; !set {
+		claims["sid"] = store.SessionID(sess.TokenHash)
+	}
+	key := sess.TokenHash + "\x00" + cfg.Client
+	if was, ok := rt.clientSessions.Load(key); ok && was == tenantID {
+		return
+	}
+	rt.clientSessions.Store(key, tenantID)
+	sub, _ := claims["sub"].(string)
+	issuer, _ := claims["iss"].(string)
+	note := store.OIDCSession{SessionHash: sess.TokenHash, ClientID: cfg.Client, UserID: sess.UserID,
+		TenantID: tenantID, Issuer: issuer, Sub: sub}
+	go func() {
+		if err := rt.st.NoteOIDCSession(context.Background(), note); err != nil {
+			rt.clientSessions.Delete(key)
+			slog.Warn("session not noted for its OIDC client", "client", note.ClientID, "err", err)
+		}
+	}()
+}
+
 // identityForwardFilter sends the signed-in caller upstream, per the mechanism.
 // Only the SELECTED attributes travel, each optionally renamed. Inbound values
 // are purged first so a client can never spoof them: the header transport drops
@@ -3141,6 +3191,9 @@ func (rt *Router) identityForwardFilter(cfg store.IdentityForward, routeName str
 			}
 			d.Declared = declared
 			claims := identityClaims(cfg, routeName, rt.RouteIssuer(cfg), d)
+			if cfg.Client != "" {
+				rt.bindToClient(pr.In, cfg, claims, d.TenantID)
+			}
 			var tok string
 			if signed {
 				set := rt.currentSigning()

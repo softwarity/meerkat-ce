@@ -635,10 +635,8 @@ func refsOf(kind string, o map[string]any) []dep {
 		for _, t := range toStrings(getField(o, "access.tenants")) {
 			out = append(out, dep{kind: "tenant", key: t, via: "access.tenants"})
 		}
-		if m, _ := getField(o, "identity.mechanism").(string); m == store.IdentityOIDC {
-			if client, _ := getField(o, "identity.client").(string); client != "" {
-				out = append(out, dep{kind: "oidcClient", key: client, via: "identity.client"})
-			}
+		if client, _ := getField(o, "identity.client").(string); client != "" {
+			out = append(out, dep{kind: "oidcClient", key: client, via: "identity.client"})
 		}
 	case "role":
 		if parent, _ := o["parent"].(string); parent != "" {

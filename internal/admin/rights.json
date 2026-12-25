@@ -601,12 +601,22 @@
   },
   {
     "method": "POST",
+    "path": "/api/oidc/clients/{id}/refresh",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "POST",
     "path": "/api/oidc/clients/{id}/secret",
     "guard": "infraAdmin"
   },
   {
     "method": "POST",
     "path": "/api/oidc/clients/{id}/try",
+    "guard": "infraAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/oidc/document",
     "guard": "infraAdmin"
   },
   {

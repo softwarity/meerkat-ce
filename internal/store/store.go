@@ -58,6 +58,9 @@ type Store struct {
 	// rightsMoved is told that an account joined or left a tenant, or may
 	// hold a role there it did not (OnRightsMoved). Nil until wired.
 	rightsMoved atomic.Pointer[func(tenantID, userID string)]
+	// oidcLogoutQueued is told that a logout token waits to be sent to an
+	// application (oidclogout.go).
+	oidcLogoutQueued atomic.Pointer[func()]
 }
 
 // OnOwnAudit names the funnel for the events the store raises on its own, a
@@ -66,6 +69,10 @@ type Store struct {
 // any administrator's write, instead of sitting in the table until somebody
 // reloads the trail.
 func (s *Store) OnOwnAudit(f func(context.Context, AuditEvent)) { s.ownAudit.Store(&f) }
+
+// AuditOwn writes an event the gateway raises by itself, outside any
+// administrator's request: a logout token sent to an application.
+func (s *Store) AuditOwn(ctx context.Context, ev AuditEvent) { s.auditOwn(ctx, ev) }
 
 func (s *Store) auditOwn(ctx context.Context, ev AuditEvent) {
 	if f := s.ownAudit.Load(); f != nil {
@@ -91,12 +98,26 @@ func (s *Store) OnSessionsMoved(f func()) { s.sessionsMoved.Store(&f) }
 func (s *Store) OnRightsMoved(f func(tenantID, userID string)) { s.rightsMoved.Store(&f) }
 
 func (s *Store) rightsChanged(tenantID string, userIDs ...string) {
+	s.rightsMovedFor(tenantID, userIDs...)
 	f := s.rightsMoved.Load()
 	if f == nil {
 		return
 	}
 	for _, u := range userIDs {
 		(*f)(tenantID, u)
+	}
+}
+
+// rightsMovedFor is rightsChanged for the applications: the sessions of these
+// people under this tenant were described to them with rights that changed.
+// Apart from the hook above, which only exists when somebody listens.
+func (s *Store) rightsMovedFor(tenantID string, userIDs ...string) {
+	for _, u := range userIDs {
+		if tenantID == "" {
+			s.queueOIDCLogouts(context.Background(), OIDCLogoutRights, true, `user_id = ?`, u)
+			continue
+		}
+		s.queueOIDCLogouts(context.Background(), OIDCLogoutRights, true, `user_id = ? AND tenant_id = ?`, u, tenantID)
 	}
 }
 
@@ -930,6 +951,20 @@ CREATE TABLE IF NOT EXISTS oidc_clients (
   redirect_uris TEXT NOT NULL DEFAULT '',
   audience      TEXT NOT NULL DEFAULT '',
   token_ttl     TEXT NOT NULL DEFAULT '',
+  -- Where the application is told that a person's session ended (OpenID
+  -- Connect Back-Channel Logout, v123). Empty: it is told nothing.
+  backchannel_logout_uri TEXT NOT NULL DEFAULT '',
+  -- A client read from a document the application publishes (v123): its
+  -- address, which is then the client id, what was read there (JSON), when,
+  -- and why the last reading failed.
+  name             TEXT NOT NULL DEFAULT '',
+  -- The application the client is: where its routes forward to (v123). A
+  -- route on this upstream is a route of this client; one client an upstream.
+  upstream         TEXT NOT NULL DEFAULT '',
+  document_url     TEXT NOT NULL DEFAULT '',
+  document         TEXT NOT NULL DEFAULT '',
+  document_read_at BIGINT NOT NULL DEFAULT 0,
+  document_error   TEXT NOT NULL DEFAULT '',
   created_at    BIGINT NOT NULL DEFAULT 0,
   updated_at    BIGINT NOT NULL DEFAULT 0
 );
@@ -964,6 +999,40 @@ CREATE TABLE IF NOT EXISTS oidc_refresh (
 );
 CREATE INDEX IF NOT EXISTS idx_oidc_refresh_client ON oidc_refresh (client_id);
 CREATE INDEX IF NOT EXISTS idx_oidc_refresh_session ON oidc_refresh (session_hash);
+-- Which applications a session of the gateway reached (v123): one line per
+-- session and client, written when a client is handed tokens and when a route
+-- bound to one forwards the person. It is who is told when the session ends.
+CREATE TABLE IF NOT EXISTS oidc_sessions (
+  session_hash TEXT NOT NULL DEFAULT '',
+  client_id    TEXT NOT NULL DEFAULT '',
+  user_id      TEXT NOT NULL DEFAULT '',
+  tenant_id    TEXT NOT NULL DEFAULT '',
+  -- The tenant's name and the issuer, as the application's tokens said them:
+  -- a logout token repeats both, and the tenant may be gone by then.
+  tenant       TEXT NOT NULL DEFAULT '',
+  issuer       TEXT NOT NULL DEFAULT '',
+  sub          TEXT NOT NULL DEFAULT '',
+  seen_at      BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (session_hash, client_id)
+);
+CREATE INDEX IF NOT EXISTS idx_oidc_sessions_user ON oidc_sessions (user_id);
+-- The logout tokens waiting to be sent (v123): queued where the session ends,
+-- sent by one node, tried again a few times, then given up.
+CREATE TABLE IF NOT EXISTS oidc_logouts (
+  id         TEXT PRIMARY KEY,
+  client_id  TEXT NOT NULL DEFAULT '',
+  user_id    TEXT NOT NULL DEFAULT '',
+  tenant_id  TEXT NOT NULL DEFAULT '',
+  tenant     TEXT NOT NULL DEFAULT '',
+  issuer     TEXT NOT NULL DEFAULT '',
+  sub        TEXT NOT NULL DEFAULT '',
+  sid        TEXT NOT NULL DEFAULT '',
+  reason     TEXT NOT NULL DEFAULT '',
+  attempts   BIGINT NOT NULL DEFAULT 0,
+  next_at    BIGINT NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_oidc_logouts_next ON oidc_logouts (next_at);
 
 -- Audit trail (v25): one row per administrative mutation. actor_id/target_id
 -- are NOT foreign keys - the trail must outlive a deleted actor or target
@@ -1773,7 +1842,12 @@ const postgresIndexesSQL = `CREATE INDEX IF NOT EXISTS idx_login_attempts_key_c
 // nobody has proved them.
 // 122 carries no step: user_email_asks is a new table - nothing was waiting
 // before.
-const schemaVersion = 122
+// 123 carries no step: oidc_sessions and oidc_logouts are new tables, and the
+// columns added to oidc_clients are filled in by the additive pass, empty -
+// no client was told of a sign-out or read from a document before. A client's
+// upstream is then read from the routes that named it (AdoptOIDCUpstreams),
+// after the additive pass, since the column is one it adds.
+const schemaVersion = 123
 
 func (s *Store) migrate(check MigrationCheck) error {
 	v, err := s.db.schemaVersion()
@@ -1831,6 +1905,12 @@ func (s *Store) migrate(check MigrationCheck) error {
 	// The indexes on columns the additive pass may have just added: the DDL
 	// above runs before it, on a table that does not have them yet.
 	if _, err := s.db.Exec(lateIndexesSQL); err != nil {
+		return fmt.Errorf("store: migrate: %w", err)
+	}
+	// A client is the application behind an upstream (v123): one a route
+	// named, before, takes that route's. After the additive pass, which is
+	// what adds the column.
+	if err := s.AdoptOIDCUpstreams(context.Background()); err != nil {
 		return fmt.Errorf("store: migrate: %w", err)
 	}
 	if s.db.dialect == dialectPostgres {
@@ -2789,7 +2869,7 @@ func (id *IdentityForward) Fold() {
 // so they are refused by name. sub is NOT here: a fixed subject is a
 // legitimate wish (one shared identity for an application).
 var OIDCReservedClaims = []string{"iss", "aud", "exp", "iat", "nbf", "nonce", "azp",
-	"auth_time", "at_hash", "jti", "client_id", "scope"}
+	"auth_time", "at_hash", "jti", "client_id", "scope", "sid", "events"}
 
 // IdentityAttr is one caller fact to forward, optionally renamed on the way out
 // (As is the target header name or claim name; the field name is the default).
@@ -2903,6 +2983,18 @@ type Route struct {
 
 // ListRoutes returns every route ordered by ascending Order.
 func (s *Store) ListRoutes(ctx context.Context) ([]Route, error) {
+	routes, err := s.listRoutesStored(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// After the rows are closed: one connection may be all there is.
+	s.bindRouteClients(ctx, routes)
+	return routes, nil
+}
+
+// listRoutesStored is the routes as their rows say, the OIDC client a route
+// named itself (before v123) included.
+func (s *Store) listRoutesStored(ctx context.Context) ([]Route, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, name, ord, enabled, is_ui, telemetry, telemetry_ui, audit_stream, upstream, predicates, filters, api, ui, identity, locales, access, timeouts, breaker, rate_limits, rev
 		 FROM routes ORDER BY ord ASC, name ASC`)
@@ -2938,6 +3030,8 @@ func (s *Store) ListRoutes(ctx context.Context) ([]Route, error) {
 
 // SaveRoute inserts or replaces a route by ID.
 func (s *Store) SaveRoute(ctx context.Context, r Route) error {
+	// A route that names its client, as routes did before v123.
+	s.AdoptOIDCUpstream(ctx, r)
 	// Here rather than in the handlers: six callers write routes - the console,
 	// the agent, three OpenAPI paths and a configuration import - and a rule
 	// cleaned in five of them is a rule nobody can trust.
@@ -3113,7 +3207,9 @@ func (s *Store) GetRoute(ctx context.Context, id string) (Route, error) {
 		locales: locales, access: access, timeouts: timeouts, breaker: breaker, rateLimits: rateLimits}); err != nil {
 		return Route{}, fmt.Errorf("store: route %q: %w", id, err)
 	}
-	return r, nil
+	one := []Route{r}
+	s.bindRouteClients(ctx, one)
+	return one[0], nil
 }
 
 // DeleteRoute removes a route and reports whether it existed.
@@ -3571,6 +3667,7 @@ func (s *Store) AnotherRootThan(ctx context.Context, id string) (bool, error) {
 // DeleteUser removes a user (memberships and sessions cascade) and reports
 // whether it existed.
 func (s *Store) DeleteUser(ctx context.Context, id string) (bool, error) {
+	s.queueOIDCLogouts(ctx, OIDCLogoutAccount, false, `user_id = ?`, id)
 	gone := false
 	err := s.inTx(ctx, "delete user "+id, func(tx *transaction) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
@@ -3895,6 +3992,9 @@ func (s *Store) SetSessionTenant(ctx context.Context, tokenHash, tenantID string
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("store: set session tenant: %w", sql.ErrNoRows)
 	}
+	// The applications this session reached were told who the person is under
+	// the tenant it just left.
+	s.queueOIDCLogouts(ctx, OIDCLogoutTenant, true, `session_hash = ? AND tenant_id <> ?`, tokenHash, tenantID)
 	s.sessionsChanged()
 	return nil
 }
@@ -3929,12 +4029,16 @@ func (s *Store) SetSessionGroup(ctx context.Context, tokenHash, groupID string) 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("store: set session group: %w", sql.ErrNoRows)
 	}
+	// The active group decides the roles: what the applications were told
+	// no longer holds.
+	s.queueOIDCLogouts(ctx, OIDCLogoutRights, true, `session_hash = ?`, tokenHash)
 	return nil
 }
 
 // DeleteSessionsForUser revokes EVERY session of a user (both planes) - a
 // password reset kills whatever a possible intruder still holds.
 func (s *Store) DeleteSessionsForUser(ctx context.Context, userID string) (int64, error) {
+	s.queueOIDCLogouts(ctx, OIDCLogoutAccount, false, `user_id = ?`, userID)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
 	if err != nil {
 		return 0, fmt.Errorf("store: delete sessions for %q: %w", userID, err)
@@ -4103,6 +4207,9 @@ func (s *Store) DeletePairingSessions(ctx context.Context, pairingID string) ([]
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: the sessions of device %q: %w", pairingID, err)
 	}
+	for _, h := range hashes {
+		s.queueOIDCLogouts(ctx, OIDCLogoutSignOut, false, `session_hash = ?`, h)
+	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE pairing_id = ?`, pairingID); err != nil {
 		return nil, fmt.Errorf("store: end the sessions of device %q: %w", pairingID, err)
 	}
@@ -4115,6 +4222,7 @@ func (s *Store) DeletePairingSessions(ctx context.Context, pairingID string) ([]
 // DeleteSession revokes a single session. Deleting an absent session is not
 // an error.
 func (s *Store) DeleteSession(ctx context.Context, tokenHash string) error {
+	s.queueOIDCLogouts(ctx, OIDCLogoutSignOut, false, `session_hash = ?`, tokenHash)
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash); err != nil {
 		return fmt.Errorf("store: delete session: %w", err)
 	}

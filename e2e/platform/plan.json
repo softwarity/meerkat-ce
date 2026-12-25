@@ -1471,6 +1471,36 @@
    "fr": "Fournisseur OIDC : une bibliothèque cliente standard (découverte, code + PKCE, puis un refresh) connecte une personne par une route liée à un client déclaré et reçoit des jetons RS256 dont les claims sont ceux de la route, et dont elle accepte l'émetteur et l'audience ; une personne qu'aucune route n'accorde est refusée ; avec deux routes sur un client, la première qui accorde la personne décide, et un rôle retiré change les claims au refresh suivant ; un client ne déclare aucune redirect URI (une fournie est refusée) et reçoit son code à une adresse sous le chemin de sa route, tandis que le chemin d'une autre route, un préfixe sosie, un autre hôte ou le chemin d'une route désactivée sont refusés ; l'émetteur est le nom public du plan Application, et sans nom déclaré le fournisseur est éteint ; un secret faux, un code réutilisé et un refresh après /logout sont refusés ; le plan interne échange un code ; en cluster, un code tiré sur un nœud s'échange sur un autre ; l'image CE ne monte aucun endpoint et refuse de déclarer un client."
   },
   {
+   "id": "SAUTH-06",
+   "priority": "P1",
+   "feasibility": "medium",
+   "targets": [
+    "U",
+    "I",
+    "CC"
+   ],
+   "editions": [
+    "EE"
+   ],
+   "en": "A client is the application behind an upstream, one client an upstream: a route on that upstream reads back with the client without naming it, a second client there is refused, and a route written the old way gives its client its upstream. New client and Connect client declare one in three steps; Connect reads the document the application publishes (through the route when the gateway serves it), refuses by name what the provider does not offer, and the routes ticked at the last step turn to the oidc mechanism. Refresh and the hourly reading follow a document that changed; a reading that fails keeps what was read.",
+   "fr": "Un client est l'application derrière un upstream, un seul par upstream : une route sur cet upstream se relit avec le client sans le nommer, un second client y est refusé, et une route écrite à l'ancienne donne son upstream à son client. New client et Connect client en déclarent un en trois étapes ; Connect lit le document que l'application publie (à travers la route quand la passerelle le sert), refuse par son nom ce que le fournisseur n'offre pas, et les routes cochées à la dernière étape passent au mécanisme oidc. Refresh et la relecture horaire suivent un document qui a changé ; une lecture qui échoue garde ce qui était lu."
+  },
+  {
+   "id": "SAUTH-07",
+   "priority": "P1",
+   "feasibility": "medium",
+   "targets": [
+    "U",
+    "I",
+    "CC"
+   ],
+   "editions": [
+    "EE"
+   ],
+   "en": "Back-channel logout: the discovery announces it and the ID token carries sid; when a person signs out, their account is disabled or removed, or their groups, roles or tenant change, the application receives one logout token it verifies against the JWKS (typ logout+jwt, events, sub, sid, no nonce); a route forwarding a signed JWT on the client's upstream names the session and has the client told too; an application that does not answer is tried three times and the audit trail says how it ended; a client with no address is sent nothing.",
+   "fr": "Back-channel logout : la découverte l'annonce et l'ID token porte sid ; quand une personne se déconnecte, que son compte est désactivé ou supprimé, ou que ses groupes, rôles ou tenant changent, l'application reçoit un logout token qu'elle vérifie avec le JWKS (typ logout+jwt, events, sub, sid, pas de nonce) ; une route qui transmet un JWT signé sur l'upstream du client nomme la session et fait prévenir le client aussi ; une application qui ne répond pas est essayée trois fois et la piste d'audit dit comment cela s'est terminé ; un client sans adresse ne reçoit rien."
+  },
+  {
    "id": "VAULT-01",
    "priority": "P1",
    "feasibility": "easy",

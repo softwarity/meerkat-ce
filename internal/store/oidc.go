@@ -8,8 +8,12 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -59,9 +63,280 @@ type OIDCClient struct {
 	Audience string `json:"audience"`
 	// TokenTTL is how long the id and access tokens live, an ISO-8601
 	// duration. Empty means OIDCDefaultTokenTTL.
-	TokenTTL  string `json:"tokenTtl"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
+	TokenTTL string `json:"tokenTtl"`
+	// BackchannelLogoutURI is where the application is told that a person's
+	// session ended (a logout token, POSTed). Empty: it is told nothing. For
+	// a client read from a document it is the document's, never typed.
+	BackchannelLogoutURI string `json:"backchannelLogoutUri"`
+	// Name is what the application calls itself, shown beside its id.
+	Name string `json:"name"`
+	// Upstream is the application the client is: where its routes forward
+	// to. A route on this upstream is a route of this client - it signs
+	// people into it (mechanism oidc), or forwards a JWT and has it told
+	// when a session ends - and an upstream has one client, never two.
+	// Empty on a client no route reaches yet.
+	Upstream string `json:"upstream"`
+	// DocumentURL is where the client's document is read (OAuth Client ID
+	// Metadata Document): an address of the application, inside the cluster
+	// or public. The client is then called what the document calls it.
+	// Empty for a client declared by hand.
+	DocumentURL string `json:"documentUrl"`
+	// Document is what was read there, DocumentReadAt when, and DocumentError
+	// why the last reading failed (the last good one is kept).
+	Document       OIDCDocument `json:"document"`
+	DocumentReadAt int64        `json:"documentReadAt"`
+	DocumentError  string       `json:"documentError"`
+	CreatedAt      int64        `json:"createdAt"`
+	UpdatedAt      int64        `json:"updatedAt"`
+}
+
+// OIDCDocument is what a client read from a document says about itself: the
+// fields of an OAuth Client ID Metadata Document the gateway shows or uses.
+// Its redirect addresses are shown and decide nothing: a code only ever goes
+// back under the routes bound to the client.
+type OIDCDocument struct {
+	// ClientID is what the application calls itself: the client's id.
+	ClientID                         string   `json:"clientId,omitempty"`
+	ClientName                       string   `json:"clientName,omitempty"`
+	RedirectURIs                     []string `json:"redirectUris,omitempty"`
+	PostLogoutRedirectURIs           []string `json:"postLogoutRedirectUris,omitempty"`
+	BackchannelLogoutURI             string   `json:"backchannelLogoutUri,omitempty"`
+	BackchannelLogoutSessionRequired bool     `json:"backchannelLogoutSessionRequired,omitempty"`
+	TokenEndpointAuthMethod          string   `json:"tokenEndpointAuthMethod,omitempty"`
+	GrantTypes                       []string `json:"grantTypes,omitempty"`
+	ResponseTypes                    []string `json:"responseTypes,omitempty"`
+	Scope                            string   `json:"scope,omitempty"`
+}
+
+func (d OIDCDocument) empty() bool {
+	return d.ClientID == "" && d.ClientName == "" && len(d.RedirectURIs) == 0 && len(d.PostLogoutRedirectURIs) == 0 &&
+		d.BackchannelLogoutURI == "" && !d.BackchannelLogoutSessionRequired && d.TokenEndpointAuthMethod == "" &&
+		len(d.GrantTypes) == 0 && len(d.ResponseTypes) == 0 && d.Scope == ""
+}
+
+// NormalizeUpstream is an upstream as two of them are compared: no space
+// around, no trailing slash, and the scheme and host in lower case - the
+// same service written two ways is the same application.
+func NormalizeUpstream(raw string) string {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if u, err := url.Parse(raw); err == nil && u.Scheme != "" && u.Host != "" {
+		u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+		return strings.TrimRight(u.String(), "/")
+	}
+	return raw
+}
+
+// OIDCClientIDOf is the client id an upstream gives: its host, the name the
+// application answers to (http://my-app.apps.svc:8080 gives
+// my-app.apps.svc). Empty when the upstream names nothing usable - an
+// address, a reference, more than 63 characters.
+func OIDCClientIDOf(upstream string) string {
+	u, err := url.Parse(NormalizeUpstream(upstream))
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if net.ParseIP(host) != nil || !oidcClientIDOK.MatchString(host) {
+		return ""
+	}
+	return host
+}
+
+// LogoutAddress is where the application is told that a session ended: the
+// address typed, or its upstream followed by the path typed. Empty: nowhere.
+func (c OIDCClient) LogoutAddress() string {
+	if strings.HasPrefix(c.BackchannelLogoutURI, "/") {
+		return c.Upstream + c.BackchannelLogoutURI
+	}
+	return c.BackchannelLogoutURI
+}
+
+// oneClientAnUpstream refuses a second client on an upstream: an application
+// is one client.
+func (s *Store) oneClientAnUpstream(ctx context.Context, c OIDCClient) error {
+	if c.Upstream == "" {
+		return nil
+	}
+	var other string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM oidc_clients WHERE upstream = ? AND id <> ?`, c.Upstream, c.ID).Scan(&other)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("store: the client of upstream %q: %w", c.Upstream, err)
+	}
+	return invalidf(fmt.Errorf("upstream %s already has the OIDC client %q: an application is one client. "+
+		"Edit that one, or delete it first", c.Upstream, other))
+}
+
+// bindRouteClients says, on each route, the OIDC client it belongs to: the
+// one declared for its upstream. A route does not choose it. Only where a
+// client means something: a route that signs people in (oidc), or forwards a
+// JWT and has the client told when a session ends.
+func (s *Store) bindRouteClients(ctx context.Context, routes []Route) {
+	binds := false
+	for i := range routes {
+		if id := routes[i].Identity; id != nil {
+			id.Client = ""
+			binds = binds || id.Mechanism == IdentityOIDC || id.Mechanism == "jwt" || id.Mechanism == "signed-jwt"
+		}
+	}
+	if !binds {
+		return
+	}
+	byUpstream, err := s.oidcClientsByUpstream(ctx)
+	if err != nil {
+		slog.Warn("the OIDC clients of the routes were not read", "err", err)
+		return
+	}
+	for i := range routes {
+		id := routes[i].Identity
+		if id == nil || (id.Mechanism != IdentityOIDC && id.Mechanism != "jwt" && id.Mechanism != "signed-jwt") {
+			continue
+		}
+		id.Client = byUpstream[NormalizeUpstream(routes[i].Upstream)]
+	}
+}
+
+// BindRouteClient is bindRouteClients for a route about to be saved: what it
+// will read back as.
+func (s *Store) BindRouteClient(ctx context.Context, r *Route) {
+	if r.Identity != nil {
+		// A copy: the caller's identity is not ours to write in.
+		id := *r.Identity
+		r.Identity = &id
+	}
+	one := []Route{*r}
+	s.bindRouteClients(ctx, one)
+	*r = one[0]
+}
+
+func (s *Store) oidcClientsByUpstream(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, upstream FROM oidc_clients WHERE upstream <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, upstream string
+		if err := rows.Scan(&id, &upstream); err != nil {
+			return nil, err
+		}
+		out[upstream] = id
+	}
+	return out, rows.Err()
+}
+
+// adoptUpstream gives the client a route names its upstream, when the client
+// has none and no other client is there: the route was written the way routes
+// were before v123, by a configuration, an agent or a script, and what it
+// meant is that this client is the application it forwards to.
+func (s *Store) adoptUpstream(ctx context.Context, clientID, upstream string) {
+	upstream = NormalizeUpstream(upstream)
+	if clientID == "" || upstream == "" {
+		return
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE oidc_clients SET upstream = ? WHERE id = ? AND upstream = ''
+		   AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM oidc_clients WHERE upstream = ?) AS taken)`,
+		upstream, clientID, upstream)
+	if err != nil {
+		slog.Warn("OIDC client not attached to the upstream of its route", "client", clientID, "err", err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		slog.Info("OIDC client attached to the upstream of its route", "client", clientID, "upstream", upstream)
+	}
+}
+
+// AdoptOIDCUpstream is adoptUpstream for a route about to be saved.
+func (s *Store) AdoptOIDCUpstream(ctx context.Context, r Route) {
+	if r.Identity != nil {
+		s.adoptUpstream(ctx, r.Identity.Client, r.Upstream)
+	}
+}
+
+// AdoptOIDCUpstreams gives a client that has no upstream the one of the
+// routes that named it. Before v123 a route chose its client; a client is now
+// the application behind an upstream. Run when a database is opened and after
+// a configuration is imported: both may bring routes written the old way.
+// A client two upstreams named takes the first, in routing order.
+func (s *Store) AdoptOIDCUpstreams(ctx context.Context) error {
+	clients, err := s.ListOIDCClients(ctx)
+	if err != nil {
+		return err
+	}
+	orphans := map[string]bool{}
+	taken := map[string]bool{}
+	for _, c := range clients {
+		if c.Upstream == "" {
+			orphans[c.ID] = true
+		} else {
+			taken[c.Upstream] = true
+		}
+	}
+	if len(orphans) == 0 {
+		return nil
+	}
+	routes, err := s.listRoutesStored(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range routes {
+		if r.Identity == nil || !orphans[r.Identity.Client] {
+			continue
+		}
+		upstream := NormalizeUpstream(r.Upstream)
+		if upstream == "" || taken[upstream] {
+			continue
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE oidc_clients SET upstream = ? WHERE id = ?`, upstream, r.Identity.Client); err != nil {
+			return fmt.Errorf("store: the upstream of oidc client %q: %w", r.Identity.Client, err)
+		}
+		slog.Info("OIDC client attached to the upstream of its route", "client", r.Identity.Client, "upstream", upstream)
+		delete(orphans, r.Identity.Client)
+		taken[upstream] = true
+	}
+	return nil
+}
+
+// Connected says the client was read from a document rather than declared by
+// hand.
+func (c OIDCClient) Connected() bool { return c.DocumentURL != "" }
+
+// CheckOIDCClientURL is the rule for an address an application gives the
+// gateway to call or to read: absolute, http or https, no user, no fragment,
+// no wildcard, up to 2000 characters. what names it in the refusal.
+func CheckOIDCClientURL(what, raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || !u.IsAbs() || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("%s %q is not allowed: an absolute http or https address", what, raw)
+	}
+	if u.User != nil || u.Fragment != "" || strings.Contains(raw, "#") || strings.Contains(raw, "*") || len(raw) > 2000 {
+		return fmt.Errorf("%s %q is not allowed: no user, no fragment, no wildcard, up to 2000 characters", what, raw)
+	}
+	return nil
+}
+
+// OIDCPublicURLOK says whether an address read from a document, or the
+// document's own, may be used: https, or http on this machine only (a
+// developer's). An address typed by an administrator is not held to it: the
+// application may be reached inside the cluster, as a route's upstream is.
+func OIDCPublicURLOK(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	host := u.Hostname()
+	if host == "localhost" {
+		return u.Scheme == "http"
+	}
+	ip := net.ParseIP(host)
+	return u.Scheme == "http" && ip != nil && ip.IsLoopback()
 }
 
 // The bounds of a token's life. Short by default: an access token is a bearer
@@ -238,9 +513,62 @@ func OIDCSecretGiven(secret string) (hash, prefix string, err error) {
 // name what is allowed: they are read by the person typing the form.
 func SanitizeOIDCClient(c *OIDCClient) error {
 	c.ID = strings.TrimSpace(c.ID)
-	if !oidcClientIDOK.MatchString(c.ID) {
-		return invalidf(fmt.Errorf("client id %q is not allowed: 1 to 63 lower-case letters, digits, "+
-			"and . _ - after the first character, which is a letter or a digit", c.ID))
+	c.DocumentURL = strings.TrimSpace(c.DocumentURL)
+	if c.DocumentURL != "" {
+		// Read from a document: where it is read is an administrator's
+		// choice, as a route's upstream is, and what it says is the
+		// document's to say - the client id first.
+		if err := CheckOIDCClientURL("the document of a client", c.DocumentURL); err != nil {
+			return invalidf(err)
+		}
+		if c.ID != c.Document.ClientID {
+			return invalidf(fmt.Errorf("client id %q is not allowed: a client read from a document "+
+				"is called what the document calls it, %q", c.ID, c.Document.ClientID))
+		}
+		if !oidcClientIDOK.MatchString(c.ID) {
+			if err := CheckOIDCClientURL("the client id", c.ID); err != nil {
+				return invalidf(fmt.Errorf("client id %q is not allowed: an address, or 1 to 63 lower-case "+
+					"letters, digits, and . _ - after the first character", c.ID))
+			}
+		}
+		if c.Confidential != (c.Document.TokenEndpointAuthMethod != "none") {
+			return invalidf(fmt.Errorf("client %q keeps a secret or not as its document says "+
+				"(token_endpoint_auth_method %q)", c.ID, c.Document.TokenEndpointAuthMethod))
+		}
+		c.Name, c.BackchannelLogoutURI = c.Document.ClientName, c.Document.BackchannelLogoutURI
+	} else {
+		if !oidcClientIDOK.MatchString(c.ID) {
+			return invalidf(fmt.Errorf("client id %q is not allowed: 1 to 63 lower-case letters, digits, "+
+				"and . _ - after the first character, which is a letter or a digit", c.ID))
+		}
+		c.Document, c.DocumentReadAt, c.DocumentError = OIDCDocument{}, 0, ""
+	}
+	c.Name = strings.TrimSpace(c.Name)
+	if len(c.Name) > 120 || strings.ContainsFunc(c.Name, unicode.IsControl) {
+		return invalidf(fmt.Errorf("client name %q is not allowed: up to 120 characters, no control character", c.Name))
+	}
+	c.Upstream = NormalizeUpstream(c.Upstream)
+	if len(c.Upstream) > 500 || strings.ContainsFunc(c.Upstream, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return invalidf(fmt.Errorf("upstream %q is not allowed: the address a route forwards to, "+
+			"up to 500 characters, with no space", c.Upstream))
+	}
+	c.BackchannelLogoutURI = strings.TrimSpace(c.BackchannelLogoutURI)
+	switch {
+	case c.BackchannelLogoutURI == "":
+	case strings.HasPrefix(c.BackchannelLogoutURI, "/"):
+		// A path of the application: called on its upstream.
+		if c.Upstream == "" {
+			return invalidf(fmt.Errorf("the back-channel logout address %q is a path, and client %q has no "+
+				"upstream to call it on: give the client its upstream, or a whole address", c.BackchannelLogoutURI, c.ID))
+		}
+		if strings.ContainsAny(c.BackchannelLogoutURI, "#* ") || len(c.BackchannelLogoutURI) > 2000 {
+			return invalidf(fmt.Errorf("the back-channel logout address %q is not allowed: a path with no "+
+				"fragment, no wildcard and no space", c.BackchannelLogoutURI))
+		}
+	default:
+		if err := CheckOIDCClientURL("the back-channel logout address", c.BackchannelLogoutURI); err != nil {
+			return invalidf(fmt.Errorf("%w, or a path of the application starting with /", err))
+		}
 	}
 	c.Audience = strings.TrimSpace(c.Audience)
 	if err := CheckAudience(c.Audience); err != nil {
@@ -269,13 +597,32 @@ func SanitizeOIDCClient(c *OIDCClient) error {
 	return nil
 }
 
-const oidcClientCols = `id, confidential, secret_hash, secret_prefix, secret_ref, audience, token_ttl, created_at, updated_at`
+const oidcClientCols = `id, confidential, secret_hash, secret_prefix, secret_ref, audience, token_ttl,
+	backchannel_logout_uri, name, upstream, document_url, document, document_read_at, document_error, created_at, updated_at`
 
 func scanOIDCClient(row rowScanner) (OIDCClient, error) {
 	var c OIDCClient
+	var doc string
 	err := row.Scan(&c.ID, &c.Confidential, &c.SecretHash, &c.SecretPrefix, &c.SecretRef,
-		&c.Audience, &c.TokenTTL, &c.CreatedAt, &c.UpdatedAt)
+		&c.Audience, &c.TokenTTL, &c.BackchannelLogoutURI, &c.Name, &c.Upstream, &c.DocumentURL, &doc,
+		&c.DocumentReadAt, &c.DocumentError, &c.CreatedAt, &c.UpdatedAt)
+	if err == nil && doc != "" {
+		// What was written by encodeOIDCDocument: it decodes, or the client
+		// simply shows no document.
+		_ = json.Unmarshal([]byte(doc), &c.Document)
+	}
 	return c, err
+}
+
+func encodeOIDCDocument(d OIDCDocument) string {
+	if d.empty() {
+		return ""
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // CreateOIDCClient records a new client, refusing an id already taken. The
@@ -285,13 +632,17 @@ func (s *Store) CreateOIDCClient(ctx context.Context, c OIDCClient) (OIDCClient,
 	if err := SanitizeOIDCClient(&c); err != nil {
 		return c, err
 	}
+	if err := s.oneClientAnUpstream(ctx, c); err != nil {
+		return c, err
+	}
 	now := time.Now().Unix()
 	c.CreatedAt, c.UpdatedAt = now, now
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO oidc_clients (`+oidcClientCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO oidc_clients (`+oidcClientCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO NOTHING`,
 		c.ID, c.Confidential, c.SecretHash, c.SecretPrefix, c.SecretRef,
-		c.Audience, c.TokenTTL, c.CreatedAt, c.UpdatedAt)
+		c.Audience, c.TokenTTL, c.BackchannelLogoutURI, c.Name, c.Upstream, c.DocumentURL, encodeOIDCDocument(c.Document),
+		c.DocumentReadAt, c.DocumentError, c.CreatedAt, c.UpdatedAt)
 	if err != nil {
 		return c, fmt.Errorf("store: create oidc client %q: %w", c.ID, err)
 	}
@@ -311,15 +662,23 @@ func (s *Store) UpdateOIDCClient(ctx context.Context, c OIDCClient) (OIDCClient,
 		return c, err
 	}
 	c.SecretHash, c.SecretPrefix, c.SecretRef, c.CreatedAt = old.SecretHash, old.SecretPrefix, old.SecretRef, old.CreatedAt
+	// Where a client comes from is not its to change either: a client read
+	// from a document stays one, at the same address.
+	c.DocumentURL = old.DocumentURL
 	if err := SanitizeOIDCClient(&c); err != nil {
+		return c, err
+	}
+	if err := s.oneClientAnUpstream(ctx, c); err != nil {
 		return c, err
 	}
 	c.UpdatedAt = time.Now().Unix()
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE oidc_clients SET confidential = ?, secret_hash = ?, secret_prefix = ?, secret_ref = ?,
-		   audience = ?, token_ttl = ?, updated_at = ? WHERE id = ?`,
+		   audience = ?, token_ttl = ?, backchannel_logout_uri = ?, name = ?, upstream = ?, document = ?,
+		   document_read_at = ?, document_error = ?, updated_at = ? WHERE id = ?`,
 		c.Confidential, c.SecretHash, c.SecretPrefix, c.SecretRef,
-		c.Audience, c.TokenTTL, c.UpdatedAt, c.ID)
+		c.Audience, c.TokenTTL, c.BackchannelLogoutURI, c.Name, c.Upstream, encodeOIDCDocument(c.Document),
+		c.DocumentReadAt, c.DocumentError, c.UpdatedAt, c.ID)
 	if err != nil {
 		return c, fmt.Errorf("store: update oidc client %q: %w", c.ID, err)
 	}
@@ -413,10 +772,17 @@ func (s *Store) DeleteOIDCClient(ctx context.Context, id string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM oidc_refresh WHERE client_id = ?`, id); err != nil {
 		return fmt.Errorf("store: delete the refresh tokens of oidc client %q: %w", id, err)
 	}
+	for _, q := range []string{`DELETE FROM oidc_sessions WHERE client_id = ?`, `DELETE FROM oidc_logouts WHERE client_id = ?`} {
+		if _, err := s.db.ExecContext(ctx, q, id); err != nil {
+			return fmt.Errorf("store: forget the sessions of oidc client %q: %w", id, err)
+		}
+	}
 	return nil
 }
 
-// RoutesForOIDCClient returns the routes that sign people into a client, in
+// RoutesForOIDCClient returns the routes that name a client - the ones that
+// sign people into it, and the ones that forward a JWT and are bound to it so
+// that it is told when their session ends - in
 // routing order - which is the order the provider tries them in: the first
 // whose access rule grants the person decides what its tokens say. Disabled
 // routes are included; the caller decides whether they count.
@@ -427,7 +793,7 @@ func (s *Store) RoutesForOIDCClient(ctx context.Context, clientID string) ([]Rou
 	}
 	out := []Route{}
 	for _, r := range routes {
-		if r.Identity != nil && r.Identity.Mechanism == IdentityOIDC && r.Identity.Client == clientID {
+		if r.Identity != nil && r.Identity.Client == clientID {
 			out = append(out, r)
 		}
 	}
@@ -583,5 +949,6 @@ func (s *Store) PurgeOIDCLeftovers(ctx context.Context, now int64) (int64, error
 		n, _ := res.RowsAffected()
 		total += n
 	}
-	return total, nil
+	n, err := s.purgeOIDCSessions(ctx, now)
+	return total + n, err
 }

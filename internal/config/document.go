@@ -111,22 +111,51 @@ type OIDCClient struct {
 	// Kubernetes Secret: public, it names the Secret and not its value, and an
 	// import on another cluster reads that cluster's. Exclusive of the hash.
 	SecretRef string `json:"secretRef,omitempty"`
+	// Name is what the application is called; BackchannelLogoutURI where it
+	// is told that a session ended.
+	Name                 string `json:"name,omitempty"`
+	BackchannelLogoutURI string `json:"backchannelLogoutUri,omitempty"`
+	// Upstream is the application the client is: a route on it is a route
+	// of this client. Absent from a document written before 1.42: the
+	// client then takes the upstream of the route that names it.
+	Upstream string `json:"upstream,omitempty"`
+	// DocumentURL is the address of the document a connected client was read
+	// from - its id as well - and Document what was read there, so an import
+	// declares it without reading anything: the gateway it lands on reads
+	// the document again within the hour.
+	DocumentURL string              `json:"documentUrl,omitempty"`
+	Document    *store.OIDCDocument `json:"document,omitempty"`
 }
 
 // oidcClientOf is a stored client as a document carries it.
 func oidcClientOf(c store.OIDCClient) OIDCClient {
-	return OIDCClient{
+	out := OIDCClient{
 		ID: c.ID, Confidential: c.Confidential, Audience: c.Audience, TokenTTL: c.TokenTTL,
 		SecretPrefix: c.SecretPrefix, SecretHash: c.SecretHash, SecretRef: c.SecretRef,
+		Name: c.Name, BackchannelLogoutURI: c.BackchannelLogoutURI, DocumentURL: c.DocumentURL,
+		Upstream: c.Upstream,
 	}
+	if c.Connected() {
+		doc := c.Document
+		out.Document = &doc
+		// The document's own: read from it again, not carried twice.
+		out.Name, out.BackchannelLogoutURI = "", ""
+	}
+	return out
 }
 
 // stored is the client as the store keeps it.
 func (c OIDCClient) stored() store.OIDCClient {
-	return store.OIDCClient{
+	out := store.OIDCClient{
 		ID: c.ID, Confidential: c.Confidential, Audience: c.Audience, TokenTTL: c.TokenTTL,
 		SecretPrefix: c.SecretPrefix, SecretHash: c.SecretHash, SecretRef: c.SecretRef,
+		Name: c.Name, BackchannelLogoutURI: c.BackchannelLogoutURI, DocumentURL: c.DocumentURL,
+		Upstream: c.Upstream,
 	}
+	if c.Document != nil {
+		out.Document = *c.Document
+	}
+	return out
 }
 
 // Empty reports whether the document would change nothing, which is what a

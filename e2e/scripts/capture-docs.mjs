@@ -874,6 +874,13 @@ async function seedOidc(page) {
   }
   await api.put(`${ADMIN}/api/routes/wiki`, { data: WIKI });
 }
+// The first upstream that has no client yet, chosen in the assistant's list.
+const pickFreeUpstream = async (page) => {
+  await page.getByRole('button', { name: 'Show the upstreams of the routes' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('mat-option:not(.mdc-list-item--disabled)').first().click();
+  await page.waitForTimeout(400);
+};
 const openOidcDrawer = async (page) => {
   await page.getByRole('button', { name: 'OIDC / JWT' }).first().click();
   await page.waitForTimeout(1200);
@@ -1364,14 +1371,27 @@ const SHOTS = [
   // The OIDC / JWT drawer down to its clients, one of each kind of secret.
   { file: 'oidc-clients', path: '/infra/routes', prepare: seedOidc, settle: 1600, act: openOidcDrawer },
   {
-    // A new client: its secret drawn in the form, to copy before saving.
+    // A new client: the application it is, chosen among the upstreams the
+    // routes forward to, and its secret drawn in the form to copy.
     file: 'oidc-client', path: '/infra/routes', settle: 1600,
     act: async (page) => {
       await openOidcDrawer(page);
       await page.getByRole('button', { name: 'New client' }).first().click();
       await page.waitForTimeout(800);
-      await page.locator('mat-dialog-container input').first().fill('reports');
-      await page.waitForTimeout(400);
+      await pickFreeUpstream(page);
+    },
+  },
+  {
+    // Then the routes of that application, those that forward nothing yet
+    // ticked to sign their users in through the client.
+    file: 'oidc-client-routes', path: '/infra/routes', settle: 1600,
+    act: async (page) => {
+      await openOidcDrawer(page);
+      await page.getByRole('button', { name: 'New client' }).first().click();
+      await page.waitForTimeout(800);
+      await pickFreeUpstream(page);
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.waitForTimeout(600);
     },
   },
   {

@@ -330,6 +330,7 @@ func (s *Store) listTenants(ctx context.Context, query string, args ...any) ([]T
 // DeleteTenant removes a tenant (memberships cascade) and reports whether it
 // existed.
 func (s *Store) DeleteTenant(ctx context.Context, id string) (bool, error) {
+	s.queueOIDCLogouts(ctx, OIDCLogoutTenant, false, `tenant_id = ?`, id)
 	gone := false
 	err := s.inTx(ctx, "delete tenant "+id, func(tx *transaction) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM tenants WHERE id = ?`, id)

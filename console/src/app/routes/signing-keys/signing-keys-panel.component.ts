@@ -184,13 +184,29 @@ export class SigningKeysPanelComponent {
     });
   }
 
-  protected async editClient(c?: OIDCClient): Promise<void> {
+  // connect: a new client read from the document its application publishes.
+  protected async editClient(c?: OIDCClient, connect = false): Promise<void> {
     const { editOidcClient } = await import('./oidc-client-dialog.component');
     const saved = await editOidcClient(this.dialog, {
       client: c,
-      taken: this.clients().map((x) => x.id),
+      clients: this.clients(),
+      connect,
     });
     if (saved) this.reloadClients();
+  }
+
+  // A connected client's document, read again.
+  protected refreshClient(c: OIDCClient): void {
+    this.api.refreshOidcClient(c.id).subscribe({
+      next: () => {
+        this.reloadClients();
+        this.snack.open($localize`:@@Client_document_read_again:Document read again`, undefined, { duration: 2500 });
+      },
+      error: (e: HttpErrorResponse) => {
+        this.reloadClients();
+        this.fail(e);
+      },
+    });
   }
 
   // A new secret is the editor opened on one freshly drawn: copied there,
@@ -199,7 +215,7 @@ export class SigningKeysPanelComponent {
     const { editOidcClient } = await import('./oidc-client-dialog.component');
     const saved = await editOidcClient(this.dialog, {
       client: c,
-      taken: this.clients().map((x) => x.id),
+      clients: this.clients(),
       redraw: true,
     });
     if (saved) this.reloadClients();

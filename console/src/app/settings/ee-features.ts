@@ -38,6 +38,18 @@ export const EE_FEATURES: Record<string, EeFeatureCopy> = {
     where: '/infra/routes',
     whereLabel: $localize`:@@Routes:Routes`,
   },
+  'SAUTH-06': {
+    label: $localize`:@@EE_SAUTH_06:Connected OIDC clients`,
+    what: $localize`:@@EE_SAUTH_06_what:Declare a client for the application behind an upstream, or read it from the document the application publishes.`,
+    where: '/infra/routes',
+    whereLabel: $localize`:@@Routes:Routes`,
+  },
+  'SAUTH-07': {
+    label: $localize`:@@EE_SAUTH_07:Back-channel logout`,
+    what: $localize`:@@EE_SAUTH_07_what:Applications are told when a person's session ends, or when their rights change.`,
+    where: '/infra/routes',
+    whereLabel: $localize`:@@Routes:Routes`,
+  },
   'RBAC-10': {
     label: $localize`:@@EE_RBAC_10:Group rules`,
     what: $localize`:@@EE_RBAC_10_what:Place users in groups automatically, from what their directory says about them.`,

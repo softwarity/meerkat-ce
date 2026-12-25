@@ -9,11 +9,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/softwarity/meerkat/internal/discovery"
 	"github.com/softwarity/meerkat/internal/edition"
+	"github.com/softwarity/meerkat/internal/gateway"
 	"github.com/softwarity/meerkat/internal/oidcprovider"
 	"github.com/softwarity/meerkat/internal/store"
 )
@@ -43,6 +46,177 @@ func (a *API) registerOIDC(mux Mux) {
 	mux.Handle("DELETE /api/oidc/clients/{id}", a.infraAdmin(a.deleteOIDCClient))
 	// A sign-in tried on someone's behalf: what the application would get.
 	mux.Handle("POST /api/oidc/clients/{id}/try", a.infraAdmin(a.postOIDCTry))
+	// A client read from the document its application publishes: read it and
+	// show what it says, which writes nothing; read it again for a client
+	// that was connected from one.
+	mux.Handle("POST /api/oidc/document", a.infraAdmin(a.postOIDCDocument))
+	mux.Handle("POST /api/oidc/clients/{id}/refresh", a.infraAdmin(a.postOIDCRefresh))
+}
+
+// oidcDocumentIn is the address of a client's document.
+type oidcDocumentIn struct {
+	URL string `json:"url"`
+}
+
+// oidcDocumentRead is what reading a document answers before anything is
+// declared: what it says, the route it was read through when the gateway
+// serves it, and what the application is to be configured with in return.
+type oidcDocumentRead struct {
+	URL      string             `json:"url"`
+	Document store.OIDCDocument `json:"document"`
+	// Route is the route serving the document, "" when it was read over the
+	// network: the application is then not behind this gateway.
+	Route string `json:"route"`
+	// Issuer and Discovery are what the application reads the provider at.
+	Issuer    string `json:"issuer"`
+	Discovery string `json:"discovery"`
+	// Known says a client is already connected from this address.
+	Known bool `json:"known"`
+}
+
+func (a *API) postOIDCDocument(w http.ResponseWriter, r *http.Request, _ store.User) {
+	var in oidcDocumentIn
+	if err := decodeStrict(r, &in); err != nil {
+		writeErr(w, bodyStatus(err), "malformed request: "+err.Error()+` - send {"url": "https://..."}`)
+		return
+	}
+	out, err := a.readOIDCDocument(r.Context(), in.URL)
+	if err != nil {
+		a.writeOIDCErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// readOIDCDocument reads a client's document and declares nothing.
+func (a *API) readOIDCDocument(ctx context.Context, address string) (oidcDocumentRead, error) {
+	if err := edition.Require(oidcEdition); err != nil {
+		return oidcDocumentRead{}, invalidErr(err)
+	}
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return oidcDocumentRead{}, invalidErr(errors.New("the address of the document: pass url, " +
+			"as https://app.example.com/oauth-client.json"))
+	}
+	doc, err := a.OIDC.ReadDocument(ctx, address)
+	if err != nil {
+		return oidcDocumentRead{}, invalidErr(err)
+	}
+	out := oidcDocumentRead{URL: address, Document: doc}
+	if a.router != nil {
+		_, out.Route, _ = a.router.RouteServing(address)
+		out.Issuer = a.router.Issuer()
+		if strings.HasPrefix(out.Issuer, "http") {
+			out.Discovery = strings.TrimRight(out.Issuer, "/") + oidcprovider.DiscoveryPath
+		}
+	}
+	if _, err := a.st.GetOIDCClient(ctx, doc.ClientID); err == nil {
+		out.Known = true
+	}
+	return out, nil
+}
+
+func (a *API) postOIDCRefresh(w http.ResponseWriter, r *http.Request, actor store.User) {
+	out, err := a.refreshOIDCClient(r.Context(), actor, r.PathValue("id"))
+	if err != nil {
+		a.writeOIDCErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// refreshOIDCClient reads a connected client's document again and keeps what
+// it says now. A reading that fails changes nothing but the note of why: the
+// last good one goes on being honoured, since an application that is down for
+// a minute has not stopped being itself.
+func (a *API) refreshOIDCClient(ctx context.Context, actor store.User, id string) (oidcClientView, error) {
+	if err := edition.Require(oidcEdition); err != nil {
+		return oidcClientView{}, invalidErr(err)
+	}
+	old, err := a.st.GetOIDCClient(ctx, id)
+	if err != nil {
+		return oidcClientView{}, err
+	}
+	if !old.Connected() {
+		return oidcClientView{}, invalidErr(fmt.Errorf("client %q was declared by hand: there is no document "+
+			"to read again. Edit it instead", id))
+	}
+	c := old
+	doc, err := a.OIDC.ReadDocument(ctx, old.DocumentURL)
+	if err == nil {
+		// Who the client is, and how it proves itself, are what it was
+		// connected as: a document that changes either is another client.
+		switch {
+		case doc.ClientID != old.ID:
+			err = fmt.Errorf("the document at %s now names another client (%q): connect that one, "+
+				"and delete this one", old.DocumentURL, doc.ClientID)
+		case (doc.TokenEndpointAuthMethod != "none") != old.Confidential:
+			err = fmt.Errorf("the document at %s now asks for token_endpoint_auth_method %q: a client does not "+
+				"start or stop keeping a secret. Connect it again, and delete this one",
+				old.DocumentURL, doc.TokenEndpointAuthMethod)
+		}
+	}
+	if err != nil {
+		c.DocumentError = err.Error()
+	} else {
+		c.Document, c.DocumentError, c.DocumentReadAt = doc, "", time.Now().Unix()
+	}
+	saved, serr := a.st.UpdateOIDCClient(ctx, c)
+	if serr != nil {
+		return oidcClientView{}, serr
+	}
+	// Written to the trail only when something moved: an hourly reading that
+	// finds the same document is not an event.
+	if !reflect.DeepEqual(old.Document, saved.Document) || old.DocumentError != saved.DocumentError {
+		a.auditUpdate(ctx, actor, "oidc.client.refresh", "oidc-client", saved.ID, oidcClientLabel(saved), "", old, saved)
+	}
+	if err != nil {
+		return oidcClientView{}, invalidErr(fmt.Errorf("%w. The client keeps what was read before", err))
+	}
+	return a.oidcView(ctx, saved)
+}
+
+// RefreshOIDCDocuments reads again the document of every connected client
+// whose last reading is older than olderThan: the periodic upkeep, run by one
+// node. An application that changes its document is followed within the hour
+// without anybody pressing Refresh.
+func (a *API) RefreshOIDCDocuments(ctx context.Context, olderThan time.Duration) {
+	if edition.Require(oidcEdition) != nil || a.OIDC == nil {
+		return
+	}
+	clients, err := a.st.ListOIDCClients(ctx)
+	if err != nil {
+		slog.Warn("OIDC client documents not read again", "err", err)
+		return
+	}
+	limit := time.Now().Add(-olderThan).Unix()
+	for _, c := range clients {
+		if !c.Connected() || c.DocumentReadAt > limit {
+			continue
+		}
+		// A reading that fails leaves the date of the last good one: tried
+		// again at the same pace, not every minute.
+		if tried, ok := a.oidcDocTried.Load(c.ID); ok && tried.(int64) > limit {
+			continue
+		}
+		a.oidcDocTried.Store(c.ID, time.Now().Unix())
+		if _, err := a.refreshOIDCClient(ctx, store.User{}, c.ID); err != nil {
+			slog.Info("OIDC client document not read again", "client", c.ID, "why", err.Error())
+		}
+	}
+}
+
+// ForgetOIDCDocumentTries makes the periodic reading try every connected
+// client again at its next turn, whatever it tried lately.
+func (a *API) ForgetOIDCDocumentTries() { a.oidcDocTried.Clear() }
+
+// oidcClientLabel is how a client is named in the trail: what it calls
+// itself, or its id.
+func oidcClientLabel(c store.OIDCClient) string {
+	if c.Name != "" {
+		return c.Name
+	}
+	return c.ID
 }
 
 // oidcTryIn is who a sign-in is tried for: an account, by id or username,
@@ -109,10 +283,13 @@ func (a *API) tryOIDCSignIn(ctx context.Context, clientID string, in oidcTryIn) 
 	return trial, nil
 }
 
-// oidcRouteRef is a route that signs people into a client.
+// oidcRouteRef is a route that names a client: one that signs people into it
+// (mechanism oidc), or one that forwards a JWT and has it told when a session
+// ends.
 type oidcRouteRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Mechanism string `json:"mechanism"`
 }
 
 // oidcClientView is a client as the console sees it: never its secret's hash,
@@ -129,6 +306,9 @@ type oidcClientView struct {
 	Routes          []oidcRouteRef `json:"routes"`
 	AcceptedUnder   []string       `json:"acceptedUnder"`
 	WholeHostRoutes []string       `json:"wholeHostRoutes"`
+	// RedirectsOutside are the redirect addresses of the client's document
+	// that no route bound to it serves: a sign-in returning there is refused.
+	RedirectsOutside []string `json:"redirectsOutside"`
 }
 
 // oidcClientIssued is what declaring a client or drawing its secret answers:
@@ -138,6 +318,11 @@ type oidcClientView struct {
 type oidcClientIssued struct {
 	Client oidcClientView `json:"client"`
 	Secret string         `json:"secret,omitempty"`
+	// SwitchedRoutes are the routes turned to the oidc mechanism with the
+	// declaration, by name; NotSwitched those asked for that were not, each
+	// with why.
+	SwitchedRoutes []string `json:"switchedRoutes,omitempty"`
+	NotSwitched    []string `json:"notSwitched,omitempty"`
 }
 
 // oidcClientIn is what a write accepts. Confidential is a pointer because its
@@ -167,8 +352,28 @@ type oidcClientIn struct {
 	UpdatedAt    int64           `json:"updatedAt"`
 	Routes       json.RawMessage `json:"routes"`
 	// Read-only, derived from the routes.
-	AcceptedUnder   json.RawMessage `json:"acceptedUnder"`
-	WholeHostRoutes json.RawMessage `json:"wholeHostRoutes"`
+	AcceptedUnder    json.RawMessage `json:"acceptedUnder"`
+	WholeHostRoutes  json.RawMessage `json:"wholeHostRoutes"`
+	RedirectsOutside json.RawMessage `json:"redirectsOutside"`
+	// Upstream is the application the client is: where its routes forward
+	// to. One client an upstream.
+	Upstream string `json:"upstream"`
+	// SignInRoutes, on a creation, are the routes of that upstream to turn
+	// to the oidc mechanism at once: those that forward nothing yet. A route
+	// that already forwards something keeps it unless named here.
+	SignInRoutes []string `json:"signInRoutes"`
+	// Name is what the application is called, beside its id.
+	Name string `json:"name"`
+	// BackchannelLogoutURI is where the application is told that a session
+	// ended. For a client read from a document it is the document's.
+	BackchannelLogoutURI string `json:"backchannelLogoutUri"`
+	// DocumentURL, on a creation, connects the client from the document at
+	// that address: it is then the client id, and what the document says is
+	// read, not passed. The rest is the view's, accepted and ignored.
+	DocumentURL    string          `json:"documentUrl"`
+	Document       json.RawMessage `json:"document"`
+	DocumentReadAt int64           `json:"documentReadAt"`
+	DocumentError  string          `json:"documentError"`
 }
 
 // errOIDCClientNotFound and oidcInUse are the two refusals that are not the
@@ -189,8 +394,9 @@ func (a *API) oidcViews(ctx context.Context, clients []store.OIDCClient) ([]oidc
 	}
 	bound := map[string][]oidcRouteRef{}
 	for _, r := range routes {
-		if r.Identity != nil && r.Identity.Mechanism == store.IdentityOIDC {
-			bound[r.Identity.Client] = append(bound[r.Identity.Client], oidcRouteRef{ID: r.ID, Name: r.Name})
+		if r.Identity != nil && r.Identity.Client != "" {
+			bound[r.Identity.Client] = append(bound[r.Identity.Client],
+				oidcRouteRef{ID: r.ID, Name: r.Name, Mechanism: r.Identity.Mechanism})
 		}
 	}
 	out := make([]oidcClientView, 0, len(clients))
@@ -199,13 +405,20 @@ func (a *API) oidcViews(ctx context.Context, clients []store.OIDCClient) ([]oidc
 		if refs == nil {
 			refs = []oidcRouteRef{}
 		}
-		view := oidcClientView{OIDCClient: c, Routes: refs, AcceptedUnder: []string{}, WholeHostRoutes: []string{}}
-		for _, ret := range oidcprovider.Returns(a.router, c.ID) {
+		view := oidcClientView{OIDCClient: c, Routes: refs, AcceptedUnder: []string{}, WholeHostRoutes: []string{},
+			RedirectsOutside: []string{}}
+		returns := oidcprovider.Returns(a.router, c.ID)
+		for _, ret := range returns {
 			if p := ret.String(); !slices.Contains(view.AcceptedUnder, p) {
 				view.AcceptedUnder = append(view.AcceptedUnder, p)
 			}
 			if ret.WholeHost() && !slices.Contains(view.WholeHostRoutes, ret.Route) {
 				view.WholeHostRoutes = append(view.WholeHostRoutes, ret.Route)
+			}
+		}
+		for _, u := range c.Document.RedirectURIs {
+			if !gateway.OIDCReturnAccepts(returns, u) {
+				view.RedirectsOutside = append(view.RedirectsOutside, u)
 			}
 		}
 		out = append(out, view)
@@ -374,6 +587,38 @@ func (a *API) createOIDCClient(ctx context.Context, actor store.User, in oidcCli
 	c := store.OIDCClient{
 		ID: in.ID, Confidential: in.Confidential == nil || *in.Confidential,
 		Audience: in.Audience, TokenTTL: in.TokenTTL,
+		Name: in.Name, BackchannelLogoutURI: in.BackchannelLogoutURI, Upstream: in.Upstream,
+	}
+	if address := strings.TrimSpace(in.DocumentURL); address != "" {
+		// Connected from the document the application publishes: the client
+		// is called what the document calls it, says of itself what the
+		// document says, and keeps a secret only if the document asks for
+		// one.
+		doc, err := a.OIDC.ReadDocument(ctx, address)
+		if err != nil {
+			return oidcClientIssued{}, invalidErr(err)
+		}
+		if in.ID != "" && in.ID != doc.ClientID {
+			return oidcClientIssued{}, invalidErr(fmt.Errorf("client id %q is not allowed with a document: "+
+				"the client is called what its document calls it, %q. Leave id out", in.ID, doc.ClientID))
+		}
+		secretive := doc.TokenEndpointAuthMethod != "none"
+		if !secretive && (in.Secret != "" || strings.TrimSpace(in.SecretRef) != "") {
+			return oidcClientIssued{}, invalidErr(fmt.Errorf("client %q keeps no secret: its document says "+
+				"token_endpoint_auth_method none, so it proves itself with PKCE", doc.ClientID))
+		}
+		c.ID, c.DocumentURL, c.Confidential = doc.ClientID, address, secretive
+		c.Document, c.DocumentReadAt = doc, time.Now().Unix()
+	}
+	// Not typed: a client is called after the application it is, the host of
+	// its upstream. An id passed all the same is kept - an application that
+	// imposes its own.
+	if strings.TrimSpace(c.ID) == "" && c.DocumentURL == "" {
+		if c.ID = store.OIDCClientIDOf(c.Upstream); c.ID == "" {
+			return oidcClientIssued{}, invalidErr(fmt.Errorf("upstream %q gives the client no name: a client "+
+				"is called by the host of its upstream, and this one is an address, a reference or too long. "+
+				"Pass id", c.Upstream))
+		}
 	}
 	var secret string
 	in.SecretRef = strings.TrimSpace(in.SecretRef)
@@ -417,12 +662,63 @@ func (a *API) createOIDCClient(ctx context.Context, actor store.User, in oidcCli
 	if saved.SecretRef != "" {
 		kind += ", secret read from the Secret " + saved.SecretRef
 	}
-	a.auditEvent(ctx, actor, "oidc.client.create", "oidc-client", saved.ID, saved.ID, "", kind)
+	if saved.Connected() {
+		kind += ", read from its document"
+	}
+	if saved.BackchannelLogoutURI != "" {
+		kind += ", told of sign-outs at " + saved.BackchannelLogoutURI
+	}
+	a.auditEvent(ctx, actor, "oidc.client.create", "oidc-client", saved.ID, oidcClientLabel(saved), "", kind)
+	// The routes of the application chosen to sign people in through it.
+	// The client is declared: a route that cannot be turned is said, and
+	// stays what it was.
+	switched, notSwitched := a.signInThrough(ctx, actor, saved, in.SignInRoutes)
+	// A route's client is read from its upstream: the routes there now have
+	// one, which the router learns by loading them again.
+	if a.router != nil {
+		if err := a.reloadRouting(ctx); err != nil {
+			slog.Warn("routes not reloaded after an OIDC client was declared", "client", saved.ID, "err", err)
+		}
+	}
 	view, err := a.oidcView(ctx, saved)
 	if err != nil {
 		return oidcClientIssued{}, err
 	}
-	return oidcClientIssued{Client: view, Secret: secret}, nil
+	return oidcClientIssued{Client: view, Secret: secret, SwitchedRoutes: switched, NotSwitched: notSwitched}, nil
+}
+
+// signInThrough turns the named routes of a client's upstream to the oidc
+// mechanism: people are signed into the application through the gateway.
+// What a route already forwards is kept as what the tokens carry; a route
+// that forwarded nothing sends the three claims an application expects.
+func (a *API) signInThrough(ctx context.Context, actor store.User, c store.OIDCClient, ids []string) (switched, refused []string) {
+	switched, refused = []string{}, []string{}
+	for _, id := range ids {
+		route, err := a.st.GetRoute(ctx, id)
+		if err != nil {
+			refused = append(refused, fmt.Sprintf("%s: no such route", id))
+			continue
+		}
+		if c.Upstream == "" || store.NormalizeUpstream(route.Upstream) != c.Upstream {
+			refused = append(refused, fmt.Sprintf("%s: it does not forward to %s, the client's upstream", route.Name, c.Upstream))
+			continue
+		}
+		next := store.IdentityForward{Mechanism: store.IdentityOIDC}
+		if route.Identity != nil {
+			next.Attributes, next.Fixed = route.Identity.Attributes, route.Identity.Fixed
+		}
+		if len(next.Attributes) == 0 {
+			next.Attributes = []store.IdentityAttr{
+				{Field: "username", As: "preferred_username"}, {Field: "fullname", As: "name"}, {Field: "email"}}
+		}
+		route.Identity = &next
+		if _, err := a.saveRoute(ctx, actor, route); err != nil {
+			refused = append(refused, fmt.Sprintf("%s: %s", route.Name, err.Error()))
+			continue
+		}
+		switched = append(switched, route.Name)
+	}
+	return switched, refused
 }
 
 // checkNoRedirectURIs refuses a client that names return addresses. An
@@ -481,11 +777,43 @@ func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcCli
 	if passed("tokenTtl") {
 		c.TokenTTL = in.TokenTTL
 	}
+	if passed("upstream") {
+		c.Upstream = in.Upstream
+	}
+	if old.Connected() {
+		// What the document says is the document's: said rather than
+		// dropped when somebody passes another value.
+		if in.Confidential != nil && *in.Confidential != old.Confidential {
+			return oidcClientView{}, invalidErr(fmt.Errorf("client %q is read from its document, which says "+
+				"whether it keeps a secret (token_endpoint_auth_method %q)", in.ID, old.Document.TokenEndpointAuthMethod))
+		}
+		if given != nil && (passed("name") || passed("backchannelLogoutUri")) {
+			return oidcClientView{}, invalidErr(fmt.Errorf("client %q is read from its document: its name and "+
+				"its back-channel logout address are the document's. Change the document, then read it again "+
+				"(POST /api/oidc/clients/{id}/refresh)", in.ID))
+		}
+	} else {
+		if passed("name") {
+			c.Name = in.Name
+		}
+		if passed("backchannelLogoutUri") {
+			c.BackchannelLogoutURI = in.BackchannelLogoutURI
+		}
+	}
+	if d := strings.TrimSpace(in.DocumentURL); d != "" && d != old.DocumentURL {
+		return oidcClientView{}, invalidErr(fmt.Errorf("an edit does not connect client %q to a document: "+
+			"a client read from one is called by its address. Connect a new client instead", in.ID))
+	}
 	saved, err := a.st.UpdateOIDCClient(ctx, c)
 	if err != nil {
 		return oidcClientView{}, err
 	}
-	a.auditUpdate(ctx, actor, "oidc.client.update", "oidc-client", saved.ID, saved.ID, "", old, saved)
+	a.auditUpdate(ctx, actor, "oidc.client.update", "oidc-client", saved.ID, oidcClientLabel(saved), "", old, saved)
+	if a.router != nil && saved.Upstream != old.Upstream {
+		if err := a.reloadRouting(ctx); err != nil {
+			slog.Warn("routes not reloaded after an OIDC client changed upstream", "client", saved.ID, "err", err)
+		}
+	}
 	return a.oidcView(ctx, saved)
 }
 
@@ -566,45 +894,39 @@ func (a *API) dropOIDCClient(ctx context.Context, actor store.User, id string) e
 	if err != nil {
 		return err
 	}
-	if len(routes) > 0 {
-		names := make([]string, 0, len(routes))
-		for _, r := range routes {
+	// Only the routes that sign people in need it: one that forwards a JWT
+	// goes on forwarding it, and simply has nobody left to tell.
+	names := []string{}
+	for _, r := range routes {
+		if r.Identity != nil && r.Identity.Mechanism == store.IdentityOIDC {
 			names = append(names, r.Name)
 		}
-		return oidcInUse{fmt.Sprintf("OIDC client %q is still used by the route(s) %s: "+
-			"give them another client or another mechanism first", id, strings.Join(names, ", "))}
+	}
+	if len(names) > 0 {
+		return oidcInUse{fmt.Sprintf("OIDC client %q still signs people in for the route(s) %s: "+
+			"give them another mechanism first (Auth forward)", id, strings.Join(names, ", "))}
 	}
 	if err := a.st.DeleteOIDCClient(ctx, id); err != nil {
 		return err
 	}
 	a.auditEvent(ctx, actor, "oidc.client.delete", "oidc-client", id, id, "", "")
+	if a.router != nil && len(routes) > 0 {
+		if err := a.reloadRouting(ctx); err != nil {
+			slog.Warn("routes not reloaded after an OIDC client was deleted", "client", id, "err", err)
+		}
+	}
 	return nil
 }
 
 // knownOIDCClient refuses a route naming a client this gateway has not
 // declared. Asked where there is a store (validateRoute), since the engine's
 // own validation is a pure function on a route.
-func (a *API) knownOIDCClient(ctx context.Context, r store.Route) error {
+func (a *API) knownOIDCClient(_ context.Context, r store.Route) error {
 	id := r.Identity
-	if id == nil || id.Mechanism != store.IdentityOIDC {
+	if id == nil || id.Mechanism != store.IdentityOIDC || id.Client != "" {
 		return nil
 	}
-	if _, err := a.st.GetOIDCClient(ctx, id.Client); err == nil {
-		return nil
-	} else if !errors.Is(err, store.ErrNoOIDCClient) {
-		return err
-	}
-	clients, err := a.st.ListOIDCClients(ctx)
-	if err != nil {
-		return err
-	}
-	ids := make([]string, 0, len(clients))
-	for _, c := range clients {
-		ids = append(ids, c.ID)
-	}
-	declared := "none yet - declare one in OIDC / JWT"
-	if len(ids) > 0 {
-		declared = strings.Join(ids, ", ")
-	}
-	return fmt.Errorf("OIDC client %q is not declared on this gateway: declared clients are %s", id.Client, declared)
+	return fmt.Errorf("no OIDC client is declared for the upstream of this route (%s): declare one for it "+
+		"in OIDC / JWT, or connect it from the document the application publishes, then choose the oidc "+
+		"mechanism", r.Upstream)
 }

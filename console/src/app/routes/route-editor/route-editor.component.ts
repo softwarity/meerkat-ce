@@ -14,6 +14,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { humanIso, withCurrent } from "../../shared/iso-duration";
+import { normalUpstream } from "../../shared/upstream";
 import {
   FormField,
   type ValidationError,
@@ -1101,33 +1102,40 @@ export class RouteEditorComponent {
 
   // OIDC: the application signs in through Meerkat.
 
-  // The clients a route may sign in as. Read only once OIDC is picked: every
-  // other route has no use for the list.
+  // The OIDC clients, to find the one of this route's upstream. Read only
+  // where a client means something: a route that signs people in, or one
+  // that forwards a token and has the client told when a session ends.
   private readonly oidcRes = httpResource<OIDCClient[]>(() =>
-    this.draft().identityMechanism === "oidc" ? "/api/oidc/clients" : undefined,
+    ["oidc", "jwt", "signed-jwt"].includes(this.draft().identityMechanism)
+      ? "/api/oidc/clients"
+      : undefined,
   );
   protected readonly oidcClients = computed(() => this.oidcRes.value() ?? []);
-  // The route names a client the list does not have (deleted, or not loaded
-  // yet): offered anyway, so the select shows what is stored.
-  protected readonly oidcClientUnlisted = computed(() => {
-    const id = this.draft().identityClient;
-    return !!id && !this.oidcClients().some((c) => c.id === id);
+  // A route does not choose its client: it is the application behind its
+  // upstream, one client an upstream.
+  protected readonly upstreamClient = computed(() => {
+    const u = normalUpstream(this.draft().upstream);
+    return u
+      ? this.oidcClients().find((c) => normalUpstream(c.upstream) === u)
+      : undefined;
   });
   // The provider is Enterprise: on the community image the block says so.
   protected readonly enterprise = computed(() => this.me.enterprise());
 
-  // The same editor as the OIDC / JWT drawer's, and the new client chosen at
-  // once: it was made for this route.
-  protected async newOidcClient(): Promise<void> {
+  // The same assistant as the OIDC / JWT drawer's, opened on this route's
+  // upstream: the client declared there is this route's at once. connect
+  // reads it from the document the application publishes.
+  protected async newOidcClient(connect = false): Promise<void> {
     const { editOidcClient } = await import(
       "../signing-keys/oidc-client-dialog.component"
     );
     const saved = await editOidcClient(this.dialog, {
-      taken: this.oidcClients().map((c) => c.id),
+      clients: this.oidcClients(),
+      upstream: this.draft().upstream,
+      connect,
     });
     if (!saved) return;
     this.oidcRes.reload();
-    this.draft.update((d) => ({ ...d, identityClient: saved.id }));
   }
 
   protected addFixed(): void {
@@ -1176,14 +1184,9 @@ export class RouteEditorComponent {
   private oidcProblems(): string[] {
     const d = this.draft();
     if (d.identityMechanism !== "oidc") return [];
-    if (!d.identityClient) return [$localize`:@@Gap_oidc_client:an OIDC client`];
-    if (
-      this.oidcRes.hasValue() &&
-      !this.oidcClients().some((c) => c.id === d.identityClient)
-    ) {
-      return [
-        $localize`:@@Gap_oidc_client_gone:the OIDC client ${d.identityClient}:client: no longer exists`,
-      ];
+    // Asked once the list is read: before, nothing is known to be missing.
+    if (this.oidcRes.hasValue() && !this.upstreamClient()) {
+      return [$localize`:@@Gap_oidc_client_upstream:an OIDC client for this upstream`];
     }
     return [];
   }
@@ -2714,7 +2717,7 @@ export class RouteEditorComponent {
     if (fixed.length) identity.fixed = fixed;
     // OIDC carries its client, and nothing of the token settings above: the
     // client holds the lifetime, the provider the keys.
-    if (d.identityMechanism === "oidc") identity.client = d.identityClient;
+    // No client is written: it is the one of the route's upstream.
     return identity;
   }
 

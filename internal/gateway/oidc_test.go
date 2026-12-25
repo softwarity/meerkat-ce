@@ -37,7 +37,7 @@ func TestValidateOIDCIdentity(t *testing.T) {
 		route store.Route
 		want  string
 	}{
-		{"no client", mk("", ""), "needs a client"},
+		{"no client", mk("", ""), "needs an OIDC client on this route's upstream"},
 		{"bad claim name", mk("app", "", store.FixedValue{Name: "a b", Value: "x"}), "letters, digits"},
 		{"bad as", mk("app", "a b"), "letters, digits"},
 		{"twice", mk("app", "", store.FixedValue{Name: "x", Value: "1"}, store.FixedValue{Name: "x", Value: "2"}), "set twice"},
@@ -60,11 +60,15 @@ func TestValidateOIDCIdentity(t *testing.T) {
 			t.Errorf("reserved claim %q: %v", name, err)
 		}
 	}
-	// A client belongs to oidc, and an unknown mechanism names the four
-	// there are.
+	// A JWT route has a client too - the one told when a session ends -
+	// headers have none, and an unknown mechanism names the four there are.
 	jwt := store.Route{Upstream: "http://up", Identity: &store.IdentityForward{Mechanism: "jwt", Client: "app"}}
-	if err := Validate(jwt); err == nil || !strings.Contains(err.Error(), "belongs to the oidc mechanism") {
+	if err := Validate(jwt); err != nil {
 		t.Errorf("a jwt route with a client: %v", err)
+	}
+	headers := store.Route{Upstream: "http://up", Identity: &store.IdentityForward{Mechanism: "headers", Client: "app"}}
+	if err := Validate(headers); err == nil || !strings.Contains(err.Error(), "takes no client") {
+		t.Errorf("a headers route with a client: %v", err)
 	}
 	pigeon := store.Route{Upstream: "http://up", Identity: &store.IdentityForward{Mechanism: "pigeon"}}
 	if err := Validate(pigeon); err == nil || !strings.Contains(err.Error(), "headers, jwt, signed-jwt, oidc") {

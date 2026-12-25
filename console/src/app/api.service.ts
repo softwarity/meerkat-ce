@@ -580,9 +580,59 @@ export interface OIDCClient {
   tokenTtl?: string;
   createdAt?: number;
   updatedAt?: number;
-  routes?: { id: string; name: string }[];
+  // The routes of its upstream that use it: mechanism oidc signs people in,
+  // jwt or signed-jwt forwards a token and has the client told of sign-outs.
+  routes?: { id: string; name: string; mechanism?: string }[];
   acceptedUnder?: string[];
   wholeHostRoutes?: string[];
+  // What the application is called, beside its id.
+  name?: string;
+  // The application the client is: where its routes forward to. A route on
+  // this upstream is a route of this client; one client an upstream.
+  upstream?: string;
+  // Where the application is told that a session ended: a path on the
+  // upstream, or a whole address. Empty: it is told nothing.
+  backchannelLogoutUri?: string;
+  // A client connected from the document its application publishes: where
+  // the document is read, what it says, when it was last read, and why the
+  // last reading failed.
+  documentUrl?: string;
+  document?: OIDCDocument;
+  documentReadAt?: number;
+  documentError?: string;
+  // The document's redirect addresses that no route of the client serves.
+  redirectsOutside?: string[];
+}
+
+// What a client's document says (store.OIDCDocument).
+export interface OIDCDocument {
+  clientId?: string;
+  clientName?: string;
+  redirectUris?: string[];
+  postLogoutRedirectUris?: string[];
+  backchannelLogoutUri?: string;
+  backchannelLogoutSessionRequired?: boolean;
+  tokenEndpointAuthMethod?: string;
+  grantTypes?: string[];
+  responseTypes?: string[];
+  scope?: string;
+}
+
+// A document read before anything is declared.
+export interface OIDCDocumentRead {
+  url: string;
+  document: OIDCDocument;
+  route?: string;
+  issuer?: string;
+  discovery?: string;
+  known?: boolean;
+}
+
+// What declaring a client is sent beyond the client itself.
+export interface OIDCClientCreate extends OIDCClient {
+  secret?: string;
+  // The routes of the upstream to turn to the oidc mechanism at once.
+  signInRoutes?: string[];
 }
 
 // A Secret the applications behind the routes read: the keys they read in
@@ -599,6 +649,10 @@ export interface OIDCSecretSource {
 export interface OIDCClientSecret {
   client: OIDCClient;
   secret?: string;
+  // Routes turned to the oidc mechanism with the declaration, and those
+  // asked for that were not, each with why.
+  switchedRoutes?: string[];
+  notSwitched?: string[];
 }
 
 // A sign-in tried for a person (oidcprovider.Trial): the route that lets them
@@ -3194,8 +3248,18 @@ export class ApiService {
 
   // secret is the application's own when it imposes one: kept as a hash, and
   // then not sent back. Absent, one is drawn and comes back this once.
-  createOidcClient(c: OIDCClient & { secret?: string }): Observable<OIDCClientSecret> {
+  createOidcClient(c: OIDCClientCreate): Observable<OIDCClientSecret> {
     return this.http.post<OIDCClientSecret>('/api/oidc/clients', c);
+  }
+
+  // The document an application publishes about itself, read and not kept.
+  readOidcDocument(url: string): Observable<OIDCDocumentRead> {
+    return this.http.post<OIDCDocumentRead>('/api/oidc/document', { url });
+  }
+
+  // A connected client's document, read again.
+  refreshOidcClient(id: string): Observable<OIDCClient> {
+    return this.http.post<OIDCClient>(`/api/oidc/clients/${encodeURIComponent(id)}/refresh`, null);
   }
 
   // The secret is untouched by an update: only regenerating changes it.

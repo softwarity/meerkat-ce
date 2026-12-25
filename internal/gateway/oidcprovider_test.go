@@ -51,8 +51,13 @@ func TestOIDCRoutesAreTheServedOnes(t *testing.T) {
 		Scope: vault.ScopeInfra, Value: "gold"}); err != nil {
 		t.Fatal(err)
 	}
+	for _, c := range []store.OIDCClient{{ID: "app", Upstream: "http://up"}, {ID: "else", Upstream: "http://elsewhere"}} {
+		if _, err := st.CreateOIDCClient(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
 	id := func(v string) *store.IdentityForward {
-		return &store.IdentityForward{Mechanism: store.IdentityOIDC, Client: "app",
+		return &store.IdentityForward{Mechanism: store.IdentityOIDC,
 			Fixed: []store.FixedValue{{Name: "level", Value: v}}}
 	}
 	paths := []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []string{"/a/**"}}}}
@@ -60,8 +65,8 @@ func TestOIDCRoutesAreTheServedOnes(t *testing.T) {
 		{ID: "second", Name: "second", Order: 2, Enabled: true, Upstream: "http://up", Predicates: paths, Identity: id("two")},
 		{ID: "first", Name: "first", Order: 1, Enabled: true, Upstream: "http://up", Predicates: paths, Identity: id("${level}")},
 		{ID: "off", Name: "off", Order: 3, Enabled: false, Upstream: "http://up", Predicates: paths, Identity: id("off")},
-		{ID: "other", Name: "other", Order: 4, Enabled: true, Upstream: "http://up", Predicates: paths,
-			Identity: &store.IdentityForward{Mechanism: store.IdentityOIDC, Client: "else"}},
+		{ID: "other", Name: "other", Order: 4, Enabled: true, Upstream: "http://elsewhere", Predicates: paths,
+			Identity: &store.IdentityForward{Mechanism: store.IdentityOIDC}},
 	} {
 		if err := st.SaveRoute(ctx, r); err != nil {
 			t.Fatal(err)

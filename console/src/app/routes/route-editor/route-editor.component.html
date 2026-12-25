@@ -876,28 +876,32 @@
             </p>
           }
           <h3 class="sub" i18n="@@OIDC_client">OIDC client</h3>
-          <div class="btn-row oidc-client-row">
-            <mat-form-field class="position-field" subscriptSizing="dynamic">
-              <mat-label i18n="@@Client">Client</mat-label>
-              <mat-select
-                [value]="draft().identityClient"
-                (selectionChange)="patch('identityClient', $event.value)"
-              >
-                @for (c of oidcClients(); track c.id) {
-                  <mat-option [value]="c.id">{{ c.id }}</mat-option>
-                }
-                <!-- A client named by the route but not in the list stays
-                     readable rather than leaving the select blank. -->
-                @if (oidcClientUnlisted()) {
-                  <mat-option [value]="draft().identityClient">{{ draft().identityClient }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            <button matButton="tonal" type="button" (click)="newOidcClient()">
-              <mat-icon>add</mat-icon>
-              <span i18n="@@New_client">New client</span>
-            </button>
-          </div>
+          <!-- Not chosen here: the client is the application behind this
+               route's upstream. Shown, and declared from here when there is
+               none yet. -->
+          @if (upstreamClient(); as c) {
+            <p class="section-hint id-hint">
+              <code>{{ c.id }}</code>
+              @if (c.name) {
+                <span> - {{ c.name }}</span>
+              }
+              <span i18n="@@Oidc_client_of_upstream"> - the client of this route's upstream.</span>
+            </p>
+          } @else {
+            <p class="section-hint id-hint" i18n="@@Oidc_no_client_for_upstream">
+              No client is declared for this route's upstream yet.
+            </p>
+            <div class="btn-row oidc-client-row">
+              <button matButton="tonal" type="button" (click)="newOidcClient()">
+                <mat-icon>add</mat-icon>
+                <span i18n="@@New_client">New client</span>
+              </button>
+              <button matButton="tonal" type="button" (click)="newOidcClient(true)">
+                <mat-icon>link</mat-icon>
+                <span i18n="@@Connect_client">Connect client</span>
+              </button>
+            </div>
+          }
 
           <!-- Read from Identity, not chosen here: the tokens say what a JWT
                of this route would, each fact under the name Identity gives it. -->
@@ -919,6 +923,15 @@
         }
 
         @if (draft().identityMechanism === 'jwt' || draft().identityMechanism === 'signed-jwt') {
+          @if (upstreamClient(); as c) {
+            <!-- The application behind this upstream is an OIDC client: it
+                 is told when the session of somebody this route forwarded
+                 ends, and the token names that session. -->
+            <p class="section-hint id-hint">
+              <ng-container i18n="@@Jwt_route_client_told">The OIDC client of this upstream is told when a session ends:</ng-container>
+              <code>{{ c.id }}</code>
+            </p>
+          }
           <!-- A token has a lifetime; headers have none, so the block is only
                drawn where there is a token to live. Explanation first, as for
                the algorithm above. -->

@@ -2,7 +2,7 @@
 title: Meerkat fournisseur OpenID
 section: Authentification
 order: 118
-summary: Laisser les applications servies derrière vos routes connecter leurs utilisateurs par Meerkat, comme avec n'importe quel fournisseur OpenID Connect - le client, la route, les claims, deux niveaux d'accès, les adresses et la déconnexion.
+summary: Laisser les applications servies derrière vos routes connecter leurs utilisateurs par Meerkat, comme avec n'importe quel fournisseur OpenID Connect - le client d'un upstream, la route, les claims, deux niveaux d'accès, les adresses, la déconnexion et le back-channel logout.
 ---
 
 # Meerkat fournisseur OpenID
@@ -38,9 +38,9 @@ Des recettes pour des applications courantes, une par mécanisme, sont dans
 ## Le chemin rapide
 
 1. Déclarez le nom public du plan applicatif dans **Infra > Domains & TLS**, onglet **Application** : il devient l'émetteur ([plus bas](#avant-tout-une-adresse-publique)).
-2. **Infra > Routes**, **OIDC / JWT**, **New client** : un **Client id** et l'origine de son secret ([Déclarer le client](#dclarer-le-client)).
-3. Ouvrez la route de l'application, **Auth forward**, mécanisme **OIDC (the service signs in through Meerkat)**, choisissez le client, dites dans sa section **Identity** ce que portent les jetons, et réglez qui peut se connecter dans sa section **Security** ([Y lier une route](#y-lier-une-route)).
-4. Donnez à l'application l'émetteur, l'identifiant du client et, pour un client confidentiel, le secret ([recettes](/docs/auth/connect-an-application)).
+2. **Infra > Routes**, **OIDC / JWT**, **New client** : l'**Upstream** de l'application et l'origine de son secret, puis les routes qui connectent par lui ([Déclarer le client](#dclarer-le-client)). Une application qui publie un document décrivant son client se lit plutôt avec **Connect client** ([Connecter un client depuis son document](#connecter-un-client-depuis-son-document)).
+3. Ouvrez la route de l'application, **Auth forward** : avec le mécanisme **OIDC (the service signs in through Meerkat)**, elle affiche le client de son upstream. Dites dans sa section **Identity** ce que portent les jetons, et réglez qui peut se connecter dans sa section **Security** ([Sur la route](#sur-la-route)).
+4. Copiez l'identifiant du client dans la liste **OIDC clients**, et donnez à l'application l'émetteur, l'identifiant du client et, pour un client confidentiel, le secret ([recettes](/docs/auth/connect-an-application)).
 5. Cliquez sur **Try a sign-in** sur la ligne du client, pour une personne : il montre la route qui la laisse entrer et les claims de ses jetons ([Essayer une connexion](#essayer-une-connexion)). Puis connectez-vous à l'application pour de vrai.
 
 ## Le déroulé d'une connexion
@@ -49,8 +49,9 @@ Des recettes pour des applications courantes, une par mécanisme, sont dans
    toujours : l'application n'y est pour rien.
 2. L'application envoie le navigateur vers l'endpoint **authorize** de Meerkat,
    avec son identifiant de client.
-3. Meerkat prend les routes liées à ce client, dans l'ordre du routage, et la
-   première dont la règle d'accès laisse entrer la personne décide. Il renvoie un
+3. Meerkat prend les routes de ce client - les routes de son upstream qui
+   utilisent le mécanisme OIDC - dans l'ordre du routage, et la première dont la
+   règle d'accès laisse entrer la personne décide. Il renvoie un
    code à l'application, à l'adresse qu'elle a demandée, pourvu que ses routes la
    servent. Pas de page, pas d'écran de consentement.
 4. L'application échange le code contre un **ID token**, un **access token** et un
@@ -104,20 +105,52 @@ l'émetteur interne ([Le JWT d'identité](/docs/auth/service-jwt#lmetteur)).
 
 ## Déclarer le client
 
+Un client est l'application derrière un **upstream** : l'adresse vers laquelle
+les routes de l'application transmettent, par exemple
+`http://billing.apps.svc:8080`. Un upstream a un seul client, et une route ne
+choisit pas son client : c'est celui de son upstream. Deux routes sur le même
+upstream partagent le client sans rien nommer
+([Deux niveaux d'accès](#deux-niveaux-daccs)).
+
 **Infra > Routes**, le bouton **OIDC / JWT** à côté de **Global**. Sous les clés,
-**OIDC clients**, puis **New client** :
+**OIDC clients**, puis **New client**. Un seul formulaire, puis une étape :
 
 | Champ | Ce qu'il décide |
 |---|---|
-| **Client id** | ce que l'application appelle son `client_id` : lettres minuscules, chiffres, `.`, `_` et `-`, 63 caractères au plus. Figé une fois le client créé |
+| **Upstream** | l'adresse vers laquelle les routes de l'application transmettent. Tapez-la, ou cliquez sur le chevron du champ pour choisir parmi les upstreams des routes existantes : un upstream qui a déjà un client y est grisé, avec le nom de ce client. Un upstream qu'aucune route n'utilise encore peut être tapé : une route créée dessus plus tard sera celle de ce client |
 | **Client secret** | d'où vient le secret, un choix parmi trois (ci-dessous) |
+| **Back-channel logout** | un chemin de l'application, par exemple `/backchannel-logout`, appelé sur son upstream quand une session se termine ([Back-channel logout](#back-channel-logout)). Une adresse entière est acceptée aussi. Vide, l'application n'est pas prévenue |
 | **Audience** | le `aud` des access tokens : le nom que l'application s'attend à y trouver. Vide, l'identifiant du client. Un texte de 255 caractères au plus, sans caractère de contrôle ; les espaces aux deux bouts sont retirés. Le `aud` de l'ID token est toujours l'identifiant du client |
 | **Token lifetime** | la durée de vie des ID tokens et des access tokens : 5 minutes par défaut, de 1 minute à 24 heures. Un refresh les renouvelle |
 
-Un client ne déclare aucune adresse de retour : les routes qui lui sont liées
-disent où vit l'application ([L'adresse de retour](#ladresse-de-retour)).
+Un client ne déclare aucune adresse de retour : ses routes disent où vit
+l'application ([L'adresse de retour](#ladresse-de-retour)).
 
-![Un nouveau client, son secret tiré par Meerkat dans le formulaire](img/console/oidc-client.webp)
+![Un nouveau client : son upstream et son secret dans le formulaire](img/console/oidc-client.webp)
+
+**Next** mène aux routes de cet upstream. Celles qui ne transmettent encore rien
+sont cochées : à **Create**, les routes cochées passent au mécanisme OIDC, et
+envoient par défaut `preferred_username`, `name` et `email`. Les autres gardent
+ce qu'elles transmettent ; elles peuvent être cochées aussi. Quand aucune route
+n'est sur cet upstream, la page le dit.
+
+![Les routes de l'upstream, celles qui ne transmettent encore rien cochées](img/console/oidc-client-routes.webp)
+
+### L'identifiant du client
+
+L'identifiant du client ne se tape pas : un client s'appelle par l'hôte de son
+upstream, `http://billing.apps.svc:8080` donne donc `billing.apps.svc`. Il se lit
+dans la liste **OIDC clients** une fois le client créé, avec un bouton de copie à
+côté : c'est là qu'on le copie pour la configuration de l'application. Une fois
+le client créé, son identifiant ne change plus.
+
+- Un upstream qui est une adresse IP ou une référence au coffre ne donne aucun
+  nom : un champ **Client id** apparaît alors pour en taper un - lettres
+  minuscules, chiffres, `.`, `_` et `-`, 63 caractères au plus.
+- Par l'API ou un agent, un `id` explicite peut toujours être donné.
+- Un client déclaré avant que les clients aient un upstream garde son
+  identifiant : au démarrage de la gateway, il a pris l'upstream de la route qui
+  le nommait.
 
 ### Le secret du client
 
@@ -169,13 +202,13 @@ qu'elle n'a pas le nouveau. Annuler le laisse fonctionner.
 
 ![Les clients sous les clés : un secret tiré par Meerkat, celui de l'application, et aucun](img/console/oidc-clients.webp)
 
-Chaque ligne de la liste nomme les routes qui utilisent le client ; un clic en
+Chaque ligne de la liste donne l'identifiant du client, avec son bouton de copie,
+et nomme les routes du client ; un clic en
 ouvre une sur sa section **Auth forward**. Une marque d'avertissement signale
 quand l'une d'elles couvre tout un hôte. L'icône de clé, présente pour un secret tiré
 par Meerkat ou quand il n'y en a pas encore, ouvre le client sur un **nouveau
 secret** tiré par Meerkat, en vigueur une fois enregistré ; un secret que donne
-l'application, ou un Secret où il est lu, se change par **Edit**. Un client qu'une route utilise
-encore ne se supprime pas, et le refus nomme les routes.
+l'application, ou un Secret où il est lu, se change par **Edit**. Un client ne se supprime pas tant qu'une route y connecte ses utilisateurs (mécanisme OIDC), et le refus nomme ces routes.
 
 Les clients voyagent dans une [configuration](/docs/console/configuration), le secret
 sous forme de son sha256 seulement (`secretHash`) : importé sur une autre gateway, un
@@ -184,11 +217,74 @@ sous forme de la référence (`secretRef`) : importé sur un autre cluster, il l
 Secret de ce cluster. Un client confidentiel importé sans lui n'a **pas encore
 de secret**, et sa ligne le dit : l'icône de clé tire le premier.
 
-## Y lier une route
+Dans un fichier de configuration, un client porte son `upstream`, et le
+`identity.client` d'une route est en lecture seule : il est déduit de l'upstream.
+Un document écrit avant est repris tel quel : un client sans upstream prend celui
+de la route qui le nommait.
 
-Dans l'éditeur de route, **Auth forward**, mécanisme **OIDC (the service signs in
-through Meerkat)**. Choisissez le **Client**, ou créez-le sur place avec **New
-client**.
+## Connecter un client depuis son document
+
+Certaines applications publient un document qui décrit leur client - un "OAuth
+Client ID Metadata Document", en JSON. **Connect client**, à côté de **New
+client**, le lit plutôt que de demander ce qu'il dit. Trois étapes :
+
+1. **Upstream** et **Client document path** : le chemin du document sur cet
+   upstream, par exemple `/oauth-client.json`. **Next** lit le document.
+2. Ce que dit le document est affiché, pas demandé (ci-dessous). Restent à
+   régler : le secret quand le document en demande un, **Audience** et **Token
+   lifetime**.
+3. Les routes de l'upstream, comme pour **New client**.
+
+| Dans le document | Ce qu'il donne |
+|---|---|
+| `client_id` | l'identifiant du client : le nom que l'application enverra |
+| `client_name` | le nom du client |
+| `token_endpoint_auth_method` | s'il garde un secret : `none`, `client_secret_basic` ou `client_secret_post`. Toute autre méthode est refusée par son nom, par exemple `private_key_jwt` |
+| `backchannel_logout_uri` | l'adresse où il est prévenu qu'une session s'est terminée ([Back-channel logout](#back-channel-logout)) |
+| `redirect_uris` | ses adresses de redirection, montrées seulement |
+
+Les adresses de redirection sont **montrées et n'autorisent rien** : un code ne
+repart que sous les routes du client ([L'adresse de retour](#ladresse-de-retour)).
+La liste signale celles qu'aucune route ne sert.
+
+Sont refusés, avec un message qui nomme la chose :
+
+- un document sans `client_id` ;
+- un type de grant autre que `authorization_code` et `refresh_token`, ou un type
+  de réponse autre que `code` ;
+- une adresse de redirection en `http` (hors `localhost`), avec un joker `*` ou
+  avec un fragment `#` ;
+- un document de plus de 64 Kio ;
+- une réponse qui n'est pas du JSON - une application qui répond sa page
+  d'accueil à n'importe quel chemin : le message dit de vérifier le chemin, ou
+  de déclarer le client à la main ;
+- un document qui renvoie la gateway vers un autre hôte.
+
+Le document est lu sur l'upstream, dans le cluster : la règle d'accès de la route
+n'est pas sur le chemin. Cette règle garde des personnes, pas la gateway.
+
+Un client connecté a un bouton dans la liste pour relire son document (**Read
+its document again**), et la gateway le relit toutes les heures. Une lecture qui
+échoue ne change rien : le client garde ce qui avait été lu, et la liste affiche
+pourquoi.
+
+Son nom, son adresse de back-channel logout et le fait de garder un secret sont
+ceux du document : on change le document, pas le client.
+
+## Sur la route
+
+Dans l'éditeur de route, **Auth forward**, le mécanisme **OIDC (the service signs
+in through Meerkat)** connecte les utilisateurs de la route par le client de son
+upstream. La section **OIDC client** affiche ce client. Quand l'upstream n'en a
+pas, elle propose **New client** et **Connect client**, ouverts sur l'upstream
+de la route.
+
+Sur un upstream qui a un client, une route peut garder un autre mécanisme :
+
+- En **JWT** ou **Signed JWT**, elle continue d'envoyer son jeton à chaque
+  requête, ce jeton nomme la session (`sid`), et le client est prévenu quand
+  cette session se termine ([Back-channel logout](#back-channel-logout)).
+- En **Headers**, la route n'a pas de client.
 
 Ce que les jetons disent de la personne ne se choisit pas ici : c'est la section
 **Identity** de la route, lue comme la lit le mécanisme JWT. **Claims sent** en
@@ -205,7 +301,7 @@ Un fait qui n'est pas coché n'est pas envoyé : décochez ce dont l'application
 pas l'usage. Les champs propres du tenant et du membre voyagent aussi, dans leur
 espace de noms, comme dans un JWT.
 
-![Une route liée à un client, les claims que portent ses jetons et ce que chacun dit pour la personne qui l'édite](img/console/route-editor-oidc.webp)
+![Une route en OIDC : le client de son upstream, les claims que portent ses jetons et ce que chacun dit pour la personne qui l'édite](img/console/route-editor-oidc.webp)
 
 Choisir le mécanisme nomme deux faits comme toute bibliothèque OpenID les lit,
 sauf si vous les avez déjà nommés : `username` as `preferred_username`,
@@ -214,7 +310,7 @@ vide.
 
 Le fournisseur écrit certains claims lui-même, et ils sont refusés comme nom :
 `iss`, `aud`, `exp`, `iat`, `nbf`, `nonce`, `azp`, `auth_time`, `at_hash`, `jti`,
-`client_id`, `scope`. `sub` fait exception : il vaut par défaut l'identifiant du
+`client_id`, `scope`, `sid`, `events`. `sub` fait exception : il vaut par défaut l'identifiant du
 compte et peut être fixé, par exemple à une valeur constante quand une application
 doit voir un seul compte partagé.
 
@@ -231,9 +327,10 @@ code navigateur de l'application envoie son access token.
 
 À chaque connexion, l'application donne l'adresse où elle veut retrouver la
 personne (sa `redirect_uri`), et le code n'y part que si cette adresse est bien la
-sienne. L'application est servie par les routes liées à son client : ces routes
-disent où elle vit, et rien d'autre n'est accepté. Une adresse est acceptée
-quand, pour **une même** route active liée au client,
+sienne. L'application est servie par les routes de son client - les routes de
+son upstream qui utilisent le mécanisme OIDC : ces routes disent où elle vit, et
+rien d'autre n'est accepté. Une adresse est acceptée quand, pour **une même**
+route active du client,
 
 - son schéma et son hôte sont l'**adresse publique** de la gateway (celle de
   l'émetteur), ou un nom du prédicat **host** de la route (https, ou le schéma de
@@ -265,16 +362,17 @@ routes.
 ## Qui peut se connecter : la règle d'accès de la route
 
 Le client ne dit rien des personnes. Qui peut se connecter à l'application, c'est
-la **règle d'accès** de la route qui lui est liée, posée dans **Security** comme
-toute autre. Une personne qu'elle refuse reçoit la réponse de la gateway elle-même :
+la **règle d'accès** de ses routes, chacune posée dans **Security** comme toute
+autre. Une personne qu'elle refuse reçoit la réponse de la gateway elle-même :
 le choix de tenant quand un autre tenant la laisserait entrer, sinon la
 page de refus qui nomme la règle.
 
 ### Deux niveaux d'accès
 
 Deux niveaux pour une application - par exemple les administrateurs et les
-lecteurs - sont **deux routes sur les mêmes chemins avec le même client**, chacune
-avec sa règle d'accès et ses claims :
+lecteurs - sont **deux routes sur les mêmes chemins et le même upstream**, chacune
+avec sa règle d'accès et ses claims. Elles partagent le client de l'upstream sans
+le nommer :
 
 | Ordre | Route | Règle d'accès | Valeur fixe dans Identity |
 |---|---|---|---|
@@ -349,13 +447,74 @@ d'où la durée courte par défaut. Une application qui ne termine que sa propre
 session laisse la personne connectée à la gateway, et sa prochaine connexion passe
 sans page.
 
+### Back-channel logout
+
+L'application garde sa propre session, et une déconnexion à la gateway ne la
+termine pas : la gateway prévient l'application (OpenID Connect Back-Channel
+Logout 1.0). Le document de découverte l'annonce : `backchannel_logout_supported`
+et `backchannel_logout_session_supported`. L'ID token porte `sid`, le nom de la
+session.
+
+Un client est prévenu s'il dit où : **Back-channel logout** sur un client déclaré
+à la main, le `backchannel_logout_uri` de son document pour un client connecté.
+Sinon il ne reçoit rien.
+
+Il est prévenu quand la session se termine :
+
+- la personne se déconnecte ;
+- sa session est révoquée ;
+- son compte est désactivé ou supprimé ;
+- toutes ses sessions sont fermées (une réinitialisation de mot de passe) ;
+- son tenant est supprimé.
+
+Et, sans que la session s'arrête, quand ce que l'application a appris ne tient
+plus :
+
+- ses groupes ou son appartenance changent ;
+- un groupe qu'elle a est supprimé ;
+- un rôle existant est modifié ou supprimé ;
+- elle change de tenant ou de groupe actif.
+
+Dans ces derniers cas, l'application met fin à sa session et la personne se
+reconnecte sans rien saisir, avec ses nouveaux droits.
+
+Une session qui expire d'elle-même ne prévient personne : le refresh token cesse
+de marcher avec elle.
+
+Le message est un `POST` en `application/x-www-form-urlencoded` avec
+`logout_token=<JWT>`. Le jeton est signé avec les mêmes clés que les autres
+(RS256, à vérifier avec le JWKS) ; son en-tête porte `typ: logout+jwt` et le
+`kid`. Ses claims :
+
+| Claim | Ce qu'il dit |
+|---|---|
+| `iss` | le même émetteur que les jetons que l'application a reçus |
+| `aud` | l'identifiant du client |
+| `iat` | le moment de son émission |
+| `exp` | deux minutes plus tard |
+| `jti` | l'identifiant propre du jeton |
+| `events` | `{"http://schemas.openid.net/event/backchannel-logout": {}}` |
+| `sub` | la personne |
+| `sid` | la session, comme dans l'ID token |
+| `tenant` | le nom du tenant de la session, en plus de la norme |
+
+Il ne porte jamais de `nonce`.
+
+L'application répond 2xx. Sinon la gateway réessaie 30 secondes plus tard, puis
+2 minutes plus tard : trois tentatives en tout. L'envoi ne retarde jamais celui
+qui a terminé la session. La piste d'audit garde une ligne par jeton parti
+(`oidc.logout.sent`) ou abandonné (`oidc.logout.failed`), sur le client.
+
+Une adresse sous une route du client est appelée à travers cette route,
+directement sur l'application, sans passer par la règle d'accès.
+
 ## Essayer une connexion
 
 Le bouton **Try a sign-in** sur la ligne d'un client (son icône est une porte avec une
 flèche) essaie une connexion pour n'importe qui, sans lui et sans rien émettre. Choisissez la personne, et le tenant dans lequel
 sa session serait ouverte (le seul qu'elle ait, par défaut) :
 
-- la route qui la laisse entrer - la première liée au client, dans l'ordre de
+- la route qui la laisse entrer - la première des routes du client, dans l'ordre de
   routage, dont la règle le fait - ou un refus quand aucune ne le fait ;
 - les routes dont la règle l'a écartée ;
 - les claims de l'**ID token**, de l'**access token** et de **userinfo**, non signés.
@@ -377,9 +536,10 @@ une référence à transmettre : c'est la référence de la première colonne.
 | Symptôme | Cause |
 |---|---|
 | une page, référence `unknown-client` | l'identifiant du client n'est pas déclaré, ou mal écrit : déclarez-le dans Routes, **OIDC / JWT** |
-| une page, référence `return-address` | l'adresse n'est sous aucune route active liée au client : liez la route de l'application au client. La ligne de journal nomme ce qui est arrivé (`redirect_uri`) et ce qui aurait été accepté (`accepted_under`) |
-| `unauthorized_client` | aucune route active n'est liée au client par le mécanisme OIDC |
-| la page de refus, ou `access_denied` avec `prompt=none` | aucune route liée au client ne laisse entrer cette personne |
+| une page, référence `return-address` | l'adresse n'est sous aucune route active du client : vérifiez que la route de l'application transmet vers l'upstream du client et utilise le mécanisme OIDC. La ligne de journal nomme ce qui est arrivé (`redirect_uri`) et ce qui aurait été accepté (`accepted_under`) |
+| `unauthorized_client` | aucune route active de l'upstream du client n'utilise le mécanisme OIDC |
+| l'enregistrement d'une route est refusé | la route utilise le mécanisme OIDC sur un upstream qui n'a pas de client : le message dit d'en déclarer un |
+| la page de refus, ou `access_denied` avec `prompt=none` | aucune route du client ne laisse entrer cette personne |
 | une page, référence `no-public-name`, ou `temporarily_unavailable` | le plan Application n'a pas de nom public : déclarez-en un dans Domains & TLS, onglet Application |
 | une page, référence `unreadable-request` | l'application n'a pas envoyé une demande d'autorisation OpenID Connect valide |
 | `invalid_client` | un secret faux, ou un secret envoyé par un client déclaré sans |
@@ -396,11 +556,15 @@ une référence à transmettre : c'est la référence de la première colonne.
 | Les endpoints du fournisseur | absents du binaire : les chemins retombent sur les routes | oui |
 
 L'API du plan de contrôle est `/api/oidc/clients`, chaque changement audité avec le
-secret masqué, et un agent a les outils correspondants (`list_oidc_clients`,
+secret masqué, avec deux endpoints de plus : `POST /api/oidc/document`, qui lit un
+document sans rien déclarer, et `POST /api/oidc/clients/{id}/refresh`. Un agent a
+les outils correspondants (`list_oidc_clients`,
 `save_oidc_client`, `regenerate_oidc_client_secret`, `delete_oidc_client`,
-`try_oidc_sign_in`), ainsi que pour l'émetteur et les clés (`get_signing_keys`,
+`try_oidc_sign_in`, `read_oidc_client_document`, `refresh_oidc_client`), ainsi que
+pour l'émetteur et les clés (`get_signing_keys`,
 `set_issuer`, `renew_signing_keys`) : un assistant peut mettre une application
-derrière la gateway de bout en bout, et le prouver par un essai. Par l'API
+derrière la gateway de bout en bout, et le prouver par un essai. `save_oidc_client`
+accepte `upstream`, `backchannelLogoutUri`, `documentUrl` et `signInRoutes`. Par l'API
 ou un outil, un client confidentiel sans `secret` en reçoit un tiré par le serveur et
 montré une fois dans la réponse ; avec le sien, celui de l'application, il le garde
 et ne renvoie rien.

@@ -207,9 +207,15 @@ func TestARouteBoundToAClientOfTheSameDocumentImports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
+	// The client is the application behind the route's upstream: where it
+	// was imported (the Enterprise image), the route reads back with it.
+	want := ""
+	if edition.Enterprise {
+		want = "app"
+	}
 	r, err := st.GetRoute(ctx, "app")
-	if err != nil || r.Identity == nil || r.Identity.Client != "app" {
-		t.Fatalf("the route must be imported with its client: %+v, %v", r, err)
+	if err != nil || r.Identity == nil || r.Identity.Client != want {
+		t.Fatalf("the route must be imported with its client %q: %+v, %v", want, r.Identity, err)
 	}
 	_, clientErr := st.GetOIDCClient(ctx, "app")
 	if edition.Enterprise {

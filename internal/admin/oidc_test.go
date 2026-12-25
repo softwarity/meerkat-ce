@@ -62,9 +62,43 @@ func TestOIDCClientsLifeCycle(t *testing.T) {
 	if code, out := f.call(t, "PUT", "/api/routes/admins", oidcRoute("billing-admins", "billing", 1), f.rootC); code != http.StatusOK {
 		t.Fatalf("route bound to billing: %d %s", code, out)
 	}
-	if code, out := f.call(t, "PUT", "/api/routes/ghost", oidcRoute("ghost", "nobody", 2), f.rootC); code != http.StatusUnprocessableEntity ||
-		!strings.Contains(out, `OIDC client \"nobody\" is not declared`) || !strings.Contains(out, "billing, spa") {
-		t.Fatalf("a route naming an undeclared client: %d %s", code, out)
+	// The route named its client, as routes did: the client took its
+	// upstream, and is from then on the application behind it.
+	if c, err := f.api.st.GetOIDCClient(context.Background(), "billing"); err != nil || c.Upstream != "http://app.invalid" {
+		t.Fatalf("the client did not take the upstream of the route that named it: %+v %v", c, err)
+	}
+	// A route does not choose its client: on that upstream it is billing's,
+	// whatever it names; on an upstream with no client, the oidc mechanism
+	// is refused, saying what to declare.
+	if code, out := f.call(t, "PUT", "/api/routes/same", oidcRoute("same", "nobody", 2), f.rootC); code != http.StatusOK ||
+		!strings.Contains(out, `"client":"billing"`) {
+		t.Fatalf("a route on the client's upstream: %d %s", code, out)
+	}
+	if code, out := f.call(t, "DELETE", "/api/routes/same", "", f.rootC); code >= 300 {
+		t.Fatalf("delete the route: %d %s", code, out)
+	}
+	elsewhere := strings.Replace(oidcRoute("ghost", "billing", 2), "http://app.invalid", "http://elsewhere.invalid", 1)
+	if code, out := f.call(t, "PUT", "/api/routes/ghost", elsewhere, f.rootC); code != http.StatusUnprocessableEntity ||
+		!strings.Contains(out, "needs an OIDC client on this route's upstream") {
+		t.Fatalf("an oidc route on an upstream with no client: %d %s", code, out)
+	}
+	// A client is not named by hand: it is called by the host of its
+	// upstream. An upstream that names nothing leaves the id to pass.
+	if code, out := f.call(t, "POST", "/api/oidc/clients", `{"upstream": "http://Reports.apps.svc:8080/", "confidential": false}`, f.rootC); code != http.StatusCreated ||
+		!strings.Contains(out, `"id":"reports.apps.svc"`) || !strings.Contains(out, `"upstream":"http://reports.apps.svc:8080"`) {
+		t.Fatalf("a client named after its upstream: %d %s", code, out)
+	}
+	if code, out := f.call(t, "DELETE", "/api/oidc/clients/reports.apps.svc", "", f.rootC); code >= 300 {
+		t.Fatalf("delete it: %d %s", code, out)
+	}
+	if code, out := f.call(t, "POST", "/api/oidc/clients", `{"upstream": "http://10.0.0.7:8080"}`, f.rootC); code != http.StatusUnprocessableEntity ||
+		!strings.Contains(out, "gives the client no name") {
+		t.Fatalf("an upstream that names nothing: %d %s", code, out)
+	}
+	// One client an upstream.
+	if code, out := f.call(t, "POST", "/api/oidc/clients", `{"id": "second", "upstream": "http://app.invalid/"}`, f.rootC); code != http.StatusUnprocessableEntity ||
+		!strings.Contains(out, `already has the OIDC client \"billing\"`) {
+		t.Fatalf("a second client on an upstream: %d %s", code, out)
 	}
 	if code, out := f.call(t, "PUT", "/api/routes/reserved", strings.Replace(oidcRoute("reserved", "billing", 3), `"tier"`, `"iss"`, 1), f.rootC); code != http.StatusUnprocessableEntity ||
 		!strings.Contains(out, `identity claim \"iss\" for a fixed value is not allowed`) {
