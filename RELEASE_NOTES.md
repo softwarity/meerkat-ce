@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.41.0
+
+<!-- release: built=2026-12-25T20:07:14Z migrates=false -->
+
 - **The root leads somewhere.** With no route serving `/`, a browser asking for it got the page that says the address does not exist. It is now taken to the first application, in matching order, that the person may open, in the portal or not. A visitor who is not signed in is taken to the first one open to everyone, or to the sign-in page when there is none. Any other address nobody serves is still a 404, and a route that claims `/` still answers it.
 
 ---
