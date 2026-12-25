@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/softwarity/meerkat/internal/auth"
+	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/store"
 )
 
@@ -145,6 +146,99 @@ func TestThePageStandsBehindThePortal(t *testing.T) {
 		_, body := ask(t, rt, http.MethodGet, "/nowhere", browserAccept)
 		if strings.Contains(body, "meerkat-portal-nav") || !strings.Contains(body, `href="/login"`) {
 			t.Errorf("without the bar: no bar, and the page's own way on:\n%.1200s", body)
+		}
+	})
+}
+
+// The root that no route claims leads somewhere: the first UI route, in
+// matching order, the caller may open. Any other address stays a 404.
+func TestTheRootLeadsToTheFirstRouteOneMayOpen(t *testing.T) {
+	st, sm := storeWithTwoTenants(t)
+	ctx := context.Background()
+	ui := func(id string, order int, access store.Access) store.Route {
+		return store.Route{ID: id, Name: id, Order: order, Enabled: true, IsUI: true, Upstream: "http://127.0.0.1:1",
+			Predicates: []routing.Spec{{Type: "path", Args: map[string]any{"patterns": []any{"/" + id + "/**"}}}},
+			Access:     access}
+	}
+	api := ui("api", 5, store.Access{})
+	api.IsUI = false
+	routes := []store.Route{
+		api,
+		ui("acme", 10, store.Access{Level: store.AccessTenants, Tenants: []string{"t-acme"}}),
+		ui("members", 20, store.Access{Level: store.AccessAuth}),
+		ui("open", 30, store.Access{}),
+	}
+	for _, r := range routes {
+		if err := st.SaveRoute(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rt := New(st, sm)
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rt = withNotFoundPage(rt)
+
+	root := func(path, accept string, ck *http.Cookie) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		if ck != nil {
+			req.AddCookie(ck)
+		}
+		rt.ServeHTTP(rec, req)
+		return rec
+	}
+	leads := func(t *testing.T, rec *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+			t.Errorf("got %d to %q, want 303 to %q", rec.Code, rec.Header().Get("Location"), want)
+		}
+	}
+
+	t.Run("signed in: the first one their tenant opens", func(t *testing.T) {
+		leads(t, root("/", browserAccept, issueFor(t, sm, "u-acme", "t-acme")), "/acme")
+	})
+	t.Run("signed in elsewhere: the next one", func(t *testing.T) {
+		leads(t, root("/", browserAccept, issueFor(t, sm, "u-globex", "t-globex")), "/members")
+	})
+	t.Run("nobody: the first route open to everyone", func(t *testing.T) {
+		leads(t, root("/", browserAccept, nil), "/open")
+	})
+	t.Run("any other address stays a 404", func(t *testing.T) {
+		if rec := root("/nowhere", browserAccept, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("got %d, want 404", rec.Code)
+		}
+	})
+	t.Run("an API client at the root gets the plain 404", func(t *testing.T) {
+		if rec := root("/", "application/json", nil); rec.Code != http.StatusNotFound {
+			t.Errorf("got %d, want 404", rec.Code)
+		}
+	})
+
+	if _, err := st.DeleteRoute(ctx, "open"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("nobody, and nothing open: the sign-in page", func(t *testing.T) {
+		leads(t, root("/", browserAccept, nil), "/login")
+	})
+
+	for _, id := range []string{"acme", "members"} {
+		if _, err := st.DeleteRoute(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("signed in, and nothing opens: the page that says so", func(t *testing.T) {
+		if rec := root("/", browserAccept, issueFor(t, sm, "u-acme", "t-acme")); rec.Code != http.StatusNotFound {
+			t.Errorf("got %d to %q, want the 404 page", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 }

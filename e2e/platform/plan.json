@@ -1101,8 +1101,8 @@
     "CE",
     "EE"
    ],
-   "en": "A fresh install answers no route by default (no open proxy). A path no route serves answers 404: a browser asking for a page gets the themed page naming the path, with the portal bar when the portal is on and the applications open to the visitor when it is not; an API client, an asset or a POST gets the plain 404; a /** route still answers instead.",
-   "fr": "Une installation neuve ne sert aucune route par défaut (pas de proxy ouvert). Un chemin qu'aucune route ne sert répond 404 : un navigateur qui demande une page reçoit la page aux couleurs du thème qui nomme le chemin, avec la barre du portail quand le portail est actif et les applications ouvertes au visiteur sinon ; un client d'API, une ressource ou un POST reçoit le 404 brut ; une route /** répond toujours à sa place."
+   "en": "A fresh install answers no route by default (no open proxy). A path no route serves answers 404: a browser asking for a page gets the themed page naming the path, with the portal bar when the portal is on and the applications open to the visitor when it is not; an API client, an asset or a POST gets the plain 404; a /** route still answers instead. The root alone is not a 404 when no route serves it: a browser is taken to the first UI route, in matching order, the caller may open, to the first one open to everyone when nobody is signed in, and to the sign-in page when there is none.",
+   "fr": "Une installation neuve ne sert aucune route par défaut (pas de proxy ouvert). Un chemin qu'aucune route ne sert répond 404 : un navigateur qui demande une page reçoit la page aux couleurs du thème qui nomme le chemin, avec la barre du portail quand le portail est actif et les applications ouvertes au visiteur sinon ; un client d'API, une ressource ou un POST reçoit le 404 brut ; une route /** répond toujours à sa place. Seule la racine n'est pas un 404 quand aucune route ne la sert : un navigateur est renvoyé vers la première route UI, dans l'ordre de matching, que l'appelant peut ouvrir, vers la première ouverte à tous sans session, et vers la page de connexion s'il n'y en a pas."
   },
   {
    "id": "ROUTE-11",

@@ -101,6 +101,16 @@ fetching an asset, a form posted - gets the plain `404 page not found`. Either
 way the status is 404, never a redirect. Both shapes of the page are shown on
 [The built-in pages](/docs/customise/built-in-pages#the-not-found-page).
 
+**The root is the one exception.** `/` is what somebody types who knows the
+site's name and nothing else, so when no route serves it a browser is not told
+that it does not exist. It is redirected to the first UI route, in matching
+order, that the caller may open, whether the portal lists it or not. A visitor
+who is not signed in is taken to the first UI route open to everyone, and to
+the sign-in page when there is none: it brings them back to `/` once they are
+signed in. Somebody signed in whom no route admits gets the page above, which
+says so. An API client asking for `/` still gets the plain 404, and a route
+that claims `/` answers it as before.
+
 ## The catch-all
 
 A catch-all is not a setting: it is an ordinary route whose path predicate is

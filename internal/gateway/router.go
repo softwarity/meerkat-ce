@@ -951,6 +951,15 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			}
 		}
 	}
+	// The root, which no route claims: what somebody types who knows the
+	// site's name and nothing else. They are taken to the first application
+	// they may open instead of being told the address does not exist.
+	if home := rt.rootHome(req); home != "" {
+		http.Redirect(ww, req, home, http.StatusSeeOther)
+		writeAccess(req, "", "", ww.status, ww.bytes, time.Since(start))
+		dropSpan(req.Context())
+		return
+	}
 	rt.notFound(ww, req)
 	writeAccess(req, "", "", ww.status, ww.bytes, time.Since(start))
 	rt.noteStray(req, nil, ww.status)
@@ -962,6 +971,39 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	dropSpan(req.Context())
 }
 
+// rootHome is where a browser asking for "/" is taken when no route serves
+// it: the entry of the first UI route, in matching order, that admits the
+// caller. Signed in or not: a visitor with no session is taken to the first
+// route open to everyone, and to the sign-in page when there is none, which
+// brings them back here once they are somebody.
+//
+// Empty for anything but a browser going to a page, for any other address (a
+// path nobody serves stays a 404: a probe has to be told so), and for a
+// person signed in whom nothing admits: the page that says so is the answer.
+func (rt *Router) rootHome(req *http.Request) string {
+	if req.URL.Path != "/" || !wantsPage(req) {
+		return ""
+	}
+	var who store.Caller
+	if rt.sm != nil {
+		if d, ok := rt.sessionIdentity(req); ok {
+			who = rt.caller(req, d, ok)
+		}
+	}
+	rt.mu.RLock()
+	routes := rt.routes
+	rt.mu.RUnlock()
+	for i := range routes {
+		if r := &routes[i]; r.isUI && r.entry != "" && r.entry != "/" && r.access.Admits(who) {
+			return r.entry
+		}
+	}
+	if !who.Authenticated && rt.sm != nil {
+		return "/login"
+	}
+	return ""
+}
+
 // notFound answers a request no route serves. A browser going to a page gets
 // one it can act on - where it is, and the way on - with the status a missing
 // page has; anything else, a fetch, an asset, an API client, a POST, gets the
@@ -969,7 +1011,8 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 // nobody to read a page at the end of it.
 //
 // Still a 404, never a redirect and never a 200: the address does not exist,
-// and a link checker or a probe has to be told so.
+// and a link checker or a probe has to be told so. The root alone is taken
+// somewhere before this is reached (rootHome).
 func (rt *Router) notFound(w http.ResponseWriter, req *http.Request) {
 	if rt.NotFound != nil && wantsPage(req) {
 		rt.NotFound(w, req)

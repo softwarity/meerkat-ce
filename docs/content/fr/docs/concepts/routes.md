@@ -109,6 +109,16 @@ script qui charge une ressource, un formulaire envoyé - reçoit le
 redirection. Les deux formes de la page sont montrées dans
 [Les pages intégrées](/docs/customise/built-in-pages#la-page-introuvable).
 
+**La racine est la seule exception.** `/` est ce que tape quelqu'un qui ne
+connaît que le nom du site : quand aucune route ne la sert, un navigateur ne
+s'entend pas dire qu'elle n'existe pas. Il est redirigé vers la première route
+UI, dans l'ordre de reconnaissance, que l'appelant peut ouvrir, qu'elle soit
+au portail ou non. Un visiteur non connecté est envoyé vers la première route
+UI ouverte à tous, et vers la page de connexion s'il n'y en a pas : elle le
+ramène à `/` une fois connecté. Une personne connectée qu'aucune route n'admet
+reçoit la page ci-dessus, qui le dit. Un client d'API qui demande `/` reçoit
+toujours le 404 brut, et une route qui réclame `/` y répond comme avant.
+
 ## La route attrape-tout
 
 Une route attrape-tout n'est pas un réglage : c'est une route ordinaire dont le
