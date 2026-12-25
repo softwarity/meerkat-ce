@@ -2,6 +2,14 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.42.0
+
+<!-- release: built=2026-12-25T23:25:08Z migrates=true -->
+- **This version migrates the database** (schema 122 to 123). An older version no longer opens it
+  afterwards: take a backup before you update.
+
 - **An OIDC client is the application behind an upstream.** A client is attached to the address its routes forward to, one client an upstream, and a route no longer chooses its client: it is the one of its upstream, shown in the route's Auth forward section and declared from there when there is none. On such an upstream a route with the OIDC mechanism signs its users in through the client, and a route can still be set to something else. An existing client takes the upstream of the route that named it, when the gateway starts and when a configuration written before is imported. Not kept: a route naming a client on another upstream than its own; `identity.client` in a route is now read-only, and a client carries `upstream`.
 - **New client and Connect client.** A client id is no longer typed: a client is called by the host of its upstream (`http://billing.apps.svc:8080` gives `billing.apps.svc`), and is read and copied in the list once created. The clients declared before keep theirs. New client is one form, the upstream first (typed, or chosen among those of the routes), then the secret, the audience and the token lifetime, then the routes of that upstream. Connect client has one step before it: it reads the document the application publishes about itself (an OAuth Client ID Metadata Document) at a path on the upstream, and shows what it says instead of asking for it. The last step lists the routes of the upstream: those that forward nothing yet are ticked and turn to OIDC when the client is created, the others keep what they forward. A connected client has a Refresh button, and its document is read again every hour. The redirect addresses of a document are shown and decide nothing: a sign-in still returns only under the routes of the client.
 - **Applications are told when a session ends.** OpenID Connect Back-Channel Logout: a client says where it is told (a path on its upstream, or the address its document gives), and the gateway posts it a signed logout token when a person signs out, when their session is revoked, when their account is disabled or removed, and when their roles, groups or tenant change. The ID token now carries `sid`, which the logout token names back, and the discovery document announces `backchannel_logout_supported`. An application that does not answer is tried three times, and the audit trail says whether the token left. A route that forwards a JWT on the upstream of a client names the session in its token as well, and has the client told the same way.
