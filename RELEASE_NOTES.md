@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+- **A configuration that renames an OIDC client imports.** Since an upstream has one client, a configuration carrying a client under another id on the same upstream was refused when pulled over the one it replaces: the new client was written before the old one was removed. The clients that go are now removed first. A merge, which removes nothing, still refuses it and names the client in the way.
+
 ---
 
 ## 1.42.0

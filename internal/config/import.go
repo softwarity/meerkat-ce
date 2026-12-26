@@ -893,13 +893,34 @@ func importOIDCClients(ctx context.Context, st *store.Store, doc *Document, plan
 	for _, c := range existing {
 		known[c.ID] = c
 	}
-	seen := map[string]bool{}
+	// What goes, first: an upstream has one client, so a client the document
+	// renames (another id on the same upstream) can only be written once the
+	// one it replaces is gone.
+	carried := map[string]bool{}
+	for _, in := range doc.OIDCClients {
+		carried[strings.TrimSpace(in.ID)] = true
+	}
+	if prune {
+		for _, c := range existing {
+			// A client a route will still use stays (oidcBindings says so).
+			if carried[c.ID] || keep[c.ID] {
+				continue
+			}
+			plan.Changes = append(plan.Changes, Change{
+				Kind: "oidcClient", ID: c.ID, Label: c.ID, Action: ActionRemove,
+			})
+			if commit {
+				if err := st.DeleteOIDCClient(ctx, c.ID); err != nil {
+					return fmt.Errorf("config: remove OIDC client %q: %w", c.ID, err)
+				}
+			}
+		}
+	}
 	for _, in := range doc.OIDCClients {
 		next := in.stored()
 		if err := store.SanitizeOIDCClient(&next); err != nil {
 			return fmt.Errorf("config: OIDC client %q: %w", in.ID, err)
 		}
-		seen[next.ID] = true
 		before, had := known[next.ID]
 		// A document written before a client carried its upstream: the one
 		// it took from its route stays.
@@ -940,23 +961,6 @@ func importOIDCClients(ctx context.Context, st *store.Store, doc *Document, plan
 			(next.SecretHash != before.SecretHash || next.SecretPrefix != before.SecretPrefix || before.SecretRef != ""):
 			if err := st.SetOIDCClientSecret(ctx, next.ID, next.SecretHash, next.SecretPrefix); err != nil {
 				return fmt.Errorf("config: OIDC client %q: %w", next.ID, err)
-			}
-		}
-	}
-	if !prune {
-		return nil
-	}
-	for _, c := range existing {
-		// A client a route will still use stays (oidcBindings says so).
-		if seen[c.ID] || keep[c.ID] {
-			continue
-		}
-		plan.Changes = append(plan.Changes, Change{
-			Kind: "oidcClient", ID: c.ID, Label: c.ID, Action: ActionRemove,
-		})
-		if commit {
-			if err := st.DeleteOIDCClient(ctx, c.ID); err != nil {
-				return fmt.Errorf("config: remove OIDC client %q: %w", c.ID, err)
 			}
 		}
 	}

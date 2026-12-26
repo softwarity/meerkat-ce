@@ -422,3 +422,45 @@ func TestARoutesOwnIssuerTravels(t *testing.T) {
 		t.Fatalf("compare: %+v", moved)
 	}
 }
+
+// A document that renames the client of an upstream - another id, the same
+// upstream - imports over the one it replaces: an upstream has one client, so
+// the one that goes is removed before the one that comes is written.
+func TestAClientRenamedOnItsUpstreamImports(t *testing.T) {
+	if !edition.Enterprise {
+		t.Skip("the OIDC clients travel on the Enterprise image only")
+	}
+	ctx := context.Background()
+	st := openTemp(t)
+	if _, err := st.CreateOIDCClient(ctx, store.OIDCClient{ID: "app", Upstream: "http://app:8080"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveRoute(ctx, oidcRoute("app", "")); err != nil {
+		t.Fatal(err)
+	}
+	doc := &Document{
+		Version:     Version,
+		OIDCClients: []OIDCClient{{ID: "app.apps.svc", Upstream: "http://app:8080"}},
+		Routes:      []store.Route{oidcRoute("app", "app.apps.svc")},
+	}
+	if _, err := Apply(ctx, st, doc, true); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if _, err := st.GetOIDCClient(ctx, "app"); !errors.Is(err, store.ErrNoOIDCClient) {
+		t.Errorf("the client the document replaces is still there: %v", err)
+	}
+	if c, err := st.GetOIDCClient(ctx, "app.apps.svc"); err != nil || c.Upstream != "http://app:8080" {
+		t.Errorf("the client the document brings: %+v, %v", c, err)
+	}
+	if r, err := st.GetRoute(ctx, "app"); err != nil || r.Identity == nil || r.Identity.Client != "app.apps.svc" {
+		t.Errorf("the route does not read back with the client of its upstream: %+v, %v", r.Identity, err)
+	}
+	// Without pruning nothing may go, and the refusal names the client in the way.
+	st2 := openTemp(t)
+	if _, err := st2.CreateOIDCClient(ctx, store.OIDCClient{ID: "app", Upstream: "http://app:8080"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply(ctx, st2, doc, false); err == nil || !strings.Contains(err.Error(), `already has the OIDC client "app"`) {
+		t.Errorf("a merge over a client on the same upstream: %v", err)
+	}
+}
