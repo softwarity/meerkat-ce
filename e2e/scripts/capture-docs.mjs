@@ -1300,6 +1300,24 @@ const SHOTS = [
     file: 'route-editor-capabilities', path: '/infra/routes/members-admin/security',
     prepare: seedMembersAdmin, cleanup: dropMembersAdmin, settle: 1600,
   },
+  // Rate limits: one of each answer to "and over the limit?".
+  {
+    file: 'route-editor-limits', path: '/infra/routes/orders-api/limits', settle: 1600,
+    act: async (page) => {
+      // The fixture's own limits make way: the three answers, and the buttons
+      // that add them, are what the picture is about.
+      const limits = page.locator('app-rate-limits');
+      while (await limits.getByRole('button', { name: 'Remove' }).count()) {
+        await limits.getByRole('button', { name: 'Remove' }).first().evaluate((el) => el.click());
+      }
+      for (const what of ['and block', 'and throttle', 'and log']) {
+        await page.getByRole('button', { name: what, exact: true }).click();
+      }
+      await page.getByRole('button', { name: 'and log', exact: true }).evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(700);
+    },
+  },
   { file: 'route-editor-predicates', path: '/infra/routes/orders-api/predicates' },
   { file: 'route-editor-filters', path: '/infra/routes/billing/modin' },
   { file: 'route-editor-color-scheme', path: '/infra/routes/billing/scheme' },

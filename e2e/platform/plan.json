@@ -3096,8 +3096,8 @@
     "CE",
     "EE"
    ],
-   "en": "429 carries Retry-After.",
-   "fr": "Le 429 porte l'en-tête Retry-After."
+   "en": "429 carries Retry-After. A limit that throttles holds the request then serves it, one that only logs serves it and counts it.",
+   "fr": "Le 429 porte l'en-tête Retry-After. Une limite qui ralentit retient la requête puis la sert, une limite qui ne fait que noter la sert et la compte."
   },
   {
    "id": "QUOTA-03",

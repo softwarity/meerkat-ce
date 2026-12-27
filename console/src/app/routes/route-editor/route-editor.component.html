@@ -475,10 +475,11 @@
       }
       @case ('limits') {
         <p class="section-hint" i18n="@@Route_limits_hint">
-          All limits apply together: per route, per user, per address. The first one reached answers 429.
+          All limits apply together: per route, per user, per address. Each says what it does with a request over it.
         </p>
         <app-rate-limits
           [value]="draft().limits"
+          [stats]="limitStatsShown()"
           [users]="users()"
           [roles]="roles()"
           [tenants]="tenants()"
@@ -754,10 +755,15 @@
                   <mat-icon class="role-gone" i18n-matTooltip="@@Role_mapping_gone" matTooltip="No longer in the catalogue">warning</mat-icon>
                 }
               </span>
-              <app-form-field class="id-map" subscriptSizing="dynamic" i18n-label="@@As" label="As">
+              <!-- As in Identity: the word in front of the field, which is then
+                   as low as a line of text. -->
+              <span class="id-as" i18n="@@as_lower">as</span>
+              <app-form-field class="id-map dense" subscriptSizing="dynamic" [clearable]="false">
                 <input
                   matInput
                   spellcheck="false"
+                  autocapitalize="off"
+                  [attr.aria-label]="asLabel + ' ' + role"
                   [placeholder]="role"
                   [disabled]="!(role in draft().roleAs)"
                   [value]="draft().roleAs[role] ?? role"

@@ -2,8 +2,10 @@ package gateway
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/softwarity/meerkat/internal/filters"
@@ -31,6 +33,42 @@ import (
 // that cannot read when to come back either gives up or hammers, and both are
 // worse for the service the bound was installed to protect.
 
+// OVER THE BOUND, three things can happen, and the rule says which (QUOTA-02):
+// block, the refusal above; throttle, where the request is held until the
+// window has room and then served, so the caller sees slower answers and no
+// error; log, where it is served at once and only noted, which is how a bound
+// is calibrated before it is allowed to refuse anybody.
+
+// MaxHeld is how many requests one throttle rule holds at a time. A held
+// request is a goroutine and a connection kept open, and how many arrive is
+// chosen by whoever sends them: past this the bound refuses at once, which is
+// what it would have done had it been a block.
+const MaxHeld = 1000
+
+// limitStats counts what a rule did to the requests over it, since the route
+// was last loaded and on this gateway. Read by the console (Router.Health).
+type limitStats struct {
+	blocked atomic.Uint64 // refused with 429, a throttle that gave up included
+	slowed  atomic.Uint64 // held, then served
+	noted   atomic.Uint64 // served, and noted as over
+	since   time.Time
+}
+
+// LimitHealth is limitStats as the console reads it, one per limit of the
+// route and in their order.
+type LimitHealth struct {
+	Blocked uint64 `json:"blocked,omitempty"`
+	Slowed  uint64 `json:"slowed,omitempty"`
+	Noted   uint64 `json:"noted,omitempty"`
+	// Since is when the counting started (unix seconds): the route's last
+	// load on this gateway.
+	Since int64 `json:"since"`
+}
+
+func (s *limitStats) health() LimitHealth {
+	return LimitHealth{Blocked: s.blocked.Load(), Slowed: s.slowed.Load(), Noted: s.noted.Load(), Since: s.since.Unix()}
+}
+
 // compiledLimit is one rule with the counter it feeds.
 type compiledLimit struct {
 	rule    store.RateLimit
@@ -39,6 +77,17 @@ type compiledLimit struct {
 	// request would be free; keeping it here is what lets the two lists be
 	// built once and wrapped at two different depths.
 	needsIdentity bool
+	// effect and wait are the rule's policy and longest hold, read once.
+	effect string
+	wait   time.Duration
+	// held counts the requests a throttle rule is holding right now.
+	held *atomic.Int64
+	// said bounds what a rule tells: one line and one signal per caller and
+	// per window, however many requests are over.
+	said  *limits.Counter
+	stats *limitStats
+	// route names the route in the journal; empty for an operation's bound.
+	route string
 }
 
 // compileLimits turns a route's rules into counters, split by what they need.
@@ -49,21 +98,28 @@ type compiledLimit struct {
 // them by rule identity, and a rule has no identity - somebody editing "100 a
 // minute" into "200 a minute" would inherit the count of a bound that no
 // longer exists.
-func compileLimits(rules []store.RateLimit) (free, identified []compiledLimit) {
+//
+// stats has one entry per rule, in the rules' order, whether the rule compiled
+// or not: what the console shows beside each line of the route.
+func compileLimits(route string, rules []store.RateLimit) (free, identified []compiledLimit, stats []*limitStats) {
+	now := time.Now()
 	for _, rule := range rules {
+		st := &limitStats{since: now}
+		stats = append(stats, st)
 		every := rule.Every()
 		if every <= 0 || rule.Requests <= 0 {
 			continue // refused by SanitizeRateLimits; nothing to enforce
 		}
 		c := compiledLimit{rule: rule, counter: limits.New(rule.Requests, every),
-			needsIdentity: rule.NeedsIdentity()}
+			needsIdentity: rule.NeedsIdentity(), effect: rule.Effect(), wait: rule.Wait(),
+			held: &atomic.Int64{}, said: limits.New(1, every), stats: st, route: route}
 		if c.needsIdentity {
 			identified = append(identified, c)
 		} else {
 			free = append(free, c)
 		}
 	}
-	return free, identified
+	return free, identified, stats
 }
 
 // subject is who the caller is, resolved at most once per request and only
@@ -152,6 +208,7 @@ func (rt *Router) rateGate(rules []compiledLimit, next http.Handler) http.Handle
 			s = rt.limitSubject(req, wantToken)
 		}
 		now := time.Now()
+		var held time.Duration
 		for i := range rules {
 			c := &rules[i]
 			if !c.rule.Applies.Empty() && !c.rule.Applies.Grants(s.caller) {
@@ -161,14 +218,106 @@ func (rt *Router) rateGate(rules []compiledLimit, next http.Handler) http.Handle
 			if !covered {
 				continue
 			}
-			if v := c.counter.Allow(key, now); !v.OK {
+			v := c.counter.Allow(key, now)
+			if v.OK {
+				continue
+			}
+			switch c.effect {
+			case store.PolicyLog:
+				// Served all the same: this bound is being calibrated.
+				c.stats.noted.Add(1)
+				rt.tellOver(c, key, s, "noted")
+			case store.PolicyThrottle:
+				waited, ok := c.hold(req, key, v)
+				if !ok {
+					if req.Context().Err() != nil {
+						return // the caller left: nobody to answer
+					}
+					c.stats.blocked.Add(1)
+					rt.tellOver(c, key, s, "refused")
+					refuseRate(w, req, c.rule, v)
+					return
+				}
+				c.stats.slowed.Add(1)
+				rt.tellOver(c, key, s, "slowed")
+				held += waited
+			default:
+				c.stats.blocked.Add(1)
+				rt.tellOver(c, key, s, "refused")
 				refuseRate(w, req, c.rule, v)
 				return
 			}
 		}
+		if held > 0 {
+			// Said on the answer, so a developer reading a slow response
+			// learns that it waited here and not in the service.
+			w.Header().Set("RateLimit-Waited", strconv.FormatFloat(held.Seconds(), 'f', 3, 64))
+		}
 		next.ServeHTTP(w, req)
 	})
 }
+
+// hold keeps a request over a throttle bound until the window has room, and
+// says how long that took. False when it will not be served: the wait would
+// pass the rule's longest, too many are held already, or the caller left.
+func (c *compiledLimit) hold(req *http.Request, key string, v limits.Verdict) (time.Duration, bool) {
+	if v.RoomIn > c.wait {
+		return 0, false // known now: do not hold a request only to refuse it later
+	}
+	if c.held.Add(1) > MaxHeld {
+		c.held.Add(-1)
+		return 0, false
+	}
+	defer c.held.Add(-1)
+	start := time.Now()
+	deadline := start.Add(c.wait)
+	next := v.RoomIn
+	timer := time.NewTimer(next)
+	defer timer.Stop()
+	for {
+		select {
+		case <-req.Context().Done():
+			return 0, false
+		case <-timer.C:
+		}
+		now := time.Now()
+		// Asked again rather than assumed: others were waiting for the same
+		// room, and one of them may have taken it.
+		again := c.counter.Allow(key, now)
+		if again.OK {
+			return now.Sub(start), true
+		}
+		if now.Add(again.RoomIn).After(deadline) {
+			return 0, false
+		}
+		timer.Reset(again.RoomIn)
+	}
+}
+
+// tellOver says that a rule was passed: a line in the journal, and a signal to
+// the console that the route's counts moved. Once per caller and per window,
+// whatever the traffic: a flood must not become a flood of lines.
+func (rt *Router) tellOver(c *compiledLimit, key string, s *subject, what string) {
+	if !c.said.Allow(key, time.Now()).OK {
+		return
+	}
+	attrs := []any{"route", c.route, "per", c.rule.Per, "requests", c.rule.Requests, "window", c.rule.Window,
+		"policy", c.effect, "outcome", what}
+	if s != nil && s.caller.Username != "" {
+		attrs = append(attrs, "user", s.caller.Username)
+	}
+	if c.rule.Per == store.PerIP {
+		attrs = append(attrs, "address", key)
+	}
+	slog.Info("rate limit passed", attrs...)
+	if told := rt.limitPassed.Load(); told != nil {
+		(*told)()
+	}
+}
+
+// LimitPassed names who is told that a route's rate limits counted something:
+// the console's route health, which then reads Health again.
+func (rt *Router) LimitPassed(told func()) { rt.limitPassed.Store(&told) }
 
 // refuseRate answers 429 and says what to do about it.
 func refuseRate(w http.ResponseWriter, r *http.Request, rule store.RateLimit, v limits.Verdict) {

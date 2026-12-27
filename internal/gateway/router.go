@@ -46,6 +46,8 @@ import (
 // Router matches incoming requests against the compiled routes, first match
 // wins in route order.
 type Router struct {
+	// limitPassed is told when a rate limit is passed (see LimitPassed).
+	limitPassed atomic.Pointer[func()]
 	// InternalOrigin names the internal plane as a service reaches it, for
 	// the developer docs. Nil in a test: a placeholder is shown.
 	InternalOrigin func(context.Context) string
@@ -206,8 +208,11 @@ type Router struct {
 }
 
 type compiledRoute struct {
-	id      string
-	name    string
+	id   string
+	name string
+	// limits is what each of the route's bounds did to the requests over it,
+	// in the bounds' order (see limitStats).
+	limits  []*limitStats
 	preds   routing.CompiledPredicates
 	handler http.Handler
 	// access takes part in SELECTION, not only in permission: two routes may
@@ -1343,7 +1348,7 @@ func (rt *Router) compile(r store.Route, deposited []byte, files []store.RouteFi
 	// order, so the bounds that need NO identity answer before the ones that
 	// cost a session resolve - a flood is turned away without ever touching
 	// the session store.
-	freeLimits, identifiedLimits := compileLimits(r.Limits)
+	freeLimits, identifiedLimits, limitStats := compileLimits(r.Name, r.Limits)
 	handler = rt.rateGate(identifiedLimits, handler)
 	handler = rt.rateGate(freeLimits, handler)
 	cfg := store.CircuitBreaker{}
@@ -1357,7 +1362,7 @@ func (rt *Router) compile(r store.Route, deposited []byte, files []store.RouteFi
 	}
 	return compiledRoute{id: r.ID, name: r.Name, preds: preds, handler: handler, breaker: cfg,
 		access: selectAccess, isUI: r.IsUI, entry: r.EntryPath(), noTrace: noTracing(r), counters: rt.routeCounters(r),
-		ops: ops, upstream: upstream, oidc: oidcRouteOf(r), catchAll: takesEverything(r)}, nil
+		ops: ops, upstream: upstream, oidc: oidcRouteOf(r), catchAll: takesEverything(r), limits: limitStats}, nil
 }
 
 // noTracing reads the route's tracing switch. A route that never mentioned the
@@ -3025,7 +3030,7 @@ func (rt *Router) endpointGuard(sec store.EndpointSecurity, routeAccess store.Ac
 		// there to refuse before work happens, and somebody hammering with
 		// credentials that do not work is exactly who it is for.
 		guarded := rt.accessGate(access, routeAccess, isUI, next)
-		free, identified := compileLimits(e.Limits)
+		free, identified, _ := compileLimits("", e.Limits)
 		guarded = rt.rateGate(identified, guarded)
 		guarded = rt.rateGate(free, guarded)
 		eps = append(eps, compiledEP{method: strings.ToUpper(e.Method), path: cp, gate: guarded})

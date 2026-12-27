@@ -832,6 +832,8 @@ func run(o options) error {
 	runtime := discovery.NewWatcher()
 	go runtime.Run(ctx)
 	targetCheck := gateway.DefaultTargetCheck(runtime, routeHealth.Flipped)
+	// A rate limit passed moves the counts the same screen shows.
+	router.LimitPassed(routeHealth.Flipped)
 	// A name served from a developer's machine is not connected to: who
 	// serves it is the target's state. Its change is a new round at once.
 	targetCheck.Served = func() []gateway.ServedName {

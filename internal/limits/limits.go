@@ -82,6 +82,10 @@ type Verdict struct {
 	// ResetIn is how long until the caller's window has room again. Never
 	// zero on a refusal: a Retry-After of 0 is an invitation to hammer.
 	ResetIn time.Duration
+	// RoomIn is, on a refusal, how long until ONE more request would pass:
+	// what a caller held back waits, where ResetIn is what a caller sent away
+	// is told. Exact, not rounded, and never zero on a refusal.
+	RoomIn time.Duration
 }
 
 // Allow records one request against key and says whether it passes.
@@ -114,7 +118,7 @@ func (c *Counter) Allow(key string, now time.Time) Verdict {
 		// into a lockout that outlives it - the caller backs off, and the
 		// counter they are backing off from is still being fed by their own
 		// refusals.
-		return Verdict{Limit: c.limit, Remaining: 0, ResetIn: c.resetIn(w, now)}
+		return Verdict{Limit: c.limit, Remaining: 0, ResetIn: c.resetIn(w, now), RoomIn: c.roomIn(w, now)}
 	}
 	w.cur++
 	remaining := c.limit - int(estimate+1)
@@ -133,6 +137,33 @@ func (c *Counter) resetIn(w *window, now time.Time) time.Duration {
 		return time.Second
 	}
 	return d.Truncate(time.Second) + time.Second
+}
+
+// roomIn is how long until the estimate leaves room for one more request.
+//
+// The estimate is prev*weight + cur, and only the weight moves with time: it
+// falls from one to zero across the current window. So either the previous
+// window's share has to shrink enough (the usual case), or the current one is
+// full by itself and nothing passes before it turns over - after which it is
+// the previous one, and the same reasoning applies to it.
+func (c *Counter) roomIn(w *window, now time.Time) time.Duration {
+	const margin = time.Millisecond // land just past the instant, not on it
+	into := now.Sub(w.start)
+	if w.cur+1 <= c.limit && w.prev > 0 {
+		// prev*(1-t/every) + cur + 1 <= limit, solved for t.
+		at := time.Duration(float64(c.every) * (1 - float64(c.limit-w.cur-1)/float64(w.prev)))
+		if d := at - into; d > 0 {
+			return d + margin
+		}
+		return margin
+	}
+	// The current window is full: it turns over, then its count weighs on the
+	// next one until one request's worth of it has slid out.
+	left := c.every - into
+	if left < 0 {
+		left = 0
+	}
+	return left + c.every/time.Duration(max(w.cur, 1)) + margin
 }
 
 // windowFor finds or makes a key's window, keeping the map bounded. Called

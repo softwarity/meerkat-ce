@@ -9,11 +9,13 @@ summary: How a bound is written, what a refusal carries, and why the number on t
 
 A rate limit protects a service from more calls than it can take, and stops one
 caller from taking the share of everybody else. Past the bound, the gateway
-answers `429` without calling the service. Limits are written in two places:
+answers `429` without calling the service - or, when the limit says so, holds the
+request a moment, or only notes it (see [Over the limit](#over-the-limit)). Limits
+are written in two places:
 
 | Where | What it bounds |
 |---|---|
-| a route's **Rate limits** section (`/infra/routes/<id>/limits`), **Add a limit** | every call through that route |
+| a route's **Rate limits** section (`/infra/routes/<id>/limits`), **Add a limit** and one of **and block**, **and throttle**, **and log** | every call through that route |
 | **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | one operation of a route's OpenAPI contract (see [Per endpoint](#per-endpoint)) |
 
 A rule never names a person: it says what the counter is **counted by**, and the
@@ -49,13 +51,70 @@ are bounds, and you want all of them:
 - a hundred a minute per user stops one caller taking it all;
 - sixty a minute per address covers whoever has no account.
 
-The **first bound exceeded** refuses.
+The **first bound that refuses** answers. A limit that only logs never does, and one
+that throttles lets the request go on to the next limit once it has waited.
 
 > [!WARNING]
 > A rule narrowed with *only for* bounds the callers it describes and **nobody else**.
 > Three narrow rules make a route that looks bounded and is wide open to everyone the
 > three do not describe - exactly the case one believes is covered. The console says so
 > when no bound applies to everybody.
+
+## Over the limit
+
+A limit says what happens to a request over it. The three buttons under the list
+add a limit with one of these answers, and **Over the limit** on its line changes
+it afterwards.
+
+![A route's Rate limits section: a limit that blocks, one that throttles with its longest wait, one that only logs, and the three buttons that add one](img/console/route-editor-limits.webp)
+
+| Over the limit | What the caller gets | What it is for |
+|---|---|---|
+| **Block** | `429` at once, with when to come back | quotas and abuse. What a limit does when it says nothing |
+| **Throttle** | the answer, later: the request is held until the window has room | short bursts from a legitimate caller - a batch, a page that fires twenty calls on opening |
+| **Log only** | the answer, at once | choosing the number before it applies |
+
+As stored in a route:
+
+```json
+{"per": "user", "requests": 10, "window": "PT1S", "policy": "throttle", "maxWait": "PT5S"}
+```
+
+`policy` is `block`, `throttle` or `log`; a limit without it blocks, so a limit written
+before the field existed means what it meant.
+
+**Throttle** keeps the service at the limit and the caller without errors: thirty
+requests at once on *ten a second* are all served, over three seconds, where a block
+would have refused twenty. It is not free for the gateway: a held request is a
+connection kept open. So it is bounded twice:
+
+- **Longest wait** (`maxWait`, one to thirty seconds, five by default): a request that
+  would wait longer is refused at once with the `429` a block gives, not held first.
+- at most **a thousand requests held** by one limit: past that, the next one is refused.
+  How many are kept waiting is not left to whoever sends them.
+
+A caller who gives up while held costs nothing more: the service is not called. An
+answer that was held says so, in seconds, so a slow response has a reason one can read:
+
+```http
+RateLimit-Waited: 1.250
+```
+
+**Log only** refuses nobody and **protects nothing**: the service receives all the
+traffic. It is how a limit is tried on a route in service - write the number, leave it a
+few days, read who would have been refused, then turn the same line to Block or Throttle.
+
+### What a limit did
+
+Under each limit of a route, the console says what it did since the route was last
+loaded: how many requests it refused, slowed, or served over the limit. The figures
+follow the traffic without reloading the page, are those of the gateway that answered,
+and start again when the route is saved. They are shown while the limits on screen are
+the saved ones.
+
+Each caller over a limit is also written once per window in the gateway's journal
+(`rate limit passed`, with the route, the limit, its policy and the outcome): once,
+because a flood must not become a flood of lines.
 
 ## Where a bound is checked
 
@@ -153,7 +212,6 @@ lets a throttled attacker back in.
 
 ## What is missing
 
-- **Throttling.** Exceeding a bound blocks; it does not slow down.
 - **Billable counters.** The half that gets invoiced or shown to a customer is a
  different mechanism, written in batches, and it does not exist yet - with it,
  the consumption screen and its alert thresholds.

@@ -442,6 +442,20 @@
           "applies": {
             "$ref": "#/components/schemas/Access",
             "description": "Only these callers, as in an access rule. Empty: everybody."
+          },
+          "policy": {
+            "type": "string",
+            "description": "What happens to a request over the limit. `block` (default, not written back): refused with 429. `throttle`: held until the window has room, then served; refused with 429 when the wait would pass `maxWait`. `log`: served, and only counted as over.",
+            "enum": [
+              "block",
+              "throttle",
+              "log"
+            ]
+          },
+          "maxWait": {
+            "type": "string",
+            "description": "With `throttle`: the longest a request is held, an ISO 8601 duration from PT1S to PT30S. Empty: PT5S.",
+            "example": "PT5S"
           }
         },
         "required": [
@@ -449,7 +463,7 @@
           "requests",
           "window"
         ],
-        "description": "A traffic limit. All apply; the first exceeded refuses the request."
+        "description": "A traffic limit. All apply; the first one that refuses answers."
       },
       "EndpointPolicy": {
         "type": "object",
@@ -1898,6 +1912,34 @@
               "source"
             ],
             "description": "Replica count from the platform; absent for a target checked by connecting."
+          },
+          "limits": {
+            "type": "array",
+            "description": "What each rate limit of the route did to the requests over it, in the limits' order, on the answering gateway since the route was last loaded.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "blocked": {
+                  "type": "integer",
+                  "description": "Refused with 429."
+                },
+                "slowed": {
+                  "type": "integer",
+                  "description": "Held, then served."
+                },
+                "noted": {
+                  "type": "integer",
+                  "description": "Served, and counted as over."
+                },
+                "since": {
+                  "type": "integer",
+                  "description": "When the counting started, unix seconds."
+                }
+              },
+              "required": [
+                "since"
+              ]
+            }
           }
         },
         "required": [

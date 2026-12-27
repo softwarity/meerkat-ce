@@ -854,10 +854,15 @@ mat-slide-toggle.switch {
   padding-inline-end: 4px;
   margin-top: 4px;
   display: grid;
-  grid-template-columns: max-content 272px;
+  /* The role, the word "as", the name: wide enough for a role name to be read
+     whole, since a name is what this column is for. */
+  grid-template-columns: max-content max-content minmax(240px, 380px);
   align-items: center;
   column-gap: 10px;
-  row-gap: 6px;
+  row-gap: 4px;
+}
+.role-rows .id-map {
+  width: 100%;
 }
 .role-filters {
   display: flex;
@@ -871,7 +876,7 @@ mat-slide-toggle.switch {
   color: var(--mat-sys-error);
 }
 /* Its panel opens in the overlay: the element itself must not take a cell of
-   the two-column grid, or every row after the first shifts by one. */
+   the grid, or every row after the first shifts by one. */
 .role-rows mat-autocomplete {
   display: none;
 }

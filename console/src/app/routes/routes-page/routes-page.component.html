@@ -161,6 +161,7 @@
       }
       <app-route-editor
         [route]="editingRoute()"
+        [limitStats]="health()[editingRoute()?.id ?? '']?.limits ?? null"
         [catalog]="catalog()"
         [siblings]="routes()"
         [initialSection]="section()"

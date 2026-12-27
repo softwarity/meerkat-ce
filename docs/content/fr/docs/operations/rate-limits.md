@@ -9,11 +9,13 @@ summary: Comment s'écrit une borne, ce qu'un refus contient, et pourquoi le chi
 
 Une rate limit protège un service de plus d'appels qu'il ne peut en prendre, et empêche
 un appelant de prendre la part de tous les autres. Au-delà de la borne, la gateway répond
-`429` sans appeler le service. Les limites s'écrivent à deux endroits :
+`429` sans appeler le service - ou, quand la limite le dit, retient la requête un
+instant, ou se contente de la noter (voir [Au-delà de la limite](#au-dela-de-la-limite)).
+Les limites s'écrivent à deux endroits :
 
 | Où | Ce qu'elle borne |
 |---|---|
-| la section **Rate limits** d'une route (`/infra/routes/<id>/limits`), **Add a limit** | tous les appels passant par cette route |
+| la section **Rate limits** d'une route (`/infra/routes/<id>/limits`), **Add a limit** puis **and block**, **and throttle** ou **and log** | tous les appels passant par cette route |
 | **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | une opération du contrat OpenAPI d'une route (voir [Par endpoint](#par-endpoint)) |
 
 Une règle ne nomme jamais une personne : elle dit **par quoi** le compteur compte, et les
@@ -51,13 +53,74 @@ correspond l'emporte. Les limites sont des bornes, et vous les voulez toutes :
 - cent par minute et par utilisateur empêchent un appelant de tout accaparer ;
 - soixante par minute et par adresse couvrent ceux qui n'ont pas de compte.
 
-La **première borne dépassée** refuse la requête.
+La **première borne qui refuse** répond. Une limite qui ne fait que noter ne refuse
+jamais, et une limite qui ralentit laisse la requête passer à la suivante une fois
+l'attente faite.
 
 > [!WARNING]
 > Une règle restreinte avec *only for* borne les appelants qu'elle décrit et **personne
 > d'autre**. Trois règles étroites donnent une route qui paraît bornée et qui reste grande
 > ouverte à tous ceux qu'aucune des trois ne décrit - précisément le cas que l'on croit
 > couvert. La console le signale quand aucune borne ne s'applique à tout le monde.
+
+## Au-delà de la limite
+
+Une limite dit ce qui arrive à une requête qui la dépasse. Les trois boutons sous la
+liste ajoutent une limite avec l'une de ces réponses, et **Over the limit** sur sa
+ligne la change ensuite.
+
+![La section Rate limits d'une route : une limite qui bloque, une qui ralentit avec son attente la plus longue, une qui ne fait que noter, et les trois boutons qui en ajoutent une](img/console/route-editor-limits.webp)
+
+| Over the limit | Ce que reçoit l'appelant | À quoi cela sert |
+|---|---|---|
+| **Block** | un `429` tout de suite, avec le moment où revenir | les quotas et les abus. Ce que fait une limite qui ne dit rien |
+| **Throttle** | la réponse, plus tard : la requête est retenue jusqu'à ce que la fenêtre ait de la place | les pics courts d'un appelant légitime - un traitement par lots, une page qui lance vingt appels à l'ouverture |
+| **Log only** | la réponse, tout de suite | choisir le chiffre avant qu'il ne s'applique |
+
+Telle qu'elle est stockée dans une route :
+
+```json
+{"per": "user", "requests": 10, "window": "PT1S", "policy": "throttle", "maxWait": "PT5S"}
+```
+
+`policy` vaut `block`, `throttle` ou `log` ; une limite qui ne le porte pas bloque, donc
+une limite écrite avant que le champ existe veut dire ce qu'elle voulait dire.
+
+**Throttle** garde le service à la limite et l'appelant sans erreur : trente requêtes
+d'un coup sur *dix par seconde* sont toutes servies, en trois secondes, là où un blocage
+en aurait refusé vingt. Ce n'est pas gratuit pour la gateway : une requête retenue est
+une connexion gardée ouverte. Elle est donc bornée deux fois :
+
+- **Longest wait** (`maxWait`, d'une à trente secondes, cinq par défaut) : une requête
+  qui attendrait plus longtemps est refusée tout de suite, avec le `429` d'un blocage,
+  au lieu d'être retenue d'abord.
+- au plus **mille requêtes retenues** par une limite : au-delà, la suivante est refusée.
+  Combien attendent n'est pas laissé au choix de celui qui les envoie.
+
+Un appelant qui abandonne pendant l'attente ne coûte rien de plus : le service n'est pas
+appelé. Une réponse qui a été retenue le dit, en secondes, pour qu'une réponse lente ait
+une raison lisible :
+
+```http
+RateLimit-Waited: 1.250
+```
+
+**Log only** ne refuse personne et **ne protège rien** : le service reçoit tout le
+trafic. C'est la façon d'essayer une limite sur une route en service - écrire le chiffre,
+le laisser quelques jours, lire qui aurait été refusé, puis passer la même ligne sur
+Block ou Throttle.
+
+### Ce qu'une limite a fait
+
+Sous chaque limite d'une route, la console dit ce qu'elle a fait depuis le dernier
+chargement de la route : combien de requêtes elle a refusées, ralenties, ou servies
+au-delà de la limite. Les chiffres suivent le trafic sans recharger la page, sont ceux
+de la gateway qui a répondu, et repartent de zéro quand la route est enregistrée. Ils
+s'affichent tant que les limites à l'écran sont celles qui sont enregistrées.
+
+Chaque appelant au-delà d'une limite est aussi écrit une fois par fenêtre dans le journal
+de la gateway (`rate limit passed`, avec la route, la limite, sa politique et l'issue) :
+une fois, parce qu'une avalanche de requêtes ne doit pas devenir une avalanche de lignes.
 
 ## Où une borne est vérifiée
 
@@ -164,7 +227,6 @@ de limitation.
 
 ## Ce qui manque
 
-- **Le ralentissement.** Dépasser une borne bloque la requête ; cela ne la ralentit pas.
 - **Les compteurs facturables.** La moitié que l'on facture ou que l'on montre à un
  client relève d'un autre mécanisme, écrit par lots, qui n'existe pas encore -
  et avec lui l'écran de consommation et ses seuils d'alerte.

@@ -1,4 +1,4 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
 import { type FormValueControl } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,7 +6,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RateLimit, Role, Tenant, User } from '../api.service';
+import { LimitHealth, RateLimit, RatePolicy, Role, Tenant, User } from '../api.service';
+import { MeService } from '../me.service';
+import { zoned } from '../shared/zoned-date.pipe';
 import { ACCESS_LEVELS, AccessEditorComponent, AccessState, emptyAccess, isEmpty, levelShort } from './endpoint-security/access-editor.component';
 
 // What a counter can be keyed on. The order is the order of the answer: the
@@ -73,13 +75,43 @@ const WINDOWS: { value: string; label: string }[] = [
   { value: 'P1D', label: $localize`:@@Every_day:day` },
 ];
 
+// What a limit does with a request over it. Block is what a limit has always
+// done, and what one that says nothing does.
+const POLICIES: { value: RatePolicy; label: string; hint: string }[] = [
+  {
+    value: 'block',
+    label: $localize`:@@Policy_block:Block`,
+    hint: $localize`:@@Policy_block_hint:A request over the limit is refused with 429 and told when to come back.`,
+  },
+  {
+    value: 'throttle',
+    label: $localize`:@@Policy_throttle:Throttle`,
+    hint: $localize`:@@Policy_throttle_hint:A request over the limit waits for room, then is served: slower answers, no error. Refused with 429 when it would wait longer than this.`,
+  },
+  {
+    value: 'log',
+    label: $localize`:@@Policy_log:Log only`,
+    hint: $localize`:@@Policy_log_hint:Nothing is refused: requests over the limit are served and counted. For choosing the number before it applies; it protects nothing meanwhile.`,
+  },
+];
+
+// How long a throttled request may be held.
+const WAITS: { value: string; label: string }[] = [
+  { value: 'PT1S', label: $localize`:@@Wait_1s:1 second` },
+  { value: 'PT2S', label: $localize`:@@Wait_2s:2 seconds` },
+  { value: 'PT5S', label: $localize`:@@Wait_5s:5 seconds` },
+  { value: 'PT10S', label: $localize`:@@Wait_10s:10 seconds` },
+  { value: 'PT30S', label: $localize`:@@Wait_30s:30 seconds` },
+];
+
 // One bound in a few characters, for a table cell. The long form is the
 // editor's; a list needs the shape at a glance, and a row that spells out a
 // sentence per rule is a row nobody scans.
 export function limitLabel(l: RateLimit, scope: Scope = 'route'): string {
   const every = WINDOWS.find((w) => w.value === l.window)?.label ?? l.window;
   const by = keysFor(scope).find((k) => k.value === l.per)?.label ?? l.per;
-  return `${l.requests}/${every} - ${by.toLowerCase()}`;
+  const does = l.policy && l.policy !== 'block' ? ` (${POLICIES.find((x) => x.value === l.policy)?.label.toLowerCase() ?? l.policy})` : '';
+  return `${l.requests}/${every} - ${by.toLowerCase()}${does}`;
 }
 
 // And WHO it is for, in the same few characters the access badges use - AUTH,
@@ -183,7 +215,26 @@ function toState(a: RateLimit['applies']): AccessState {
             </mat-select>
           </mat-form-field>
 
-          <span class="grow"></span>
+          <mat-form-field class="policy" subscriptSizing="dynamic">
+            <mat-label i18n="@@Over_the_limit">Over the limit</mat-label>
+            <mat-select [value]="l.policy || 'block'" (selectionChange)="setPolicy($index, $event.value)">
+              @for (p of policies; track p.value) {
+                <mat-option [value]="p.value">{{ p.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          @if (l.policy === 'throttle') {
+            <mat-form-field class="wait" subscriptSizing="dynamic">
+              <mat-label i18n="@@Longest_wait">Longest wait</mat-label>
+              <mat-select [value]="l.maxWait || 'PT5S'" (selectionChange)="patch($index, { maxWait: $event.value })">
+                @for (w of waits; track w.value) {
+                  <mat-option [value]="w.value">{{ w.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+
           <button
             matIconButton
             type="button"
@@ -197,7 +248,16 @@ function toState(a: RateLimit['applies']): AccessState {
           </button>
         </div>
 
-        <p class="hint">{{ hintFor(l.per) }}</p>
+        <p class="hint">{{ hintFor(l.per) }} {{ policyHint(l.policy) }}</p>
+
+        <!-- What this limit did, as the gateway counted it: the reason a
+             limit can be left on Log only and then trusted. -->
+        @if (counted($index); as c) {
+          <p class="counted">
+            <mat-icon>monitoring</mat-icon>
+            <span>{{ c }}</span>
+          </p>
+        }
 
         <!-- Who the rule is about, which is a separate question from what it
              counts by. Folded away until somebody wants it: most bounds are
@@ -228,7 +288,7 @@ function toState(a: RateLimit['applies']): AccessState {
     } @empty {
       @if (scope() === 'route') {
         <p class="hint" i18n="@@No_limit_hint">
-          No limit yet. Limits apply together: the first one reached answers 429.
+          No limit yet. Limits apply together, and each says what it does with a request over it.
         </p>
       } @else {
         <p class="hint" i18n="@@No_op_limit_hint">
@@ -264,10 +324,14 @@ function toState(a: RateLimit['applies']): AccessState {
       </p>
     }
 
-    <button matButton="tonal" type="button" (click)="add()">
-      <mat-icon>add</mat-icon>
-      <ng-container i18n="@@Add_a_limit">Add a limit</ng-container>
-    </button>
+    <!-- One button per answer to "and over it?": the choice is made while the
+         limit is thought of, and stays editable on the line. -->
+    <div class="add">
+      <span class="add-what" i18n="@@Add_a_limit">Add a limit</span>
+      <button matButton="tonal" type="button" (click)="add('block')" i18n="@@And_block">and block</button>
+      <button matButton="tonal" type="button" (click)="add('throttle')" i18n="@@And_throttle">and throttle</button>
+      <button matButton="tonal" type="button" (click)="add('log')" i18n="@@And_log">and log</button>
+    </div>
   `,
   styles: `
     :host {
@@ -279,20 +343,61 @@ function toState(a: RateLimit['applies']): AccessState {
       padding: 12px 14px;
       margin-bottom: 12px;
     }
+    /* The fields wrap when the drawer is narrow; the button that removes the
+       line does not wrap with them, or it lands alone under the first field. */
     .row {
+      position: relative;
       display: flex;
       align-items: flex-start;
       gap: 12px;
       flex-wrap: wrap;
+      padding-right: 44px;
+    }
+    .row > [matIconButton] {
+      position: absolute;
+      top: 4px;
+      right: -4px;
     }
     .per {
-      min-width: 180px;
+      width: 170px;
     }
     .requests {
-      width: 110px;
+      width: 100px;
     }
     .window {
+      width: 130px;
+    }
+    .policy {
+      width: 165px;
+    }
+    .wait {
       width: 140px;
+    }
+    .counted {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 0;
+      font-size: 0.8rem;
+      color: var(--mat-sys-on-surface);
+    }
+    .counted mat-icon {
+      flex: none;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: var(--mat-sys-tertiary);
+    }
+    .add {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .add-what {
+      font-size: 0.875rem;
+      color: var(--mat-sys-on-surface-variant);
+      margin-right: 4px;
     }
     .grow {
       flex: 1;
@@ -352,8 +457,39 @@ export class RateLimitsComponent implements FormValueControl<RateLimit[]> {
   readonly roles = input<Role[]>([]);
   readonly tenants = input<Tenant[]>([]);
 
+  // What each limit did to the requests over it, one entry per limit and in
+  // their order, as the gateway counted it. Null when it is not known, or no
+  // longer about these lines (limits edited and not saved yet).
+  readonly stats = input<LimitHealth[] | null>(null);
+
+  private readonly zone = inject(MeService).timezone;
   protected readonly keys = computed(() => keysFor(this.scope()));
   protected readonly windows = WINDOWS;
+  protected readonly policies = POLICIES;
+  protected readonly waits = WAITS;
+
+  protected policyHint(p: RatePolicy | undefined): string {
+    return POLICIES.find((x) => x.value === (p || 'block'))?.hint ?? '';
+  }
+
+  // Leaving throttle drops its wait: only a held request waits.
+  protected setPolicy(i: number, policy: RatePolicy): void {
+    this.patch(i, { policy: policy === 'block' ? undefined : policy, maxWait: policy === 'throttle' ? 'PT5S' : undefined });
+  }
+
+  // "Since 14:02 on this gateway: 12 refused, 3 slowed" - or nothing when
+  // nothing was over.
+  protected counted(i: number): string {
+    const s = this.stats()?.[i];
+    if (!s) return '';
+    const bits: string[] = [];
+    if (s.blocked) bits.push($localize`:@@Counted_refused:${s.blocked}:count: refused`);
+    if (s.slowed) bits.push($localize`:@@Counted_slowed:${s.slowed}:count: slowed`);
+    if (s.noted) bits.push($localize`:@@Counted_noted:${s.noted}:count: over the limit, served`);
+    if (!bits.length) return '';
+    const since = zoned(s.since, this.zone(), 'time');
+    return $localize`:@@Counted_since:Since ${since}:time: on this gateway: ${bits.join(', ')}:what:`;
+  }
 
   // Whether anything here bounds a caller the narrow rules do not describe.
   protected readonly noneForEverybody = computed(() => {
@@ -365,9 +501,13 @@ export class RateLimitsComponent implements FormValueControl<RateLimit[]> {
     return this.keys().find((k) => k.value === per)?.hint ?? '';
   }
 
-  // A bound for everybody is the ordinary one, so that is what Add makes.
-  protected add(): void {
-    this.value.update((l) => [...l, { per: 'route', requests: 100, window: 'PT1M' }]);
+  // A bound for everybody is the ordinary one, so that is what Add makes,
+  // with what it does over the limit chosen by the button.
+  protected add(policy: RatePolicy): void {
+    const made: RateLimit = { per: 'route', requests: 100, window: 'PT1M' };
+    if (policy !== 'block') made.policy = policy;
+    if (policy === 'throttle') made.maxWait = 'PT5S';
+    this.value.update((l) => [...l, made]);
   }
 
   protected remove(i: number): void {

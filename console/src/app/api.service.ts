@@ -222,6 +222,23 @@ export interface RateLimit {
   // ISO 8601, like the route timeouts: PT1M, PT1H, P1D.
   window: string;
   applies?: Access;
+  // What happens to a request over the limit. Absent is 'block'.
+  policy?: RatePolicy;
+  // With 'throttle': the longest a request is held, ISO 8601 (PT5S when absent).
+  maxWait?: string;
+}
+
+// block refuses with 429; throttle holds the request until there is room, then
+// serves it; log serves it and only counts it as over.
+export type RatePolicy = 'block' | 'throttle' | 'log';
+
+// What one rate limit of a route did to the requests over it, on the gateway
+// that answered, since the route was last loaded there.
+export interface LimitHealth {
+  blocked?: number;
+  slowed?: number;
+  noted?: number;
+  since: number;
 }
 
 // One method+path override (RBAC-07): the access fields are inlined next to the
@@ -1173,6 +1190,8 @@ export interface RouteHealth {
   // count when it counts the service (degraded when some replicas are ready,
   // not all), a TCP connect otherwise, and down whenever the circuit is open.
   // Absent while unknown, and for a route with no upstream.
+  // One per rate limit of the route, in their order.
+  limits?: LimitHealth[];
   target?: 'up' | 'degraded' | 'down';
   targetWhy?: string;
   targetAt?: number;

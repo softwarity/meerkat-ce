@@ -249,6 +249,11 @@ func (rt *Router) Health() map[string]RouteHealth {
 			LastAt:     h.LastAt,
 			LastOKAt:   h.LastOKAt,
 		}
+		for _, st := range c.limits {
+			rh := out[c.id]
+			rh.Limits = append(rh.Limits, st.health())
+			out[c.id] = rh
+		}
 		if c.upstream == "" {
 			continue // answers by itself: no target to be up or down
 		}
@@ -344,4 +349,8 @@ type RouteHealth struct {
 	// Served says a developer's machine answers for the target (plug): who,
 	// and since when. The target is then not connected to at all.
 	Served *ServedBy `json:"served,omitempty"`
+	// Limits says what each of the route's rate limits did to the requests
+	// over it, in the limits' order: refused, held then served, or only noted.
+	// Counted on this gateway since the route was last loaded.
+	Limits []LimitHealth `json:"limits,omitempty"`
 }

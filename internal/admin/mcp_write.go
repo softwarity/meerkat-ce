@@ -395,7 +395,10 @@ func routeSchema() map[string]any {
 				"the application's names. list_operations shows what each operation declares."},
 		"timeouts": map[string]any{"type": "object", "description": "The waits for this route, overriding the installation's."},
 		"breaker":  map[string]any{"type": "object", "description": "The circuit breaker for this route."},
-		"limits":   map[string]any{"type": "array", "description": "The rate limits for this route.", "items": map[string]any{"type": "object"}},
+		"limits": map[string]any{"type": "array", "description": "The rate limits for this route: each {per, requests, window, applies, policy, maxWait}. " +
+			"policy says what happens over the limit: block (default) refuses with 429, throttle holds the request until there is " +
+			"room (up to maxWait, PT1S to PT30S, PT5S by default) then serves it, log serves it and only counts it.",
+			"items": map[string]any{"type": "object"}},
 		// The scalars too, for the same reason: undeclared, a number or a
 		// boolean reaches the server as a string, and a route read with
 		// get_route and sent back whole was refused on rev or telemetry.

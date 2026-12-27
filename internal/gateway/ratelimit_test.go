@@ -321,7 +321,7 @@ func contains(haystack, needle string) bool {
 
 func BenchmarkRateGate(b *testing.B) {
 	rt := &Router{}
-	free, _ := compileLimits([]store.RateLimit{
+	free, _, _ := compileLimits("", []store.RateLimit{
 		{Per: store.PerRoute, Requests: 1_000_000_000, Window: "PT1M"},
 		{Per: store.PerIP, Requests: 1_000_000_000, Window: "PT1M"},
 	})
@@ -456,6 +456,157 @@ func TestANarrowBoundLeavesTheRestAlone(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		if got := code(partner); got != http.StatusOK {
 			t.Fatalf("a caller outside the rule was bounded by it: %d on request %d", got, i)
+		}
+	}
+}
+
+// A bound that only notes serves everything: it is being calibrated, and what
+// it would have refused is counted where the console reads it.
+func TestALogBoundServesAndCounts(t *testing.T) {
+	rt := newRouter(t, limitedRoute(echoUpstream(t).URL,
+		store.RateLimit{Per: store.PerRoute, Requests: 2, Window: "PT1M", Policy: store.PolicyLog}))
+	told := 0
+	rt.LimitPassed(func() { told++ })
+	srv := httptest.NewServer(rt)
+	t.Cleanup(srv.Close)
+
+	for i := 1; i <= 5; i++ {
+		res, err := http.Get(srv.URL + "/x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("request %d answered %d: a bound that notes refuses nobody", i, res.StatusCode)
+		}
+	}
+	got := rt.Health()["r1"].Limits
+	if len(got) != 1 || got[0].Noted != 3 || got[0].Blocked != 0 || got[0].Slowed != 0 {
+		t.Fatalf("counts %+v, want 3 noted and nothing else", got)
+	}
+	// Three requests over, one line and one signal: per caller and per window.
+	if told != 1 {
+		t.Errorf("the console was told %d times, want once a window", told)
+	}
+}
+
+// A bound that throttles holds the request over it until there is room, then
+// serves it, and says on the answer that it waited.
+func TestAThrottleBoundHoldsThenServes(t *testing.T) {
+	rt := newRouter(t, limitedRoute(echoUpstream(t).URL,
+		store.RateLimit{Per: store.PerRoute, Requests: 2, Window: "PT1S", Policy: store.PolicyThrottle, MaxWait: "PT5S"}))
+	srv := httptest.NewServer(rt)
+	t.Cleanup(srv.Close)
+
+	start := time.Now()
+	var waited string
+	for i := 1; i <= 3; i++ {
+		res, err := http.Get(srv.URL + "/x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("request %d answered %d: a throttled request is served, late", i, res.StatusCode)
+		}
+		waited = res.Header.Get("RateLimit-Waited")
+	}
+	if took := time.Since(start); took < 400*time.Millisecond {
+		t.Errorf("three requests on a bound of two a second took %s: the third was not held", took)
+	}
+	if waited == "" {
+		t.Error("no RateLimit-Waited on the held answer: a slow response with no reason given")
+	}
+	if got := rt.Health()["r1"].Limits; len(got) != 1 || got[0].Slowed != 1 || got[0].Blocked != 0 {
+		t.Fatalf("counts %+v, want one slowed", got)
+	}
+}
+
+// Held no longer than the rule says: a wait known to pass it is refused at
+// once, with the same answer a block gives.
+func TestAThrottleBoundRefusesPastItsLongestWait(t *testing.T) {
+	rt := newRouter(t, limitedRoute(echoUpstream(t).URL,
+		store.RateLimit{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: store.PolicyThrottle, MaxWait: "PT1S"}))
+	srv := httptest.NewServer(rt)
+	t.Cleanup(srv.Close)
+
+	res, err := http.Get(srv.URL + "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	start := time.Now()
+	res, err = http.Get(srv.URL + "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") == "" {
+		t.Fatalf("answered %d (Retry-After %q), want the 429 of a block", res.StatusCode, res.Header.Get("Retry-After"))
+	}
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("refused after %s: a request that cannot be served in time is not held first", took)
+	}
+	if got := rt.Health()["r1"].Limits; len(got) != 1 || got[0].Blocked != 1 {
+		t.Fatalf("counts %+v, want one blocked", got)
+	}
+}
+
+// A caller who leaves while held costs nothing more: nothing is served.
+func TestAHeldRequestWhoseCallerLeftIsDropped(t *testing.T) {
+	served := 0
+	up := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served++ }))
+	t.Cleanup(up.Close)
+	rt := newRouter(t, limitedRoute(up.URL,
+		store.RateLimit{Per: store.PerRoute, Requests: 1, Window: "PT2S", Policy: store.PolicyThrottle, MaxWait: "PT10S"}))
+
+	rt.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	rt.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil).WithContext(ctx))
+	if served != 1 {
+		t.Fatalf("the service was called %d times, want once: the second caller left while held", served)
+	}
+}
+
+// A bound over which too many are held already refuses the next one.
+func TestAThrottleBoundHoldsOnlySoMany(t *testing.T) {
+	_, _, stats := compileLimits("demo", nil)
+	if stats != nil {
+		t.Fatal("no rule, no counts")
+	}
+	free, _, _ := compileLimits("demo", []store.RateLimit{
+		{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: store.PolicyThrottle, MaxWait: "PT30S"}})
+	c := &free[0]
+	c.wait = time.Hour // the cap is what refuses here, not the wait
+	c.held.Store(MaxHeld)
+	c.counter.Allow("", time.Now()) // the one request the window has room for
+	v := c.counter.Allow("", time.Now())
+	if _, ok := c.hold(httptest.NewRequest("GET", "/x", nil), "", v); ok {
+		t.Fatal("held past MaxHeld: how many are kept waiting must not be the sender's choice")
+	}
+}
+
+// A limit written before policies existed blocks, as it always did.
+func TestALimitWithNoPolicyBlocks(t *testing.T) {
+	l := []store.RateLimit{{Per: store.PerRoute, Requests: 1, Window: "PT1M"},
+		{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: "Block", MaxWait: "PT3S"},
+		{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: store.PolicyThrottle}}
+	if err := store.SanitizeRateLimits(l); err != nil {
+		t.Fatal(err)
+	}
+	if l[0].Effect() != store.PolicyBlock || l[1].Policy != "" || l[1].MaxWait != "" {
+		t.Fatalf("%+v: block is the default and is not written, and it waits for nothing", l[:2])
+	}
+	if l[2].Wait() != store.DefaultRateWait {
+		t.Fatalf("a throttle with no wait holds %s, want %s", l[2].Wait(), store.DefaultRateWait)
+	}
+	for _, bad := range []store.RateLimit{
+		{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: "slow"},
+		{Per: store.PerRoute, Requests: 1, Window: "PT1M", Policy: store.PolicyThrottle, MaxWait: "PT5M"},
+	} {
+		if store.SanitizeRateLimits([]store.RateLimit{bad}) == nil {
+			t.Errorf("%+v was accepted", bad)
 		}
 	}
 }

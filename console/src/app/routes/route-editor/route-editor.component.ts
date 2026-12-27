@@ -61,6 +61,7 @@ import {
   PAGE_USER_FIELDS,
   RateLimit,
   Role,
+  LimitHealth,
   Route,
   RouteOperations,
   RouteStray,
@@ -591,6 +592,9 @@ const APP_ROLE_OK = /^[A-Za-z0-9_.:/-]+$/;
 })
 export class RouteEditorComponent {
   readonly route = input<Route | null>(null);
+  // What the route's rate limits did to the requests over them, as the
+  // gateway counted it (the route's health).
+  readonly limitStats = input<LimitHealth[] | null>(null);
   readonly catalog = input.required<CatalogEntry[]>();
   // The other routes, for what can only be answered by looking next door: the
   // role expression a sibling already sends.
@@ -1330,6 +1334,11 @@ export class RouteEditorComponent {
   }
   // The catalogue roles the mapping names, each once: what the "With any
   // mapped role" level of Security asks a caller to hold one of.
+  // The counts are about the limits as saved: once the lines are edited they
+  // no longer line up, and a number under the wrong line is worse than none.
+  protected readonly limitStatsShown = computed(() =>
+    JSON.stringify(this.draft().limits ?? []) === JSON.stringify(this.route()?.limits ?? []) ? this.limitStats() : null,
+  );
   protected readonly mappedRoles = computed(() => [...new Set(Object.values(this.roleMap() ?? {}))].filter(Boolean).sort());
   protected readonly mapsDeclared = computed(() => Object.keys(this.roleMap() ?? {}).length > 0);
   protected readonly defaultRoleExpr = computed(() => defaultRoleExprFor(this.roleMap()));

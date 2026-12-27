@@ -41,6 +41,60 @@ type RateLimit struct {
 	// is what a rule without one has always meant - the same reading as an
 	// empty Access anywhere else.
 	Applies Access `json:"applies,omitempty"`
+	// Policy is what happens to a request over the bound. Empty is "block",
+	// what a limit has always done, so a limit written before the field
+	// existed means what it meant. See the Policy* constants.
+	Policy string `json:"policy,omitempty"`
+	// MaxWait is how long a request over a "throttle" bound may be held before
+	// it is refused after all, an ISO 8601 duration. Empty reads as
+	// DefaultRateWait. Kept on a throttle bound only.
+	MaxWait string `json:"maxWait,omitempty"`
+}
+
+// What a bound does with a request over it (QUOTA-02).
+const (
+	// PolicyBlock refuses it with 429. Written "" once sanitized: it is what
+	// a limit means when it says nothing.
+	PolicyBlock = "block"
+	// PolicyThrottle holds it until the window has room, then serves it: the
+	// caller sees slower answers, not errors. Past MaxWait it is refused.
+	PolicyThrottle = "throttle"
+	// PolicyLog lets it through and only notes that it was over: a bound
+	// being calibrated, which protects nothing while it is.
+	PolicyLog = "log"
+)
+
+// RatePolicies are the policies a limit may name, in the order a form offers
+// them.
+var RatePolicies = []string{PolicyBlock, PolicyThrottle, PolicyLog}
+
+// How long a throttled request may wait.
+const (
+	DefaultRateWait = 5 * time.Second
+	MinRateWait     = time.Second
+	// MaxRateWait: past half a minute a held request is a connection kept
+	// open for a caller who has most likely given up.
+	MaxRateWait = 30 * time.Second
+)
+
+// Effect is the policy as the engine reads it: never empty.
+func (l RateLimit) Effect() string {
+	if l.Policy == "" {
+		return PolicyBlock
+	}
+	return l.Policy
+}
+
+// Wait is how long a request over this bound may be held: zero unless the
+// bound throttles.
+func (l RateLimit) Wait() time.Duration {
+	if l.Effect() != PolicyThrottle {
+		return 0
+	}
+	if d, err := ParseISODuration(l.MaxWait); err == nil && d > 0 {
+		return d
+	}
+	return DefaultRateWait
 }
 
 // What a counter can be keyed on.
@@ -120,6 +174,27 @@ func SanitizeRateLimits(limits []RateLimit) error {
 		if d < MinRateWindow || d > MaxRateWindow {
 			return fmt.Errorf("rate limit %d (per %s): a window of %s is outside what this counter holds: allowed are %s to %s",
 				i+1, l.Per, l.Window, MinRateWindow, MaxRateWindow)
+		}
+		l.Policy = strings.ToLower(strings.TrimSpace(l.Policy))
+		if l.Policy == PolicyBlock {
+			l.Policy = "" // the default is not written
+		}
+		if l.Policy != "" && !contains(RatePolicies, l.Policy) {
+			return fmt.Errorf("rate limit %d (per %s): %q is not something a limit can do with a request over it: allowed are %s",
+				i+1, l.Per, l.Policy, strings.Join(RatePolicies, ", "))
+		}
+		l.MaxWait = strings.TrimSpace(l.MaxWait)
+		if l.Policy != PolicyThrottle {
+			l.MaxWait = "" // only a held request waits
+		} else if l.MaxWait != "" {
+			wait, err := ParseISODuration(l.MaxWait)
+			if err != nil {
+				return fmt.Errorf("rate limit %d (per %s): longest wait: %w", i+1, l.Per, err)
+			}
+			if wait < MinRateWait || wait > MaxRateWait {
+				return fmt.Errorf("rate limit %d (per %s): a longest wait of %s is outside what a held request can take: allowed are %s to %s",
+					i+1, l.Per, l.MaxWait, MinRateWait, MaxRateWait)
+			}
 		}
 		if err := SanitizeAccess(&l.Applies); err != nil {
 			return fmt.Errorf("rate limit %d (per %s): applies to: %w", i+1, l.Per, err)
