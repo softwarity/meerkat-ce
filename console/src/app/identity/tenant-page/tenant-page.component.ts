@@ -1,11 +1,14 @@
 import { EeLockComponent } from '../../shared/ee-lock.component';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LoadingIndicatorComponent } from '@softwarity/loading-indicator';
 import { filter, map } from 'rxjs';
@@ -16,6 +19,7 @@ import { IdentityDrawer } from '../identity-drawer';
 import { IdentityDrawerPanelComponent } from '../identity-drawer-panel.component';
 import { LiveChangesService } from '../../shared/live-changes.service';
 import { MeService } from '../../me.service';
+import { TenantsService } from '../../shared/tenants.service';
 import { errorText, isRefusal } from '../../shared/http-error';
 import { LoadFailedComponent } from '../../shared/load-failed.component';
 
@@ -36,8 +40,11 @@ import { LoadFailedComponent } from '../../shared/load-failed.component';
     EeLockComponent,
     MatSidenavModule,
     IdentityDrawerPanelComponent,
+    MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
     MatInputModule,
     MatSelectModule,
     RouterLink,
@@ -58,6 +65,7 @@ export class TenantPageComponent {
   protected readonly scope = inject(TenantScope);
   protected readonly drawer = inject(IdentityDrawer);
   protected readonly me = inject(MeService);
+  protected readonly tenants = inject(TenantsService);
 
   protected readonly loading = signal(true);
   // A tenant that could not be read: said, rather than a blank page.
@@ -72,6 +80,14 @@ export class TenantPageComponent {
     { initialValue: this.router.url },
   );
   protected readonly section = computed(() => this.url().split('/').pop() ?? '');
+
+  // Changing tenant keeps the section one is in: comparing the members of two
+  // tenants is the usual reason to change. Not the danger zone, which nobody
+  // should land in without having asked for it.
+  protected readonly sameSection = computed(() => {
+    const at = this.url().split('?')[0].split('/')[3] ?? '';
+    return ['groups', 'members', 'rules', 'notifications'].includes(at) ? at : 'general';
+  });
 
   // The closed field shows the mode alone: mat-select would otherwise take the
   // option's whole text, the explanation under it included.

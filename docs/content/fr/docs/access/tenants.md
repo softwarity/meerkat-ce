@@ -28,8 +28,8 @@ tenants cessent simplement d'être servis, et celui qui reste servi est
 le plus ancien.
 
 **Créer un tenant** (Enterprise, plusieurs tenants) : root ou un compte doté de
-la capacité *tenant creator* clique sur **Tenants** dans le rail, puis sur **New
-tenant** en haut du tiroir, saisit le **Tenant name**, choisit le **Group mode**,
+la capacité *tenant creator* clique sur **Tenants** dans le rail, puis sur le
+bouton **+** à côté du nom du tenant, saisit le **Tenant name**, choisit le **Group mode**,
 puis **Create**. Son créateur en est propriétaire. Voir [Tenants](/docs/console/tenants).
 
 ## Les membres

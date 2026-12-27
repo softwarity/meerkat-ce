@@ -366,12 +366,13 @@
         "properties": {
           "level": {
             "type": "string",
-            "description": "Empty: no check. `auth`: signed in. `tenant`: with an active tenant. `tenants`: an active tenant among `tenants`. `capabilities`: the account holds one of `capabilities` (a route's own rule only). `deny`: only the named users.",
+            "description": "Empty: no check. `auth`: signed in. `tenant`: with an active tenant. `tenants`: an active tenant among `tenants`. `mapped`: the caller holds one of the roles the route's role mapping names, whatever they are when the call comes; none mapped, nobody passes (a route's own rule only). `capabilities`: the account holds one of `capabilities` (a route's own rule only). `deny`: only the named users.",
             "enum": [
               "",
               "auth",
               "tenant",
               "tenants",
+              "mapped",
               "capabilities",
               "deny"
             ]

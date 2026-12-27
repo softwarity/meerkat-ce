@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -187,6 +188,20 @@ func (s *Store) RouteSpecContents(ctx context.Context) (map[string][]byte, error
 		return nil, fmt.Errorf("store: route specs: %w", err)
 	}
 	return out, nil
+}
+
+// MappedRoles are the catalogue roles the route's role mapping names, each
+// once and in order: what the "mapped" access level asks a caller to hold one
+// of. Nil when the route maps none.
+func (r Route) MappedRoles() []string {
+	var out []string
+	for _, role := range r.RoleMap() {
+		if role != "" && !slices.Contains(out, role) {
+			out = append(out, role)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // RoleMap returns the route's declared-role mapping (RouteAPI.RoleMap), or nil.

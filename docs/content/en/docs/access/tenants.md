@@ -25,8 +25,8 @@ Switching back to single deletes nothing: the other tenants simply stop
 being served, and the one that is served is the oldest.
 
 **Creating a tenant** (Enterprise, several tenants): root or an account with the
-*tenant creator* capability clicks **Tenants** in the rail, then **New tenant** at
-the top of the drawer, types the **Tenant name** and picks the **Group mode**, then
+*tenant creator* capability clicks **Tenants** in the rail, then the **+** button
+beside the tenant's name, types the **Tenant name** and picks the **Group mode**, then
 **Create**. The creator owns it. See [Tenants](/docs/console/tenants).
 
 ## Members

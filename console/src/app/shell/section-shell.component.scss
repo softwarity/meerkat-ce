@@ -22,9 +22,15 @@ nav.left .spacer {
 nav.left .spacer + .section-link {
   margin-bottom: 8px;
 }
+/* As tall as the row of the rail's burger beside it, its rule included. */
 nav.left h2 {
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 64px;
   margin: 0 -8px 6px;
-  padding: 16px 16px 12px;
+  padding: 0 16px;
   font-size: 1.1rem;
   font-weight: 500;
   border-bottom: 1px solid var(--mat-sys-outline-variant);

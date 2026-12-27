@@ -2853,7 +2853,8 @@ func (rt *Router) answerOrRefuse(ww *watched, hit *http.Request, r *compiledRout
 // A refusal is not the hot path, so the extra read costs nothing where it
 // matters, and it is only taken when the rule asks for roles at all.
 func (rt *Router) switchWouldHelp(ctx context.Context, a store.Access, userID string, offer []string) []string {
-	if len(a.Roles) == 0 || userID == "" || len(offer) == 0 {
+	want := a.Wanted()
+	if (len(want) == 0 && a.Level != store.AccessMapped) || userID == "" || len(offer) == 0 {
 		return offer
 	}
 	var kept []string
@@ -2862,7 +2863,7 @@ func (rt *Router) switchWouldHelp(ctx context.Context, a store.Access, userID st
 		if err != nil {
 			continue
 		}
-		if slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(a.Roles, r) }) {
+		if slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(want, r) }) {
 			kept = append(kept, id)
 		}
 	}
@@ -2872,11 +2873,11 @@ func (rt *Router) switchWouldHelp(ctx context.Context, a store.Access, userID st
 // needsTenant reports whether the rule asks for an organisation at all.
 // rolesOnly is a rule that names roles and no organisation of its own.
 func rolesOnly(a store.Access) bool {
-	return len(a.Roles) > 0 && a.Level != store.AccessTenant && a.Level != store.AccessTenants
+	return (len(a.Roles) > 0 || a.Level == store.AccessMapped) && a.Level != store.AccessTenant && a.Level != store.AccessTenants
 }
 
 func needsTenant(a store.Access) bool {
-	return a.Level == store.AccessTenant || a.Level == store.AccessTenants || len(a.Roles) > 0
+	return a.Level == store.AccessTenant || a.Level == store.AccessTenants || a.Level == store.AccessMapped || len(a.Roles) > 0
 }
 
 // refusalCode is refusalReason for a PAGE: the same analysis, reduced to a
@@ -2891,7 +2892,7 @@ func refusalCode(a store.Access, c store.Caller) string {
 		return "tenant" // this page belongs to another organisation
 	case a.Level == store.AccessCapable:
 		return "access" // none of the capabilities it asks for
-	case len(a.Roles) > 0:
+	case len(a.Roles) > 0 || a.Level == store.AccessMapped:
 		return "roles" // right organisation, none of the roles it asks for
 	case len(a.Users) > 0:
 		return "user" // a named list, and this caller is not on it
@@ -2910,13 +2911,13 @@ func refusalReason(a store.Access, c store.Caller) string {
 	// endpoint asks and not only what their session lacks.
 	case needsTenant(a) && c.TenantID == "" && len(c.Memberships) == 0:
 		if rolesOnly(a) {
-			return "forbidden: this endpoint requires one of the roles " + strings.Join(a.Roles, ", ") +
+			return "forbidden: this endpoint requires " + rolesWanted(a) +
 				", held in a tenant - and your account belongs to no tenant yet"
 		}
 		return "forbidden: your account belongs to no tenant yet"
 	case needsTenant(a) && c.TenantID == "":
 		if rolesOnly(a) {
-			return "forbidden: this endpoint requires one of the roles " + strings.Join(a.Roles, ", ") +
+			return "forbidden: this endpoint requires " + rolesWanted(a) +
 				" in the active tenant - and no tenant is active on this session, choose one first"
 		}
 		return "forbidden: no tenant is active on this session - choose one first"
@@ -2926,14 +2927,25 @@ func refusalReason(a store.Access, c store.Caller) string {
 		return "forbidden: this endpoint is reserved to another tenant"
 	case a.Level == store.AccessCapable:
 		return "forbidden: this endpoint requires " + capabilityWants(a)
-	case len(a.Roles) > 0:
-		return "forbidden: this endpoint requires one of the roles " + strings.Join(a.Roles, ", ")
+	case len(a.Roles) > 0 || a.Level == store.AccessMapped:
+		return "forbidden: this endpoint requires " + rolesWanted(a)
 	}
 	return "forbidden: you may not call this endpoint"
 }
 
 // capabilityWants names what a rule at the capabilities level accepts, in the
 // words of a refusal.
+// rolesWanted names the roles a rule asks one of. At the "mapped" level they
+// are those of the route's role mapping, and a mapping that names none is
+// said for what it is: a route nobody can open yet.
+func rolesWanted(a store.Access) string {
+	want := a.Wanted()
+	if len(want) == 0 {
+		return "one of the roles its application maps, and none is mapped yet"
+	}
+	return "one of the roles " + strings.Join(want, ", ")
+}
+
 func capabilityWants(a store.Access) string {
 	var parts []string
 	for _, c := range a.Capabilities {

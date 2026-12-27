@@ -193,7 +193,7 @@ export interface SpecDeposit {
 // asks. Whatever is set here, the upstream still applies its own rules
 // afterwards - Meerkat gates IN ADDITION to the service, never instead of it,
 // which is why the open end of the scale is called delegated.
-export type AccessLevel = '' | 'auth' | 'tenant' | 'tenants' | 'capabilities' | 'deny';
+export type AccessLevel = '' | 'auth' | 'tenant' | 'tenants' | 'mapped' | 'capabilities' | 'deny';
 
 export interface Access {
   level?: AccessLevel;

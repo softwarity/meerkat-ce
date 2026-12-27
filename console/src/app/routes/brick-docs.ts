@@ -63,11 +63,10 @@ export interface PlannedBrick {
 export const PLANNED_PREDICATES: PlannedBrick[] = [];
 
 export const PLANNED_MODIFIERS: Record<string, PlannedBrick[]> = {
-  // Gates - the bricks that accept or refuse. All three of these REFUSE, which
-  // is why they sit here and not among the modifiers, and all three wait on the
+  // Gates - the bricks that accept or refuse. Both of these REFUSE, which
+  // is why they sit here and not among the modifiers, and both wait on the
   // same thing: state that survives between requests (ROUTE-08/09).
   gate: [
-    { type: 'rate-limiter', doc: $localize`:@@planned_rate_limiter:Throttle callers by key` },
     { type: 'circuit-breaker', doc: $localize`:@@planned_circuit_breaker:Stop calling a failing service, with a fallback` },
     { type: 'retry', doc: $localize`:@@planned_retry:Retry idempotent requests when the service fails` },
   ],

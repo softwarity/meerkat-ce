@@ -2005,6 +2005,13 @@ const (
 	// groups, ROLE_ADMIN included, and gives himself no capability. Posed on a
 	// whole route only (see NoCapabilities).
 	AccessCapable = "capabilities"
+	// mapped: the caller holds, in the active tenant, one of the catalogue
+	// roles the route's role mapping names (RouteAPI.RoleMap): somebody the
+	// application knows a role for. The list is the mapping's, read each time
+	// the route is: mapping one more role opens the route to its holders with
+	// nothing to change here. No role mapped, nobody passes. Posed on a whole
+	// route only (see NoCapabilities).
+	AccessMapped = "mapped"
 	// deny: nobody, except the users named on the rule. The closed end of the
 	// scale, and what makes Users mean something - an exception needs a
 	// condition to be an exception TO.
@@ -2040,6 +2047,18 @@ type Access struct {
 	// tenant administered is always the ACTIVE one.
 	AdminTenants []string `json:"adminTenants,omitempty"`
 	Users        []string `json:"users,omitempty"` // always allowed, whatever the level
+	// MappedRoles are the catalogue roles the route's role mapping names, set
+	// when the route is read and never stored: what the "mapped" level reads.
+	MappedRoles []string `json:"-"`
+}
+
+// Wanted are the roles a caller must hold one of: those the rule names, or at
+// the "mapped" level those the route's role mapping names.
+func (a Access) Wanted() []string {
+	if a.Level == AccessMapped {
+		return a.MappedRoles
+	}
+	return a.Roles
 }
 
 // The capabilities a route may ask for. Root passes wherever one is asked.
@@ -2077,8 +2096,8 @@ func UserCapabilities(u User) []string {
 // NoCapabilities refuses capabilities where a rule may not pose them: they
 // gate a whole route, not one operation and not the callers a limit counts.
 func NoCapabilities(a Access) error {
-	if a.Level == AccessCapable {
-		return fmt.Errorf("the level %q is posed on the whole route, not here: use another level, or roles", AccessCapable)
+	if a.Level == AccessCapable || a.Level == AccessMapped {
+		return fmt.Errorf("the level %q is posed on the whole route, not here: use another level, or roles", a.Level)
 	}
 	return nil
 }
@@ -2119,7 +2138,7 @@ func (a Access) Empty() bool {
 
 // AccessLevels are the levels a rule may take, in the order a form offers
 // them: from the one that poses no condition to the one that refuses everyone.
-var AccessLevels = []string{AccessDelegated, AccessAuth, AccessTenant, AccessTenants, AccessCapable, AccessDeny}
+var AccessLevels = []string{AccessDelegated, AccessAuth, AccessMapped, AccessTenant, AccessTenants, AccessCapable, AccessDeny}
 
 // SanitizeAccess drops what a rule cannot use, so the stored rule says exactly
 // what the engine reads - and the screens showing it stop describing a
@@ -2161,6 +2180,11 @@ func SanitizeAccess(a *Access) error {
 		a.Roles = nil
 	} else {
 		a.Capabilities = nil
+	}
+	// The role mapping is the list: a second one beside it would be a rule
+	// that stays behind when the mapping moves.
+	if a.Level == AccessMapped {
+		a.Roles = nil
 	}
 	// The tenants narrow the tenant administrators, and nobody else.
 	if !slices.Contains(a.Capabilities, CapTenantAdmin) {
@@ -2215,6 +2239,10 @@ func (a Access) Grants(c Caller) bool {
 		}
 	case AccessCapable:
 		return a.capabilityGrants(c)
+	case AccessMapped:
+		// Roles are held in a tenant, so an empty one holds none; and a
+		// mapping that names no role lets nobody through.
+		return slices.ContainsFunc(a.MappedRoles, func(r string) bool { return slices.Contains(c.Roles, r) })
 	}
 	// Roles are the second axis: named, the caller must hold one of them IN the
 	// active organisation (which is why an empty TenantID holds no role).
@@ -3258,6 +3286,7 @@ func decodeRouteOptions(r *Route, c routeColumns) error {
 			return fmt.Errorf("bad api options: %w", err)
 		}
 	}
+	r.Access.MappedRoles = r.MappedRoles()
 	if ui != "" && ui != "{}" {
 		r.UI = &RouteUI{}
 		if err := json.Unmarshal([]byte(ui), r.UI); err != nil {

@@ -629,6 +629,12 @@ func accessSummary(a store.Access) string {
 			caps += " (tenantAdmin of " + strings.Join(a.AdminTenants, ", ") + ")"
 		}
 		parts = append(parts, caps)
+	case store.AccessMapped:
+		if len(a.MappedRoles) == 0 {
+			parts = append(parts, "one of the roles the route maps (none mapped yet: nobody)")
+		} else {
+			parts = append(parts, "one of the roles the route maps: "+strings.Join(a.MappedRoles, ", "))
+		}
 	case store.AccessDeny:
 		parts = append(parts, "nobody")
 	default:

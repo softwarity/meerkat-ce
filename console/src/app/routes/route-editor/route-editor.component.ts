@@ -1328,6 +1328,9 @@ export class RouteEditorComponent {
   protected setRoleAs(role: string, as: string): void {
     this.draft.update((d) => ({ ...d, roleAs: { ...d.roleAs, [role]: as } }));
   }
+  // The catalogue roles the mapping names, each once: what the "With any
+  // mapped role" level of Security asks a caller to hold one of.
+  protected readonly mappedRoles = computed(() => [...new Set(Object.values(this.roleMap() ?? {}))].filter(Boolean).sort());
   protected readonly mapsDeclared = computed(() => Object.keys(this.roleMap() ?? {}).length > 0);
   protected readonly defaultRoleExpr = computed(() => defaultRoleExprFor(this.roleMap()));
 

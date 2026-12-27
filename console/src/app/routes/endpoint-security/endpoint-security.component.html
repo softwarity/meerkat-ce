@@ -55,9 +55,10 @@
       </mat-form-field>
     }
     @if (allTags().length > 1) {
-      <mat-form-field class="filter" subscriptSizing="dynamic">
+      <mat-form-field class="filter tags" subscriptSizing="dynamic">
         <mat-label i18n="@@Tags">Tags</mat-label>
-        <mat-select multiple [value]="view.$tags()" (selectionChange)="setTagFilter($event.value)">
+        <!-- Wider than the field: a tag is often two or three words. -->
+        <mat-select multiple panelWidth="300px" [value]="view.$tags()" (selectionChange)="setTagFilter($event.value)">
           <mat-select-trigger>{{ view.$tags().join(', ') }}</mat-select-trigger>
           @for (t of allTags(); track t.name) {
             <mat-option [value]="t.name">{{ t.name }}</mat-option>

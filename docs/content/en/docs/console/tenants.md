@@ -9,9 +9,18 @@ summary: One tenant at a time - its name, hours, groups, members, rules, and the
 
 The **Tenants** entry exists only when the gateway serves
 [several tenants](/docs/console/application). Clicking it lands on the
-first tenant you administer; the drawer lists the others and carries the
-**New tenant** button. There is no list page: a tenant is a thing you work
-inside.
+first tenant you administer. There is no list page: a tenant is a thing you
+work inside.
+
+## Change tenant
+
+The name at the head of the page is a menu: it lists the tenants you
+administer, each with its description, and a tick marks the one you are in.
+Picking another keeps you in the section you were in, so comparing the members
+or the groups of two tenants takes one click. From **General** or the
+**Danger zone** you arrive on General.
+
+![The tenant menu open at the head of the page: the tenants with their description, a tick on the current one, and the button that creates one beside the name](img/console/tenant-switch.webp)
 
 The same screens serve root, the tenant's owner and its administrators - the
 API scopes every call.
@@ -20,7 +29,7 @@ API scopes every call.
 
 Root, or an account with the *tenant creator* capability.
 
-1. Click **Tenants** in the rail, then **New tenant** at the top of the drawer.
+1. Click **Tenants** in the rail, then the **+** button beside the tenant's name. With no tenant yet, the page says so and carries a **New tenant** button.
 2. Type the **Tenant name**, and pick the **Group mode**: **Cumulative** (every group a person is in counts) or **Exclusive** (one group is picked at sign-in).
 3. Click **Create**. The console opens the new tenant on **General**; you own it.
 4. Add its groups on **Groups** and its people on **Members**: an account is created on [Users](/docs/console/users) first.

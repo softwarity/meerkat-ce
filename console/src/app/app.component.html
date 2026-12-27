@@ -25,7 +25,6 @@
     <rail-nav-item
       i18n-label="@@Tenants"
       label="Tenants"
-      [for]="tenantsDrawer"
       [active]="inTenants()"
       (click)="openTenants()"
       any-role="root tenant-admin tenant-creator"
@@ -97,25 +96,3 @@
     <router-outlet />
   </rail-nav-content>
 </rail-nav-container>
-
-<!-- Tenants: drill into a single org's options (members, hours, TTL...).
-     Creation happens right here - there is no tenant list page. -->
-<ng-template #tenantsDrawer>
-  <button matButton="tonal" class="drawer-action" (click)="createTenant()" any-role="root tenant-creator">
-    <mat-icon>add</mat-icon>
-    <ng-container i18n="@@New_tenant">New tenant</ng-container>
-  </button>
-  @for (t of tenants(); track t.id) {
-    <a [routerLink]="['/tenants', t.id]" routerLinkActive="active" class="drawer-item">
-      <mat-icon>domain</mat-icon>
-      <span class="drawer-lines">
-        <span>{{ t.name }}</span>
-        @if (t.description) {
-          <span class="drawer-desc">{{ t.description }}</span>
-        }
-      </span>
-    </a>
-  } @empty {
-    <span class="drawer-empty" i18n="@@No_tenant_yet">No tenant yet</span>
-  }
-</ng-template>

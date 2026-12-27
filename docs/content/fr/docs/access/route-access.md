@@ -23,6 +23,7 @@ ajoutent par un **OU**, par-dessus le tout.
 |---|---|
 | **Anyone** (délégué : le niveau ne pose rien) | tout le monde, connecté ou non. Aucune session n'est même recherchée ; c'est le service qui décide |
 | **Signed in** | toute personne qui a un compte - y compris un compte qui n'appartient encore à aucun tenant |
+| **With any mapped role** | un appelant qui détient, dans le tenant actif, l'un des rôles que le [Role mapping](/docs/access/endpoint-security) de la route rattache. La liste suit le mapping : rattachez un rôle de plus et ses détenteurs entrent. Sans aucun rôle rattaché, personne ne passe |
 | **In a tenant** | une session qui a un tenant actif. Écarte un compte encore en attente d'accès |
 | **In one of these tenants** | le tenant actif doit faire partie de ceux que vous nommez |
 | **With capabilities** | un compte qui détient l'une des capacités choisies. Les rôles n'y comptent pas (voir [plus bas](#with-capabilities)) |

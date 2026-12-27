@@ -1,6 +1,11 @@
 import { Service, inject, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { catchError, firstValueFrom, of } from 'rxjs';
 import { ApiService, Tenant } from '../api.service';
+import type { TenantDialogResult } from '../identity/tenant-dialog.component';
+import { errorText } from './http-error';
 
 // The organisations the caller may see, loaded once and shared (the API scopes
 // the list itself: root sees all, an admin sees theirs).
@@ -13,6 +18,9 @@ import { ApiService, Tenant } from '../api.service';
 @Service()
 export class TenantsService {
   private readonly api = inject(ApiService);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly snack = inject(MatSnackBar);
 
   readonly tenants = signal<Tenant[]>([]);
 
@@ -24,6 +32,30 @@ export class TenantsService {
       .listTenants()
       .pipe(catchError(() => of<Tenant[]>([])))
       .subscribe((list) => this.tenants.set(list));
+  }
+
+  // Asks for a name, creates the tenant and opens it. Here because it is
+  // offered from more than one place: the tenant switch, and the page that
+  // says there is no tenant yet.
+  async create(): Promise<void> {
+    // Loaded when asked for: a dialog is not part of what every page needs.
+    const { TenantDialogComponent } = await import('../identity/tenant-dialog.component');
+    const res = await firstValueFrom(
+      this.dialog
+        .open<InstanceType<typeof TenantDialogComponent>, void, TenantDialogResult | undefined>(TenantDialogComponent, {
+          width: '480px',
+          restoreFocus: true,
+        })
+        .afterClosed(),
+    );
+    if (!res) return;
+    this.api.createTenant({ name: res.name, groupMode: res.groupMode }).subscribe({
+      next: (t) => {
+        this.reload();
+        void this.router.navigate(['/tenants', t.id]);
+      },
+      error: (err) => this.snack.open(errorText(err), undefined, { duration: 4000 }),
+    });
   }
 
   // Applies a change locally AND asks the server again. The local touch is

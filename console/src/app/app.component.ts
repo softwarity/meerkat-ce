@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DomSanitizer } from '@angular/platform-browser';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { LiveIndicatorComponent } from '@softwarity/livewire';
 import {
   RailnavComponent,
@@ -42,7 +42,6 @@ import { errorText } from './shared/http-error';
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     MatButtonModule,
     MatIconModule,
     RailnavComponent,
@@ -83,40 +82,6 @@ export class AppComponent {
 
   private loadTenants(): void {
     this.tenantsService.reload();
-  }
-
-  protected async createTenant(): Promise<void> {
-    // Loaded when asked for: a dialog is not part of what every page needs,
-    // and importing it here would ship its form, its select and its fields in
-    // the bundle every screen waits for.
-    const { TenantDialogComponent } = await import('./identity/tenant-dialog.component');
-    const res = await firstValueFrom(
-      this.dialog
-        .open<InstanceType<typeof TenantDialogComponent>, void, TenantDialogResult | undefined>(TenantDialogComponent, {
-          width: '480px',
-          restoreFocus: true,
-        })
-        .afterClosed(),
-    );
-    if (!res) return;
-    this.api
-      .createTenant({
-        name: res.name,
-        groupMode: res.groupMode,
-      })
-      .subscribe({
-        next: (t) => {
-          this.loadTenants();
-          void this.router.navigate(['/tenants', t.id]);
-        },
-        error: (err) => {
-          this.snack.open(
-            errorText(err),
-            undefined,
-            { duration: 4000 },
-          );
-        },
-      });
   }
 
   private readonly url = toSignal(
@@ -178,10 +143,11 @@ export class AppComponent {
     }
   }
 
-  // Clicking "Tenants" lands on the first org's options; the drawer lists the rest.
+  // Clicking "Tenants" lands on the first tenant; its page switches to the
+  // others and creates one. With none, /tenants says so and offers to create.
   protected openTenants(): void {
     this.loadTenants(); // freshly edited names/descriptions show up right away
     const first = this.tenants()[0];
-    if (first) void this.router.navigate(['/tenants', first.id]);
+    void this.router.navigate(first ? ['/tenants', first.id] : ['/tenants']);
   }
 }

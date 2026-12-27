@@ -60,6 +60,8 @@ export function levelShort(a: AccessState): string {
       return $localize`:@@Level_short_tenant:TENANT`;
     case 'tenants':
       return $localize`:@@Level_short_tenants:TENANT` + '\u00b7' + a.tenants.length;
+    case 'mapped':
+      return $localize`:@@Level_short_mapped:MAPPED`;
     case 'capabilities':
       return $localize`:@@Level_short_capabilities:CAP`;
     case 'deny':
@@ -84,6 +86,11 @@ export const ACCESS_LEVELS: { value: AccessLevel; label: string; hint: string }[
     value: 'auth',
     label: $localize`:@@Access_authenticated:Signed in`,
     hint: $localize`:@@Access_authenticated_hint:Anyone with an account, even with no tenant yet.`,
+  },
+  {
+    value: 'mapped',
+    label: $localize`:@@Access_any_mapped_role:With any mapped role`,
+    hint: $localize`:@@Access_any_mapped_role_hint:The caller must hold one of the roles of the route's Role mapping, whatever they become.`,
   },
   {
     value: 'tenant',
@@ -174,7 +181,23 @@ export const ACCESS_LEVELS: { value: AccessLevel; label: string; hint: string }[
           </mat-form-field>
         }
 
-        @if (value().level !== 'capabilities') {
+        <!-- The mapping is the list, shown and not typed: what it holds now is
+             what the rule asks now. -->
+        @if (value().level === 'mapped') {
+          @if (mappedRoles()?.length) {
+            <mat-chip-set class="chips mapped" i18n-aria-label="@@Mapped_roles" aria-label="Mapped roles">
+              @for (name of mappedRoles(); track name) {
+                <mat-chip disableRipple>{{ name }}</mat-chip>
+              }
+            </mat-chip-set>
+          } @else {
+            <p class="none-mapped">
+              <mat-icon>warning</mat-icon>
+              <span i18n="@@No_role_mapped_nobody">No role is mapped on this route yet: nobody passes. Map one under Role mapping.</span>
+            </p>
+          }
+        }
+        @if (value().level !== 'capabilities' && value().level !== 'mapped') {
         <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label i18n="@@Roles_any_of">Roles (any one grants access)</mat-label>
           <mat-select multiple [value]="value().roles" (selectionChange)="patch({ roles: $event.value })">
@@ -368,6 +391,17 @@ export const ACCESS_LEVELS: { value: AccessLevel; label: string; hint: string }[
         --mat-chip-container-height: 26px;
         --mat-chip-label-text-size: 0.78rem;
       }
+      .none-mapped {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: var(--mat-sys-error);
+        font-size: 0.85rem;
+      }
+      .none-mapped mat-icon {
+        flex: none;
+      }
     `,
   ],
 })
@@ -385,6 +419,9 @@ export class AccessEditorComponent {
   // Offers the "With capabilities" level: a whole route's rule only. An
   // endpoint and a limit refuse it (the gateway says so too).
   readonly withCapabilities = input(false);
+  // The catalogue roles the route's Role mapping names, which is what offers
+  // the "With any mapped role" level: a whole route's rule only, as above.
+  readonly mappedRoles = input<string[] | null>(null);
   readonly valueChange = output<AccessState>();
 
   private readonly me = inject(MeService);
@@ -414,7 +451,8 @@ export class AccessEditorComponent {
     ACCESS_LEVELS.filter(
       (l) =>
         !(this.purpose() === 'selects' && l.value === '') &&
-        (l.value !== 'capabilities' || this.withCapabilities() || this.value().level === 'capabilities'),
+        (l.value !== 'capabilities' || this.withCapabilities() || this.value().level === 'capabilities') &&
+        (l.value !== 'mapped' || this.mappedRoles() !== null || this.value().level === 'mapped'),
     ),
   );
   protected readonly pivotLabel = computed(() =>
@@ -476,7 +514,7 @@ export class AccessEditorComponent {
     // (deny). And under delegated a named user excepts them from nothing.
     // What the account IS decides at the capabilities level, and nothing
     // else does: a role filter there would be a second rule out of sight.
-    if (next.level === '' || next.level === 'deny' || next.level === 'capabilities') next.roles = [];
+    if (next.level === '' || next.level === 'deny' || next.level === 'capabilities' || next.level === 'mapped') next.roles = [];
     if (next.level === '') next.users = [];
     if (next.level !== 'capabilities') next.capabilities = [];
     if (!next.capabilities?.includes('tenantAdmin')) next.adminTenants = [];

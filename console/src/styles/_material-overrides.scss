@@ -116,3 +116,30 @@
   }
 }
 
+
+/* The tenant switch: its menu is as wide as the row it hangs from, the name
+   and the button beside it (the section nav is 200px). */
+.mat-mdc-menu-panel.tenant-switch-menu {
+  min-width: 200px;
+  max-width: 320px;
+}
+/* A tenant in the switch: its name, and what it is under it. */
+.tenant-switch-menu .tenant-lines {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.25;
+}
+/* The description never widens the menu: it takes the width the names
+   give it, and is cut beyond. */
+.tenant-switch-menu .tenant-lines small {
+  width: 0;
+  min-width: 100%;
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

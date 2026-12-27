@@ -2,6 +2,11 @@
 
 ## NEXT RELEASE
 
+- **A route can be opened to whoever holds one of its mapped roles.** Who may call it has one more answer, *With any mapped role*: the caller must hold, in the active tenant, one of the catalogue roles the route's Role mapping names. The list is not copied into the rule: it is the mapping's, so mapping one more role opens the route to its holders with nothing else to change, and the roles covered are shown under the choice. With no role mapped nobody passes, and the screen says so. The route's own rule only (`level: mapped`).
+- **Changing tenant from the tenant's page.** The Tenants entry of the rail no longer opens a drawer: it leads to the first tenant, and the name at the head of the page is a menu listing the others, with their description, and a button beside it creates one. Changing tenant keeps the section one is in. The heads of the section columns are as tall as the rail's first row.
+- **Endpoint security: the Tags filter is wider**, and so is its list.
+- **Rate limiter left the list of planned gates**: a route's Rate limits section is what it announced.
+
 ---
 
 ## 1.42.1

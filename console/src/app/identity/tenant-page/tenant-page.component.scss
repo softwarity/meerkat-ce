@@ -28,15 +28,41 @@ mat-drawer {
   border-right: 1px solid var(--mat-sys-outline-variant);
   padding: 0 8px;
 }
-.left h2 {
+/* As tall as the row of the rail's burger beside it, its rule included. */
+.switch {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  box-sizing: border-box;
+  height: 64px;
   margin: 0 -8px 6px;
-  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+/* The name fills its cell, edge to edge and square: it is the head of the
+   column, not a button laid in it. */
+.switch .current {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0 8px 0 16px;
+  justify-content: flex-start;
   font-size: 1.1rem;
   font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--mat-sys-on-surface);
+  --mat-button-text-container-shape: 0;
+  border-radius: 0;
+}
+.switch [matIconButton] {
+  align-self: center;
+  margin: 0 4px;
+}
+.switch .name {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 .section-link {
   display: flex;
@@ -74,7 +100,10 @@ mat-drawer {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 24px;
+  flex: none;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 0 24px;
 }
 .search {
   flex: 1 1 240px;

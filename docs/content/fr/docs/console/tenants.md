@@ -9,9 +9,18 @@ summary: Un tenant à la fois - son nom, ses horaires, ses groupes, ses membres,
 
 L'entrée **Tenants** n'existe que lorsque la gateway sert
 [plusieurs tenants](/docs/console/application). Un clic dessus vous amène sur le
-premier tenant que vous administrez ; le tiroir liste les autres et contient le
-bouton **New tenant**. Il n'y a pas de page de liste : un tenant est un espace
-dans lequel vous travaillez.
+premier tenant que vous administrez. Il n'y a pas de page de liste : un tenant
+est un espace dans lequel vous travaillez.
+
+## Changer de tenant
+
+Le nom en tête de page est un menu : il liste les tenants que vous administrez,
+chacun avec sa description, et une coche marque celui où vous êtes. En choisir
+un autre vous laisse dans la section où vous étiez : comparer les membres ou
+les groupes de deux tenants prend un clic. Depuis **General** ou la **Danger
+zone**, vous arrivez sur General.
+
+![Le menu des tenants ouvert en tête de page : les tenants avec leur description, une coche sur le tenant courant, et le bouton qui en crée un à côté du nom](img/console/tenant-switch.webp)
 
 Les mêmes écrans servent au compte root, au propriétaire du tenant et à ses
 administrateurs : c'est l'API qui délimite le périmètre de chaque appel.
@@ -20,7 +29,7 @@ administrateurs : c'est l'API qui délimite le périmètre de chaque appel.
 
 Root, ou un compte doté de la capacité *tenant creator*.
 
-1. Cliquez sur **Tenants** dans le rail, puis sur **New tenant** en haut du tiroir.
+1. Cliquez sur **Tenants** dans le rail, puis sur le bouton **+** à côté du nom du tenant. S'il n'y a encore aucun tenant, la page le dit et porte un bouton **New tenant**.
 2. Saisissez le **Tenant name**, et choisissez le **Group mode** : **Cumulative** (tous les groupes d'une personne comptent) ou **Exclusive** (un seul groupe est choisi à la connexion).
 3. Cliquez sur **Create**. La console ouvre le nouveau tenant sur **General** ; vous en êtes propriétaire.
 4. Ajoutez ses groupes dans **Groups** et ses membres dans **Members** : un compte se crée d'abord sur [Users](/docs/console/users).

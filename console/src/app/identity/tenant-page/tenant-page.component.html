@@ -6,9 +6,31 @@
     @if (loading()) {
       <loading-indicator withContainer />
     } @else if (scope.tenant(); as t) {
-      <!-- The tenant's name crowns the section nav - sections are child routes. -->
+      <!-- The tenant's name crowns the section nav, and is where one changes
+           tenant: its menu lists the others, the button beside it creates one. -->
       <nav class="left">
-        <h2>{{ t.name }}</h2>
+        <div class="switch">
+          <button matButton class="current" [matMenuTriggerFor]="others" i18n-aria-label="@@Change_tenant" aria-label="Change tenant">
+            <span class="name">{{ t.name }}</span>
+            <mat-icon iconPositionEnd>expand_more</mat-icon>
+          </button>
+          <button matIconButton (click)="tenants.create()" any-role="root tenant-creator" i18n-aria-label="@@New_tenant" aria-label="New tenant" i18n-matTooltip="@@New_tenant" matTooltip="New tenant">
+            <mat-icon>add</mat-icon>
+          </button>
+        </div>
+        <mat-menu #others="matMenu" class="tenant-switch-menu">
+          @for (o of tenants.tenants(); track o.id) {
+            <a mat-menu-item [routerLink]="['/tenants', o.id, sameSection()]">
+              <mat-icon>{{ o.id === t.id ? 'check' : 'domain' }}</mat-icon>
+              <span class="tenant-lines">
+                <span>{{ o.name }}</span>
+                @if (o.description) {
+                  <small>{{ o.description }}</small>
+                }
+              </span>
+            </a>
+          }
+        </mat-menu>
         <a routerLink="general" routerLinkActive="active" class="section-link">
           <mat-icon>tune</mat-icon>
           <span i18n="@@Section_general">General</span>

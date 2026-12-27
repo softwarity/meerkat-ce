@@ -22,6 +22,7 @@ The level and the roles are **ANDed**. The named users are **ORed over the top**
 |---|---|
 | **Anyone** (delegated: the level poses nothing) | everyone, signed in or not. No session is even looked up; the service decides |
 | **Signed in** | anybody with an account - including one that belongs to no tenant yet |
+| **With any mapped role** | a caller holding, in the active tenant, one of the roles the route's [Role mapping](/docs/access/endpoint-security) names. The list follows the mapping: map one more role and its holders get in. With no role mapped, nobody passes |
 | **In a tenant** | a session with an active tenant. Turns away an account still awaiting access |
 | **In one of these tenants** | the active tenant must be one of those you name |
 | **With capabilities** | an account holding one of the capabilities you pick. Roles do not count here (see [below](#with-capabilities)) |

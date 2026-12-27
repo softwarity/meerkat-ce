@@ -433,6 +433,7 @@ async function seedEverythingElse(api) {
     if (held) {
       await soft('tenant own fields', () => api.put(`/api/tenants/${TENANT}`, { data: {
         ...held,
+        description: held.description || 'Freight and warehousing, three sites',
         fields: { plan: 'premium' },
         ownFields: [{ name: 'territory', label: 'Territory', kind: 'choice', choices: ['North', 'South', 'West'] }],
         ownValues: { territory: 'North' },
@@ -1606,6 +1607,17 @@ const SHOTS = [
   { file: 'security', path: '/application/security' },
   // ── Tenants ──
   { file: 'tenants', path: '/tenants' },
+  // The tenant menu, open: the others with their description, and the button
+  // that creates one beside the name.
+  {
+    file: 'tenant-switch', path: () => TENANT && `/tenants/${TENANT}/members`, settle: 1200,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Change tenant' }).click();
+      await page.locator('.tenant-switch-menu').waitFor();
+      await page.mouse.move(700, 500);
+      await page.waitForTimeout(700);
+    },
+  },
   { file: 'groups', path: () => TENANT && `/tenants/${TENANT}/groups` },
   { file: 'members', path: () => TENANT && `/tenants/${TENANT}/members` },
   // General, scrolled to the fields the tenant defines for itself and for its
