@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.43.1
+
+<!-- release: built=2026-12-27T18:34:55Z migrates=false -->
+
 - **A route open to any mapped role lets its callers through.** In 1.43.0 a route whose **Who may call it** is *With any mapped role* answered `403` to everybody, saying no role was mapped yet, while its role mapping named some: the gateway lost the list when it loaded the route. It reads it again, so a caller holding one of the mapped roles in the active tenant passes.
 - **One button adds a rate limit again.** The three buttons *and block*, *and throttle*, *and log* give way to a single **Add a limit**: a new limit blocks, and **Over the limit** on its line chooses whether it throttles or only logs.
 - **The badges of a route stay in their column.** In the list of routes, a longer level (*MAPPED*, *TENANT*) no longer pushes the endpoint badge out of its column: every level takes the same width and the badges line up from one row to the next.
