@@ -3,6 +3,7 @@
 ## NEXT RELEASE
 
 - **A configuration that renames an OIDC client imports.** Since an upstream has one client, a configuration carrying a client under another id on the same upstream was refused when pulled over the one it replaces: the new client was written before the old one was removed. The clients that go are now removed first. A merge, which removes nothing, still refuses it and names the client in the way.
+- **Dependencies are up to date.** The console is on Angular 22.3.4 and Angular Material 22.3.5, and two libraries its build pulls in (`domutils`, `css-what`) moved off versions with known advisories, as did `go-jose` (4.1.9) in the gateway. The other libraries of the gateway and of the console moved to their latest version as well.
 
 ---
 

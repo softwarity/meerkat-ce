@@ -234,7 +234,8 @@ func TestConfigRefusesNonsense(t *testing.T) {
 		{"version: 99\nroles: []\n", "99"},
 		{"version: 1\nsettings:\n  nope: true\n", "nope"},
 		{"version: 1\nroutes:\n  - id: x\n    name: x\n", "predicate"},
-		{": : :\n", "YAML"},
+		{"version: 1\nroles: [a\n", "YAML"},
+		{": : :\n", "text keys"},
 	} {
 		code, out := f.call(t, "POST", "/api/config/import", tc.file, f.rootC)
 		if code == http.StatusOK {
