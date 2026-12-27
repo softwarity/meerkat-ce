@@ -16,7 +16,7 @@ require (
 	github.com/russellhaering/gosaml2 v0.13.0
 	github.com/russellhaering/goxmldsig v1.6.2
 	github.com/softwarity/livewire/go v0.10.0
-	github.com/softwarity/plug/agent v0.0.0-20261223125942-f26197b79e8e
+	github.com/softwarity/plug/agent v0.0.0-20261227123309-123741c67da7
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
