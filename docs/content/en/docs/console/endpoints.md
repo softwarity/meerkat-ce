@@ -88,8 +88,8 @@ still apply. A bound is a counter, and you choose what it is keyed on:
 | **Each tenant** | tenant - a quota sold to a customer |
 | **Each address** | client address, the only key an anonymous caller has |
 
-A bound is written with **Add a limit** and one of **and block**, **and throttle**,
-**and log** (what happens [over the limit](/docs/operations/rate-limits#over-the-limit)):
+A bound is written with **Add a limit**: **Over the limit** (what happens
+[over the limit](/docs/operations/rate-limits#over-the-limit)),
 **Count by** (the key above), the number of **Requests**, and **Every**, a window
 picked from a list (second, 10 seconds, minute, 5 minutes, hour, day). For example, on `GET /orders`: **Each user**, 300
 requests every **minute**. The list then reads *300/minute - each user* in the

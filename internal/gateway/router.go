@@ -687,6 +687,9 @@ func ExpandRoute(r store.Route, values map[string]string) (store.Route, []string
 	if err := json.Unmarshal(out, &resolved); err != nil {
 		return r, missing, fmt.Errorf("gateway: route %q: %w", r.Name, err)
 	}
+	// Read with the route and never written in its JSON: the round trip drops
+	// it, and a "mapped" rule with no role to ask for refuses everybody.
+	resolved.Access.MappedRoles = resolved.MappedRoles()
 	missing = restoreLiteralArgs(r, &resolved, missing)
 	missing = restoreCode(r, &resolved, missing)
 	return resolved, missing, nil

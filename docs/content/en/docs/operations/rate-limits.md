@@ -15,7 +15,7 @@ are written in two places:
 
 | Where | What it bounds |
 |---|---|
-| a route's **Rate limits** section (`/infra/routes/<id>/limits`), **Add a limit** and one of **and block**, **and throttle**, **and log** | every call through that route |
+| a route's **Rate limits** section (`/infra/routes/<id>/limits`), **Add a limit** | every call through that route |
 | **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | one operation of a route's OpenAPI contract (see [Per endpoint](#per-endpoint)) |
 
 A rule never names a person: it says what the counter is **counted by**, and the
@@ -62,11 +62,10 @@ that throttles lets the request go on to the next limit once it has waited.
 
 ## Over the limit
 
-A limit says what happens to a request over it. The three buttons under the list
-add a limit with one of these answers, and **Over the limit** on its line changes
-it afterwards.
+A limit says what happens to a request over it. A new limit blocks, and
+**Over the limit** on its line chooses another answer, then or later.
 
-![A route's Rate limits section: a limit that blocks, one that throttles with its longest wait, one that only logs, and the three buttons that add one](img/console/route-editor-limits.webp)
+![A route's Rate limits section: a limit that blocks, one that throttles with its longest wait, one that only logs, and the button that adds one](img/console/route-editor-limits.webp)
 
 | Over the limit | What the caller gets | What it is for |
 |---|---|---|

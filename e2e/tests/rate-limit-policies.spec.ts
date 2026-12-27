@@ -72,24 +72,30 @@ test('rate limit policies: written, read back, and a limit that only logs serves
 test.describe('rate limit policies in the route editor', () => {
   test.use({ storageState: authFile('root') });
 
-  test('each button adds a limit with its answer, and the line can change it', async ({ page }) => {
+  test('a new limit blocks, and its line chooses what it does over the limit', async ({ page }) => {
     const root = await request.newContext({ baseURL: ADMIN_URL, storageState: authFile('root') });
     try {
       expect((await root.put(`/api/routes/${ROUTE}`, { data: route([]) })).ok()).toBeTruthy();
       await page.goto(ADMIN_URL + `/infra/routes/${ROUTE}/limits`);
-      await page.getByRole('button', { name: 'and throttle', exact: true }).click();
-      // Only a held request waits: the field comes with the policy.
-      await expect(page.getByLabel('Longest wait')).toBeVisible();
-      await page.getByRole('button', { name: 'and log', exact: true }).click();
-      await page.getByRole('button', { name: 'and block', exact: true }).click();
+      const add = page.getByRole('button', { name: 'Add a limit', exact: true });
+      await add.click();
+      await add.click();
+      await add.click();
       await expect(page.getByLabel('Over the limit')).toHaveCount(3);
-      // The third one, changed on its line.
-      await page.getByLabel('Over the limit').nth(2).click();
+      // Only a held request waits: the field comes with the policy.
+      await expect(page.getByLabel('Longest wait')).toHaveCount(0);
+      const over = (i: number) => page.locator('app-rate-limits .limit').nth(i).locator('.policy mat-select');
+      await over(0).click();
+      await page.getByRole('option', { name: 'Throttle' }).click();
+      await expect(page.getByLabel('Longest wait')).toBeVisible();
+      await expect(over(0)).toContainText('Throttle');
+      await over(1).click();
       await page.getByRole('option', { name: 'Log only' }).click();
+      await expect(over(1)).toContainText('Log only');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect
         .poll(async () => ((await (await root.get(`/api/routes/${ROUTE}`)).json()).limits ?? []).map((l: { policy?: string }) => l.policy ?? 'block'))
-        .toEqual(['throttle', 'log', 'log']);
+        .toEqual(['throttle', 'log', 'block']);
     } finally {
       await root.delete(`/api/routes/${ROUTE}`);
     }

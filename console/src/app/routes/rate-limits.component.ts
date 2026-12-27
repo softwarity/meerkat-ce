@@ -324,14 +324,12 @@ function toState(a: RateLimit['applies']): AccessState {
       </p>
     }
 
-    <!-- One button per answer to "and over it?": the choice is made while the
-         limit is thought of, and stays editable on the line. -->
-    <div class="add">
-      <span class="add-what" i18n="@@Add_a_limit">Add a limit</span>
-      <button matButton="tonal" type="button" (click)="add('block')" i18n="@@And_block">and block</button>
-      <button matButton="tonal" type="button" (click)="add('throttle')" i18n="@@And_throttle">and throttle</button>
-      <button matButton="tonal" type="button" (click)="add('log')" i18n="@@And_log">and log</button>
-    </div>
+    <!-- A new limit blocks, as a limit always has: what it does over the
+         limit is chosen on its line, where it also stays editable. -->
+    <button class="add" matButton="tonal" type="button" (click)="add()">
+      <mat-icon>add</mat-icon>
+      <ng-container i18n="@@Add_a_limit">Add a limit</ng-container>
+    </button>
   `,
   styles: `
     :host {
@@ -389,15 +387,7 @@ function toState(a: RateLimit['applies']): AccessState {
       color: var(--mat-sys-tertiary);
     }
     .add {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .add-what {
-      font-size: 0.875rem;
-      color: var(--mat-sys-on-surface-variant);
-      margin-right: 4px;
+      margin-top: 16px;
     }
     .grow {
       flex: 1;
@@ -501,13 +491,10 @@ export class RateLimitsComponent implements FormValueControl<RateLimit[]> {
     return this.keys().find((k) => k.value === per)?.hint ?? '';
   }
 
-  // A bound for everybody is the ordinary one, so that is what Add makes,
-  // with what it does over the limit chosen by the button.
-  protected add(policy: RatePolicy): void {
-    const made: RateLimit = { per: 'route', requests: 100, window: 'PT1M' };
-    if (policy !== 'block') made.policy = policy;
-    if (policy === 'throttle') made.maxWait = 'PT5S';
-    this.value.update((l) => [...l, made]);
+  // A bound for everybody that blocks is the ordinary one, so that is what
+  // Add makes: the line says the rest.
+  protected add(): void {
+    this.value.update((l) => [...l, { per: 'route', requests: 100, window: 'PT1M' }]);
   }
 
   protected remove(i: number): void {

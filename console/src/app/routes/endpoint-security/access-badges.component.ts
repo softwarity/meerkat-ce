@@ -89,11 +89,12 @@ import { ACCESS_LEVELS, AccessState, capabilityLabel, isEmpty, levelShort } from
       // though it never has a number: without it the icons that DO carry a
       // count trail two characters of nothing and the row reads unevenly
       // spaced.
-      // The level, written. Sized for its widest form so the icons after it
-      // line up whatever the rule says.
+      // The level, written. Sized for its widest form (TENANT and a count) so
+      // the icons after it line up whatever the rule says, and none of them
+      // is pushed out of its column by a longer word.
       .lvl {
         display: inline-block;
-        min-width: 5ch;
+        min-width: 10ch;
         text-align: center;
         padding: 1px 6px;
         border-radius: 999px;

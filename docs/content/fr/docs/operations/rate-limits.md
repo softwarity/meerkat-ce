@@ -15,7 +15,7 @@ Les limites s'écrivent à deux endroits :
 
 | Où | Ce qu'elle borne |
 |---|---|
-| la section **Rate limits** d'une route (`/infra/routes/<id>/limits`), **Add a limit** puis **and block**, **and throttle** ou **and log** | tous les appels passant par cette route |
+| la section **Rate limits** d'une route (`/infra/routes/<id>/limits`), **Add a limit** | tous les appels passant par cette route |
 | **Infra, Endpoint rate limits** (`/infra/endpoint-limits`) | une opération du contrat OpenAPI d'une route (voir [Par endpoint](#par-endpoint)) |
 
 Une règle ne nomme jamais une personne : elle dit **par quoi** le compteur compte, et les
@@ -65,11 +65,11 @@ l'attente faite.
 
 ## Au-delà de la limite
 
-Une limite dit ce qui arrive à une requête qui la dépasse. Les trois boutons sous la
-liste ajoutent une limite avec l'une de ces réponses, et **Over the limit** sur sa
-ligne la change ensuite.
+Une limite dit ce qui arrive à une requête qui la dépasse. Une nouvelle limite
+bloque, et **Over the limit** sur sa ligne choisit une autre réponse, tout de suite
+ou plus tard.
 
-![La section Rate limits d'une route : une limite qui bloque, une qui ralentit avec son attente la plus longue, une qui ne fait que noter, et les trois boutons qui en ajoutent une](img/console/route-editor-limits.webp)
+![La section Rate limits d'une route : une limite qui bloque, une qui ralentit avec son attente la plus longue, une qui ne fait que noter, et le bouton qui en ajoute une](img/console/route-editor-limits.webp)
 
 | Over the limit | Ce que reçoit l'appelant | À quoi cela sert |
 |---|---|---|

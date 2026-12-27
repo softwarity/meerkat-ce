@@ -94,8 +94,8 @@ choisissez la clé sur laquelle il porte :
 | **Each tenant** | tenant - un quota vendu à un client |
 | **Each address** | adresse du client, la seule clé dont dispose un appelant anonyme |
 
-Une limite s'écrit avec **Add a limit** puis **and block**, **and throttle** ou
-**and log** (ce qui arrive [au-delà de la limite](/docs/operations/rate-limits#au-dela-de-la-limite)) :
+Une limite s'écrit avec **Add a limit** : **Over the limit** (ce qui arrive
+[au-delà de la limite](/docs/operations/rate-limits#au-dela-de-la-limite)),
 **Count by** (la clé ci-dessus), le nombre de **Requests**, et **Every**, une fenêtre
 choisie dans une liste (second, 10 seconds, minute, 5 minutes, hour, day). Par exemple, sur `GET /orders` : **Each
 user**, 300 requêtes toutes les **minute**. La liste affiche alors *300/minute -

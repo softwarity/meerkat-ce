@@ -1305,16 +1305,20 @@ const SHOTS = [
   {
     file: 'route-editor-limits', path: '/infra/routes/orders-api/limits', settle: 1600,
     act: async (page) => {
-      // The fixture's own limits make way: the three answers, and the buttons
-      // that add them, are what the picture is about.
+      // The fixture's own limits make way: the three answers, each chosen on
+      // its line, are what the picture is about.
       const limits = page.locator('app-rate-limits');
       while (await limits.getByRole('button', { name: 'Remove' }).count()) {
         await limits.getByRole('button', { name: 'Remove' }).first().evaluate((el) => el.click());
       }
-      for (const what of ['and block', 'and throttle', 'and log']) {
-        await page.getByRole('button', { name: what, exact: true }).click();
+      const add = page.getByRole('button', { name: 'Add a limit', exact: true });
+      for (const [i, what] of [[1, 'Throttle'], [2, 'Log only']]) {
+        if (i === 1) await add.click();
+        await add.click();
+        await page.getByLabel('Over the limit').nth(i).click();
+        await page.getByRole('option', { name: what }).click();
       }
-      await page.getByRole('button', { name: 'and log', exact: true }).evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await add.evaluate((el) => el.scrollIntoView({ block: 'end' }));
       await page.mouse.move(5, 5);
       await page.waitForTimeout(700);
     },
