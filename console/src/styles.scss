@@ -95,6 +95,9 @@ rail-nav .rail-items {
 // the @use block above - the variable is the only lever that does not depend
 // on who was written last.
 :root {
+  // The face of the meerkat's head (public/meerkat.svg): dark on a light
+  // console, cream on a dark one. The ring and the ears keep their colour.
+  --meerkat-eye: light-dark(#2e2c2a, #f0e2cb);
   --mat-card-outlined-container-color: transparent;
   --mat-table-background-color: transparent;
 

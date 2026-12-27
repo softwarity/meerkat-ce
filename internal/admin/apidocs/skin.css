@@ -44,7 +44,7 @@ html, body {
 .mk-brand svg {
   height: 26px;
   width: auto;
-  color: var(--mk-cyan);
+  --mk-face: light-dark(#2E2C2A, #F0E2CB);
 }
 .mk-word {
   font-weight: 650;

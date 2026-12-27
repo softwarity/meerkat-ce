@@ -18,14 +18,10 @@ import { VersionService } from '../version.service';
 import { AnalyticsService } from './analytics.service';
 
 const MEERKAT_MARK = `
-<svg viewBox="0 0 44 64" xmlns="http://www.w3.org/2000/svg">
-  <path d="M29 43c8.2 1.8 11.4 8.8 8.1 17.1-.4 1-1.9 1-2.5.1-1.8-2.6-2.4-5.2-2.4-7.9 0-3.7-1.5-7.1-4.4-9.4z" fill="currentColor" opacity=".85"/>
-  <path d="M22 2c-4.8 0-8.6 3.8-8.6 8.6 0 2.5 1 4.7 2.7 6.3-3.5 3-5.7 7.9-5.7 14.6 0 13 5.1 23.1 11.6 23.1s11.6-10.1 11.6-23.1c0-6.7-2.2-11.6-5.7-14.6 1.7-1.6 2.7-3.8 2.7-6.3C30.6 5.8 26.8 2 22 2z" fill="currentColor"/>
-  <circle cx="15.4" cy="6.4" r="3.1" fill="currentColor"/>
-  <circle cx="28.6" cy="6.4" r="3.1" fill="currentColor"/>
-  <ellipse cx="18.3" cy="10.3" rx="1.8" ry="2.5" fill="var(--meerkat-eye)"/>
-  <ellipse cx="25.7" cy="10.3" rx="1.8" ry="2.5" fill="var(--meerkat-eye)"/>
-  <path d="M22 14l2.5 2.1-2.5 1.3-2.5-1.3z" fill="var(--meerkat-eye)"/>
+<svg viewBox="2 4 60 60" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#CB6B4A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="32" cy="34" r="24" fill="none"/>
+  <path fill="#CB6B4A" d="M14 18C8 14 3 22 9 27M50 18C56 14 61 22 55 27"/>
+  <g fill="var(--meerkat-eye)" stroke="none"><path d="M28.5 35c0 5.5-2 9-4.6 9-4.4 0-9.4-6.5-9.4-11.3 0-4.2 3.2-6.2 7.2-6.2 4.4 0 6.800 3.2 6.800 8.5ZM35.5 35c0 5.5 2 9 4.6 9 4.4 0 9.4-6.500 9.4-11.300 0-4.200-3.200-6.200-7.200-6.200-4.400 0-6.800 3.200-6.800 8.500Z"/><ellipse cx="32" cy="47" rx="4.2" ry="3.1"/></g>
 </svg>`;
 
 // An area owns an address when one of its prefixes is the whole slug or its

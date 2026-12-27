@@ -31,7 +31,7 @@ html {
   // to be set here rather than on the rail.
   // The product's mark punches its eye mask to the surface behind it, and the
   // illustrated version needs an outline that survives a dark page.
-  --meerkat-eye: light-dark(#f6f6fb, #0f1118);
+  --meerkat-eye: light-dark(#2E2C2A, #F0E2CB);
   // The outline is what separates the animal from the page, so it flips with
   // the page. The face is drawn ON the cream muzzle and never touches the
   // background: flipping it too turned the eyes white on white.

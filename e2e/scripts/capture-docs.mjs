@@ -1193,8 +1193,9 @@ async function composeInvoice(page) {
   await detail.locator('mat-select').first().click();
   await page.getByRole('option', { name: /Billing/ }).first().click();
   await detail.getByLabel('Path').fill('invoices/INV-2026-0142');
-  const actions = drawer.locator('section', { has: page.getByRole('heading', { name: 'Actions' }) });
-  await actions.getByRole('button', { name: /Add action/ }).click();
+  // The answer is chosen in one list now: an acknowledgement, one action or two.
+  const actions = drawer.locator('section', { has: page.getByRole('heading', { name: 'Acknowledgement or actions' }) });
+  await actions.locator('mat-button-toggle', { hasText: 'One action' }).locator('button').click();
   await actions.getByLabel('Label').first().fill('Send a reminder');
   // The method first, beside the route: POST, which opens the body editor.
   await actions.locator('mat-form-field.method mat-select').first().click();
@@ -2421,7 +2422,7 @@ async function shoot(storageState) {
       try {
         await s.act(shotPage);
       } catch (e) {
-        log('! could not open what', s.file, 'shows:', e.message.split('\n')[0]);
+        log('! could not open what', s.file, 'shows:', process.env.CAPTURE_DEBUG ? e.message : e.message.split('\n')[0]);
       }
     }
     // Nothing of the machine the capture ran on: its name (the logs screen

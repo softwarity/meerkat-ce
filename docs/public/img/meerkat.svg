@@ -1,0 +1,6 @@
+<svg viewBox="2 4 60 60" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#CB6B4A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Meerkat">
+<style>.f{fill:#2E2C2A}@media (prefers-color-scheme:dark){.f{fill:#F0E2CB}}</style>
+<circle cx="32" cy="34" r="24" fill="none"/>
+<path fill="#CB6B4A" d="M14 18C8 14 3 22 9 27M50 18C56 14 61 22 55 27"/>
+<g class="f" stroke="none"><path d="M28.5 35c0 5.5-2 9-4.6 9-4.4 0-9.4-6.5-9.4-11.3 0-4.2 3.2-6.2 7.2-6.2 4.4 0 6.800 3.2 6.800 8.5ZM35.5 35c0 5.5 2 9 4.6 9 4.4 0 9.4-6.500 9.4-11.300 0-4.200-3.200-6.200-7.200-6.200-4.400 0-6.800 3.200-6.800 8.500Z"/><ellipse cx="32" cy="47" rx="4.2" ry="3.1"/></g>
+</svg>

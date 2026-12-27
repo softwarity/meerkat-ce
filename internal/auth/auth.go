@@ -414,9 +414,8 @@ const flowTop = `<!doctype html>
       animation: rise .7s both;
     }
     .meerkat {
-      position: relative; z-index: 1; width: 44px; height: auto;
-      color: var(--mk-primary);
-      --meerkat-eye: var(--mk-surface);
+      position: relative; z-index: 1; width: 56px; height: auto;
+      --meerkat-eye: light-dark(#2E2C2A, #F0E2CB);
       filter: drop-shadow(0 0 calc(14px * var(--mk-glow, 1)) color-mix(in srgb, var(--mk-primary-container) calc(70% * var(--mk-glow, 1)), transparent));
     }
     /* The BOX the logo is drawn in, square and object-fit: contain, so any
@@ -874,14 +873,10 @@ const flowTop = `<!doctype html>
         <circle cx="21" cy="21" r="5" fill="currentColor" opacity=".85"/>
         <path d="M12 42l11-12 8 9 5-5 8 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>{{end}}
-      {{if .Brand.Meerkat}}<svg class="meerkat"{{if .Brand.LogoURL}} style="display:none"{{end}} viewBox="0 0 44 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path d="M29 43c8.2 1.8 11.4 8.8 8.1 17.1-.4 1-1.9 1-2.5.1-1.8-2.6-2.4-5.2-2.4-7.9 0-3.7-1.5-7.1-4.4-9.4z" opacity=".85"/>
-        <path d="M22 2c-4.8 0-8.6 3.8-8.6 8.6 0 2.5 1 4.7 2.7 6.3-3.5 3-5.7 7.9-5.7 14.6 0 13 5.1 23.1 11.6 23.1s11.6-10.1 11.6-23.1c0-6.7-2.2-11.6-5.7-14.6 1.7-1.6 2.7-3.8 2.7-6.3C30.6 5.8 26.8 2 22 2z"/>
-        <circle cx="15.4" cy="6.4" r="3.1"/>
-        <circle cx="28.6" cy="6.4" r="3.1"/>
-        <ellipse cx="18.3" cy="10.3" rx="1.8" ry="2.5" fill="var(--meerkat-eye)"/>
-        <ellipse cx="25.7" cy="10.3" rx="1.8" ry="2.5" fill="var(--meerkat-eye)"/>
-        <path d="M22 14l2.5 2.1-2.5 1.3-2.5-1.3z" fill="var(--meerkat-eye)"/>
+      {{if .Brand.Meerkat}}<svg class="meerkat"{{if .Brand.LogoURL}} style="display:none"{{end}} viewBox="2 4 60 60" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#CB6B4A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="32" cy="34" r="24" fill="none"/>
+        <path fill="#CB6B4A" d="M14 18C8 14 3 22 9 27M50 18C56 14 61 22 55 27"/>
+        <g fill="var(--meerkat-eye)" stroke="none"><path d="M28.5 35c0 5.5-2 9-4.6 9-4.4 0-9.4-6.5-9.4-11.3 0-4.2 3.2-6.2 7.2-6.2 4.4 0 6.800 3.2 6.800 8.5ZM35.5 35c0 5.5 2 9 4.6 9 4.4 0 9.4-6.500 9.4-11.300 0-4.200-3.200-6.200-7.200-6.200-4.400 0-6.800 3.200-6.800 8.500Z"/><ellipse cx="32" cy="47" rx="4.2" ry="3.1"/></g>
       </svg>{{end}}
     </div>
     <h1 class="wordmark">{{.Brand.AppName}}{{if .Brand.Edition}}<span class="edition">{{.Brand.Edition}}</span>{{end}}</h1>
@@ -2099,17 +2094,14 @@ plug pubkey -p {{.PlugProfile}}</pre>
     <p class="back"><a href="/profile/dev">{{.T.backToDeveloper}}</a></p>
 `
 
-// faviconSVG is the sentinel in Sentinel cyan, squared for a browser tab -
-// the same silhouette as the console's meerkat.svg, with fixed colors (a
-// favicon has no CSS context). Served on BOTH planes under /meerkat/.
-const faviconSVG = `<svg viewBox="-14 -4 72 72" xmlns="http://www.w3.org/2000/svg">
-<path d="M29 43c8.2 1.8 11.4 8.8 8.1 17.1-.4 1-1.9 1-2.5.1-1.8-2.6-2.4-5.2-2.4-7.9 0-3.7-1.5-7.1-4.4-9.4z" fill="#25c2e0" opacity=".85"/>
-<path d="M22 2c-4.8 0-8.6 3.8-8.6 8.6 0 2.5 1 4.7 2.7 6.3-3.5 3-5.7 7.9-5.7 14.6 0 13 5.1 23.1 11.6 23.1s11.6-10.1 11.6-23.1c0-6.7-2.2-11.6-5.7-14.6 1.7-1.6 2.7-3.8 2.7-6.3C30.6 5.8 26.8 2 22 2z" fill="#25c2e0"/>
-<circle cx="15.4" cy="6.4" r="3.1" fill="#25c2e0"/>
-<circle cx="28.6" cy="6.4" r="3.1" fill="#25c2e0"/>
-<ellipse cx="18.3" cy="10.3" rx="1.8" ry="2.5" fill="#12222f"/>
-<ellipse cx="25.7" cy="10.3" rx="1.8" ry="2.5" fill="#12222f"/>
-<path d="M22 14l2.5 2.1-2.5 1.3-2.5-1.3z" fill="#12222f"/>
+// faviconSVG is the meerkat's head, the same drawing as the console's
+// meerkat.svg. A favicon has no page around it, so its face follows the
+// system's scheme by itself. Served on BOTH planes under /meerkat/.
+const faviconSVG = `<svg viewBox="2 4 60 60" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#CB6B4A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Meerkat">
+<style>.f{fill:#2E2C2A}@media (prefers-color-scheme:dark){.f{fill:#F0E2CB}}</style>
+<circle cx="32" cy="34" r="24" fill="none"/>
+<path fill="#CB6B4A" d="M14 18C8 14 3 22 9 27M50 18C56 14 61 22 55 27"/>
+<g class="f" stroke="none"><path d="M28.5 35c0 5.5-2 9-4.6 9-4.4 0-9.4-6.5-9.4-11.3 0-4.2 3.2-6.2 7.2-6.2 4.4 0 6.800 3.2 6.800 8.5ZM35.5 35c0 5.5 2 9 4.6 9 4.4 0 9.4-6.500 9.4-11.300 0-4.200-3.200-6.200-7.200-6.200-4.400 0-6.800 3.200-6.800 8.500Z"/><ellipse cx="32" cy="47" rx="4.2" ry="3.1"/></g>
 </svg>`
 
 // favicon serves the browser-tab icon: the integrator's, or Meerkat's.
