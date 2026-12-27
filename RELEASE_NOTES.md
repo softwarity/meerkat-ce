@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.43.0
+
+<!-- release: built=2026-12-27T16:25:12Z migrates=false -->
+
 - **A rate limit can throttle, or only log.** A limit says what happens to a request over it (`policy`). *Block* is what a limit has always done, and what one that says nothing does: `429` with when to come back. *Throttle* holds the request until the window has room, then serves it, so a short burst gets slower answers and no error; the answer says how long it waited (`RateLimit-Waited`), and a request that would wait past the limit's longest wait (`maxWait`, 1 to 30 seconds, 5 by default) is refused at once. *Log only* serves everything and counts what was over: the way to choose a number on a route in service, which protects nothing meanwhile. Under the list, **Add a limit** is now three buttons, *and block*, *and throttle*, *and log*, and the answer can be changed on the line.
 - **What a limit did, under the limit.** A route's Rate limits section says, for each limit, how many requests it refused, slowed or served over the limit since the route was last loaded, on the gateway that answered. The figures follow the traffic, and each caller over a limit is written once per window in the journal.
 - **Role mapping reads like Identity.** The word *as* stands in front of a lower field, and the field is wide enough for a role name to be read whole.
