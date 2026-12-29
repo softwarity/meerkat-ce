@@ -83,7 +83,7 @@ En mode **Portal**, une entrée porte en plus une icône et un placement :
 
 | Champ | Ce qu'il fait |
 |---|---|
-| Icon | un pictogramme cherché dans la bibliothèque de la console, ou votre propre SVG collé ou chargé avec **Choose a file**. Seule sa forme est gardée : il prend la couleur de la barre, dessiné comme un masque CSS - aucune police d'icônes n'est jamais chargée. Laissé vide, c'est l'initiale du libellé qui sert |
+| Icon | un pictogramme cherché dans la bibliothèque de la console, ou votre propre SVG collé ou chargé avec **Choose a file**. Son dessin est gardé (formes, traits, masques et découpes), pas ses couleurs : il prend la couleur de la barre, dessiné comme un masque CSS - aucune police d'icônes n'est jamais chargée. Les scripts, images, textes et références hors du dessin sont écartés. Laissé vide, c'est l'initiale du libellé qui sert |
 | Make room for the bar | activé par défaut, sur un module : la page de l'application est décalée sous la barre et à côté du rail. Désactivé, la barre se dessine par-dessus la page (voir plus bas) |
 
 En mode **Links**, un conteneur est un intertitre au-dessus de ses modules, dans

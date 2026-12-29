@@ -120,10 +120,10 @@ type PortalEntry struct {
 	// RouteID binds a MODULE to its UI route. Empty makes the entry a
 	// container.
 	RouteID string `json:"routeId,omitempty"`
-	// Icon is the chosen glyph as an SVG string (viewBox + path only, picked
-	// from the console's icon bank), NOT a font ligature name: the bar renders
-	// it as a CSS mask, so no icon font is ever loaded. Empty falls back to the
-	// label's initial.
+	// Icon is the chosen glyph as an SVG string (one of the console's icon
+	// bank, or one given by hand, kept to its drawing), NOT a font ligature
+	// name: the bar renders it as a CSS mask, so no icon font is ever loaded.
+	// Empty falls back to the label's initial.
 	Icon string `json:"icon,omitempty"`
 	// Label is the name this application is offered under. Empty falls back to
 	// the route's name - the LAST remaining fallback, and there is no third:
@@ -387,8 +387,9 @@ func SanitizePortalConfig(cfg *PortalConfig, routes []Route, stored *PortalConfi
 			seenEntries[p.RouteID] = true
 		}
 		// The icon is stored as an SVG: a bare name is resolved to its
-		// catalogue SVG, a pasted SVG is sanitized to viewBox + path, anything
-		// else is dropped (icons.Resolve).
+		// catalogue SVG, a pasted SVG is kept to its drawing (no script,
+		// handler or outside reference), anything else is dropped
+		// (icons.Resolve).
 		p.Icon = icons.Resolve(p.Icon)
 		p.Description = strings.TrimSpace(p.Description)
 

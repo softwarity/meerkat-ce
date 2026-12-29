@@ -78,7 +78,7 @@ In **Portal** mode an entry also carries an icon and a placement:
 
 | Field | What it does |
 |---|---|
-| Icon | a glyph searched in the console's bank, or your own SVG pasted or loaded with **Choose a file**. Only its shape is kept: it takes the bar's colour, drawn as a CSS mask - no icon font is ever loaded. Empty falls back to the label's initial |
+| Icon | a glyph searched in the console's bank, or your own SVG pasted or loaded with **Choose a file**. Its drawing is kept (shapes, strokes, masks and clip paths), not its colours: it takes the bar's colour, drawn as a CSS mask - no icon font is ever loaded. Scripts, images, text and references outside the drawing are left out. Empty falls back to the label's initial |
 | Make room for the bar | on by default, on a module: the application's page is moved below and beside the bar. Off, the bar draws over the page (see below) |
 
 In **Links** mode, a container is a heading over its modules, in the account
