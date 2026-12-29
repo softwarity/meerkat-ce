@@ -242,7 +242,9 @@ c'est l'adresse même du document, `http://app.apps.svc:8080/oauth-client.json`.
 Le navigateur de cette application passe par une route, où le même document est
 à `https://app.example.com/app/oauth-client.json`, et c'est sous ce nom qu'il se
 connecte. Meerkat remonte la route : une adresse servie par une route, et qui
-mène au document depuis lequel un client a été connecté, désigne ce client. Rien
+mène au nom que porte le client dans le cluster, désigne ce client. De même
+celle qui mène au document depuis lequel il a été connecté, pour une application
+qui se nomme autrement, par sa racine par exemple. Rien
 n'est à saisir ni à choisir pour cela, et cela vaut pour toutes les routes de
 l'application, sous n'importe quel préfixe.
 

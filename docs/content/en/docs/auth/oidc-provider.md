@@ -233,7 +233,9 @@ document's own address, `http://app.apps.svc:8080/oauth-client.json`. The
 browser of that application comes through a route, where the same document is
 at `https://app.example.com/app/oauth-client.json`, and that is the name it
 signs in with. Meerkat follows the route back: an address that a route serves,
-and that leads to the document a client was connected from, names that client.
+and that leads to what the client is called inside the cluster, names that
+client. So does one that leads to the document it was connected from, for an
+application that calls itself otherwise, by its root for instance.
 Nothing is typed or chosen for it, and it holds for every route of the
 application, under any prefix.
 
