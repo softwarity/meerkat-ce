@@ -235,6 +235,27 @@ client**, le lit plutôt que de demander ce qu'il dit. Trois étapes :
    lifetime**.
 3. Les routes de l'upstream, comme pour **New client**.
 
+**Un seul nom, quelle que soit l'adresse.** Le document est lu sur l'upstream,
+dans le cluster, et le client porte le nom qu'il y donne : pour une application
+qui construit son document à partir de l'adresse par laquelle elle est appelée,
+c'est l'adresse même du document, `http://app.apps.svc:8080/oauth-client.json`.
+Le navigateur de cette application passe par une route, où le même document est
+à `https://app.example.com/app/oauth-client.json`, et c'est sous ce nom qu'il se
+connecte. Meerkat remonte la route : une adresse servie par une route, et qui
+mène au document depuis lequel un client a été connecté, désigne ce client. Rien
+n'est à saisir ni à choisir pour cela, et cela vaut pour toutes les routes de
+l'application, sous n'importe quel préfixe.
+
+- Les jetons nomment le client comme l'application s'est nommée : le nom
+  qu'elle vérifie est celui qu'elle a envoyé.
+- L'application est prévenue des déconnexions à l'adresse que donne son
+  document, sur son upstream, par un jeton adressé au nom qu'elle y porte.
+- Une adresse qui mène ailleurs - un autre chemin, la route d'une autre
+  application, quelque chose d'ajouté - ne désigne personne, et la connexion est
+  refusée pour client inconnu.
+- Les adresses du document situées sur l'hôte où il a été lu sont celles de
+  l'application : elles peuvent être en simple `http` dans un cluster.
+
 | Dans le document | Ce qu'il donne |
 |---|---|
 | `client_id` | l'identifiant du client : le nom que l'application enverra |

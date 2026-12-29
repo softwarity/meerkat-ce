@@ -2,6 +2,10 @@
 
 ## NEXT RELEASE
 
+- **A client connected from its document answers to the address its browser knows it by.** An application that builds its client document from the address it is called by is read inside the cluster and called by its address there, while its browser, which comes through a route, signs in under the address the same document has behind that route: the sign-in was refused as an unknown client. The gateway now follows the route back: an address a route serves, and that leads to the document a client was connected from, names that client, under every route of the application. The client keeps one name, nothing is typed or chosen, and the tokens name it as the application named itself. A document may also name addresses in plain `http` on the host it was read at, and the application is told of sign-outs there.
+- **An application called by the gateway through its route is told the scheme of the address.** Reading the document a client publishes at a public address, or telling it a session ended there, said `X-Forwarded-Proto: http` although the address was in `https`: an application building its links or its names from it answered in `http`. It is now told `https` for an address in `https`.
+- **An OIDC client in HTTPS under a trusted authority is reached.** Reading a client's document (**Connect a client**) and sending it a logout token verified the application's certificate with the system's authorities alone, so an application signed by an authority of the cluster was refused with *certificate signed by unknown authority*, although its route reached it. Both calls now verify as an upstream does: the system's authorities and the ones under **Trusted authorities**.
+
 ---
 
 ## 1.43.1

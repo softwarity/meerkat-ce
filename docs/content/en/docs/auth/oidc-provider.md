@@ -226,6 +226,27 @@ it rather than asking what it says. Three steps:
    when the document asks for one, **Audience** and **Token lifetime**.
 3. The routes of the upstream, as for **New client**.
 
+**One name, whatever the address.** The document is read on the upstream, inside
+the cluster, and the client is called what it says there: for an application
+that builds its document from the address it is called by, that is the
+document's own address, `http://app.apps.svc:8080/oauth-client.json`. The
+browser of that application comes through a route, where the same document is
+at `https://app.example.com/app/oauth-client.json`, and that is the name it
+signs in with. Meerkat follows the route back: an address that a route serves,
+and that leads to the document a client was connected from, names that client.
+Nothing is typed or chosen for it, and it holds for every route of the
+application, under any prefix.
+
+- The tokens name the client as the application named itself, so the name it
+  checks them by is the one it sent.
+- The application is told of sign-outs at the address its document gives, on
+  its upstream, in a token addressed to the name it has there.
+- An address that leads anywhere else - another path, another application's
+  route, something added to it - names nobody, and the sign-in is refused as an
+  unknown client.
+- The addresses of the document on the host it was read at are the
+  application's own: they may be plain `http` inside a cluster.
+
 | In the document | What it gives |
 |---|---|
 | `client_id` | the client id: the name the application will send |

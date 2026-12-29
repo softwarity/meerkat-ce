@@ -416,7 +416,22 @@ func (a *API) oidcViews(ctx context.Context, clients []store.OIDCClient) ([]oidc
 				view.WholeHostRoutes = append(view.WholeHostRoutes, ret.Route)
 			}
 		}
+		// An address on the host the document was read at is the
+		// application's own, as it sees itself from where it was read (inside
+		// a cluster, its service name): its people never go there, and it is
+		// not one a route is expected to serve.
+		// A document read at an address a route serves is a public one,
+		// and its addresses are held to the routes as before.
+		docHost := ""
+		if du, err := url.Parse(c.DocumentURL); err == nil && a.router != nil {
+			if _, _, served := a.router.RouteServing(c.DocumentURL); !served {
+				docHost = strings.ToLower(du.Host)
+			}
+		}
 		for _, u := range c.Document.RedirectURIs {
+			if ru, err := url.Parse(u); err == nil && docHost != "" && strings.ToLower(ru.Host) == docHost {
+				continue
+			}
 			if !gateway.OIDCReturnAccepts(returns, u) {
 				view.RedirectsOutside = append(view.RedirectsOutside, u)
 			}
