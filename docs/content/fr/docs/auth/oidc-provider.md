@@ -130,9 +130,12 @@ l'application ([L'adresse de retour](#ladresse-de-retour)).
 
 **Next** mène aux routes de cet upstream. Celles qui ne transmettent encore rien
 sont cochées : à **Create**, les routes cochées passent au mécanisme OIDC, et
-envoient par défaut `preferred_username`, `name` et `email`. Les autres gardent
-ce qu'elles transmettent ; elles peuvent être cochées aussi. Quand aucune route
-n'est sur cet upstream, la page le dit.
+rien d'autre n'y bouge. Une route garde les faits que sa section **Identity**
+déclare, sous leurs noms ; celle qui ne déclarait rien envoie tous les faits,
+comme cette section les montre cochés, avec `username` en `preferred_username`
+et `fullname` en `name`. Les autres gardent ce qu'elles transmettent ; elles
+peuvent être cochées aussi. Quand aucune route n'est sur cet upstream, la page
+le dit.
 
 ![Les routes de l'upstream, celles qui ne transmettent encore rien cochées](img/console/oidc-client-routes.webp)
 
@@ -199,6 +202,13 @@ Modifier un client affiche le début de son secret et le garde tel quel. Tirez-e
 autre ou collez-en un autre et l'indication le dit : **le secret actuel cesse de
 fonctionner à l'enregistrement**, et l'application ne connecte plus personne tant
 qu'elle n'a pas le nouveau. Annuler le laisse fonctionner.
+
+Une modification finit sur ses routes, comme une déclaration : **Next** liste les
+routes de l'upstream, celles qui connectent par le client cochées. Une route que
+vous cochez prend le mécanisme OIDC et garde les faits que sa section **Identity**
+déclare. Une route que vous décochez s'arrête : elle ne transmet plus rien, et
+garde ses faits pour le jour où elle est cochée de nouveau. Retirer le mécanisme
+dans la route elle-même (**Auth forward**, **None**) les garde de la même façon.
 
 ![Les clients sous les clés : un secret tiré par Meerkat, celui de l'application, et aucun](img/console/oidc-clients.webp)
 

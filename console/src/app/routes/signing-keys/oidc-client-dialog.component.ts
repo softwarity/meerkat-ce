@@ -236,9 +236,15 @@ function drawSecret(): string {
       }
      }
      @case ('routes') {
-      <p class="note" i18n="@@Oidc_routes_note">
-        The routes of this application. Those ticked sign their users in through this client; the others keep what they forward.
-      </p>
+      @if (editing()) {
+        <p class="note" i18n="@@Oidc_routes_note_edit">
+          The routes of this application. Those ticked sign their users in through this client. A route unticked stops: it forwards nothing, and keeps the facts it declares.
+        </p>
+      } @else {
+        <p class="note" i18n="@@Oidc_routes_note">
+          The routes of this application. Those ticked sign their users in through this client; the others keep what they forward.
+        </p>
+      }
       @for (r of upstreamRoutes(); track r.id) {
         <p class="route-pick">
           <mat-checkbox [checked]="picked().includes(r.id)" (change)="pick(r.id, $event.checked)">{{ r.name }}</mat-checkbox>
@@ -452,10 +458,12 @@ function drawSecret(): string {
         <!-- An edit opens with the focus here: on the upstream, its list
              would open over the whole form. -->
         <button matButton mat-dialog-close [attr.cdkFocusInitial]="editing() ? '' : null" i18n="@@Cancel">Cancel</button>
-        @if (!editing() && (step() === 'routes' || (connect && step() === 'details'))) {
+        @if (step() === 'routes' || (connect && step() === 'details')) {
           <button matButton [disabled]="saving()" (click)="back()" i18n="@@Back">Back</button>
         }
-        @if (editing()) {
+        <!-- An edit ends on its routes, as a declaration does. Only the
+             list's Regenerate saves from the client: it is about the secret. -->
+        @if (editing() && (step() === 'routes' || secretOnly)) {
           <button matButton="filled" [disabled]="f().invalid() || saving()" (click)="submit()" i18n="@@Save">Save</button>
         } @else if (step() === 'routes') {
           <button matButton="filled" [disabled]="f().invalid() || saving()" (click)="submit()" i18n="@@Create">Create</button>
@@ -518,6 +526,8 @@ export class OidcClientDialogComponent {
 
   protected readonly editing = signal(!!this.data.client);
   protected readonly connect = !this.data.client && !!this.data.connect;
+  // Opened by the list's Regenerate: the secret, and nothing of the routes.
+  protected readonly secretOnly = !!this.data.client && !!this.data.redraw;
   protected readonly forwards = forwards;
 
   // A client being connected starts with the application, whose document is
@@ -757,14 +767,19 @@ export class OidcClientDialogComponent {
     this.error.set('');
     if (this.step() === 'details') {
       // Declared by hand: called after the application, the host of its
-      // upstream.
-      if (!this.doc()) {
+      // upstream. A client that exists keeps its name.
+      if (!this.doc() && !this.editing()) {
         const named = this.idFromUpstream(this.draft().upstream);
         if (named) this.draft.update((d) => ({ ...d, id: named }));
       }
-      // Ticked at first: the routes that forward nothing yet. One that
-      // already forwards something keeps it unless ticked.
-      this.picked.set(this.upstreamRoutes().filter((r) => !r.identity?.mechanism).map((r) => r.id));
+      // Ticked at first: on a new client the routes that forward nothing
+      // yet (one that already forwards something keeps it unless ticked),
+      // on an existing one the routes that sign in through it.
+      this.picked.set(
+        this.upstreamRoutes()
+          .filter((r) => (this.editing() ? r.identity?.mechanism === 'oidc' : !r.identity?.mechanism))
+          .map((r) => r.id),
+      );
       this.step.set('routes');
       return;
     }
@@ -910,15 +925,25 @@ export class OidcClientDialogComponent {
       });
       return;
     }
-    this.api.updateOidcClient(client).subscribe({
+    // The routes are said with the client when their page was reached: all
+    // those that sign in through it. One that could not follow is said, then
+    // the dialog is closed by hand, as on a declaration.
+    const routes = this.step() === 'routes' ? { signInRoutes: this.picked() } : {};
+    const saved = (c: OIDCClient, notSwitched: string[] | undefined) => {
+      if (!notSwitched?.length) return done.next(c);
+      this.saving.set(false);
+      this.created.set(c);
+      this.error.set(notSwitched.join(' '));
+    };
+    this.api.updateOidcClient({ ...client, ...routes }).subscribe({
       ...done,
       next: (c) => {
-        if (!secret && !newRef) return done.next(c);
+        if (!secret && !newRef) return saved(c, c.notSwitched);
         // Saved, then the secret: a refusal of the secret leaves the dialog
         // open on it, the rest already kept.
         this.api
           .regenerateOidcClientSecret(c.id, secret || undefined, newRef || undefined)
-          .subscribe({ ...done, next: (out) => done.next(out.client) });
+          .subscribe({ ...done, next: (out) => saved(out.client, c.notSwitched) });
       },
     });
   }

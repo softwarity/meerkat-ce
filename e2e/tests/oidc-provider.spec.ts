@@ -2,6 +2,7 @@ import { expect, request, test, type APIRequestContext, type Browser } from '@pl
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { ADMIN_URL, DATA_URL, HTTPBIN_URL, INTERNAL_URL } from '../playwright.config';
 import { authFile, ENTERPRISE, seeded } from '../lib/fixtures';
+import { expectOK, nextWrite, rowAction } from '../lib/actions';
 
 // The gateway as the OpenID provider of the applications behind its routes.
 //
@@ -362,13 +363,61 @@ test('oidc provider: a client is declared from its upstream, and its routes sign
     const row = clients.locator('mat-row', { hasText: NAMED });
     await expect(row).toBeVisible();
     await expect(row).toContainText(ROUTE);
-    await context.close();
 
-    const route = (await (await root.get(`/api/routes/${ROUTE}`)).json()) as {
-      identity?: { mechanism?: string; client?: string };
+    type Identity = { mechanism?: string; client?: string; attributes?: { field: string; as?: string }[] };
+    const identity = async () => ((await (await root.get(`/api/routes/${ROUTE}`)).json()) as { identity?: Identity }).identity;
+    const route = await identity();
+    expect(route?.mechanism).toBe('oidc');
+    expect(route?.client).toBe(NAMED);
+    // It declared nothing: it sends what its Identity section shows ticked,
+    // every fact, the roles among them.
+    expect(route?.attributes?.map((a) => a.field)).toEqual(expect.arrayContaining(['username', 'email', 'roles']));
+
+    // Somebody chooses two facts for it.
+    const CHOSEN = [{ field: 'username', as: 'preferred_username' }, { field: 'roles' }];
+    const chosen = await root.put(`/api/routes/${ROUTE}`, {
+      data: {
+        id: ROUTE, name: ROUTE, order: 30, enabled: true, upstream: UPSTREAM, filters: [],
+        predicates: [{ type: 'path', args: { patterns: ['/e2e-oidc-wizard/**'] } }],
+        access: { level: 'auth' },
+        identity: { mechanism: 'oidc', attributes: CHOSEN },
+      },
+    });
+    expect(chosen.status(), await chosen.text()).toBe(200);
+
+    // The mechanism taken away in the route's editor: the route forwards
+    // nothing, and remembers the two facts.
+    await page.goto(`${ADMIN_URL}/infra/routes/${ROUTE}/authforward`);
+    const editor = page.locator('app-route-editor');
+    await editor.locator('mat-form-field', { hasText: 'Mechanism' }).locator('mat-select').click();
+    await page.getByRole('option', { name: 'None', exact: true }).click();
+    let saved = nextWrite(page, 'PUT', new RegExp(`/api/routes/${ROUTE}$`));
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expectOK(saved, 'taking the mechanism away');
+    expect(await identity()).toEqual({ attributes: CHOSEN });
+
+    // The client edited: the same pages as its declaration, ending on its
+    // routes. Ticked there, the route signs in again with its two facts.
+    const routesOf = async (tick: boolean) => {
+      await page.goto(ADMIN_URL + '/infra/routes');
+      await page.getByRole('button', { name: 'OIDC / JWT' }).click();
+      await rowAction(page, clients.locator('mat-row', { hasText: NAMED }), 'Edit');
+      await expect(dialog).toContainText(`Edit OIDC client ${NAMED}`);
+      await dialog.getByRole('button', { name: 'Next' }).click();
+      const box = dialog.locator('.route-pick', { hasText: ROUTE }).getByRole('checkbox');
+      await expect(box).toBeChecked({ checked: !tick });
+      await box.setChecked(tick);
+      saved = nextWrite(page, 'PUT', /\/api\/oidc\/clients\//);
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expectOK(saved, 'saving the routes of the client');
+      await expect(dialog).toHaveCount(0);
     };
-    expect(route.identity?.mechanism).toBe('oidc');
-    expect(route.identity?.client).toBe(NAMED);
+    await routesOf(true);
+    expect(await identity()).toEqual({ mechanism: 'oidc', client: NAMED, attributes: CHOSEN });
+    // Unticked, it stops and keeps them.
+    await routesOf(false);
+    expect(await identity()).toEqual({ attributes: CHOSEN });
+    await context.close();
 
     // One client an upstream, and a route does not choose: whatever it names.
     const second = await root.post('/api/oidc/clients', { data: { id: 'e2e-oidc-second', upstream: UPSTREAM } });

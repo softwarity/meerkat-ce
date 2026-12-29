@@ -3282,8 +3282,11 @@ export class ApiService {
   }
 
   // The secret is untouched by an update: only regenerating changes it.
-  updateOidcClient(c: OIDCClient): Observable<OIDCClient> {
-    return this.http.put<OIDCClient>(`/api/oidc/clients/${encodeURIComponent(c.id)}`, c);
+  // signInRoutes, when said, are all the routes of the upstream that sign
+  // people in through the client: one left out lets the mechanism go. The
+  // answer names in notSwitched those that could not follow.
+  updateOidcClient(c: OIDCClient & { signInRoutes?: string[] }): Observable<OIDCClient & { notSwitched?: string[] }> {
+    return this.http.put<OIDCClient & { notSwitched?: string[] }>(`/api/oidc/clients/${encodeURIComponent(c.id)}`, c);
   }
 
   // secretRef instead of secret: read from that key of a Kubernetes Secret.

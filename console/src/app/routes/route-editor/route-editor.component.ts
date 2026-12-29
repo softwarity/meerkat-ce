@@ -836,11 +836,22 @@ export class RouteEditorComponent {
       ? "/api/identity/signing-keys"
       : undefined,
   );
-  // The issuer a route's token carries when it writes none: the internal
-  // plane's address (what a service inside the cluster reads in the internal
-  // discovery), the public issuer when the runtime cannot name it.
+  // The two issuers of an OIDC token whose route writes none: it carries the
+  // issuer of the door it is asked at. Named only when the runtime could tell
+  // the internal plane's address and it is not the public one: the help then
+  // writes both, where one line of a field cannot hold two addresses.
+  protected readonly issuerDoors = computed(() => {
+    const k = this.signingRes.value();
+    if (!k?.internalOrigin || k.internalOrigin === k.issuer) return undefined;
+    return { internal: k.internalOrigin, public: k.issuer };
+  });
+  // The issuer a route's token carries when it writes none, shown in the
+  // empty field: the internal plane's address (what a service inside the
+  // cluster reads in the internal discovery), the public issuer when the
+  // runtime cannot name it. Nothing for an OIDC token that has two.
   protected readonly defaultIssuer = computed(() => {
     const k = this.signingRes.value();
+    if (this.draft().identityMechanism === "oidc" && this.issuerDoors()) return "";
     return k?.internalOrigin || k?.issuer || "";
   });
   // And the organisation's (MODEL-03), only where there are organisations to
@@ -2688,16 +2699,32 @@ export class RouteEditorComponent {
     });
   }
 
-  // Identity forwarding as the wire shape: only when a transport is picked,
-  // only the selected facts, a mapping equal to the field name dropped (it is
+  // Whether the Identity section is as a new route shows it: every fact
+  // ticked under its own name, the roles unshaped, no fixed value.
+  private identityUntouched(): boolean {
+    const d = this.draft();
+    if (d.identityFixed.some((f) => f.name.trim() || f.value.trim())) return false;
+    return this.identityFields().every((f) => {
+      if (this.frozen(f)) return true;
+      const a = d.identityAttrs[f];
+      return !!a?.selected && (!a.as.trim() || a.as.trim() === f) && !a.expr.trim();
+    });
+  }
+
+  // Identity forwarding as the wire shape: when a transport is picked or a
+  // choice was made, only the selected facts, a mapping equal to the field name dropped (it is
   // the default), and roles carry their shaping expression. Shared by Save and
   // the preview dialog.
   private buildIdentity(): IdentityForward | null {
     const d = this.draft();
-    // Without a transport nothing goes to the server, but a page stamping its
-    // user info still reads what this section declares: kept then, or a box
-    // unticked here came back ticked on the next opening.
-    if (!d.identityMechanism && !(d.isUi && d.userInfoEnabled)) return null;
+    // Without a transport nothing goes to the server, but what this section
+    // declares is still the route's: a page stamping its user info reads it,
+    // and a choice somebody made has to be there the day the route forwards
+    // again. Dropped, a box unticked here came back ticked on the next
+    // opening, and a route bound again to its OIDC client had lost its facts.
+    // Only a section left as a new route shows it is not written: it says
+    // nothing an absent one does not.
+    if (!d.identityMechanism && !(d.isUi && d.userInfoEnabled) && this.identityUntouched()) return null;
     const attributes: IdentityAttr[] = this.identityFields()
       .filter((f) => d.identityAttrs[f]?.selected && !this.frozen(f))
       .map((f) => {

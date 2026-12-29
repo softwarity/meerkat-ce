@@ -73,8 +73,12 @@ func (a *API) oidcTools() []mcp.Tool {
 					"shows it (http://service.namespace.svc:8080). A route on this upstream is a route of this " +
 					"client, without naming it; one client an upstream."),
 				"signInRoutes": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
-					"description": "A NEW client only: ids of routes of that upstream to turn to identity mechanism " +
-						"'oidc' at once, so they sign people in through this client. The others keep what they forward."},
+					"description": "Ids of routes of that upstream that sign people in through this client: they take " +
+						"identity mechanism 'oidc'. Nothing else of such a route moves: it keeps the facts it " +
+						"declares, and one that declared none sends every fact. On a NEW client the others keep " +
+						"what they forward. On an existing one the list is ALL of them: a route left out that " +
+						"signed in through the client stops, forwards nothing and keeps its facts; leave the " +
+						"argument out to change no route."},
 				"name": str("What the application is called, shown beside its id. Not on a client read from a document."),
 				"backchannelLogoutUri": str("Where the application is told that a person's session ended: a logout " +
 					"token (OpenID Connect Back-Channel Logout) is POSTed there when they sign out, their session is " +
@@ -212,11 +216,15 @@ func (a *API) toolSaveOIDCClient(ctx context.Context, args json.RawMessage) (any
 	// says yet what it is called, so it cannot be an existing one.
 	if in.ID != "" {
 		if _, err := a.st.GetOIDCClient(ctx, in.ID); err == nil {
-			view, err := a.updateOIDCClient(ctx, mcpActor(ctx), body, given)
+			out, err := a.updateOIDCClient(ctx, mcpActor(ctx), body, given)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"saved": true, "created": false, "client": view}, nil
+			res := map[string]any{"saved": true, "created": false, "client": out.oidcClientView}
+			if len(out.NotSwitched) > 0 {
+				res["notSwitched"] = out.NotSwitched
+			}
+			return res, nil
 		}
 	}
 	out, err := a.createOIDCClient(ctx, mcpActor(ctx), body)

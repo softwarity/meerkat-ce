@@ -438,3 +438,191 @@ func TestASecretToReadIsRefusedUntilItCanBeRead(t *testing.T) {
 		t.Fatalf("sources: %d %s", code, out)
 	}
 }
+
+// A route ticked on a new client takes the oidc mechanism and nothing else
+// of it moves: the facts it declares, the names they travel under, the shape
+// of its roles, its fixed values and its issuer. What only a route's own JWT
+// reads (lifetime, audience, algorithm) is let go, as its editor lets it go.
+// A route that declared nothing sends every fact, which is what its Identity
+// section shows ticked: binding it must not untick any.
+func TestARouteBoundFromItsClientKeepsWhatItDeclares(t *testing.T) {
+	f := setupEE(t)
+	ctx := context.Background()
+	// The installation's own facts first: defined later, they would be
+	// ticked on the routes that already declare something.
+	if code, out := f.call(t, "PUT", "/api/model/user-fields", `{"fields":[{"name":"badge","kind":"text"}]}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("user field: %d %s", code, out)
+	}
+	if code, out := f.call(t, "PUT", "/api/model/tenant-fields", `{"fields":[{"name":"region","kind":"text"}]}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("tenant field: %d %s", code, out)
+	}
+	route := func(id, path, upstream, identity string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"name": %q, "order": 1, "enabled": true, "upstream": %q,
+  "predicates": [{"type": "path", "args": {"patterns": [%q]}}]%s}`, id, upstream, path, identity)
+		if code, out := f.call(t, "PUT", "/api/routes/"+id, body, f.rootC); code != http.StatusOK {
+			t.Fatalf("route %s: %d %s", id, code, out)
+		}
+	}
+	route("chosen", "/chosen/**", "http://app.invalid", `, "identity": {"mechanism": "signed-jwt",
+    "attributes": [{"field": "username", "as": "login"}, {"field": "roles", "expr": "{{.Roles | join \" \"}}"}, {"field": "badge"}],
+    "fixed": [{"name": "tier", "value": "gold"}],
+    "ttl": "PT5M", "audience": "orders", "algorithm": "EdDSA", "issuer": "https://issuer.example.com"}`)
+	route("bare", "/bare/**", "http://app.invalid", "")
+	route("elsewhere", "/elsewhere/**", "http://other.invalid", "")
+
+	code, out := f.call(t, "POST", "/api/oidc/clients",
+		`{"upstream": "http://app.invalid", "confidential": false, "signInRoutes": ["chosen", "bare", "elsewhere", "ghost"]}`, f.rootC)
+	if code != http.StatusCreated {
+		t.Fatalf("create: %d %s", code, out)
+	}
+	var created oidcClientIssued
+	if err := json.Unmarshal([]byte(out), &created); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(created.SwitchedRoutes, " ") != "chosen bare" || len(created.NotSwitched) != 2 {
+		t.Fatalf("switched %q, not switched %q", created.SwitchedRoutes, created.NotSwitched)
+	}
+
+	identity := func(id string) string {
+		t.Helper()
+		r, err := f.api.st.GetRoute(ctx, id)
+		if err != nil || r.Identity == nil {
+			t.Fatalf("route %s: %+v %v", id, r.Identity, err)
+		}
+		b, err := json.Marshal(r.Identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if got, want := identity("chosen"), `{"mechanism":"oidc",`+
+		`"attributes":[{"field":"username","as":"login"},{"field":"roles","expr":"{{.Roles | join \" \"}}"},{"field":"badge"}],`+
+		`"client":"app.invalid","fixed":[{"name":"tier","value":"gold"}],"issuer":"https://issuer.example.com"}`; got != want {
+		t.Errorf("the route that had chosen its facts:\n got %s\nwant %s", got, want)
+	}
+	// Every fact: the currency is a preference nobody switched on, so it
+	// carries nothing and is not sent.
+	if got, want := identity("bare"), `{"mechanism":"oidc","attributes":[`+
+		`{"field":"username","as":"preferred_username"},{"field":"userid"},{"field":"fullname","as":"name"},`+
+		`{"field":"tenant"},{"field":"tenantid"},{"field":"email"},{"field":"timezone"},{"field":"locale"},`+
+		`{"field":"roles"},{"field":"capabilities"},{"field":"badge"},{"field":"region"}],"client":"app.invalid"}`; got != want {
+		t.Errorf("the route that declared nothing:\n got %s\nwant %s", got, want)
+	}
+	if r, err := f.api.st.GetRoute(ctx, "elsewhere"); err != nil || r.Identity != nil {
+		t.Errorf("a route of another upstream was touched: %+v %v", r.Identity, err)
+	}
+
+	// With a single tenant its facts say nothing, and neither do its own
+	// fields; a preference follows its switch.
+	if err := f.api.st.SetTenancy(ctx, store.TenancySingle); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.api.st.SetSetting(ctx, store.SettingAccountPreferences, store.AccountPreferences{Currency: true}); err != nil {
+		t.Fatal(err)
+	}
+	var fields []string
+	for _, a := range f.api.everyFact(ctx) {
+		fields = append(fields, a.Field)
+	}
+	if got, want := strings.Join(fields, " "), "username userid fullname email currency locale roles capabilities badge"; got != want {
+		t.Errorf("every fact of a single-tenant installation:\n got %s\nwant %s", got, want)
+	}
+}
+
+// The routes of a client are said again on an edit: the list is all the
+// routes that sign people in through it. One added takes the mechanism and
+// keeps the facts it had chosen, even while it forwarded nothing; one left
+// out lets the mechanism go and keeps its facts for the day it is ticked
+// again. An edit that does not say the routes moves none.
+func TestTheRoutesOfAClientAreSaidAgainOnAnEdit(t *testing.T) {
+	f := setupEE(t)
+	ctx := context.Background()
+	route := func(id, path, upstream, identity string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"name": %q, "order": 1, "enabled": true, "upstream": %q,
+  "predicates": [{"type": "path", "args": {"patterns": [%q]}}]%s}`, id, upstream, path, identity)
+		if code, out := f.call(t, "PUT", "/api/routes/"+id, body, f.rootC); code != http.StatusOK {
+			t.Fatalf("route %s: %d %s", id, code, out)
+		}
+	}
+	identity := func(id string) string {
+		t.Helper()
+		r, err := f.api.st.GetRoute(ctx, id)
+		if err != nil {
+			t.Fatalf("route %s: %v", id, err)
+		}
+		if r.Identity == nil {
+			return "none"
+		}
+		b, err := json.Marshal(r.Identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	// "first" signs in from the start. "second" forwards nothing, and
+	// remembers four facts somebody had chosen for it.
+	const four = `"attributes":[{"field":"username","as":"preferred_username"},{"field":"fullname","as":"name"},{"field":"email"},{"field":"roles"}]`
+	route("first", "/first/**", "http://app.invalid", "")
+	route("second", "/second/**", "http://app.invalid", `, "identity": {`+four+`}`)
+	route("elsewhere", "/elsewhere/**", "http://other.invalid", "")
+	if got, want := identity("second"), `{`+four+`}`; got != want {
+		t.Fatalf("a route keeps the facts it declares without a mechanism:\n got %s\nwant %s", got, want)
+	}
+	if code, out := f.call(t, "POST", "/api/oidc/clients",
+		`{"upstream": "http://app.invalid", "confidential": false, "signInRoutes": ["first"]}`, f.rootC); code != http.StatusCreated {
+		t.Fatalf("create: %d %s", code, out)
+	}
+	if code, out := f.call(t, "PUT", "/api/routes/first", `{"name": "first", "order": 1, "enabled": true, "upstream": "http://app.invalid",
+  "predicates": [{"type": "path", "args": {"patterns": ["/first/**"]}}],
+  "identity": {"mechanism": "oidc", "attributes": [{"field": "username", "as": "login"}], "issuer": "https://issuer.example.com"}}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("first, with a choice of its own: %d %s", code, out)
+	}
+	const firstKeeps = `"attributes":[{"field":"username","as":"login"}]`
+
+	// An edit that does not say the routes moves none. The body is the whole
+	// client, as the console sends it.
+	if code, out := f.call(t, "PUT", "/api/oidc/clients/app.invalid", `{"upstream": "http://app.invalid", "audience": "orders"}`, f.rootC); code != http.StatusOK ||
+		strings.Contains(out, "notSwitched") {
+		t.Fatalf("an edit of the client alone: %d %s", code, out)
+	}
+	if got := identity("first"); !strings.Contains(got, `"mechanism":"oidc"`) {
+		t.Fatalf("an edit that says nothing of the routes moved one: %s", got)
+	}
+
+	// The other route instead: the first lets the mechanism go and keeps what
+	// it declares, the second takes it with the four facts it remembered.
+	code, out := f.call(t, "PUT", "/api/oidc/clients/app.invalid",
+		`{"upstream": "http://app.invalid", "audience": "orders", "signInRoutes": ["second", "elsewhere"]}`, f.rootC)
+	if code != http.StatusOK || !strings.Contains(out, "elsewhere: it does not forward to") {
+		t.Fatalf("the routes said again: %d %s", code, out)
+	}
+	if got, want := identity("first"), `{`+firstKeeps+`,"issuer":"https://issuer.example.com"}`; got != want {
+		t.Errorf("the route left out:\n got %s\nwant %s", got, want)
+	}
+	if got, want := identity("second"), `{"mechanism":"oidc",`+four+`,"client":"app.invalid"}`; got != want {
+		t.Errorf("the route added:\n got %s\nwant %s", got, want)
+	}
+	if got := identity("elsewhere"); got != "none" {
+		t.Errorf("a route of another application was touched: %s", got)
+	}
+
+	// Back, and none: the facts are still there each time.
+	if code, out := f.call(t, "PUT", "/api/oidc/clients/app.invalid", `{"upstream": "http://app.invalid", "signInRoutes": ["first", "second"]}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("both: %d %s", code, out)
+	}
+	if got, want := identity("first"), `{"mechanism":"oidc",`+firstKeeps+`,"client":"app.invalid","issuer":"https://issuer.example.com"}`; got != want {
+		t.Errorf("the route ticked again:\n got %s\nwant %s", got, want)
+	}
+	if code, out := f.call(t, "PUT", "/api/oidc/clients/app.invalid", `{"upstream": "http://app.invalid", "signInRoutes": []}`, f.rootC); code != http.StatusOK {
+		t.Fatalf("none: %d %s", code, out)
+	}
+	if got, want := identity("second"), `{`+four+`}`; got != want {
+		t.Errorf("no route signs in any more:\n got %s\nwant %s", got, want)
+	}
+	// And the client can then be deleted: no route signs people in through it.
+	if code, out := f.call(t, "DELETE", "/api/oidc/clients/app.invalid", "", f.rootC); code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", code, out)
+	}
+}

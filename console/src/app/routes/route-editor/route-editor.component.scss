@@ -138,6 +138,14 @@ app-form-field.height-field {
 .position-field {
   width: 240px;
 }
+/* An issuer is an address, and its empty field shows the gateway's own. */
+.issuer-field {
+  flex: 1;
+}
+/* An address named in the help is read, and copied, in one piece. */
+.issuer-door {
+  white-space: nowrap;
+}
 .height-field.wide {
   width: 170px;
 }

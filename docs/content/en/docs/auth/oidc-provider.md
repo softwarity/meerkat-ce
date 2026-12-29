@@ -124,10 +124,12 @@ A client declares no return address: its routes say where the application lives
 ![A new client: its upstream and its secret in the form](img/console/oidc-client.webp)
 
 **Next** leads to the routes of that upstream. Those that forward nothing yet are
-ticked: at **Create**, the ticked routes take the OIDC mechanism, and send
-`preferred_username`, `name` and `email` by default. The others keep what they
-forward; they may be ticked too. When no route is on that upstream, the page
-says so.
+ticked: at **Create**, the ticked routes take the OIDC mechanism, and nothing
+else of them moves. A route keeps the facts its **Identity** section declares,
+under their names; one that declared nothing sends every fact, as that section
+shows them ticked, with `username` as `preferred_username` and `fullname` as
+`name`. The others keep what they forward; they may be ticked too. When no
+route is on that upstream, the page says so.
 
 ![The routes of the upstream, those that forward nothing yet ticked](img/console/oidc-client-routes.webp)
 
@@ -192,6 +194,13 @@ Editing a client shows the start of its secret and keeps it as it is. Draw anoth
 or paste another and the hint says it: **the current secret stops working when you
 save**, and the application signs nobody in until it carries the new one. Cancel
 leaves it working.
+
+An edit ends on its routes, as a declaration does: **Next** lists the routes of the
+upstream, those that sign in through the client ticked. A route you tick takes the
+OIDC mechanism and keeps the facts its **Identity** section declares. A route you
+untick stops: it forwards nothing, and keeps its facts for the day it is ticked
+again. Removing the mechanism in the route itself (**Auth forward**, **None**) keeps
+them the same way.
 
 ![The clients under the keys: a secret drawn by Meerkat, the application's own, and none](img/console/oidc-clients.webp)
 

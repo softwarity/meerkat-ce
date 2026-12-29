@@ -325,6 +325,13 @@ type oidcClientIssued struct {
 	NotSwitched    []string `json:"notSwitched,omitempty"`
 }
 
+// oidcClientSaved is what an edit answers: the client as it is now and, when
+// its routes were said with it, those that could not follow, each with why.
+type oidcClientSaved struct {
+	oidcClientView
+	NotSwitched []string `json:"notSwitched,omitempty"`
+}
+
 // oidcClientIn is what a write accepts. Confidential is a pointer because its
 // absence means something: true for a new client (the console's default), the
 // value it had for an existing one. The read-only fields of a view are
@@ -360,7 +367,9 @@ type oidcClientIn struct {
 	Upstream string `json:"upstream"`
 	// SignInRoutes, on a creation, are the routes of that upstream to turn
 	// to the oidc mechanism at once: those that forward nothing yet. A route
-	// that already forwards something keeps it unless named here.
+	// that already forwards something keeps it unless named here. On an
+	// edit they are, when said, all the routes that sign people in through
+	// the client: one left out lets the mechanism go (signInOnly).
 	SignInRoutes []string `json:"signInRoutes"`
 	// Name is what the application is called, beside its id.
 	Name string `json:"name"`
@@ -704,8 +713,10 @@ func (a *API) createOIDCClient(ctx context.Context, actor store.User, in oidcCli
 
 // signInThrough turns the named routes of a client's upstream to the oidc
 // mechanism: people are signed into the application through the gateway.
-// What a route already forwards is kept as what the tokens carry; a route
-// that forwarded nothing sends the three claims an application expects.
+// Nothing else of the route moves: the facts it declares, the names they
+// travel under, its fixed values and its issuer stay, and the tokens carry
+// them. A route that declared nothing sends what its Identity section shows
+// ticked the day nobody chose (everyFact).
 func (a *API) signInThrough(ctx context.Context, actor store.User, c store.OIDCClient, ids []string) (switched, refused []string) {
 	switched, refused = []string{}, []string{}
 	for _, id := range ids {
@@ -720,11 +731,13 @@ func (a *API) signInThrough(ctx context.Context, actor store.User, c store.OIDCC
 		}
 		next := store.IdentityForward{Mechanism: store.IdentityOIDC}
 		if route.Identity != nil {
-			next.Attributes, next.Fixed = route.Identity.Attributes, route.Identity.Fixed
+			// What an OIDC token does not read is let go, as the route's
+			// editor lets it go: the lifetime and the audience are the
+			// client's, and nothing is signed with the route's algorithm.
+			next.Attributes, next.Fixed, next.Issuer = route.Identity.Attributes, route.Identity.Fixed, route.Identity.Issuer
 		}
 		if len(next.Attributes) == 0 {
-			next.Attributes = []store.IdentityAttr{
-				{Field: "username", As: "preferred_username"}, {Field: "fullname", As: "name"}, {Field: "email"}}
+			next.Attributes = a.everyFact(ctx)
 		}
 		route.Identity = &next
 		if _, err := a.saveRoute(ctx, actor, route); err != nil {
@@ -734,6 +747,36 @@ func (a *API) signInThrough(ctx context.Context, actor store.User, c store.OIDCC
 		switched = append(switched, route.Name)
 	}
 	return switched, refused
+}
+
+// oidcFirstNames are the names a first OIDC setup gives two facts, the ones
+// every OIDC library reads first. The route's editor writes the same.
+var oidcFirstNames = map[string]string{"username": "preferred_username", "fullname": "name"}
+
+// everyFact is what a route that declared nothing sends once it signs people
+// in: every fact this installation's accounts carry, which is what the
+// route's Identity section shows ticked until somebody chooses. A preference
+// switched off carries nothing and is left out; so are the tenant's facts on
+// an installation with a single tenant, where they say nothing.
+func (a *API) everyFact(ctx context.Context) []store.IdentityAttr {
+	prefs := a.st.AccountPreferences(ctx)
+	multi := a.st.Tenancy(ctx) == store.TenancyMulti
+	var out []store.IdentityAttr
+	for _, f := range store.IdentityFields {
+		if prefs.Off(f) || (!multi && (f == "tenant" || f == "tenantid")) {
+			continue
+		}
+		out = append(out, store.IdentityAttr{Field: f, As: oidcFirstNames[f]})
+	}
+	for _, f := range a.fieldDefs(ctx, store.SettingUserFields) {
+		out = append(out, store.IdentityAttr{Field: f.Name})
+	}
+	if multi {
+		for _, f := range a.fieldDefs(ctx, store.SettingTenantFields) {
+			out = append(out, store.IdentityAttr{Field: f.Name})
+		}
+	}
+	return out
 }
 
 // checkNoRedirectURIs refuses a client that names return addresses. An
@@ -756,23 +799,23 @@ func checkNoRedirectURIs(in oidcClientIn) error {
 // nil, names the fields the caller passed (the agent's "what you pass is what
 // changes"); nil means the body is the whole client, as the console sends it.
 // The secret is never touched here.
-func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcClientIn, given map[string]json.RawMessage) (oidcClientView, error) {
+func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcClientIn, given map[string]json.RawMessage) (oidcClientSaved, error) {
 	if err := edition.Require(oidcEdition); err != nil {
-		return oidcClientView{}, invalidErr(err)
+		return oidcClientSaved{}, invalidErr(err)
 	}
 	if err := checkNoRedirectURIs(in); err != nil {
-		return oidcClientView{}, err
+		return oidcClientSaved{}, err
 	}
 	if in.Secret != "" {
-		return oidcClientView{}, invalidErr(fmt.Errorf("an edit does not change the secret of client %q: "+
+		return oidcClientSaved{}, invalidErr(fmt.Errorf("an edit does not change the secret of client %q: "+
 			"set it with POST /api/oidc/clients/%s/secret, which says when the old one stops working", in.ID, in.ID))
 	}
 	old, err := a.st.GetOIDCClient(ctx, in.ID)
 	if err != nil {
-		return oidcClientView{}, err
+		return oidcClientSaved{}, err
 	}
 	if ref := strings.TrimSpace(in.SecretRef); ref != "" && ref != old.SecretRef {
-		return oidcClientView{}, invalidErr(fmt.Errorf("an edit does not change where the secret of client %q "+
+		return oidcClientSaved{}, invalidErr(fmt.Errorf("an edit does not change where the secret of client %q "+
 			"is read: set it with POST /api/oidc/clients/%s/secret and {\"secretRef\": ...}", in.ID, in.ID))
 	}
 	passed := func(k string) bool {
@@ -799,11 +842,11 @@ func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcCli
 		// What the document says is the document's: said rather than
 		// dropped when somebody passes another value.
 		if in.Confidential != nil && *in.Confidential != old.Confidential {
-			return oidcClientView{}, invalidErr(fmt.Errorf("client %q is read from its document, which says "+
+			return oidcClientSaved{}, invalidErr(fmt.Errorf("client %q is read from its document, which says "+
 				"whether it keeps a secret (token_endpoint_auth_method %q)", in.ID, old.Document.TokenEndpointAuthMethod))
 		}
 		if given != nil && (passed("name") || passed("backchannelLogoutUri")) {
-			return oidcClientView{}, invalidErr(fmt.Errorf("client %q is read from its document: its name and "+
+			return oidcClientSaved{}, invalidErr(fmt.Errorf("client %q is read from its document: its name and "+
 				"its back-channel logout address are the document's. Change the document, then read it again "+
 				"(POST /api/oidc/clients/{id}/refresh)", in.ID))
 		}
@@ -816,12 +859,12 @@ func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcCli
 		}
 	}
 	if d := strings.TrimSpace(in.DocumentURL); d != "" && d != old.DocumentURL {
-		return oidcClientView{}, invalidErr(fmt.Errorf("an edit does not connect client %q to a document: "+
+		return oidcClientSaved{}, invalidErr(fmt.Errorf("an edit does not connect client %q to a document: "+
 			"a client read from one is called by its address. Connect a new client instead", in.ID))
 	}
 	saved, err := a.st.UpdateOIDCClient(ctx, c)
 	if err != nil {
-		return oidcClientView{}, err
+		return oidcClientSaved{}, err
 	}
 	a.auditUpdate(ctx, actor, "oidc.client.update", "oidc-client", saved.ID, oidcClientLabel(saved), "", old, saved)
 	if a.router != nil && saved.Upstream != old.Upstream {
@@ -829,7 +872,60 @@ func (a *API) updateOIDCClient(ctx context.Context, actor store.User, in oidcCli
 			slog.Warn("routes not reloaded after an OIDC client changed upstream", "client", saved.ID, "err", err)
 		}
 	}
-	return a.oidcView(ctx, saved)
+	// The routes are said with the client only when the list is there: a
+	// body without it leaves them as they are, an empty one leaves none.
+	var refused []string
+	if in.SignInRoutes != nil && passed("signInRoutes") {
+		if refused, err = a.signInOnly(ctx, actor, saved, in.SignInRoutes); err != nil {
+			return oidcClientSaved{}, err
+		}
+	}
+	view, err := a.oidcView(ctx, saved)
+	if err != nil {
+		return oidcClientSaved{}, err
+	}
+	return oidcClientSaved{oidcClientView: view, NotSwitched: refused}, nil
+}
+
+// signInOnly makes the named routes the ones that sign people in through a
+// client, among the routes of its upstream. A route named takes the oidc
+// mechanism (signInThrough). One left out that had it lets it go: it forwards
+// nothing, and keeps what it declares of the caller for the day it forwards
+// again. A route of another application is never touched.
+func (a *API) signInOnly(ctx context.Context, actor store.User, c store.OIDCClient, ids []string) (refused []string, err error) {
+	routes, err := a.st.ListRoutes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	named := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		named[id] = true
+	}
+	signs := map[string]bool{}
+	refused = []string{}
+	for _, route := range routes {
+		if route.Identity == nil || route.Identity.Mechanism != store.IdentityOIDC ||
+			c.Upstream == "" || store.NormalizeUpstream(route.Upstream) != c.Upstream {
+			continue
+		}
+		if named[route.ID] {
+			signs[route.ID] = true
+			continue
+		}
+		rest := store.IdentityForward{Attributes: route.Identity.Attributes, Fixed: route.Identity.Fixed, Issuer: route.Identity.Issuer}
+		route.Identity = &rest
+		if _, err := a.saveRoute(ctx, actor, route); err != nil {
+			refused = append(refused, fmt.Sprintf("%s: %s", route.Name, err.Error()))
+		}
+	}
+	var turn []string
+	for _, id := range ids {
+		if !signs[id] {
+			turn = append(turn, id)
+		}
+	}
+	_, not := a.signInThrough(ctx, actor, c, turn)
+	return append(refused, not...), nil
 }
 
 // regenerateOIDCSecret draws a new secret for a confidential client, or keeps

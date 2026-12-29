@@ -8094,6 +8094,13 @@
       "OIDCClient": {
         "type": "object",
         "properties": {
+          "notSwitched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Answered by an edit that said the routes: those that could not follow, each with why. Absent otherwise"
+          },
           "name": {
             "type": "string",
             "description": "What the application is called, beside its id. The document's on a connected client"
@@ -8230,7 +8237,7 @@
             "items": {
               "type": "string"
             },
-            "description": "On a creation: ids of routes of the upstream to turn to the oidc mechanism at once"
+            "description": "Ids of routes of the upstream that sign people in through the client: they take the oidc mechanism and keep the facts they declare. On a creation the others keep what they forward. On an edit the list is all of them: a route left out that signed in through the client stops, forwards nothing and keeps its facts; without the list no route changes"
           },
           "id": {
             "type": "string",

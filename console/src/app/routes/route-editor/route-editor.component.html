@@ -965,7 +965,7 @@
             The token's <code>aud</code>. Defaults to the route's name; set it if the application expects another value.
           </p>
           <div class="ttl-row">
-            <mat-form-field class="position-field" subscriptSizing="dynamic">
+            <mat-form-field class="position-field" subscriptSizing="dynamic" floatLabel="always">
               <mat-label i18n="@@Audience">Audience</mat-label>
               <input
                 matInput
@@ -987,16 +987,24 @@
                a value of its own configuration. -->
           <h3 class="sub" i18n="@@Token_issuer">Issuer</h3>
           @if (draft().identityMechanism === 'oidc') {
-            <p class="section-hint id-hint" i18n="@@Token_issuer_hint_oidc">
-              The tokens' <code>iss</code>. Empty, the issuer of the door they are asked at: the internal one for a server in the cluster, the public one otherwise. Set it if the application expects another value.
-            </p>
+            @if (issuerDoors(); as doors) {
+              <p class="section-hint id-hint" i18n="@@Token_issuer_hint_oidc_doors">
+                The tokens' <code>iss</code>. Empty, the issuer of the door they are asked at: <code class="issuer-door">{{ doors.internal }}</code> for a server in the cluster, <code class="issuer-door">{{ doors.public }}</code> otherwise. Set it if the application expects another value.
+              </p>
+            } @else {
+              <p class="section-hint id-hint" i18n="@@Token_issuer_hint_oidc">
+                The tokens' <code>iss</code>. Empty, the issuer of the door they are asked at: the internal one for a server in the cluster, the public one otherwise. Set it if the application expects another value.
+              </p>
+            }
           } @else {
             <p class="section-hint id-hint" i18n="@@Token_issuer_hint">
               The token's <code>iss</code>. Empty, the gateway's internal issuer, the one the internal discovery names; set it if the application expects another value.
             </p>
           }
+          <!-- The label stays up: Material hides a placeholder under a
+               resting label, and this one is the issuer an empty field means. -->
           <div class="ttl-row">
-            <mat-form-field class="position-field" subscriptSizing="dynamic">
+            <mat-form-field class="issuer-field" subscriptSizing="dynamic" floatLabel="always">
               <mat-label i18n="@@Issuer">Issuer</mat-label>
               <input
                 matInput
