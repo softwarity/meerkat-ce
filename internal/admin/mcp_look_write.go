@@ -52,9 +52,9 @@ func (a *API) lookWriteTools() []mcp.Tool {
 				"logo size, and the page background - its fit, its dim, and whether light and dark share one " +
 				"picture or have their own. It takes the shape get_branding returns, read-modify-write. " +
 				"IMAGES: an image field may be left out or repeated as the summary get_branding gave " +
-				"(\"<png, 45 KiB>\"), and the stored picture is kept. To CHANGE one, pass an https URL - the " +
-				"gateway fetches it, so the bytes never cross this conversation - or a data URI for something " +
-				"small. To remove one, pass \"none\".",
+				"(\"<png, 45 KiB>\"), and the stored picture is kept. To CHANGE one, pass an https URL on the " +
+				"internet - the gateway fetches it, so the bytes never cross this conversation; it refuses an " +
+				"address of its own network - or a data URI for something small. To remove one, pass \"none\".",
 			Schema: brandingSchema(),
 			Call:   a.toolSaveBranding,
 		},
@@ -105,7 +105,7 @@ func portalSchema() map[string]any {
 }
 
 func brandingSchema() map[string]any {
-	image := "Leave out or repeat the summary to keep it; an https URL or a data URI to change it; \"none\" to remove it."
+	image := "Leave out or repeat the summary to keep it; an https URL on the internet or a data URI to change it; \"none\" to remove it."
 	return object(map[string]any{
 		"appName":  str("The application's name, on every built-in page."),
 		"tagline":  str("The line under it."),
@@ -286,7 +286,7 @@ const maxFetchedImage = 4 << 20
 // fetchImage downloads a picture and turns it into the data URI the branding
 // stores. The gateway fetches it, not the agent: an image that travelled
 // through the conversation would cost tens of thousands of tokens to carry
-// bytes nobody reads.
+// bytes nobody reads. From a public https address only (fetchimage.go).
 func fetchImage(ctx context.Context, what, url string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -294,7 +294,10 @@ func fetchImage(ctx context.Context, what, url string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s %q: %w", what, url, err)
 	}
-	res, err := http.DefaultClient.Do(req)
+	if err := checkImageURL(ctx, req.URL); err != nil {
+		return "", fmt.Errorf("%s %q: %w", what, url, err)
+	}
+	res, err := imageClient(req.URL).Do(req)
 	if err != nil {
 		return "", fmt.Errorf("%s: %s could not be fetched: %w", what, url, err)
 	}

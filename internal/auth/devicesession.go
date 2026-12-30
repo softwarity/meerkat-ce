@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/softwarity/meerkat/internal/filters"
 	"github.com/softwarity/meerkat/internal/store"
 )
 
@@ -102,7 +103,8 @@ func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pai
 	// The account's language and light or dark choice, which the app's menu
 	// sets: its pages wear them. Unlike a browser's sign-in, an account that
 	// follows the phone says so, or a choice taken back would stay.
-	lang := http.Cookie{Name: langCookie, Value: u.Locale, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode}
+	lang := http.Cookie{Name: langCookie, Value: u.Locale, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()),
+		Secure: filters.Secure(r), SameSite: http.SameSiteLaxMode}
 	if u.Locale == "" {
 		lang.MaxAge = -1
 	}
@@ -111,6 +113,7 @@ func (h *Handler) IssueDeviceSession(w http.ResponseWriter, r *http.Request, pai
 	if scheme == "" {
 		scheme = "auto"
 	}
-	http.SetCookie(w, &http.Cookie{Name: schemeCookie, Value: scheme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: schemeCookie, Value: scheme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()),
+		Secure: filters.Secure(r), SameSite: http.SameSiteLaxMode})
 	return grant, nil
 }

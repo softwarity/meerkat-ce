@@ -2512,8 +2512,21 @@ func redirectToLocale(next http.Handler, codes, prefixes []string, inPath bool, 
 			return
 		}
 		// Temporary: the right language for the next visitor is not this one.
-		http.Redirect(w, r, u.RequestURI(), http.StatusFound)
+		http.Redirect(w, r, onThisGateway(u.RequestURI()), http.StatusFound)
 	})
+}
+
+// onThisGateway keeps a redirect built from the request's own URI on this
+// gateway. A path that starts with two slashes reads, in a Location header,
+// as another host: on a route matching /**, GET //evil.example/?lg=zz was
+// sent on to //evil.example/?lg=en, which a browser opens as evil.example.
+// The path then starts with one slash, as localTarget answers for the
+// maintenance door.
+func onThisGateway(uri string) string {
+	if strings.HasPrefix(uri, "//") || strings.HasPrefix(uri, "/\\") {
+		return "/" + strings.TrimLeft(uri, "/\\")
+	}
+	return uri
 }
 
 // isNavigation: a document the browser is going TO, as opposed to something a

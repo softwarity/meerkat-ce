@@ -27,6 +27,11 @@ on:
 env:
   IMAGE: ${{ inputs.image }}
 
+# Read-only unless a job says why it needs more (build, merge). The caller
+# narrows it further, never wider.
+permissions:
+  contents: read
+
 jobs:
   preflight:
     name: Registry credentials

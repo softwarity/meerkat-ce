@@ -201,6 +201,54 @@ func TestTheDoorOpensOnlyForSomeoneItAlreadyPrivileges(t *testing.T) {
 	}
 }
 
+// Over https the mark the door sets says Secure, like every other cookie of
+// the gateway: taken, left, or dropped because it no longer answers for the
+// session.
+func TestTheMaintenanceMarkIsSecureOverHTTPS(t *testing.T) {
+	rt, st, _ := maintainable(t)
+	ctx := context.Background()
+	sm := session.NewManager(st)
+	rt.sm = sm
+	if err := st.CreateUser(ctx, store.User{ID: "ops", Username: "ops", Enabled: true, InfraAdmin: true}); err != nil {
+		t.Fatal(err)
+	}
+	switchOn(t, rt, st, store.Maintenance{Enabled: true})
+
+	mark := func(step string, req *http.Request) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		rt.ServeHTTP(rec, req)
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == bypassCookie {
+				if !c.Secure {
+					t.Errorf("%s over https: the mark is not Secure", step)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: no mark was set, the test proves nothing", step)
+	}
+
+	// Taken, by somebody the session privileges.
+	issued := httptest.NewRecorder()
+	if _, err := sm.Issue(ctx, issued, httptest.NewRequest(http.MethodGet, "https://gw/", nil), "ops"); err != nil {
+		t.Fatal(err)
+	}
+	take := httptest.NewRequest(http.MethodGet, "https://gw/anything?"+bypassParam+"=1", nil)
+	for _, c := range issued.Result().Cookies() {
+		take.AddCookie(c)
+	}
+	mark("taking the door", take)
+
+	// Left: anybody may drop it.
+	mark("leaving", httptest.NewRequest(http.MethodGet, "https://gw/anything?"+bypassParam+"=0", nil))
+
+	// Dropped, because it answers for no session.
+	stale := httptest.NewRequest(http.MethodGet, "https://gw/anything", nil)
+	stale.AddCookie(&http.Cookie{Name: bypassCookie, Value: "from-another-session"})
+	mark("dropping a stale mark", stale)
+}
+
 // A setting this build cannot read must not take every application down with
 // it: an unreadable switch is OFF.
 func TestAnUnreadableSwitchIsOff(t *testing.T) {

@@ -279,8 +279,9 @@ de lecture renvoient donc **une ligne décrivant l'image** à la place de ses oc
 
 Cela compte au moment d'écrire. Un assistant lit, modifie un champ, puis renvoie l'objet
 entier : un résumé dans un champ d'image signifie donc **conserver ce qui est stocké**.
-Pour changer une image, passez une URL `https` et la gateway va la chercher elle-même ;
-pour en retirer une, passez `"none"`.
+Pour changer une image, passez une URL `https` et la gateway va la chercher elle-même,
+sur internet seulement : une adresse de son propre réseau (boucle locale, plage privée,
+service de métadonnées d'un cloud) est refusée. Pour en retirer une, passez `"none"`.
 
 > [!TIP]
 > Il en va de même pour l'icône d'un module du portail : elle est désignée par son nom,

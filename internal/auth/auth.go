@@ -30,6 +30,7 @@ import (
 	"github.com/softwarity/meerkat/internal/edition"
 	"github.com/softwarity/meerkat/internal/evalmark"
 	"github.com/softwarity/meerkat/internal/events"
+	"github.com/softwarity/meerkat/internal/filters"
 	"github.com/softwarity/meerkat/internal/fonts"
 	"github.com/softwarity/meerkat/internal/mail"
 	"github.com/softwarity/meerkat/internal/session"
@@ -3101,13 +3102,13 @@ func (h *Handler) issueAndGo(w http.ResponseWriter, r *http.Request, user store.
 	// as a decision to un-choose.
 	if user.Locale != "" {
 		http.SetCookie(w, &http.Cookie{
-			Name: langCookie, Value: user.Locale, Path: "/",
+			Name: langCookie, Value: user.Locale, Path: "/", Secure: filters.Secure(r),
 			MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode,
 		})
 	}
 	if user.Scheme != "" {
 		http.SetCookie(w, &http.Cookie{
-			Name: schemeCookie, Value: user.Scheme, Path: "/",
+			Name: schemeCookie, Value: user.Scheme, Path: "/", Secure: filters.Secure(r),
 			MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode,
 		})
 	}
@@ -3151,7 +3152,8 @@ func (h *Handler) oweHalt(w http.ResponseWriter, r *http.Request) {
 	if len(h.servedNames()) == 0 {
 		return
 	}
-	c := &http.Cookie{Name: haltCookie, Value: "1", Path: "/", MaxAge: 600, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+	c := &http.Cookie{Name: haltCookie, Value: "1", Path: "/", MaxAge: 600, HttpOnly: true,
+		Secure: filters.Secure(r), SameSite: http.SameSiteLaxMode}
 	http.SetCookie(w, c)
 	r.AddCookie(c)
 }
@@ -3161,7 +3163,8 @@ func (h *Handler) oweHalt(w http.ResponseWriter, r *http.Request) {
 // same handlers and owes nothing.
 func (h *Handler) arrive(w http.ResponseWriter, r *http.Request, next string) {
 	if c, err := r.Cookie(haltCookie); err == nil && c.Value == "1" {
-		http.SetCookie(w, &http.Cookie{Name: haltCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: haltCookie, Path: "/", MaxAge: -1, HttpOnly: true,
+			Secure: filters.Secure(r), SameSite: http.SameSiteLaxMode})
 		http.Redirect(w, r, haltURL(next), http.StatusSeeOther)
 		return
 	}
@@ -4607,26 +4610,35 @@ var dummyHash = func() []byte {
 	return h
 }()
 
-// safeNext only allows same-site relative redirects - never an absolute URL
-// (open-redirect guard).
 // safeNext validates a post-login redirect target against open-redirect abuse:
-// only a clean SAME-ORIGIN path is allowed, anything else collapses to "/". It
-// rejects protocol-relative ("//host"), backslash tricks ("/\\host" - browsers
-// fold "\" into "/"), control characters (tab/newline get stripped and can
-// smuggle "//"), and absolute URLs (scheme or host).
+// only a clean SAME-ORIGIN path is allowed (LocalPath), anything else
+// collapses to "/".
 func safeNext(next string) string {
-	if next == "" || next[0] != '/' || strings.HasPrefix(next, "//") {
-		return "/"
-	}
-	for _, c := range next {
-		if c == '\\' || c < 0x20 || c == 0x7f {
-			return "/"
-		}
-	}
-	if u, err := url.Parse(next); err != nil || u.IsAbs() || u.Host != "" || u.Scheme != "" {
+	if !LocalPath(next) {
 		return "/"
 	}
 	return next
+}
+
+// LocalPath says whether p is a path of this site and nothing else, safe to
+// send a browser to. It rejects protocol-relative ("//host"), backslash tricks
+// ("/\\host" - browsers fold "\" into "/"), control characters (a browser
+// strips a tab or a newline before reading the address, so "/<tab>/host" is
+// "//host" by then), and absolute URLs (scheme or host). Every way back a page
+// is handed goes through it, so the rule is written once.
+func LocalPath(p string) bool {
+	if p == "" || p[0] != '/' || strings.HasPrefix(p, "//") {
+		return false
+	}
+	for _, c := range p {
+		if c == '\\' || c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	if u, err := url.Parse(p); err != nil || u.IsAbs() || u.Host != "" || u.Scheme != "" {
+		return false
+	}
+	return true
 }
 
 // SeedAdmin creates the first root account when no user exists. The password

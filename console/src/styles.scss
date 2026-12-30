@@ -1,4 +1,5 @@
 @use 'sass:meta';
+@use '@softwarity/css-granted' as granted;
 @use '@softwarity/ng-m3-theme' as theme;
 @use '@softwarity/timezone-select/timezone-select-theme' as timezone-select;
 @use './styles/roles' as roles;
@@ -16,13 +17,13 @@
 @include theme.core($color-scheme: dark);
 
 // ── Role-based visibility (UIF-06) ───────────────────────────────────────────
-// The list lives in styles/_roles.scss, the mechanism in the theme. Elements
-// carry `any-role="root dev"` (space = OR); they show only when <body> has a
-// matching role class, and the superuser role lets every gated element
-// through. Pure CSS, so it also holds on content Angular never rendered (the
+// The list lives in styles/_roles.scss, the mechanism in
+// @softwarity/css-granted. Elements carry `any-role="root dev"` (space = OR);
+// they show only when <body> has a matching role class, and the superuser role
+// lets every gated element through. Pure CSS, so it also holds on content Angular never rendered (the
 // injections of UIF-06), and it only ever HIDES: an element that shows keeps
 // its own display.
-@include theme.roles(roles.$known-roles, $superuser-role: roles.$superuser-role);
+@include granted.roles(roles.$known-roles, $superuser-role: roles.$superuser-role);
 
 // The product's own sheets, AFTER the theme: the field drawn in base (its
 // glows, its grain) has to win over the plain background the theme gives the

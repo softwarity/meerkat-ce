@@ -279,7 +279,9 @@ reading tools return a **line about the image** instead of its bytes:
 This matters when writing back. An assistant reads, changes one field, and
 sends the whole object again - so a summary in an image field means **keep what
 is stored**. To change a picture, pass an `https` URL and the gateway fetches it
-itself; to remove one, pass `"none"`.
+itself, from the internet only: an address of its own network (loopback, a
+private range, a cloud's metadata service) is refused. To remove one, pass
+`"none"`.
 
 > [!TIP]
 > The same applies to a portal module's icon: it is named, not drawn. Pass

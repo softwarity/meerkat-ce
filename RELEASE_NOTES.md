@@ -2,6 +2,10 @@
 
 ## NEXT RELEASE
 
+- **A language redirect stays on the gateway.** On an application served at the root of its name (`/**`) with its language in a query parameter, an address whose path began with two slashes was sent to the site those slashes named once its language was corrected. The redirect now keeps the path on the gateway.
+- **The way back from the notifications page stays on the gateway.** A `back` address holding a tab or another control character passed the check and, once the browser dropped the character, led to another site. It is now held to the sign-in's own rule for where a browser may be sent.
+- **A picture fetched for the branding comes from the internet only.** The agent's `save_branding` fetches the image a URL names. It now takes `https` only and refuses an address of the gateway's own network (loopback, a private range, link-local, a cloud's metadata service), checked before the request, at each redirect and when the connection is made: an identity administrator, who chooses no route, could otherwise have the gateway call addresses only it reaches. Through a proxy (`HTTPS_PROXY`), the check before the request is what holds.
+- **Every cookie set over https says Secure.** The language, the scheme, the halt after a sign-in and the maintenance mark did not, so a browser could send them back over plain http. They now carry `Secure` whenever the request came over https, as the session cookie already did.
 - **A portal icon keeps its drawing.** An SVG given for an entry of the portal kept only its paths: a mark drawn as a disc cut by a mask, or with circles and strokes, was saved as the square it was cut from, although the console showed it right before saving. The drawing is now kept as it is (shapes, strokes, masks and clip paths), and only what acts or fetches is left out (scripts, images, text, references outside the drawing). An SVG with a width and a height and no `viewBox` is read too. An icon saved before keeps the shape it was cut to: give it again.
 - **A route bound from its OIDC client keeps what it declares.** Ticking a route while declaring or connecting a client turned it to the OIDC mechanism and, when it declared no fact, wrote three for it (`preferred_username`, `name`, `email`): the roles were gone. The binding now changes the mechanism and nothing else. A route keeps its facts, their names, its fixed values and its issuer; one that never declared anything sends every fact, as its **Identity** section shows them ticked, which is also what choosing OIDC in the route does.
 - **A route remembers its facts without a mechanism.** Setting **Auth forward** to **None** dropped what the **Identity** section had chosen: the route came back with every fact ticked, and a choice of four was lost the day the route was bound again. The choice is now kept while the route forwards nothing, and found again under any mechanism.
@@ -2282,7 +2286,7 @@
   the forge leaves it open. The forge is kept, so a self-hosted GitLab still
   sends oauth2.
 - **Pushing to and pulling from git shows what is happening**, on the row
-  itself: a turning icon and *pushing to undrstry...* while it runs, and the
+  itself: a turning icon and *pushing to acme...* while it runs, and the
   configuration and location named when a push is done.
 - **A saved configuration says where it stands against git in words**:
   *synced* with the date of the last push or pull, *changed here since*, or

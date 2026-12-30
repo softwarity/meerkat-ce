@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 
+	filtering "github.com/softwarity/meerkat/internal/filters"
 	"github.com/softwarity/meerkat/internal/routing"
 	"github.com/softwarity/meerkat/internal/session"
 	"github.com/softwarity/meerkat/internal/store"
@@ -82,7 +83,8 @@ func (rt *Router) underMaintenance(w http.ResponseWriter, req *http.Request) (*h
 		// The mark no longer answers for this session - a sign-out, a new
 		// login, a capability taken away. Dropped rather than left lying
 		// around, so nothing can adopt it later.
-		http.SetCookie(w, &http.Cookie{Name: bypassCookie, Path: "/", MaxAge: -1, HttpOnly: true})
+		http.SetCookie(w, &http.Cookie{Name: bypassCookie, Path: "/", MaxAge: -1, HttpOnly: true,
+			Secure: filtering.Secure(req), SameSite: http.SameSiteLaxMode})
 	}
 	if privileged {
 		// The door, only for someone the session already privileges. A visitor
@@ -212,6 +214,7 @@ func (rt *Router) takeBypass(w http.ResponseWriter, req *http.Request) bool {
 		Value:    rt.bypassFor(tokenHash),
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   filtering.Secure(req),
 		SameSite: http.SameSiteLaxMode,
 		// No MaxAge: it lives as long as the browser does, and no longer than
 		// the session it is bound to.
