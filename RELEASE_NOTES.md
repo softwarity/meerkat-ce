@@ -2,7 +2,7 @@
 
 ## NEXT RELEASE
 
-- **plug 3.2.1 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
+- **plug 3.3.0 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A language redirect stays on the gateway.** On an application served at the root of its name (`/**`) with its language in a query parameter, an address whose path began with two slashes was sent to the site those slashes named once its language was corrected. The redirect now keeps the path on the gateway.
 - **The way back from the notifications page stays on the gateway.** A `back` address holding a tab or another control character passed the check and, once the browser dropped the character, led to another site. It is now held to the sign-in's own rule for where a browser may be sent.
 - **A picture fetched for the branding comes from the internet only.** The agent's `save_branding` fetches the image a URL names. It now takes `https` only and refuses an address of the gateway's own network (loopback, a private range, link-local, a cloud's metadata service), checked before the request, at each redirect and when the connection is made: an identity administrator, who chooses no route, could otherwise have the gateway call addresses only it reaches. Through a proxy (`HTTPS_PROXY`), the check before the request is what holds.
