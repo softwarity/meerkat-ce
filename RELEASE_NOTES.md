@@ -2,6 +2,12 @@
 
 ## NEXT RELEASE
 
+---
+
+## 1.43.2
+
+<!-- release: built=2027-01-01T14:50:48Z migrates=false -->
+
 - **plug 3.3.1 in the Enterprise image.** The client developers install with `ssh get@<gateway> install`, and the agent built into the gateway.
 - **A language redirect stays on the gateway.** On an application served at the root of its name (`/**`) with its language in a query parameter, an address whose path began with two slashes was sent to the site those slashes named once its language was corrected. The redirect now keeps the path on the gateway.
 - **The way back from the notifications page stays on the gateway.** A `back` address holding a tab or another control character passed the check and, once the browser dropped the character, led to another site. It is now held to the sign-in's own rule for where a browser may be sent.
